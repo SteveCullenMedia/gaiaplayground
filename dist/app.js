@@ -767,7 +767,7 @@ function drawOverlayStars(f,r,u,eye,scale,fraction){
     if(X<0||Y<0||X>W||Y>H)continue;
     const warm=starMode===2?s[j+9]>0:starMode===1?temp<5600:starMode===3?Math.hypot(v[k],v[k+1],v[k+2])<tiers[tier].radius/6.523:s[j+11]>1200;
     if(!gl){
-     ctx.fillStyle=starMode===3?(warm?'#e6ffda':'#4642ff'):starMode===2?(warm?'#ff4030':'#2897ff'):warm?'#ff9462':'#78bfff';
+     ctx.fillStyle=starMode===4?(s[j+10]*.001+5-5*Math.log10(Math.max(.01,Math.hypot(v[k],v[k+1],v[k+2])))<5?'#ffd46e':'#795ae9'):starMode===3?(warm?'#e6ffda':'#4642ff'):starMode===2?(warm?'#ff4030':'#2897ff'):warm?'#ff9462':'#78bfff';
      ctx.globalAlpha=.42*starLight*(hostMode?fieldLight:1);ctx.fillRect(X,Y,starSize,starSize);
      if(s[j+10]<9000)stamp(warm?11:9,X,Y,starSize*Math.min(9,11-s[j+10]*.001),Math.min(1,.65*starLight*(hostMode?fieldLight:1)))
     }
@@ -892,6 +892,10 @@ function init3(){
  color=at.z< -4.?vec3(.85):mix(vec3(.39,.66,1.),vec3(1.,.54,.26),clamp((at.z-.2)/2.9,0.,1.));
  if(style==1){color=mix(vec3(1.,.28,.075),vec3(1.,.93,.65),smoothstep(2200.,5500.,at.w));color=mix(color,vec3(.18,.52,1.),smoothstep(5500.,9800.,at.w));if(at.w<1.)gl_Position.w=-1.;}
  if(style==2)color=mix(vec3(.79,.83,.96),at.x>0.?vec3(1.,.17,.07):vec3(.09,.53,1.),clamp(abs(at.x)/55.,0.,1.));
+ if(style==4){
+  float absoluteG=at.y+5.-2.5*log2(max(.0001,dot(pos,pos)))*.30103;
+  color=mix(vec3(.32,.28,.88),vec3(1.,.78,.32),clamp((13.-absoluteG)/15.,0.,1.));
+ }
  if(style==3)color=mix(vec3(.95,1.,.85),vec3(.28,.24,1.),clamp(length(p)/depthLimit,0.,1.));
  // Control each star before combining its light. In crowded fields
  // suppress faint wings much more strongly than bright cores.
@@ -1284,11 +1288,11 @@ function qualityStep(){
 
 syncTier();
 function sampleLabel(i){
- const t=tiers[tier];return [fmtN(t.n)+' stars · BP−RP',fmtN(t.temp)+' stars · kelvin',fmtN(t.n)+' stars · km/s','From Sun · light-years'][i]
+ const t=tiers[tier];return [fmtN(t.n)+' stars · BP−RP',fmtN(t.temp)+' stars · kelvin',fmtN(t.n)+' stars · km/s','From Sun · light-years','Absolute G · no dust correction'][i]
 }
 function setStyle(i){
  if(i!==starMode)resetFlight();starMode=i;all('#starModes button').forEach((el,j)=>el.classList.toggle('active',j===i));
- $('localKey').innerHTML='<div class="bar" style="background:linear-gradient(90deg,'+['#65aaff,#fff5de,#ff9151','#ff5713,#ffed9d,#418bff','#218bff,#c6d3ed,#ff3d18','#eeffda,#4642ff'][i]+')"></div>'+['Blue ···················· Red','2,200 ··············· 9,800','−55 ······ 0 ······ +55','0 ····················· 326'][i]+'<p>'+(previewStars?'Preview · 4,096 stars':sampleLabel(i))+'</p>';dirty=true
+ $('localKey').innerHTML='<div class="bar" style="background:linear-gradient(90deg,'+['#65aaff,#fff5de,#ff9151','#ff5713,#ffed9d,#418bff','#218bff,#c6d3ed,#ff3d18','#eeffda,#4642ff','#5247e0,#ffca52'][i]+')"></div>'+['Blue ···················· Red','2,200 ··············· 9,800','−55 ······ 0 ······ +55','0 ····················· 326','Faint +13 ··· Bright −2'][i]+'<p>'+(previewStars?'Preview · 4,096 stars':sampleLabel(i))+'</p>';dirty=true
 }
 all('#starModes button').forEach((el,i)=>el.onclick=()=>{clearPick();setStyle(i)});setStyle(0);
 function showProjectionNote(){

@@ -116,3 +116,13 @@
 #studio .cs-top,#studio .cs-tabs,.cs-sample{flex-shrink:0}
 #studio #csEdit{min-width:0}
 #csStage canvas{display:block}
+#csJump{margin-top:8px;gap:6px}
+#studio #csJump button{background:#172538;color:#aff5ea;border:1px solid #ffffff18;min-height:36px;padding:0 13px}
+#csIndex{color:#d6e2f3;font:12px ui-monospace,monospace;text-align:center;width:94px}
+#csNowLook{color:var(--a);font-size:12px;text-align:right}
+#csPins button.graded:before{background:#ffd38b}
+#csPins button.graded.active:before{box-shadow:0 0 0 2px #ffd38b,0 0 9px #ffe1aa}
+#studio #csHostBox select,#studio #csTrailBox select{width:auto}
+#studio #csLookTime{color:var(--a)}
+@media(max-width:650px){#csNowLook{display:none}#csJump{justify-content:space-between}#csIndex{width:auto}}
+@media(max-height:530px){#csJump{margin:2px 0}#csEdit{padding-top:2px}#studio #csJump button{min-height:30px}}

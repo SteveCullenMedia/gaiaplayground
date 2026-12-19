@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=14"><link rel="stylesheet" href="studio.css?v=14"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=15"><link rel="stylesheet" href="studio.css?v=15"></head>
 <body>
 <canvas id="space" aria-label="Interactive Gaia sky. Drag to look around, pinch or scroll to zoom."></canvas>
 <div id="chrome">
@@ -59,7 +59,7 @@
 </section>
 
 <div class="over">Color stars by</div>
-<div id="starModes"><button class="active" data-icon="star">Stellar color</button><button data-icon="sun">Temperature</button><button data-icon="wave">Radial velocity</button><button data-icon="orbit">Distance</button></div>
+<div id="starModes"><button class="active" data-icon="star">Stellar color</button><button data-icon="sun">Temperature</button><button data-icon="wave">Radial velocity</button><button data-icon="orbit">Distance</button><button data-icon="sun">Intrinsic brightness</button></div>
 <div id="localKey"></div>
 <div class="divider"></div>
 <label for="starLight">Star brightness<strong id="starLightVal">100%</strong></label>
@@ -117,7 +117,7 @@
 <h3>Sky map</h3><p>Galactic plate carrée, rotated for framing. The <a href="https://www.esa.int/media/about-us/directorates/science/gaia/the-milky-way-in-full-colour-from-gaia-s-data-release-4">starlight</a> and <a href="https://www.esa.int/media/about-us/directorates/science/gaia/gaia-data-release-4-how-many-stars-per-pixel-of-milky-way">density</a> maps aggregate over two billion sources. Display contrast, color, crop, format and highlights adapted for this viewer. Additional highlights use 30,374 bright DR4 positions.</p>
 <p>Maps © ESA/Gaia/DPAC. Sandro Moreira and Andre Moitinho, University of Lisbon, Gaia Archive Visualisation Service (GAVS). Map adaptations under <a href="https://creativecommons.org/licenses/by-sa/3.0/igo/">CC BY-SA 3.0 IGO</a> as offered on ESA’s pages. Credit these sources and indicate changes when sharing.</p>
 <h3>Cinematic Studio</h3><p>Open Studio, choose a flight and press Play. Choose 9:16 for a portrait film. Use Edit on small screens to reach Flights, Camera and Look. To film a particular star, fly there in Local 3D, open Studio and choose Start from Explore.</p>
-<p>Drag the picture to orbit or use Free flight to look around. Pinch to zoom, use two fingers to pan or move with WASD. Scrub to a time, frame your shot and press Keyframe (K). Select a diamond to revise it. Camera lets you retime or delete interior keys. Editing creates one personal sequence saved in this browser. A new edit of a guided film replaces that sequence.</p>
+<p>Drag the picture to orbit or use Free flight to look around. Pinch to zoom, use two fingers to pan or move with WASD. Scrub to a time, frame your shot and press Keyframe (K). Use Previous and Next or [ and ] to jump to a key. Gold diamonds mark look changes. Look edits save at the playhead and hold until that setting changes again. Select a diamond to revise it. Camera lets you retime or delete interior keys. Editing creates one personal sequence saved in this browser. A new edit of a guided film replaces that sequence.</p>
 <p>Preview speed affects playback only. Set the duration in seconds for export. Frame-by-frame MP4 uses the entire selected sample with source credits. Keep the tab visible. Live fallback recording depends on device speed. The films use star positions, with no planetary surface imagery.</p>
 <h3>Catalog snapshots · Dec 2026</h3>
 <p><a href="https://gea.esac.esa.int/archive/">Gaia DR4</a> · ESA and the Gaia Data Processing and Analysis Consortium. Candidate catalog, Sozzetti et al. 9,586 of 9,595 entries match 9,572 unique map locations by source ID. Nine lacked a main-table match. Catalog membership is not confirmation. Selection effects shape the apparent distribution.</p>
@@ -168,11 +168,19 @@
      <div class="cs-row"><button id="csUndo" class="cs-wide">Undo</button><button id="csRemove" class="cs-wide">Delete key</button></div>
     </div>
     <div id="csGrade" hidden>
+     <p id="csLookTime"></p>
      <div class="cs-label">Color stars by</div>
-     <select id="csColor" aria-label="Color stars by"><option>Stellar color</option><option>Temperature</option><option>Radial velocity</option><option>Distance</option></select>
+     <select id="csColor" aria-label="Color stars by"><option>Stellar color</option><option>Temperature</option><option>Radial velocity</option><option>Distance</option><option>Intrinsic brightness</option></select>
      <div id="csLight"></div>
      <button class="cs-wide" id="csHosts" data-icon="orbit">Exoplanet hosts</button>
+     <div id="csHostBox" hidden>
+      <button class="cs-wide" id="csSolo">Hosts only</button>
+      <label>Host radius<select id="csRadius" aria-label="Host radius"></select></label>
+      <label>Min. planets<select id="csMinimum" aria-label="Minimum planets"></select></label>
+      <div id="csField"></div>
+     </div>
      <button class="cs-wide" id="csTrails" data-icon="wave">Motion trails</button>
+     <div id="csTrailBox" hidden><label>Trail history<select id="csSpan" aria-label="Trail history"></select></label></div>
      <p id="csLegend"></p>
      <div class="cs-label">On screen</div>
      <button class="cs-wide" id="csTitles" data-icon="film">Titles &amp; captions</button>
@@ -200,6 +208,12 @@
      <select id="csDuration" title="Film duration" aria-label="Film duration"><option value="6">6 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option></select>
      <button id="csKey" class="cs-accent"></button>
     </div>
+    <div id="csJump" class="cs-row">
+     <button id="csPrev" title="Previous keyframe [">‹ Previous</button>
+     <b id="csIndex"></b>
+     <button id="csNext" title="Next keyframe ]">Next ›</button>
+     <span id="csNowLook" class="cs-grow"></span>
+    </div>
     <div id="csTrack">
      <input type="range" min="0" max="10000" step="1" value="0" id="csSeek" aria-label="Film position">
      <div id="csPins"></div><div id="csNeedle"></div>
@@ -226,4 +240,4 @@
   </div>
  </div>
 </div>
-<script src="app.js?v=14"></script><script src="cinema.js?v=14"></script><script src="studio.js?v=14"></script></body></html>
+<script src="app.js?v=15"></script><script src="cinema.js?v=15"></script><script src="studio.js?v=15"></script></body></html>

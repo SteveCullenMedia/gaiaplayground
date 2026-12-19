@@ -102,3 +102,23 @@ for(const [i,f] of frames.entries()){
 }
 el('csClose').click();el('csExit').click()
 console.log('Studio passed all tier paths, playback, persistence, undo, cancellation and fixed-time portrait export.')
+run(`
+$('launchStudio').click();
+$('csFilms').children[0].click();
+$('csNext').click();const poseA=dist;
+$('csHosts').click();assert.ok(hostMode);
+$('csColor').onchange({target:{selectedIndex:2}});
+$('csNext').click();assert.ok(hostMode);assert.equal(starMode,2);
+$('csHosts').click();assert.ok(!hostMode);
+$('csColor').onchange({target:{selectedIndex:4}});
+$('csPrev').click();assert.ok(hostMode);assert.equal(starMode,2);assert.equal(dist,poseA);
+$('csKey').click();$('csPrev').click();assert.ok(!hostMode);assert.equal(starMode,0);
+$('csNext').click();assert.ok(hostMode);assert.equal(starMode,2);
+$('csExit').click();$('launchStudio').click();assert.ok(hostMode);assert.equal(starMode,2);
+$('csNext').click();assert.equal(starMode,4);assert.ok(!hostMode);
+$('csMine').click();$('csSeek').oninput({target:{value:3000}});
+assert.equal(starMode,2);assert.ok(hostMode);
+$('csSeek').oninput({target:{value:8000}});assert.ok(!hostMode);assert.equal(starMode,4);
+$('csExit').click();
+`,'look-keys')
+console.log('Look keys survive navigation, camera updates, reverse scrubbing and reopening.')

@@ -14,6 +14,7 @@ cinema=(()=>{
   }catch{}
   return null
  };
+ let activeLook={},lastKey=null,entrySignature='',resume=null;
  let saved=storage(),prev,film,films,origin,point,retiming=-1,free=false,changed=false,nowAt=0,last=0,sec=20,repeat=false,portrait=false,titles=true,watch=false;
  let rendering=false,job=0,probe=0,outputUrl,shareFile,recipe,shownTier=-1,drawerTab=0;
  const clone=v=>JSON.parse(JSON.stringify(v));
@@ -26,7 +27,7 @@ cinema=(()=>{
  const atKey=()=>film.keys.findIndex(k=>Math.abs(k.t-nowAt)<.0001);
  function storeCut(){
   if(film.id!==-1)return;
-  film.duration=sec;film.portrait=portrait;film.titles=titles;saved=clone(film);
+  film.duration=sec;film.portrait=portrait;film.playhead=nowAt;saved=clone(film);
   try{localStorage.setItem(slot,JSON.stringify(saved))}catch{note('This browser can only keep your flight in this tab.')}
   getEl('Mine').disabled=false
  }
@@ -44,7 +45,7 @@ cinema=(()=>{
   const i=atKey();
   if(i<0&&film.keys.length>=60){note('This cut holds 60 keyframes. Delete one to add a new view.');return}
   pause();snapshot();own();
-  if(i>=0)film.keys[i]=capture(film.keys[i].t);
+  if(i>=0)Object.assign(film.keys[i],capture(film.keys[i].t));
   else{film.keys.push(capture(nowAt));film.keys.sort((a,b)=>a.t-b.t)}
   changed=false;storeCut();pins();sync();dirty=true
  }
@@ -54,14 +55,38 @@ cinema=(()=>{
   press('Mine',film.id===-1);getEl('Mine').disabled=!saved;
   getEl('Title').value=film.name;write('Name',film.name)
  }
- function lookSettings(){
-  starMode=film.color;starLight=film.light;starSize=film.size;
-  hostMode=film.hosts;hostSolo=false;fieldLight=1;hostMin=1;hostRadius=film.radius||100;
-  trails=film.trails;trailYears=film.history||100000;trailOpacity=.7;
+ // Each key stores only the properties the director explicitly changed.
+ // Camera edits and unrelated changes further down the track remain independent.
+ function needsHosts(){return film.hosts||film.keys.some(k=>k.look?.hosts)}
+ function lookSettings(t,force=false){
+  let i=0;
+  while(i+1<film.keys.length&&film.keys[i+1].t<=t+1e-8)i++;
+  if(!force&&lastKey===film.keys[i])return;
+  lastKey=film.keys[i];
+  const g={color:film.color,light:film.light,size:film.size,hosts:film.hosts,solo:film.solo||false,
+   radius:film.radius||100,minimum:film.minimum||1,field:film.field??1,trails:film.trails,
+   history:film.history||100000,opacity:film.opacity??.7,titles:film.titles!==false};
+  for(let j=0;j<=i;j++)Object.assign(g,film.keys[j].look);
+  activeLook=g;
+  starMode=g.color;starLight=g.light;starSize=g.size;hostMode=g.hosts;hostSolo=g.solo;
+  fieldLight=g.field;hostMin=g.minimum;hostRadius=g.radius;
+  trails=g.trails;trailYears=g.history;trailOpacity=g.opacity;titles=g.titles;
   if(hostMode)fetchHosts();updateHosts();
   getEl('Color').selectedIndex=starMode;press('Hosts',hostMode);press('Trails',trails);press('Titles',titles);
-  write('Legend',(hostMode?'Confirmed hosts within '+fmtN(hostRadius)+' ly. Colors indicate planet count. ':'')+(trails?'Selected trails over '+fmtN(trailYears)+' years. ':'')+(starMode===1?'Only stars with temperature estimates.':''));
+  getEl('HostBox').hidden=!hostMode;getEl('TrailBox').hidden=!trails;press('Solo',hostSolo);
+  getEl('Radius').value=hostRadius;getEl('Minimum').value=hostMin;getEl('Span').value=trailYears;
+  write('NowLook',['Stellar color','Temperature','Radial velocity','Distance','Intrinsic brightness'][starMode]+(hostMode?(hostSolo?' · Hosts only':' · Hosts'):'')+(trails?' · Trails':''));
+  write('Legend',(hostMode?'Confirmed hosts within '+fmtN(hostRadius)+' ly. Colors indicate planet count. ':'')+(trails?'Selected trails over '+fmtN(trailYears)+' years. ':'')+(starMode===1?'Only stars with temperature estimates.':starMode===4?'Absolute G magnitude, uncorrected for dust. Gold is brighter.':''));
   dirty=true
+ }
+ function jump(dir){
+  pause();commit();
+  const k=dir>0?film.keys.find(k=>k.t>nowAt+.000099):film.keys.slice().reverse().find(k=>k.t<nowAt-.000099);
+  if(k)seek(k.t)
+ }
+ function originalLook(){
+  return {color:prev.starMode,light:prev.starLight,size:prev.starSize,hosts:prev.hostMode,solo:prev.hostSolo,
+   radius:prev.hostRadius,minimum:prev.hostMin,field:prev.fieldLight,trails:prev.trails,history:prev.trailYears,opacity:prev.trailOpacity}
  }
  function library(){
   // The endpoint is also available before the asynchronous host layer arrives.
@@ -74,7 +99,7 @@ cinema=(()=>{
    portrait=!!film.portrait;titles=film.titles!==false;
    getEl('Duration').value=film.duration||20;sec=+getEl('Duration').value||20
   }
-  lookSettings();highlight();pins();seek(0);resize();drawer(false)
+  lastKey=null;highlight();pins();seek(0);resize();drawer(false)
  }
  function build(type,fromExplore=false){
   pause();snapshot();
@@ -97,11 +122,11 @@ cinema=(()=>{
   }
   if(type===3)b.distance=Math.max(.15,a.distance*.07);
   const target=fromExplore||type===2?origin:'My flight';
-  const original={color:prev.starMode,light:prev.starLight,size:prev.starSize,hosts:prev.hostMode,radius:prev.hostRadius,trails:prev.trails,history:prev.trailYears};
-  const cut={...(fromExplore?original:film),id:-1,name:target,caption:'',keys:[a,b],duration:sec,portrait,titles};
+  const original=originalLook();
+  const cut={...(fromExplore?original:activeLook),id:-1,name:target,caption:'',keys:[a,b],duration:sec,portrait,titles};
   choose(cut);storeCut();tab(1);note('New sequence · '+target)
  }
- function enter(index=0){
+ function enter(index=null){
   if(state.active||record)return;
   arrive();stop();pauseMotion();pop();trackCenter();
   const c=center&&!center.free?center:null;
@@ -116,12 +141,21 @@ cinema=(()=>{
   stage.append(buffer,cv);library();tab(0);setFree(false);
   write('Origin','Orbit '+origin+' using your Local 3D view. A new cut replaces My flight. Undo is available in Camera.');
   write('Target','Track uses '+origin+' as the pivot for 100,000 years.'+(!point?.v?' This pivot stays fixed in space.':''));
-  getEl('Undo').disabled=!undo.length;choose(films[index]||films[0]);getEl('Play').focus({preventScroll:true});
+  getEl('Undo').disabled=!undo.length;
+  const sig=JSON.stringify([prev.mode,prev.pose,originalLook()]);
+  if(index!=null)choose(films[index]||films[0]);
+  else if(resume&&sig===entrySignature){choose(resume.film);seek(resume.t)}
+  else if(prev.mode){
+   const a=prev.pose,b={...a,t:1,yaw:a.yaw+360};
+   choose({...originalLook(),id:-2,name:origin+' · Explore',caption:'',keys:[a,b]})
+  }else if(saved){choose(saved);seek(saved.playhead||0)}
+  else choose(films[0]);
+  entrySignature=sig;getEl('Play').focus({preventScroll:true});
   document.fonts?.ready.then(()=>{dirty=true})
  }
  function exit(){
   if(!state.active)return;
-  cancelExport();pause();watching(false);pointers.clear();
+  commit();storeCut();resume={film:clone(film),t:nowAt};cancelExport();pause();watching(false);pointers.clear();
   root.hidden=true;state.active=false;ui.before(buffer,cv);ui.hidden=false;
   bank=0;lens=1;stillShot=false;perfLast=0;gestureUntil=0;size();
   if(!prev.mode)change(0);
@@ -156,17 +190,17 @@ cinema=(()=>{
  }
  function play(){
   if(state.playing){pause();return}
-  if(film.hosts&&!hostData.length){fetchHosts();note('Loading exoplanet hosts. Try Play again shortly.');return}
+  if(needsHosts()&&!hostData.length){fetchHosts();note('Loading exoplanet hosts. Try Play again shortly.');return}
   commit();if(nowAt>=1)seek(0);
   state.playing=true;last=0;perfLast=0;getEl('Play').innerHTML=icon('pause');
   getEl('Play').title='Pause';getEl('Play').setAttribute('aria-label','Pause');drawer(false)
  }
- function seek(t){nowAt=clamp(t,0,1);changed=false;apply(Cinema.sample(film.keys,nowAt));sync()}
+ function seek(t){nowAt=clamp(t,0,1);changed=false;apply(Cinema.sample(film.keys,nowAt));lookSettings(nowAt);sync()}
  function pins(){
   const row=getEl('Pins');row.replaceChildren();
   for(const [i,k] of film.keys.entries()){
    const b=document.createElement('button');b.style.left=k.t*100+'%';
-   b.title='Key '+(i+1)+' · '+(k.t*sec).toFixed(2)+' seconds';b.setAttribute('aria-label',b.title);
+   b.classList.toggle('graded',!!k.look);b.title='Key '+(i+1)+' · '+(k.t*sec).toFixed(2)+' seconds';b.setAttribute('aria-label',b.title);
    b.onclick=()=>{pause();commit();seek(k.t)};row.append(b)
   }
   getEl('Ticks').innerHTML=Array.from({length:5},(_,j)=>'<span>'+j*sec/4+'s</span>').join('')
@@ -177,6 +211,9 @@ cinema=(()=>{
   getEl('Needle').style.left=nowAt*100+'%';
   const j=atKey();
   write('Key',j<0?'+ Keyframe':'Update key');getEl('Key').classList.toggle('pending',changed);
+  getEl('Prev').disabled=nowAt<.0001;getEl('Next').disabled=nowAt>.9999;
+  write('Index',j<0?'Between keys':'Key '+(j+1)+' / '+film.keys.length);
+  write('LookTime',(j<0?'New key':('Key '+(j+1)))+' · '+(nowAt*sec).toFixed(2)+' s. Look changes save here and hold until changed again.');
   const inside=j>0&&j<film.keys.length-1;
   getEl('Remove').disabled=!inside;
   getEl('Retime').hidden=!inside||state.playing;
@@ -219,12 +256,12 @@ cinema=(()=>{
    if(film.id===1&&t>.65){
     ctx.globalAlpha=clamp((t-.65)*12,0,1);
     line('TRAPPIST-1',x,y-22,28,'#e2c7ff',true);line('7 confirmed planets',x,y+9,18)
-   }else if(starMode===2&&!film.trails){
+   }else if(starMode===2&&!trails){
     line('Approaching',x,y,18,'#8ccaff',true);line('Receding',x+252,y,18,'#ffa296',true);
     const bar=ctx.createLinearGradient(x+126,0,x+238,0);
     bar.addColorStop(0,'#288aff');bar.addColorStop(.5,'#dadffb');bar.addColorStop(1,'#ff492d');
     ctx.fillStyle=bar;ctx.fillRect(x+126,y-9,112,3)
-   }else if(film.trails||Math.abs(year)>1){
+   }else if(trails||Math.abs(year)>1){
     line((year>0?'+':'')+Math.round(year).toLocaleString('en-US')+' years',x,y-18,28,'#a6f2e6',true);
     line('From J2017.5   /   Linear projection',x,y+11,17)
    }else if(film.id===0||film.id===4){
@@ -233,7 +270,7 @@ cinema=(()=>{
   }
   ctx.globalAlpha=1;credit(ctx,W,H);ctx.restore()
  }
- function paint(t){apply(Cinema.sample(film.keys,t));draw();overlay(t)}
+ function paint(t){apply(Cinema.sample(film.keys,t));lookSettings(t);draw();overlay(t)}
  function tick(now){
   if(rendering)return;
   try{
@@ -304,6 +341,7 @@ cinema=(()=>{
   const k=e.key.toLowerCase();
   if(k===' '&&!e.target.matches('button')){e.preventDefault();play()}
   if(watch)return;
+  if(k==='['||k===']'){e.preventDefault();jump(k==='['?-1:1)}
   if(k==='w'||k==='s')travel(k==='w'?.09:-.09);
   if(k==='a'||k==='d'){shift(k==='a'?30:-30,0);manual()}
   if(k==='k')saveKey()
@@ -325,15 +363,27 @@ cinema=(()=>{
  knob('Lens','Roll',-90,90,1,k=>k.bank,deg,v=>{bank=v*rad;manual()});
  knob('Lens','Years from J2017.5',-1e6,1e6,100,k=>k.year,v=>Math.round(v).toLocaleString('en-US'),v=>{year=v;manual()});
  function grade(fields){
-  commit();snapshot();own();Object.assign(film,fields);lookSettings();storeCut();sync()
+  pause();const i=atKey();
+  if(i<0||changed)saveKey();else{snapshot();own()}
+  const k=film.keys[atKey()];if(!k)return;
+  k.look={...k.look,...fields};lookSettings(nowAt,true);storeCut();pins();sync()
  }
  knob('Light','Star brightness',5,200,1,()=>starLight*100,pct,v=>grade({light:v/100}));
  knob('Light','Star size',35,180,1,()=>starSize*100,pct,v=>grade({size:v/100}));
- bind('Hosts',()=>grade({hosts:!film.hosts}));bind('Trails',()=>grade({trails:!film.trails}));
+ bind('Hosts',()=>grade({hosts:!hostMode}));bind('Trails',()=>grade({trails:!trails}));
  getEl('Color').onchange=e=>grade({color:e.target.selectedIndex});
- bind('Titles',()=>{titles=!titles;press('Titles',titles);storeCut();dirty=true});
+ bind('Titles',()=>grade({titles:!titles}));
+ bind('Prev',()=>jump(-1));bind('Next',()=>jump(1));bind('Solo',()=>grade({solo:!hostSolo}));
+ function choices(id,key,values,unit){
+  const el=getEl(id);el.innerHTML=values.map(v=>'<option value="'+v+'">'+fmtN(v)+unit+'</option>').join('');
+  el.onchange=e=>grade({[key]:+e.target.value})
+ }
+ choices('Radius','radius',ranges7,' ly');choices('Minimum','minimum',[1,2,3,4,5,6,7],'');
+ choices('Span','history',[10000,25000,50000,100000,250000,500000,1000000],' yr');
+ knob('Field','Background stars',10,200,5,()=>fieldLight*100,pct,v=>grade({field:v/100}));
+ knob('TrailBox','Trail opacity',10,100,1,()=>trailOpacity*100,pct,v=>grade({opacity:v/100}));
  getEl('Title').onchange=e=>{
-  const name=e.target.value.trim()||'My flight';grade({name});highlight()
+  const name=e.target.value.trim()||'My flight';snapshot();own();film.name=name;storeCut();highlight();dirty=true
  };
  // Miniature vector covers share the visual language of the films.
  function cover(i){
@@ -381,8 +431,8 @@ cinema=(()=>{
  });
  bind('Undo',()=>{
   if(!undo.length)return;
-  saved=undo.pop();getEl('Undo').disabled=!undo.length;
-  if(saved){choose(saved);storeCut()}else{try{localStorage.removeItem(slot)}catch{}choose(films[0])}
+  const t=nowAt;saved=undo.pop();getEl('Undo').disabled=!undo.length;
+  if(saved){choose(saved);seek(t);storeCut()}else{try{localStorage.removeItem(slot)}catch{}choose(films[0])}
  });
  ['Flights','Camera','Look'].forEach((id,i)=>bind(id,()=>tab(i)));
  getEl('Duration').onchange=e=>{sec=+e.target.value;pins();sync();storeCut()};
@@ -494,7 +544,7 @@ cinema=(()=>{
  }
  bind('Output',()=>{
   if(previewStars||requested!==tier)return note('Wait for the star sample to finish loading.');
-  if(film.hosts&&!hostData.length){fetchHosts();return note('Wait for the host catalog to load.')}
+  if(needsHosts()&&!hostData.length){fetchHosts();return note('Wait for the host catalog to load.')}
   pause();commit();drawer(false);section('Setup');write('Error','');
   modal.hidden=false;desk.inert=true;root.querySelector('.cs-top').inert=true;getEl('Close').focus();prepare()
  });
