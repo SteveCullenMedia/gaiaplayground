@@ -56,7 +56,8 @@ async function main([w,h]){
  assert.equal(snap().host,'WASP-12')
  await run('observatory.restore({...observatory.snapshot(),tilt:1.39,zoom:1.42})');tick()
  click('sysEye');assert.equal(snap().view,3)
- assert.equal(el('sightDepth').textContent,'1.37%')
+ assert.ok(parseFloat(el('sightDepth').textContent)>1.37);click('limb');assert.equal(el('sightDepth').textContent,'1.37%');click('limb');click('jumpFirst');assert.ok(snap().phase<.25);click('jumpMiddle')
+ await wait(30);assert.equal(el('tessBox').hidden,false);el('systemVisit').value='0';el('systemVisit').onchange();tick();assert.match(el('visitStatus').textContent,/TESS/)
  assert.match(el('obScale').textContent,/In transit/)
  const graph=el('obCanvas'),pointer={pointerId:2,clientX:w/2,clientY:h-65}
  graph.setPointerCapture=()=>{}
@@ -67,7 +68,7 @@ async function main([w,h]){
  click('sysPlay');run('observatory.tick(performance.now()+65)');assert.ok(snap().phase>.01)
  click('sysWhole');seek(3300)
  assert.equal(snap().wide,true)
- seek(0);assert.match(el('obScale').textContent,/Behind/)
+ seek(0);assert.match(el('obScale').textContent,/Secondary eclipse/)
  click('sysCross');seek(7750)
  const save=snap()
  await planet('HIP 41378 f');tick()

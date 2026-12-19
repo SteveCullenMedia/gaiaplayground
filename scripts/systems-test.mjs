@@ -75,3 +75,28 @@ for(const h of hosts){
 }
 assert.equal(hypotheses,3)
 console.log(available,'modeled light curves,',crossings,'crossings and',hypotheses,'ring scenarios checked.')
+
+const F=runInNewContext(['sightlines.js','geometry.js','sight.js','photometry.js'].map(read).join('\n')+';Photometry',{Orbits:O})
+let eccentric=0,pairs=0
+for(const h of hosts){
+ const sys=O.system(h,data),group=sys.planets.map(p=>F.configure(S.geometry(sys.star,p)))
+ for(const g of group){
+  if(!g.valid||!g.k)continue
+  if(g.e)eccentric++
+  const mid=F.at(g,0,true),end=F.at(g,g.period,true)
+  near(mid.x,0,1e-5);near(mid.y,-g.b,1e-5);near(end.x,0,1e-5)
+  const depth=F.forceModel(g,0,true)
+  assert.ok(depth>=0&&depth<=1)
+  if(!g.through)continue
+  assert.ok(g.contacts[0]<0&&g.contacts[4]>0)
+  g.pair=F.companions(g,group)
+  if(g.pair){pairs++;assert.ok(F.forceModel(g,0,false)+1e-5>=depth)}
+  if(g.p.name==='TRAPPIST-1 b')assert.ok(g.pair)
+  if(g.p.name==='WASP-12 b'){
+   assert.ok(g.e>0&&depth>.0137)
+   g.ppm=100
+   near(F.forceModel(g,F.eclipse(g),true),.0001)
+  }
+ }
+}
+console.log(eccentric,'eccentric projections and',pairs,'overlap examples')

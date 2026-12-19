@@ -88,3 +88,12 @@
 #sysBodies button.possible:after{content:"";width:16px;height:7px;display:inline-block;border:1.5px solid #ffc786;transform:rotate(-29deg);border-radius:50%;margin-left:4px}
 @media(max-height:440px){#observatory.sight-mode #obStamp{top:10px;left:110px}#observatory.sight-mode #obMeta{display:none}#observatory.sight-mode #obScale{bottom:3px;font-size:11px}}
 @media(max-width:440px){#obFoot #sysRate{width:68px}#obFoot #sysDays{min-width:62px;font-size:11px}}
+
+#sightBox [hidden]{display:none!important}
+#sightBox #contactBar .ob-cap{margin:14px 0 5px}
+#sightBox small,#sightBox label,#tessBox a{display:block;font-size:12px;line-height:1.45;margin-top:7px;color:#b4c6d8}
+#sightBox #tessBox{border-bottom:1px solid #ffffff1a;padding:5px 0 11px}
+#sightBox #systemVisit{width:100%;margin-top:6px;color:#d3c4ff}
+#sightBox #tessBox a{color:#97eddf}
+#sightBox #doubleDip{width:100%;margin-top:7px;color:#d3c4ff}
+#sightBox #limb,#sightBox #occult{padding:5px;line-height:1.25}

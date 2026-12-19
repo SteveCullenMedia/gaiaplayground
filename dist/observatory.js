@@ -83,9 +83,63 @@ observatory=(()=>{
  const tau=Orbits.tau,speeds=[.001,.01,.1,.25,1,3,10,30,100,365.25,3652.5,36525,365250,3652500];
   let sight,phase=.5,wide=false,assume=false,ringsOn=false,scrub=null,plotArea=null;
  const ringModel=p=>ringsOn&&body===p?Sight.ringFor(p):null;
+ let limb=true,dual=false,archiveIndex=-1;
+ const sectors={};
+ function orbitGeometry(p){return Photometry.configure(Sight.geometry(model.star,p),0)}
+ function buildLight(g){
+  Photometry.configure(g,limb && !ringsOn ? .54 : 0);
+  g.shadow=Photometry.eclipse(g);g.ppm=g.shadow==null?0:100;
+  g.scene=model.planets.map(orbitGeometry);
+  const pair=g.through&&!assume&&!ringsOn?Photometry.companions(g,g.scene):null;
+  if(dual&&pair&&!wide)g.pair=pair;
+  $('doubleDip').hidden=!pair||wide;
+  if(pair){put('doubleDip',(g.pair?'Remove ':'Add ')+pair.p.p.name+' · overlap');on('doubleDip',!!g.pair)}
+  $('limb').disabled=!!ringsOn;on('limb',!!g.u);
+  put('limb',g.u?'Limb darkening · on':'Uniform disk');
+  $('occult').hidden=g.shadow==null;
+  $('contactBar').hidden=!g.through;
+  ['First','Second','Middle','Third','Last'].forEach((name,i)=>{
+   const b=$('jump'+name);b.disabled=g.contacts[i]==null;
+   b.onclick=()=>{switchWindow(false);running=false;phase=.5+g.contacts[i]*g.duration/g.unit/g.span;needsDraw=true;updateClockUI();showPanel(false)}
+  });
+  put('orbitNote',(g.e?'Eccentric · e '+g.e.toFixed(3)+' · ω '+OrbitData.angles[g.p.name]+'°':'Circular approximation')+(g.u?' · assumed linear u = 0.54':'')+
+   (g.pair?' · Approximate overlap from linear ephemerides. Aligned nodes, no timing variations.':'')+(wide&&g.shadow!=null?' · Illustrative planet light of 100 ppm.':''));
+  const info=OrbitData.tess[body.name];
+  $('tessBox').hidden=!info||wide||!!g.pair||!g.through;
+  if(!$('tessBox').hidden)loadVisits(g,info)
+ }
+ async function loadVisits(g,[part,sector]){
+  const select=$('systemVisit');
+  try{
+   put('visitStatus','Loading observations…');select.disabled=true;
+   if(!sectors[part])sectors[part]=await fetch('explorer/research/windows-'+part+'.json').then(r=>r.json());
+   if(g!==sight)return;
+   const visits=sectors[part][g.p.name];
+   select.replaceChildren();
+   for(let i=-1;i<visits.length;i++){
+    const o=document.createElement('option');o.value=i;o.textContent=i<0?'Model only':'TESS '+sector+' · cycle '+visits[i].cycle;select.append(o)
+   }
+   select.disabled=false;
+   function choose(i){
+    const v=visits[i];archiveIndex=v?i:-1;select.value=String(archiveIndex);
+    g.obs=v?.rows;
+    put('visitStatus',v?'Violet dots · normalized TESS flux near the predicted transit. Outliers outside the plot are clipped.':'Select an observation to compare.');
+    $('toVisit').hidden=!v;
+    if(v)$('toVisit').href='/explorer/research/?target='+encodeURIComponent(g.p.name)+'&cycle='+v.cycle+'&tab=light&archive=1';
+    needsDraw=true
+   }
+   select.onchange=()=>choose(+select.value);choose(archiveIndex)
+  }catch{if(g===sight)put('visitStatus','Observations unavailable. Reopen online.')}
+ }
+ $('limb').onclick=()=>{limb=!limb;refreshSight(false)};
+ $('doubleDip').onclick=()=>{dual=!dual;refreshSight();showPanel(false)};
+ $('occult').onclick=()=>{switchWindow(true);running=false;phase=(.5+sight.shadow/sight.period)%1;needsDraw=true;updateClockUI();showPanel(false)};
+
  function refreshSight(resetPhase=true){
   if(resetPhase){phase=.5;zoom=1;running=false}
   sight=Sight.geometry(model.star,body,ringsOn,assume);
+  if(!sight.through)wide=true;
+  buildLight(sight);
   if(!sight.through)wide=true;
   const g=sight,missing=!g.valid;
   $('sysCross').disabled=!g.through;$('sysWhole').disabled=missing;$('sysMid').disabled=missing;
@@ -97,22 +151,22 @@ observatory=(()=>{
   put('sightType',assume?'Edge-on demo':g.known?'Transit geometry':g.valid?'Inclination estimate':'Missing geometry');
   put('sightIncl',assume?'90° assumed':inc);
   put('sightImpact',g.valid?fmt(g.b)+' R★':'—');
-  put('sightDepth',g.valid?Sight.percent(Sight.loss(g,Sight.at(g,0,true))):'—');
+  put('sightDepth',g.valid?Sight.percent(Photometry.forceModel(g,0,wide)):'—');
   put('sightPublished',g.t.depth?fmt(g.t.depth)+'%':'—');
   put('sightDuration',g.through?fmt((wide?g.unit:g.duration)*24)+' h'+(wide||!g.measured?' est.':''):'—');
   put('sysInfo',(missing?'Missing '+(!(g.a>1&&Number.isFinite(g.a))?'orbital scale':!g.period?'period':'inclination or impact parameter')+'. ':
    assume?'An illustrative central crossing. The orientation is unknown. ':
    g.known?'The crossing uses the published impact parameter. ':
-   'The crossing uses the catalog inclination and a circular orbit. ')+
+   'The crossing uses the catalog inclination where available. ')+
    (g.valid&&!g.k?'No usable radius ratio. Light loss unavailable. ':g.valid&&!g.through?(g.t.transit?'Catalog values conflict with a reported transit. ':'The modeled orbit misses the stellar disk. '):'')+
    (g.estimated?'The radius is estimated. ':'')+
    (wide?'Faint tracks show available orbits with aligned nodes. ':g.measured?'The close-up uses the archive transit duration. ':'')+
-   'This circular model shows only the selected planet against a uniform star. Time is relative to conjunction. The surface is illustrative. Drag the curve to scrub.');
+   'The surface and limb law are illustrative. Orbital angles use the catalog convention as planetary ω. Time is relative to conjunction. Drag the curve to scrub.');
   put('obMeta',body.name+' · '+(assume?'Edge-on demo':wide?'Orbit from Earth':'Transit from Earth')+(ringsOn?' · Hypothetical rings':''));
   updateClockUI();needsDraw=true
  }
  function configureSight(p,changed){
-  if(changed){ringsOn=false;assume=false;wide=false}
+  if(changed){dual=false;archiveIndex=-1;ringsOn=false;assume=false;wide=false}
   const ring=Sight.ringFor(p);
   $('sysRingBox').hidden=!ring;
   if(ring){
@@ -144,13 +198,13 @@ observatory=(()=>{
  function earthPaint(dt){
   if(running&&sight.valid)phase=(phase+dt*(+$('sysRate').value||1)/18)%1;
   const span=wide?sight.period:sight.span,t=(phase-.5)*span;
-  plotArea=Sight.draw(c,w,h,sight,wide?model.planets.map(p=>Sight.geometry(model.star,p)):[],wide,t,zoom,labels,
+  plotArea=Sight.draw(c,w,h,sight,wide?sight.scene:[],wide,t,zoom,labels,
    (x,y,r)=>bodyAt(model.star,x,y,r),(p,x,y,r)=>bodyAt(p,x,y,r,0,1));
   $('sysSeek').value=phase*10000;fill($('sysSeek'));
   const clock=t=>wide?fmt(t)+' d':fmt(t*60*24)+' min';
   put('sysDays',sight.valid?clock(t):'—');
   put('obScale',!plotArea?'No predicted light curve':(ringsOn?'Ring hypothesis · ':assume?'Demo · ':'')+
-   (plotArea.hidden?'Behind star':plotArea.current>0?'In transit':sight.through?'Outside transit':'Projected orbit')+
+   (plotArea.secondary?'Secondary eclipse · demo':plotArea.hidden?'Behind star':plotArea.current>0?(!wide&&sight.contacts[1]!=null&&t<sight.contacts[1]*sight.duration/sight.unit?'Ingress':!wide&&sight.contacts[3]!=null&&t>sight.contacts[3]*sight.duration/sight.unit?'Egress':'In transit'):sight.through?'Outside transit':'Projected orbit')+
    (w>510?'  ·  '+(wide?'One period':'Time from midpoint')+'  ·  Drag to scrub':' · Drag curve'))
  }
  function setPhase(x){
@@ -219,7 +273,7 @@ observatory=(()=>{
   select(body);updateClockUI()
  }
  function setHost(h){
-  ringsOn=false;assume=false;wide=false;host=h;model=Orbits.system(h,catalog);days=0;
+  dual=false;archiveIndex=-1;ringsOn=false;assume=false;wide=false;host=h;model=Orbits.system(h,catalog);days=0;
   const p=model.plotted.find(p=>p.period)||model.planets[0];body=p;
   const target=(p.period||1)/18;speed=speeds.reduce((a,b)=>Math.abs(Math.log(a/target))<Math.abs(Math.log(b/target))?a:b);
   $('sysSpeed').value=speed;
@@ -246,7 +300,7 @@ observatory=(()=>{
    if(requested)select(requested);
    const params=new URLSearchParams(location.search);
    if(h&&params.get('system')===name&&params.get('transit')==='1'){
-    setView(3);if(Sight.ringFor(body)&&params.get('rings')==='1'){ringsOn=true;select(body)}
+    archiveIndex=params.has('tess')?0:-1;dual=params.has('overlap');setView(3);if(Sight.ringFor(body)&&params.get('rings')==='1'){ringsOn=true;select(body)}
    }
   }catch(e){console.warn(e);note('Unable to open the planet catalog. Please retry.')}
  }

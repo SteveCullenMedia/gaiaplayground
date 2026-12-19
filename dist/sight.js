@@ -37,6 +37,7 @@ const Sight=(()=>{
   return {p,a,b,inc,valid,through,assume,known,measured,duration,unit,span,period:p.period,t,k:radius,disk:k,study,estimated:!t.k&&!!p.estimated}
  }
  function at(g,t,wide){
+  if(g.M!=null)return Photometry.at(g,t,wide);
   const phase=wide?t/g.period:t/g.period*(g.duration?g.unit/g.duration:1);
   const a=tau*phase;
   return {x:g.a*Math.sin(a),y:-g.b*Math.cos(a),front:Math.cos(a)>0}
@@ -113,16 +114,18 @@ const Sight=(()=>{
    c.fillText('Check the planet details for missing data.',cx,top+42,bw);
    return
   }
-  const q=at(g,t,wide),current=loss(g,q),mid=loss(g,at(g,0,true));
+  const q=at(g,t,wide),current=Photometry.loss(g,q,t,wide),mid=Photometry.forceModel(g,0,wide);
+  const second=!wide&&Photometry.companion(g,t);
   const scale=wide?Math.min(w*.41,Math.max(16,(top-head)*.41)*g.a/Math.max(1,g.b))/g.a*zoom:R;
   const x=cx+scale*q.x,y=cy+scale*q.y,radPx=scale*(g.k||0);
   const drawPath=(item,front,active)=>{
    c.beginPath();
-   const n=wide?180:64;
+   const n=wide?480:64;let pen=false;
    for(let j=0;j<=n;j++){
-    const pt=at(item,wide?item.period*(j/n*.5+(front?-.25:.25)):g.span*(j/n-.5),wide);
+    const pt=at(item,wide?item.period*(j/n-.5):g.span*(j/n-.5),wide);
     const u=cx+pt.x*scale,v=cy+pt.y*scale;
-    if(!j)c.moveTo(u,v);else c.lineTo(u,v)
+    if(wide&&pt.front!==front){pen=false;continue}
+    if(!pen)c.moveTo(u,v);else c.lineTo(u,v);pen=true
    }
    c.setLineDash(active&&front?[]:[3,5]);
    if(front&&active){c.lineWidth=3;c.strokeStyle='#06121d80';c.stroke()}
@@ -133,6 +136,18 @@ const Sight=(()=>{
   if(wide){for(const a of others)drawPath(a,false,false);drawPath(g,false,true)}
   if(!q.front&&radPx)drawBody(g.p,x,y,scale*g.disk);
   drawStar(cx,cy,scale);
+  if(g.u&&!g.study&&scale>.1){
+   const shade=c.createRadialGradient(cx,cy,0,cx,cy,scale);
+   for(let j=0;j<=32;j++){let f=j/32;shade.addColorStop(f,'rgba(8,7,15,'+(g.u*(1-Math.sqrt(1-f*f)))+')')}
+   c.fillStyle=shade;c.beginPath();c.arc(cx,cy,scale,0,tau);c.fill()
+  }
+  if(second&&second.front){
+   const X=cx+second.x*scale,Y=cy+second.y*scale;
+   c.beginPath();c.arc(X,Y,second.k*scale,0,tau);c.fillStyle='#10091f';c.fill();
+   if(labels){c.strokeStyle='#c299ff';c.lineWidth=2;c.beginPath();c.arc(X,Y,second.k*scale+4,0,tau);c.stroke();
+    c.fillStyle='#261747';c.fillRect(X-53,Y+second.k*scale+10,106,21);
+    c.textAlign='center';c.fillStyle='#ebddff';c.font='bold 12px Inter';c.fillText(second.name,X,Y+second.k*scale+25,101)}
+  }
   if(wide)for(const a of others)drawPath(a,true,false);
   if(labels||wide)drawPath(g,true,true);
   if(q.front&&radPx){
@@ -164,16 +179,18 @@ const Sight=(()=>{
    const u=new Set([0,.5,1]);
    for(let i=0;i<=240;i++){
     u.add(i/240);
+    if(wide&&g.shadow!=null)u.add((1.5+g.shadow/g.period+(i/240-.5)*Math.min(1,2*g.unit/g.period))%1);
     if(wide&&g.through)u.add(.5+(i/240-.5)*Math.min(1,1.7*g.unit/g.period))
    }
-   g[key]=Array.from(u).sort((a,b)=>a-b).map(f=>[f,loss(g,at(g,(f-.5)*duration,wide))||0])
+   g[key]=Array.from(u).sort((a,b)=>a-b).map(f=>[f,Photometry.forceModel(g,(f-.5)*duration,wide)||0])
   }
-  const samples=g[key],depth=Math.max(1e-10,...samples.map(v=>v[1]));
-  const xAt=u=>left+13+u*(bw-26),yAt=v=>y0+(y1-y0)*.82*v/depth;
+  const samples=g[key],points=!wide&&g.obs||[],depth=Math.max(.000001,...samples.map(v=>v[1]));
+  const baseline=points.length?-.36*depth:0,range=points.length?1.85*depth:depth;
+  const xAt=u=>left+13+u*(bw-26),yAt=v=>y0+(y1-y0)*.82*(v-baseline)/range;
   const px=xAt(progress),py=yAt(current||0);
   c.save();c.fillStyle='#07111feb';c.beginPath();c.roundRect(left,top,bw,graphH,13);c.fill();
   c.fillStyle='#e4edfc';c.font='bold '+(small?11:13)+'px Inter, sans-serif';
-  c.textAlign='left';c.fillText(w<510?'Light curve':'Modeled light curve',left+13,top+(small?15:22));
+  c.textAlign='left';c.fillText(points.length?'Model + TESS':w<510?'Light curve':g.pair?'Two planets · model':'Modeled light curve',left+13,top+(small?15:22));
   c.fillStyle='#99f2e2';c.textAlign='right';
   const remaining=w>=610&&current!=null?((1-current)*100).toFixed(current>0&&current<.001?4:2)+'% light  ·  ':'';
   c.fillText(current==null?'Radius unknown':remaining+percent(current)+' blocked',right-13,top+(small?15:22),bw*.57);
@@ -195,12 +212,23 @@ const Sight=(()=>{
     }
     c.strokeStyle=color;c.lineWidth=2.2;c.lineJoin='round';c.stroke()
    }
-   trace('#455e76');c.save();c.beginPath();c.rect(left,top,px-left,graphH);c.clip();trace('#8beedb');c.restore();
+   for(const [minutes,flux] of points){
+    const f=.5+minutes/1440/duration,yp=yAt(1-flux/100);
+    if(f<0||f>1||yp<y0-2||yp>y1)continue;
+    c.fillStyle='#c0acffb0';c.beginPath();c.arc(xAt(f),yp,small?1.35:2,0,tau);c.fill()
+   }
+   if(!wide)for(const [i,contact] of g.contacts.entries()){
+    if(contact==null)continue;
+    const xx=xAt(.5+contact*g.duration/g.unit/duration);
+    c.fillStyle='#a6c7dd';c.fillRect(xx-.5,y0-4,1,5);
+    if(w>600&&!small&&i!==2){c.font='10px Inter';c.textAlign='center';c.fillText(String(i>2?i:i+1),xx,y1+1)}
+   }
+   trace('#547b92');c.save();c.beginPath();c.rect(left,top,px-left,graphH);c.clip();trace('#8beedb');c.restore();
    c.strokeStyle='#f9cd80b3';c.lineWidth=1;c.beginPath();c.moveTo(px,y0-6);c.lineTo(px,y1+2);c.stroke();
    c.beginPath();c.arc(px,py,4.7,0,tau);c.fillStyle='#ffd38c';c.fill();c.strokeStyle='#201a14';c.stroke();
   }
   c.restore();
-  return {left:left+13,width:bw-26,top,bottom:top+graphH,mid,current,hidden}
+  return {left:left+13,width:bw-26,top,bottom:top+graphH,mid,current,hidden,secondary:!q.front&&current>0}
  }
  return {geometry,loss,at,path,draw,rings,ringFor,overlap,percent}
 })();

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=23"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"></head>
 <body>
 <canvas id="space" aria-label="Interactive Gaia sky. Drag to look around, pinch or scroll to zoom."></canvas>
 <div id="chrome">
@@ -197,9 +197,14 @@
    <button id="sysEye">From Earth · Light curve</button>
    <div id="sightBox" hidden>
     <div class="ob-row"><button id="sysCross">Transit</button><button id="sysWhole">Full orbit</button><button id="sysMid">Center</button></div>
+    <div id="contactBar"><div class="ob-cap">Jump to contact</div>
+    <div class="ob-row"><button id="jumpFirst" title="First contact">1</button><button id="jumpSecond" title="End of ingress">2</button><button id="jumpMiddle">Mid</button><button id="jumpThird" title="Start of egress">3</button><button id="jumpLast" title="Last contact">4</button></div></div>
+    <div id="tessBox"><label for="systemVisit">Compare an observation</label><select id="systemVisit"></select><small id="visitStatus"></small><a id="toVisit" hidden>Analyze this visit ↗</a></div>
+    <div class="ob-row"><button id="limb">Limb darkening</button><button id="occult">Secondary eclipse</button></div>
+    <button id="doubleDip"></button><small id="orbitNote"></small>
     <div id="sightType"></div>
     <div class="sightGrid">
-     <div>Peak blocked<b id="sightDepth"></b></div><div>Archive depth<b id="sightPublished"></b></div>
+     <div>Midpoint loss<b id="sightDepth"></b></div><div>Archive depth<b id="sightPublished"></b></div>
      <div>Inclination<b id="sightIncl"></b></div><div>Center offset<b id="sightImpact"></b></div>
     </div>
     <div class="ob-fact">Transit duration<b id="sightDuration"></b></div>
@@ -235,7 +240,7 @@
    </div>
    <div class="ob-row"><input id="earthSeek" type="range" min="0" max="1440" step="1" aria-label="Time of day or years of motion"><output id="earthRead"></output></div>
   </div>
-  <div id="sysTime" class="ob-row"><button id="sysPlay" title="Play or pause"></button><select id="sysRate" aria-label="Earth-view replay speed" hidden><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><select id="sysSpeed" aria-label="Orbital speed"></select><input type="range" id="sysSeek" min="0" max="10000" value="0" aria-label="Elapsed orbital time"><output id="sysDays"></output></div>
+  <div id="sysTime" class="ob-row"><button id="sysPlay" title="Play or pause"></button><select id="sysRate" aria-label="Earth-view replay speed" hidden><option value="0.05">0.05×</option><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><select id="sysSpeed" aria-label="Orbital speed"></select><input type="range" id="sysSeek" min="0" max="10000" value="0" aria-label="Elapsed orbital time"><output id="sysDays"></output></div>
  </div>
 </div>
 <div id="studio" hidden>
@@ -346,4 +351,4 @@
   </div>
  </div>
 </div>
-<script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="studio.js?v=18"></script><script src="orbits.js?v=18"></script><script src="sightlines.js?v=1"></script><script src="sight.js?v=1"></script><script src="observatory.js?v=23"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="earth.js?v=18"></script></body></html>
+<script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="studio.js?v=18"></script><script src="orbits.js?v=18"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="observatory.js?v=24"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="earth.js?v=18"></script></body></html>
