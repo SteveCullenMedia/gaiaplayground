@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=13"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=14"><link rel="stylesheet" href="studio.css?v=14"></head>
 <body>
 <canvas id="space" aria-label="Interactive Gaia sky. Drag to look around, pinch or scroll to zoom."></canvas>
 <div id="chrome">
 <header>
 <div class="brand"><svg width="39" height="39" viewBox="-21 -21 42 42" fill="none" stroke="currentColor"><circle r="14.5" stroke-width="1.6"/><ellipse rx="21" ry="6.4" transform="rotate(-36)" stroke-width="1.5"/><path d="M0 -8Q1 -1 8 0Q1 1 0 8Q-1 1 -8 0Q-1 -1 0 -8" fill="currentColor" stroke="none"/><circle cx="10" cy="-11" r="2.7" fill="currentColor"/></svg><h1>Gaia <span>Playground</span></h1><small>DR4</small></div>
 
-<div class="tools"><button id="search" title="Find a system" data-icon="search"></button><button id="capture" title="Capture" data-icon="camera"><span>Capture</span></button><button id="full" title="Full screen" data-icon="full"></button><button id="info" title="Guide and sources" data-icon="info"></button></div>
+<div class="tools"><button id="launchStudio" title="Cinematic Studio" data-icon="film"><span>Studio</span></button><button id="search" title="Find a system" data-icon="search"></button><button id="capture" title="Capture" data-icon="camera"><span>Capture</span></button><button id="full" title="Full screen" data-icon="full"></button><button id="info" title="Guide and sources" data-icon="info"></button></div>
 </header>
 <nav class="glass"><a href="#sky" id="sky" class="active" data-icon="sky">Sky map</a><a href="#local-3d" id="local" data-icon="cube">Local 3D</a></nav>
 <aside id="layers" class="glass">
@@ -104,7 +104,7 @@
 </div>
 </div>
 <section class="glass pop" id="find" hidden><div class="title">Find a destination<button data-dismiss data-icon="close" title="Close search"></button></div><input id="query" type="search" placeholder="Search stars and systems" autocomplete="off"><div id="results"></div></section>
-<section class="glass pop" id="shot" hidden><div class="title">Capture<button data-dismiss data-icon="close" title="Close"></button></div><button id="save" data-icon="camera">Save image</button><button id="film" data-icon="film">Record a 30s tour</button><p>Clean frame with source credit. Turn your device upright for a vertical clip.</p></section>
+<section class="glass pop" id="shot" hidden><div class="title">Capture<button data-dismiss data-icon="close" title="Close"></button></div><button id="openStudio" data-icon="film">Cinematic Studio</button><button id="save" data-icon="camera">Save image</button><button id="film" data-icon="film">Record a 30s tour</button><p>Clean frame with source credit. Turn your device upright for a vertical clip.</p></section>
 <section class="glass pop" id="inspector" hidden><div class="title"><span id="iname"></span><button data-icon="close" title="Close details" id="unpick"></button></div><div id="idata"></div><button data-icon="focus" id="focus">Fly to target</button></section>
 <section class="glass pop" id="guide" hidden>
 <img class="guideLogo" src="cullen-studios-logo-white.svg" alt="Cullen Studios" draggable="false">
@@ -116,6 +116,9 @@
 <p>Play a 30-second tour or scrub it. Drag to take control. H hides the controls. Tap once to reveal them. Capture saves the sky with credit. Review source terms before sharing.</p>
 <h3>Sky map</h3><p>Galactic plate carrée, rotated for framing. The <a href="https://www.esa.int/media/about-us/directorates/science/gaia/the-milky-way-in-full-colour-from-gaia-s-data-release-4">starlight</a> and <a href="https://www.esa.int/media/about-us/directorates/science/gaia/gaia-data-release-4-how-many-stars-per-pixel-of-milky-way">density</a> maps aggregate over two billion sources. Display contrast, color, crop, format and highlights adapted for this viewer. Additional highlights use 30,374 bright DR4 positions.</p>
 <p>Maps © ESA/Gaia/DPAC. Sandro Moreira and Andre Moitinho, University of Lisbon, Gaia Archive Visualisation Service (GAVS). Map adaptations under <a href="https://creativecommons.org/licenses/by-sa/3.0/igo/">CC BY-SA 3.0 IGO</a> as offered on ESA’s pages. Credit these sources and indicate changes when sharing.</p>
+<h3>Cinematic Studio</h3><p>Open Studio, choose a flight and press Play. Choose 9:16 for a portrait film. Use Edit on small screens to reach Flights, Camera and Look. To film a particular star, fly there in Local 3D, open Studio and choose Start from Explore.</p>
+<p>Drag the picture to orbit or use Free flight to look around. Pinch to zoom, use two fingers to pan or move with WASD. Scrub to a time, frame your shot and press Keyframe (K). Select a diamond to revise it. Camera lets you retime or delete interior keys. Editing creates one personal sequence saved in this browser. A new edit of a guided film replaces that sequence.</p>
+<p>Preview speed affects playback only. Set the duration in seconds for export. Frame-by-frame MP4 uses the entire selected sample with source credits. Keep the tab visible. Live fallback recording depends on device speed. The films use star positions, with no planetary surface imagery.</p>
 <h3>Catalog snapshots · Dec 2026</h3>
 <p><a href="https://gea.esac.esa.int/archive/">Gaia DR4</a> · ESA and the Gaia Data Processing and Analysis Consortium. Candidate catalog, Sozzetti et al. 9,586 of 9,595 entries match 9,572 unique map locations by source ID. Nine lacked a main-table match. Catalog membership is not confirmation. Selection effects shape the apparent distribution.</p>
 <p><a href="https://exoplanetarchive.ipac.caltech.edu/">NASA Exoplanet Archive</a> · 4,877 distinct host names in the Planetary Systems Composite Parameters table. Counts are per system. Multiple components may share a count. NASA Exoplanet Science Institute, Caltech, under contract with NASA.</p>
@@ -129,4 +132,98 @@
 <p>Sent to GPU counts star vertices submitted in a sampled frame after skipping out-of-view groups and applying any preview reduction. The flight average counts every submitted frame. Individual stars can still be clipped or hidden by the shader. Full detail means no adaptive reduction was applied. Large samples begin motion with up to 12M stars. The viewer adapts point count and resolution to frame rate and restores full detail on settling. Motion preview temporarily draws a subset on slower devices, spread across the sample. Captures use the full selection. Use 150K for lighter browsing.</p>
 </section></div>
 <div id="busy" role="status">Loading Gaia DR4…</div><div id="notice" hidden></div><button id="stop" hidden>Stop recording</button>
-<script src="app.js?v=13"></script></body></html>
+<div id="studio" hidden>
+ <div class="cs-top cs-row">
+  <button id="csExit" data-icon="chev" title="Return to Explore"><span>Explore</span></button>
+  <div class="cs-brand" data-icon="film"><span>Cinematic </span>Studio</div>
+  <div class="cs-grow"></div>
+  <button id="csWatch" title="Play full preview" data-icon="full"><span>Preview</span></button>
+  <button id="csOutput" class="cs-main" data-icon="camera">Export</button>
+ </div>
+ <div id="csLayout">
+  <div id="csSide">
+   <div class="cs-tabs"><button id="csFlights">Flights</button><button id="csCamera">Camera</button><button id="csLook">Look</button></div>
+   <div id="csScroll">
+    <div id="csLibrary">
+     <div class="cs-label">Guided films</div>
+     <div id="csFilms"></div>
+     <div class="cs-label">Your sequence</div>
+     <button id="csMine" class="cs-wide" data-icon="film">My flight</button>
+     <button id="csFrom" class="cs-wide" data-icon="focus">Start from Explore</button>
+     <p id="csOrigin"></p>
+    </div>
+    <div id="csRig" hidden>
+     <div class="cs-label">Camera movement</div>
+     <div class="cs-tabs"><button id="csOrbit">Orbit</button><button id="csFree">Free flight</button></div>
+     <p id="csHint"></p>
+     <div class="cs-row"><button id="csBack" class="cs-wide" data-icon="minus">Back</button><button id="csFwd" class="cs-wide" data-icon="plus">Forward</button></div>
+     <div id="csLens"></div>
+     <div class="cs-label">Build a camera move</div>
+     <select id="csMove" aria-label="Camera move"><option>Orbit 360°</option><option>Fly past</option><option>Track target</option><option>Push in</option></select>
+     <button class="cs-wide" id="csBuild">Create from this view</button>
+     <p id="csTarget"></p>
+     <div class="cs-label">Keyframes</div>
+     <p>Scrub to a time, frame the shot, then save a keyframe. Editing a guided film creates a personal copy.</p>
+     <div id="csRetime" hidden><label for="csTime">Keyframe time<output id="csSeconds"></output></label><input type="range" id="csTime" step="1" aria-label="Keyframe time"></div>
+     <div class="cs-row"><button id="csUndo" class="cs-wide">Undo</button><button id="csRemove" class="cs-wide">Delete key</button></div>
+    </div>
+    <div id="csGrade" hidden>
+     <div class="cs-label">Color stars by</div>
+     <select id="csColor" aria-label="Color stars by"><option>Stellar color</option><option>Temperature</option><option>Radial velocity</option><option>Distance</option></select>
+     <div id="csLight"></div>
+     <button class="cs-wide" id="csHosts" data-icon="orbit">Exoplanet hosts</button>
+     <button class="cs-wide" id="csTrails" data-icon="wave">Motion trails</button>
+     <p id="csLegend"></p>
+     <div class="cs-label">On screen</div>
+     <button class="cs-wide" id="csTitles" data-icon="film">Titles &amp; captions</button>
+     <input id="csTitle" aria-label="Film title" maxlength="55" autocomplete="off">
+     <p>Source credits stay in every export. Time shifts use constant stellar velocities. Uncertainty grows with time.</p>
+    </div>
+   </div>
+   <div class="cs-sample"><label for="csTier">Star sample<select id="csTier"></select></label><div id="csBudget"></div></div>
+  </div>
+  <div id="csDesk">
+   <div class="cs-row cs-meta">
+    <button id="csDrawer" data-icon="layers">Edit</button>
+    <div id="csName" class="cs-grow"></div>
+    <div class="cs-tabs"><button id="csWide" title="Landscape">16:9</button><button id="csTall" title="Portrait">9:16</button></div>
+   </div>
+   <div id="csViewport"><div id="csStage" aria-label="Drag to rotate, pinch to zoom. Two fingers to pan."></div></div>
+   <div class="cs-row cs-data"><span id="csStatus"></span><span class="cs-grow"></span><span id="csReadout"></span></div>
+   <div id="csEdit">
+    <div class="cs-row cs-controls">
+     <button id="csPlay" title="Play" class="cs-main"></button>
+     <output id="csClock"></output>
+     <button id="csLoop" title="Repeat" data-icon="loop"></button>
+     <div class="cs-grow"></div>
+     <select id="csSpeed" title="Preview speed" aria-label="Preview speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+     <select id="csDuration" title="Film duration" aria-label="Film duration"><option value="6">6 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option></select>
+     <button id="csKey" class="cs-accent"></button>
+    </div>
+    <div id="csTrack">
+     <input type="range" min="0" max="10000" step="1" value="0" id="csSeek" aria-label="Film position">
+     <div id="csPins"></div><div id="csNeedle"></div>
+    </div>
+    <div id="csTicks"></div>
+   </div>
+  </div>
+ </div>
+ <button id="csReturn" hidden data-icon="close" title="Exit preview"></button>
+ <div id="csShade" hidden>
+  <div id="csDialog" role="dialog" aria-modal="true" aria-labelledby="csExportTitle">
+   <div class="cs-row"><b id="csExportTitle" class="cs-grow">Export film</b><button id="csClose" data-icon="close" title="Close"></button></div>
+   <div id="csSetup">
+    <p id="csSummary"></p>
+    <div class="cs-row"><select id="csPixels" aria-label="Resolution"><option value="1.5">1080p · Full HD</option><option value="1">720p · HD</option></select>
+    <select id="csRate" aria-label="Frame rate"><option value="24">24 fps</option><option value="30">30 fps</option></select></div>
+    <p id="csSupport"></p>
+    <button id="csRender" class="cs-main cs-wide" disabled>Render MP4</button>
+    <button id="csPng" class="cs-wide">Save current frame · PNG</button>
+   </div>
+   <div id="csBusy" hidden><p id="csPercent" aria-live="polite"></p><progress id="csProgress" max="1" value="0"></progress><p>Keep this tab visible until the film finishes.</p><button id="csAbort" class="cs-wide">Cancel export</button></div>
+   <div id="csResult" hidden><video id="csVideo" controls playsinline></video><p id="csSize"></p><div class="cs-row"><a id="csDownload" class="cs-main cs-wide">Download</a><button class="cs-wide" id="csShare">Share</button></div></div>
+   <p role="alert" id="csError"></p>
+  </div>
+ </div>
+</div>
+<script src="app.js?v=14"></script><script src="cinema.js?v=14"></script><script src="studio.js?v=14"></script></body></html>

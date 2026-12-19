@@ -143,3 +143,4 @@ await run(`(async()=>{
  releasePage(page);assert.equal(page.gpu,null);
  console.log('Verified GPU record reads, ID',last.id,'at',starCount-1,'and',cold,'sampled paths on the last page')
 })()`)
+await import('./studio-test.mjs')

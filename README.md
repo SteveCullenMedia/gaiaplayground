@@ -4,6 +4,18 @@
 
 Explore the Milky Way in a browser. Switch between the sky as seen from the Solar System and a three-dimensional view of the stars around the Sun.
 
+## Cinematic Studio
+
+[Open Studio](https://gaia-playground.thecullenstudios.com/?studio=1) or use the film icon in the toolbar. The five flights use the Local 3D catalog. Direct links use `?studio=1` through `?studio=5` in menu order. Larger samples remain opt-in.
+
+- **Flights** offers Our Cosmic Neighborhood, Worlds Beyond, The Moving Universe, Redshift / Blueshift and The Pale Blue Perspective. The last flight approaches the Sun. The host flight ends at TRAPPIST-1. Neither models planetary surfaces.
+- **Camera** lets you orbit or look around, dolly, bank and move through the scene. Drag to rotate, pinch to zoom, pan with two fingers or Shift-drag, and use WASD to move. To orbit a specific star, fly to it in Explore and choose **Start from Explore**. Tracking applies its available velocity over a 100,000-year interval. Pivots with no measured motion stay fixed.
+- Scrub, pose the camera and use **Keyframe** or K to store the shot. Select a diamond to update it. The Camera tab lets you retime and delete interior keys. Editing a preset replaces the single personal flight in this browser. Use Undo during the session. Clearing site data removes the saved flight.
+- **Look** changes the grade, point size, hosts, trails and film titles. The year control in Camera sets the epoch of each key. Linear extrapolation is illustrative and becomes less certain far from the reference date.
+- Choose **16:9** or **9:16**, set duration and export. Preview speed is independent of film length. With WebCodecs AVC, the renderer evaluates each frame at a fixed timestamp and encodes a silent 720p or 1080p MP4 at 24 or 30 fps. Exports use the full selected sample subject to view culling and color filters. Leave the tab visible. If H.264 encoding is unavailable, the studio offers live recording where supported. PNG capture and video retain source credits.
+
+Run `node scripts/orbit-test.mjs` for camera, editor and frame timing checks. The editor test uses a DOM and encoder double. Test native codecs, playback and sharing separately on target devices.
+
 ## Explore
 
 - **Sky map** shows starlight or density. Zoom in and choose **Resolve stars** for individual sources.

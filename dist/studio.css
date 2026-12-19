@@ -1,0 +1,118 @@
+#launchStudio,.cs-accent{background:#113330ce;color:#a2efe5;border:1px solid #8fefdc54;border-radius:24px;padding:0 14px}
+#launchStudio:hover,.cs-accent:hover{background:#224744}
+@media(max-width:1120px){#capture span{display:none}#capture{padding:0 8px}}
+@media(max-width:980px){#launchStudio{padding:0 9px}#launchStudio span{display:none}}
+@media(max-width:850px){.tools button{padding:0 7px}.brand small{display:none}}
+@media(max-width:420px){.tools button,#capture{width:33px;padding:0 6px}#launchStudio{width:34px;padding:0}#launchStudio span{display:none}.brand h1{font-size:16px}}
+@media(max-width:340px){.brand h1 span{display:none}}
+#studio{position:fixed;inset:0;display:flex;flex-direction:column;font-size:13px;z-index:4;background:#060912;color:#e9eff9;--line:#ffffff1a;--mute:#9aaac1;--pane:#0c111e;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#studio *{min-width:0}
+#studio button,#studio a{font-weight:500;font-size:13px;gap:7px;touch-action:manipulation}
+#studio button:disabled{opacity:.4;cursor:default}
+#studio .cs-main{background:#97e7da;color:#071c22;font-weight:700}
+#studio .cs-main:hover{background:#b3f6ea}
+#studio button.active{color:#a3f5e8;background:#68daca1a;box-shadow:inset 0 0 0 1px #8afae444}
+#studio select,#csTitle{border-radius:9px;background:#141e2e;border:1px solid #283449;min-height:39px;color:#e5edff;padding:7px 9px;font-size:13px;appearance:auto;cursor:pointer}
+#studio select{width:100%}#csTitle{width:100%;user-select:text;-webkit-user-select:text;cursor:text;font-size:16px;margin-top:9px}
+#studio p{color:var(--mute);font-size:12px;line-height:1.55;margin:10px 0}
+.cs-row,.cs-tabs,.cs-brand{display:flex;align-items:center;gap:9px}.cs-grow{flex:1}
+.cs-top{background:var(--pane);border-bottom:1px solid var(--line);padding:11px 22px;gap:16px}
+#csExit{color:var(--mute);padding-left:0}
+.cs-brand{font-weight:700;letter-spacing:-.5px;font-size:18px;border-left:1px solid var(--line);padding:5px 0 5px 22px;gap:4px}
+.cs-brand span{font-weight:400}.cs-brand svg{color:var(--a);margin-right:5px}
+#csOutput{padding:0 18px;border-radius:22px}
+#csLayout{display:grid;grid-template-columns:clamp(270px,25vw,314px) minmax(0,1fr);flex:1;min-height:0;position:relative}
+#csSide{background:var(--pane);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#csScroll{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#344356 transparent;padding:0 15px 16px;overscroll-behavior:contain}
+.cs-tabs{border-radius:12px;background:#050b15;border:1px solid var(--line);padding:3px;gap:2px}
+#studio .cs-tabs button{border-radius:9px;min-height:33px;flex:1;color:var(--mute);font-weight:600;font-size:12px}
+#studio .cs-tabs button.active{color:#a9f1e6;background:#193432}
+#csSide>.cs-tabs{margin:15px 15px 0}
+.cs-label{color:#9aaac1;letter-spacing:1.8px;font-size:10px;font-weight:700;text-transform:uppercase;margin:21px 0 10px}
+#studio .cs-wide{margin:6px 0 0;width:100%;background-color:#ffffff07;border:1px solid var(--line)}
+#studio .cs-wide:hover{background-color:#ffffff12}
+#studio .cs-wide.active{background-color:#72ecdc14}
+#studio .cs-wide.active:after{content:'✓';color:var(--a)}
+#csFilms{display:grid;gap:6px}
+#studio #csFilms button{width:100%;padding:7px;justify-content:start;gap:10px;text-align:left;white-space:normal;border-radius:13px;line-height:1.28;border:1px solid #ffffff0d}
+#studio #csFilms button.active{background:linear-gradient(105deg,#1b3a40,#12212c);border-color:#7cdccb45}
+#csFilms em{font-style:normal;font-size:11px;color:#b3c0d3;display:block;margin-top:4px}
+#csFilms b{letter-spacing:-.22px}
+#csSide label{display:flex;justify-content:space-between;gap:6px;color:#d0daec;font-size:12px}
+#csScroll label{margin-top:15px}#csScroll output{color:var(--a);font-variant-numeric:tabular-nums}
+#csScroll input[type=range]{height:29px;margin:0}
+.cs-sample{border-top:1px solid var(--line);padding:12px 16px;background:#101726}
+#studio #csTier{width:135px;min-height:34px;font-size:12px}
+#csBudget{color:var(--mute);font-size:11px;margin-top:7px}
+#csDesk{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;min-height:0;overflow:hidden}
+.cs-meta{margin:10px 22px;gap:12px}
+#csName{font-size:15px;letter-spacing:-.3px;font-weight:700;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#csViewport{position:relative;display:grid;place-items:center;margin:0 22px;min-height:0;background:radial-gradient(ellipse,#18233966,transparent 72%)}
+#csStage{cursor:grab;position:absolute;inset:0;margin:auto;touch-action:none;box-shadow:0 0 0 1px #ffffff24,0 12px 38px #0007;isolation:isolate;overflow:hidden;background:#02040b}
+#csStage:active{cursor:grabbing}
+#studio #space,#studio #galaxy{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+.cs-data{color:#9eafc3;margin:12px 23px 16px;font:11px ui-monospace,monospace}
+#csStatus:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#90e7da;box-shadow:0 0 9px #91e7da77;margin:0 7px 1px 0}
+#csEdit{background:#0c111e;border-top:1px solid var(--line);padding:15px 22px 13px}
+#csPlay{border-radius:50%;width:42px;height:42px;flex-shrink:0}
+#csClock{font:14px ui-monospace,monospace;color:var(--a);white-space:nowrap}
+#studio #csSpeed,#studio #csDuration{width:auto;min-height:37px}
+#csKey{min-width:106px;border-radius:11px}
+#csKey.pending{color:#ffd9a5;background:#493527;border-color:#916840}
+#csTrack{margin:10px 11px 0;position:relative;height:52px;background:repeating-linear-gradient(90deg,#8295ac60 0 1px,transparent 1px 2.5%) 0 100%/100% 6px no-repeat}
+#csTrack:before{position:absolute;inset:23px 0 9px;content:'';border-radius:5px;background:linear-gradient(90deg,#173d44,#19313980);border:1px solid #346367}
+#studio #csSeek{position:absolute;top:0;left:-7px;width:calc(100% + 14px);height:25px;margin:0;background:linear-gradient(90deg,#87e8d9 var(--pos),#394254 var(--pos)) center/100% 3px no-repeat;z-index:2}
+#csNeedle{position:absolute;width:1px;top:11px;bottom:5px;background:#94f5e5;pointer-events:none}
+#studio #csPins button{position:absolute;transform:translateX(-50%);top:19px;min-height:29px;width:28px;padding:0;background:none;box-shadow:none}
+#csPins button:before{content:'';width:9px;height:9px;transform:rotate(45deg);background:#c2d7e2;box-shadow:0 0 0 2px #192333}
+#csPins button.active:before{background:#87ffed;box-shadow:0 0 10px #87ffed88}
+#csTicks{display:flex;justify-content:space-between;font:10px ui-monospace,monospace;color:#92a2bb;margin-top:3px}
+#csDrawer{display:none}
+#studio.watch #csSide,#studio.watch .cs-top,#studio.watch .cs-meta,#studio.watch .cs-data,#studio.watch #csEdit{display:none}
+#studio.watch #csLayout,#studio.watch #csDesk{display:flex;flex:1;background:#000}
+#studio.watch #csViewport{margin:0;flex:1}
+#csReturn{position:absolute;right:18px;top:max(18px,env(safe-area-inset-top));background:#101929aa;border-radius:30px;opacity:.65}
+#csShade{position:absolute;inset:0;background:#000812b8;z-index:5;display:grid;place-items:center;padding:12px;overflow:auto}
+#csDialog{width:min(390px,100%);padding:16px 21px 21px;border:1px solid var(--edge);border-radius:22px;background:#0f1726;box-shadow:0 14px 80px #0009}
+#csExportTitle{font-size:19px;letter-spacing:-.4px}
+#studio #csDialog p{font-size:13px;color:#c2cfe2}
+#studio #csDialog #csError{color:#ffc994}#csError:empty{display:none}
+#csProgress{accent-color:var(--a);width:100%}
+#csVideo{width:100%;max-height:50dvh;margin-top:10px;background:black;border-radius:11px}
+#csDownload{display:flex;min-height:40px;align-items:center;justify-content:center;text-decoration:none;border-radius:10px}
+#studio #csDownload,#studio #csRender{background:#97e7da}
+@media(max-width:880px),(max-height:530px){
+ #csLayout{grid-template-columns:1fr}
+ #csDrawer{display:flex;background:#152231;color:var(--a)}
+ #csSide{display:none;position:absolute;left:0;top:58px;bottom:0;z-index:3;width:min(305px,88%);box-shadow:15px 0 80px #0008;border-top:1px solid var(--line)}
+ #studio.drawer #csSide{display:flex}
+ #studio.drawer #csDesk{background:#0006}
+ .cs-meta{margin:8px 12px}
+ #csViewport{margin:0 12px}
+}
+@media(max-width:560px){
+ .cs-top{gap:6px;padding:8px 11px}
+ #csExit span,#csWatch span,.cs-brand span,#csLoop{display:none}
+ .cs-brand{padding-left:10px;font-size:17px}
+ #csOutput{padding:0 12px}
+ .cs-meta{gap:6px}#csName{font-size:12px}
+ .cs-data{font-size:10px;margin:12px 12px}
+ #csEdit{padding:10px 12px 12px}
+ .cs-controls{gap:5px}
+ #studio #csSpeed,#studio #csDuration{padding:4px;font-size:12px}
+ #studio #csKey{padding:0 7px;min-width:0;font-size:12px}
+ #csClock{font-size:11px}#csPlay{width:36px;height:36px}
+ #studio .cs-meta button{padding:0 8px}
+}
+@media(max-height:530px){
+ .cs-top{padding:3px 14px}.cs-meta{margin:3px 14px}
+ #csSide{top:0;bottom:0}#studio.drawer #csDrawer{position:fixed;left:min(308px,89vw);z-index:4}
+ #csEdit{padding:5px 14px}#csTrack{margin-top:0;height:42px}#csTrack:before{bottom:0}
+ .cs-data,#csTicks{display:none}#csViewport{margin-bottom:6px}
+ #csDesk{grid-template-rows:auto minmax(0,1fr) auto}
+ .cs-sample{padding:4px 13px}#csBudget{display:none}
+}
+@media(max-height:560px) and (min-width:551px) and (max-width:750px){.brand h1{display:none}}
+#studio .cs-top,#studio .cs-tabs,.cs-sample{flex-shrink:0}
+#studio #csEdit{min-width:0}
+#csStage canvas{display:block}
