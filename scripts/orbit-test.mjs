@@ -97,3 +97,49 @@ $('range10000').click();assert.equal(year,10000);
 $('epoch').click();assert.equal(year,0);
 console.log('Passed all three time ranges, hosts-only, long trails and',starterTrails,'starter trails.')
 `)
+
+// Exercise the exact memory-saving path with real data and a stand-in GPU.
+const example=tiers=>tiers.at(-1).parts.at(-1)
+const spec=JSON.parse(app.match(/^const tiers=(\[.*\]);$/m)[1])
+const part=example(spec)
+const bytes=readFileSync(new URL('../dist/'+part.path,import.meta.url))
+context.sourceBuffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)
+context.Blob=Blob;context.Response=Response;context.DecompressionStream=DecompressionStream
+await run(`(async()=>{
+ const part=manifest.at(-1),start=tiers.at(-1).n-part.n
+ const decoded=await unpackLocal(sourceBuffer,part.n,start);
+ const page=makePage(decoded,part.n,start);
+ live.length=0;live.push(page);previewStars=false;starCount=tiers.at(-1).n;tier=requested=tiers.length-1
+ hostMode=false;hostSolo=false;year=0;center=null;trails=false;starMode=2;
+ let backing=null,indices=[],submitted=0;
+ const g=gl={
+  createBuffer:()=>({}),bindBuffer(){},bufferData(type,data){if(type===1)backing=data;else indices=data},
+  ARRAY_BUFFER:1,ELEMENT_ARRAY_BUFFER:2,NO_ERROR:0,getError:()=>0,vertexAttribPointer(){},
+  getBufferSubData(type,offset,out){out.set(backing.subarray(offset,offset+out.length))},
+  drawArrays(mode,start,n){submitted+=n},drawElements(mode,n){submitted+=n},deleteBuffer(){}
+ };
+ const first=starInfo(start),last=starInfo(starCount-1);
+ uploadPage(page);compactPage(page);
+ assert.equal(page.v,null);assert.equal(page.raw,null);
+ assert.equal(page.ids.buffer.byteLength,8*page.n);assert.ok(page.tracers.n>=150);
+ assert.deepEqual(starInfo(start),first);assert.deepEqual(starInfo(starCount-1),last);
+ assert.ok(BigInt(last.id)>0n);
+ const matches=[];findIds(last.id,matches);assert.equal(matches[0].index,starCount-1);
+ W=1440;H=900;setOrbit(true);let cam=proj3();
+ let n=renderPages(g,cam.f,cam.r,cam.u,cam.eye,cam.scale,.4)
+ assert.equal(n,Math.floor(page.n*.4));assert.equal(n,submitted);
+ assert.equal(new Set(indices).size,page.n);assert.equal(indices.length,page.n);
+ for(let i=0;i<page.box.length;i+=8)assert.ok(indices.subarray(0,n).includes(page.box[i]));
+ submitted=0;n=renderPages(g,cam.f,cam.r,cam.u,cam.eye,cam.scale,1)
+ assert.equal(n,page.n);assert.equal(submitted,page.n);
+ $('starLight').oninput({target:{value:45}});$('starSize').oninput({target:{value:75}});
+ assert.equal(starLight,.45);assert.equal(starSize,.75);assert.equal(exposure,1);
+ $('resetStars').click();assert.equal(starLight,1);assert.equal(starSize,1);
+ $('trailOpacity').oninput({target:{value:45}});assert.equal(trailOpacity,.45);
+ lines.length=0;trailYears=1000000;drawMotionTrails(cam);
+ assert.ok(lines.length>0);assert.ok(lines.flat().every(Number.isFinite));
+ const cold=lines.length;
+ center={index:starCount-1,id:last.id};year=500000;trackCenter();centered(xyz(starCount-1));
+ releasePage(page);assert.equal(page.gpu,null);
+ console.log('Verified GPU record reads, ID',last.id,'at',starCount-1,'and',cold,'sampled paths on the last page')
+})()`)

@@ -183,3 +183,10 @@ nav a.active{background:#345253;color:#ebfffd}
 #caution{font-size:12px;line-height:1.4;color:#ffce94;margin:2px 0 10px}
 
 #sampleBudget{font-size:12px;line-height:1.4;color:#ffcf99;margin-top:7px}
+
+#samples{grid-template-columns:repeat(6,minmax(0,1fr))}
+#samples button{grid-column:span 2}
+#samples button:nth-child(n+10){grid-column:span 3}
+#samples button:nth-child(n+10):not(.active){background:#ffbf790b;color:#ffcc92;box-shadow:inset 0 0 0 1px #ffca833d}
+.trial{font-size:12px;margin:7px 0;color:#efc699;line-height:1.35}
+#resetStars{color:var(--a);font-size:13px;min-height:36px;padding:1px 0}

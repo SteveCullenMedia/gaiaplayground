@@ -10,3 +10,7 @@
 
 /fields/*
   Cache-Control: public, max-age=86400
+
+/stars13/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=31536000, immutable
