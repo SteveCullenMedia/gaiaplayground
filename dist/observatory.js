@@ -32,6 +32,7 @@ observatory=(()=>{
   try{c.setTransform(d,0,0,d,0,0);scene.draw(w,h,dt)}
   catch(e){console.error(e);close();note('Scene interrupted. Reopen the view to try again.')}
  }
+ api.begin=()=>{const id=++session;return ()=>session===id};
  api.invalidate=()=>needsDraw=true;api.panel=showPanel;
  $('obOptions').onclick=()=>showPanel(!root.classList.contains('expanded'));
  $('obClose').onclick=close;
@@ -136,11 +137,11 @@ observatory=(()=>{
   setView(0);showPanel(false);$('obPanel').scrollTop=0
  }
  async function system(name='TRAPPIST-1'){
-  const id=++session;
+  const view=api.begin();
   if(!bright)get('sky.bin').then(a=>{bright=new Float32Array(a);needsDraw=true}).catch(()=>{});
   try{
    [catalog,local]=await Promise.all([catalog||get('planets.json'),local||(hostData.length?hostData:get('hosts7.json'))]);
-   if(id!==session||cinema?.active||record)return;
+   if(!view()||cinema?.active||record)return;
    const h=local.find(h=>h.name.toLowerCase()===name.toLowerCase()||h.planets.some(p=>p.toLowerCase()===name.toLowerCase()));
    open(orbitScene);setHost(h||local.find(p=>p.name==='TRAPPIST-1'));
    if(!h)note('Outside this catalog. Showing TRAPPIST-1.');

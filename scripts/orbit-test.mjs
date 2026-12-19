@@ -146,3 +146,4 @@ await run(`(async()=>{
 await import('./studio-test.mjs')
 await import('./systems-test.mjs')
 await import('./discovery-test.mjs')
+await import('./earth-test.mjs')

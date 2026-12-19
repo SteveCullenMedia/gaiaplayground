@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=17"><link rel="stylesheet" href="studio.css?v=17"><link rel="stylesheet" href="observatory.css?v=17"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=18"></head>
 <body>
 <canvas id="space" aria-label="Interactive Gaia sky. Drag to look around, pinch or scroll to zoom."></canvas>
 <div id="chrome">
@@ -10,6 +10,7 @@
 </header>
 <nav class="glass"><a href="#sky" id="sky" class="active" data-icon="sky">Sky map</a><a href="#local-3d" id="local" data-icon="cube">Local 3D</a><button id="viewSwitch" data-icon="down" title="More views"><span>Explore</span></button></nav><div id="viewMenu" class="glass pop" hidden>
  <div class="title">Explore<button data-dismiss title="Close" data-icon="close"></button></div>
+ <button id="toEarth" data-icon="sky">View from Earth</button>
  <button id="toDiscovery" data-icon="star">Scientific discovery</button>
  <button id="toSystems" data-icon="orbit">Planetary systems</button>
 </div>
@@ -156,6 +157,36 @@
   <div id="obZoom"><button id="obPlus" data-icon="plus" title="Zoom in"></button><button id="obMinus" data-icon="minus" title="Zoom out"></button><button id="obReset" data-icon="home" title="Recenter"></button></div>
  </div>
  <div id="obPanel">
+  <div id="earthPane" hidden>
+   <div class="ob-cap">Observer</div>
+   <select id="earthCity" aria-label="Observer location"></select>
+   <div class="ob-row"><label>Latitude<input id="earthLat" type="number" min="-90" max="90" step="any"></label><label>Longitude<input id="earthLon" type="number" min="-180" max="180" step="any"></label></div>
+   <button id="earthHere" class="earthWide" data-icon="focus">Use my location</button>
+   <div class="ob-cap">Local date &amp; time</div>
+   <input id="earthWhen" type="datetime-local" min="1900-01-01T00:00" max="2099-12-31T23:59" aria-label="Local observation date and time">
+   <div class="ob-row"><button id="earthNow">Now</button><button id="earthNight">10 pm</button></div>
+   <p id="earthZone"></p>
+   <div class="ob-cap">Catalog</div>
+   <select id="earthCatalog" aria-label="Star catalog"><option>Bright sky · HYG</option><option>Gaia · Local 150K</option></select>
+   <div class="ob-row"><button id="earthLines">Star patterns</button><button id="earthLabels">Names</button></div>
+   <div class="ob-row"><button id="earthDay">Atmosphere</button><button id="earthGrid">Alt / Az grid</button></div>
+   <label for="earthMag">Magnitude limit<output id="earthLimit"></output></label>
+   <input type="range" min="1" max="7.5" step=".1" value="6.5" id="earthMag">
+   <div id="earthFind">
+    <div class="ob-cap">Find a bright star</div>
+    <select id="earthTarget" aria-label="Point at a star"></select>
+   </div>
+   <div class="ob-cap">Stellar motion</div>
+   <select id="earthRange" aria-label="Years of motion"><option value="100">±100 years</option><option value="1000">±1,000 years</option><option value="10000">±10,000 years</option><option value="100000" selected>±100,000 years</option><option value="1000000">±1,000,000 years</option></select>
+   <div class="ob-row"><button id="earthGhost">Compare</button><button id="earthZero">Reset years</button></div>
+   <p>Choose Stellar motion below to keep the observing date and horizon fixed. Star positions follow straight paths at constant velocity. Long times are illustrative. Compare marks original bright stars.</p>
+   <details><summary>Sky model and sources</summary>
+    <p>Bright sky uses 25,570 HYG stars brighter than V 7.5. Local Gaia uses the nearest 150K sample in the Playground, in G magnitude. Each catalog has gaps. Stars outside the sample cannot enter the simulation.</p>
+    <p>The modern view uses mean sidereal time, precession and an approximate Sun for 1900–2099. It omits refraction, terrain, the Moon and planets. Dust, light pollution and atmospheric scattering are visual approximations. Star patterns are selected guide lines.</p>
+    <p>Velocities are relative to the Solar System. Unavailable radial components are approximated, and HYG entries without reliable distances stay fixed. The long-term display holds Earth's orientation and stellar luminosities fixed. No Galactic gravity or stellar evolution.</p>
+    <p>Adapted positions and names from <a href="https://github.com/astronexus/HYG-Database/tree/main/hyg">HYG v4.1 · David Nash / Astronexus</a>, distributed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Starlight backdrop adapted from ESA/Gaia/DPAC · S. Moreira and A. Moitinho / GAVS · CC BY-SA 3.0 IGO. Local stars from ESA/Gaia/DPAC.</p>
+   </details>
+  </div>
   <div id="systemPane" hidden>
    <div class="ob-cap">Find a system</div>
    <input id="sysQuery" type="search" placeholder="Star or planet name" autocomplete="off" aria-label="Search host stars or planets">
@@ -178,6 +209,14 @@
   </div>
  </div>
  <div id="obFoot">
+  <div id="earthTime">
+   <div class="ob-row"><button id="earthPlay" title="Play or pause"></button>
+    <select id="earthMode" aria-label="Time control"><option>Sky clock</option><option>Stellar motion</option></select>
+    <select id="earthSpeed" aria-label="Time per second"></select>
+    <button id="earthDirection" title="Reverse time">→</button>
+   </div>
+   <div class="ob-row"><input id="earthSeek" type="range" min="0" max="1440" step="1" aria-label="Time of day or years of motion"><output id="earthRead"></output></div>
+  </div>
   <div id="sysTime" class="ob-row"><button id="sysPlay" title="Play or pause"></button><select id="sysSpeed" aria-label="Orbital speed"></select><input type="range" id="sysSeek" min="0" max="10000" value="0" aria-label="Elapsed orbital time"><output id="sysDays"></output></div>
  </div>
 </div>
@@ -289,4 +328,4 @@
   </div>
  </div>
 </div>
-<script src="population.js?v=17"></script><script src="app.js?v=17"></script><script src="cinema.js?v=17"></script><script src="studio.js?v=17"></script><script src="orbits.js?v=17"></script><script src="observatory.js?v=17"></script><script src="discovery.js?v=17"></script></body></html>
+<script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="studio.js?v=18"></script><script src="orbits.js?v=18"></script><script src="observatory.js?v=18"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="earth.js?v=18"></script></body></html>
