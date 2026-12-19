@@ -30,7 +30,7 @@ console.log('Checked 3,333 hosts, 4,520 planets, 128 tiles and 10 fields')
 let decoded
 const self = { postMessage: data => { decoded = data } }
 runInNewContext(await text('decode.js'), { self, Blob, Response, DecompressionStream })
-let total = 0
+let total = 0, measured = 0
 for (const tier of tiers) {
   for (const { path, n } of tier.parts) {
     const bytes = await readFile(file(path))
@@ -42,9 +42,12 @@ for (const tier of tiers) {
     assert.equal(rows, n)
     assert.equal(start, total)
     assert.equal(decoded.byteLength, 16 + groups * 32 + n * 36)
+    const attributes = new Uint16Array(decoded, 16 + groups * 32, n * 14)
+    for (let i = 12; i < attributes.length; i += 14) if (attributes[i]) measured++
     total += n
   }
   assert.equal(total, tier.n)
+  assert.equal(measured, tier.temp)
   console.log('Verified sample of', total, 'stars')
 }
-assert.equal(total, 10_000_000)
+assert.equal(total, 15_000_000)

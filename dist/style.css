@@ -81,9 +81,9 @@ nav a.active{background:#345253;color:#ebfffd}
 @media(min-width:751px) and (min-height:561px){#layers:has(#localLayers:not([hidden])):not(.closed){width:228px;max-height:calc(100dvh - 162px);top:50%}}
 @media(max-width:750px) and (min-height:561px){#layers:not(.closed){width:min(228px,78vw);max-height:calc(100dvh - 245px)}}
 
-#samples{grid-template-columns:repeat(12,minmax(0,1fr))}
-#samples button{grid-column:span 3;min-height:40px;font-size:13px}
-#samples button:nth-child(n+5){grid-column:span 4;font-size:14px}
+#samples{grid-template-columns:repeat(3,minmax(0,1fr))}
+#samples button{min-height:40px;font-size:14px}
+#samples button:nth-child(n+8):not(.active):not(.load){color:var(--a);box-shadow:inset 0 0 0 1px #91e6dc33}
 #tier6:not(.load):not(.active){color:#a8eee3;box-shadow:inset 0 0 0 1px #a1e5dd35}
 #perf{margin-bottom:1px}
 #gpuLine{font-size:12px;margin:0 0 13px;color:#becbdb;font-variant-numeric:tabular-nums}
@@ -181,3 +181,5 @@ nav a.active{background:#345253;color:#ebfffd}
 #trailStatus:before{content:"";display:inline-block;width:23px;height:3px;background:linear-gradient(90deg,transparent,#57ccff,#f1ffff);vertical-align:middle;margin-right:6px}
 #epoch{color:var(--a);padding:0 3px}
 #caution{font-size:12px;line-height:1.4;color:#ffce94;margin:2px 0 10px}
+
+#sampleBudget{font-size:12px;line-height:1.4;color:#ffcf99;margin-top:7px}
