@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=28"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"></head>
 <body>
 <canvas id="space" aria-label="Interactive Gaia sky. Drag to look around, pinch or scroll to zoom."></canvas>
 <div id="chrome">
@@ -38,6 +38,21 @@
  <div class="discRow"><button id="discFit">Frame</button><button id="discClear">Clear</button><button id="discCSV">CSV</button></div>
  <p id="discExplain"></p>
  <div id="discList"></div>
+</div>
+<div id="visibility">
+<button id="magSwitch" class="switch" aria-pressed="false" aria-controls="magBox"><b></b>Apparent magnitude<i></i></button>
+<section id="magBox" hidden aria-label="Apparent magnitude">
+ <div class="magCap">Seen from</div>
+ <strong id="magOrigin">Sun</strong>
+ <div class="magPair"><button id="magSun" aria-pressed="true">Sun</button><button id="magTarget" disabled>Selected star</button></div>
+ <div class="magPair"><button id="magV" aria-pressed="true">Visual V</button><button id="magG" aria-pressed="false">Gaia G</button></div>
+ <label for="magLimit">Faintest star <output id="magValue" for="magLimit">+6.0 V</output></label>
+ <input type="range" min="-2" max="20" step="0.1" id="magLimit" value="6" aria-label="Faintest apparent magnitude">
+ <button id="magReset">Naked eye · +6 V</button>
+ <div id="magCount" role="status"></div>
+ <div id="magSolar" hidden></div>
+ <div id="magHelp">Tap a star to change the observer. Fainter stars stay gray.</div>
+</section>
 </div>
 <button class="switch" id="hosts3" aria-pressed="false" aria-controls="hostsBox"><b></b>Exoplanet hosts<i></i></button>
 <div id="hostsBox" hidden>
@@ -121,10 +136,14 @@
 </div>
 <section class="glass pop" id="find" hidden><div class="title">Find a destination<button data-dismiss data-icon="close" title="Close search"></button></div><input id="query" type="search" placeholder="Search stars and systems" autocomplete="off"><div id="results"></div></section>
 <section class="glass pop" id="shot" hidden><div class="title">Capture<button data-dismiss data-icon="close" title="Close"></button></div><button id="openStudio" data-icon="film">Cinematic Studio</button><button id="save" data-icon="camera">Save image</button><button id="film" data-icon="film">Record a 30s tour</button><p>Clean frame with source credit. Turn your device upright for a vertical clip.</p></section>
-<section class="glass pop" id="inspector" hidden><div class="title"><span id="iname"></span><button data-icon="close" title="Close details" id="unpick"></button></div><div id="idata"></div><button data-icon="focus" id="focus">Fly to target</button></section>
+<section class="glass pop" id="inspector" hidden><div class="title"><span id="iname"></span><button data-icon="close" title="Close details" id="unpick"></button></div><div id="idata"></div><div id="magReadout" hidden></div><button id="magHere" hidden>See from this star</button><button data-icon="focus" id="focus">Fly to target</button></section>
 <section class="glass pop" id="guide" hidden>
 <img class="guideLogo" src="cullen-studios-logo-white.svg" alt="Cullen Studios" draggable="false">
 <div class="title">Exploring Gaia<button data-dismiss data-icon="close" title="Close"></button></div>
+<h3>Which stars could you see?</h3>
+<p>In 3D, turn on Apparent magnitude. The Sun is the initial observer. Tap a star or exoplanet host and choose See from this star. Fly or orbit freely. The observer stays fixed to that star until you change it. Sun restores the Solar System reference. Smaller magnitudes are brighter. The slider lights stars at or below the limit. Gray points are fainter or lack usable color data. The observer is excluded.</p>
+<p>Visual V starts at +6, a rough naked-eye limit under dark skies. Gaia V is estimated from G and BP−RP using the <a href="https://gea.esac.esa.int/archive/documentation/GEDR3/Data_processing/chap_cu5pho/cu5pho_sec_photSystem/cu5pho_ssec_photRelations.html">ESA EDR3 color relation</a> for −0.5 &lt; BP−RP &lt; 5. Bright HYG stars with distances supplement the Gaia sample. Positional matches retain the Gaia estimate. Matches can miss companions or count a source twice. Switch to Gaia G for the loaded Gaia sample alone.</p>
+<p>Brightness changes with distance from the observer at the displayed time. Luminosity and extinction stay fixed. Motion is linear where available. No horizon, atmosphere, light pollution or light travel time is modeled. Results cover the catalog sample, not the entire sky. The Sun and host markers are landmarks. Discovery and temperature filters restrict which stars can be shown.</p>
 <h3>Zoom into the map</h3><p>Choose Density or Starlight, then tap Resolve stars for a smooth dive at the center of the screen. Pinch, scroll or use + to continue down to a 45-arcsecond span. Tap a resolved point to read its exact catalog ID, coordinates and magnitude. Home restores the wide view.</p>
 <p>Density starts as counts per pixel and uses a 16,000 × 8,000 tiled map as you approach. At closer zoom the map fades and individual sources appear, with the faintest stars revealed last. The blue-white points in Density mark individual detections. In Starlight, their colors approximate the BP−RP index. Point sizes are exaggerated. Counts refer to the sample on screen.</p>
 <p>Ten fields are stored with the viewer, including the Galactic center, Orion, Andromeda and Northern halo. Outside these fields the viewer sends the center and radius of a close view to the <a href="https://reg.g-vo.org/__system__/dc_tables/show/tableinfo/gaia.dr4lite">GAVO Gaia DR4 archive</a>. Live results are limited to 16,000 bright sources per request. Pan or zoom to refine. Network delays and sample boundaries may affect the display. An empty view does not mean empty space.</p><p>Drag the sky and pinch or scroll to zoom. Choose a destination at lower left. Tap a planet marker for its record. Gold rings identify entries in the Gaia candidate catalog, including previously known objects. Colored points show the confirmed planet count per host system.</p>
@@ -351,4 +370,4 @@
   </div>
  </div>
 </div>
-<script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="studio.js?v=18"></script><script src="orbits.js?v=18"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="observatory.js?v=24"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="earth.js?v=18"></script></body></html>
+<script src="population.js?v=18"></script><script src="app.js?v=28"></script><script src="cinema.js?v=18"></script><script src="studio.js?v=18"></script><script src="orbits.js?v=18"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="observatory.js?v=24"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="earth.js?v=18"></script></body></html>

@@ -104,6 +104,7 @@ const keepVertices=2000000;
 let starCache=null;
 function compactPage(p){
  if(!p.gpu||p.start<keepVertices||!p.raw)return;
+ visibility.indexPage(p);
  const stride=Math.max(1,Math.floor(p.n/160)),n=Math.floor(p.n/stride);
  const a=new Uint8Array(n*28);
  for(let j=0;j<n;j++)a.set(p.raw.subarray(28*j*stride,28*(j*stride+1)),j*28);
@@ -224,8 +225,9 @@ function sunOverview(){
  if(hostMode)frameHosts();else setOrbit(true);
  $('modeHint').hidden=true;
 }
-function centerAt(o){return o.host?hostAt(o.host):xyz(o.index)}
+function centerAt(o){return o.hyg?add(o.hyg.p,o.hyg.v,year):o.host?hostAt(o.host):xyz(o.index)}
 function centerName(o){
+ if(o.hyg)return o.hyg.name;
  if(o.host)return hostName(o.host);
  const h=!previewStars&&hostLookup.get(o.index);
  return h?hostName(h):names[o.index]||'Gaia '+o.id
@@ -239,7 +241,7 @@ function flyTo(o){
  stop();resetFlight();
  wideOrbit=false;on('orbitAll',false);
  if(o.index!=null&&hostsAlone()){hostSolo=false;updateHosts()}
- const target=o.host?{host:o.host}:{index:o.index,id:starInfo(o.index).id};
+ const target=o.hyg?{hyg:o.hyg}:o.host?{host:o.host}:{index:o.index,id:starInfo(o.index).id};
  const radius=o.host?clamp(o.host.d*.038,1.4,4):3;
  changeCenter({free:true});
  anim={t:performance.now(),start:[...base,dist],target,radius};
@@ -268,7 +270,7 @@ function cameraCaption(){
  put('where',name);
  const population=hostMode?fmtN(hostSubset.length)+(hostSubset.length===1?' host':' hosts'):(previewStars?'4K preview':sampleTitle(starMode===1?tiers[tier].temp:starCount)+' stars');
  const distance=(dist*3.26156).toLocaleString('en-US',{maximumFractionDigits:dist<1?2:1});
- put('coords',population+' · '+distance+' ly '+(center?.free?'to pivot':'away'));
+ put('coords',(visibility.active?visibility.label:population)+' · '+distance+' ly '+(center?.free?'to pivot':'away'));
 }
 function frameHosts(){
  stop();resetFlight();clearPick();wideOrbit=false;on('orbitAll',false);
@@ -682,6 +684,7 @@ function renderPages(g,f,r,u,eye,scale,fraction){
  let submitted=0;
  for(const p of live){
   bindPage(g,p);
+  if(visibility.active)g.uniform1i(uniforms.excluded,visibility.exclude-p.start);
   if(fraction<1){
    let visible=0;
    visibleGroups(p,f,r,u,eye,scale,1,(_,n)=>{visible+=n});
@@ -793,6 +796,12 @@ function drawOverlayStars(f,r,u,eye,scale,fraction){
     if(X<0||Y<0||X>W||Y>H)continue;
     const warm=starMode===2?s[j+9]>0:starMode===1?temp<5600:starMode===3?Math.hypot(v[k],v[k+1],v[k+2])<tiers[tier].radius/6.523:s[j+11]>1200;
     if(!gl){
+     if(visibility.active){
+      const m=visibility.measure(s,v,i),gain=clamp(starLight*(hostMode?fieldLight:1),0,1);
+      if(p.start+i!==visibility.exclude&&m<=visibility.limit)stamp(warm?11:9,X,Y,starSize*clamp(4+(visibility.limit-m)*.8,4,12),gain);
+      else{ctx.fillStyle='#8e99a9';ctx.globalAlpha=.32*gain;ctx.fillRect(X,Y,starSize,starSize)}
+      continue
+     }
      ctx.fillStyle=starMode===4?(s[j+10]*.001+5-5*Math.log10(Math.max(.01,Math.hypot(v[k],v[k+1],v[k+2])))<5?'#ffd46e':'#795ae9'):starMode===3?(warm?'#e6ffda':'#4642ff'):starMode===2?(warm?'#ff4030':'#2897ff'):warm?'#ff9462':'#78bfff';
      ctx.globalAlpha=.42*starLight*(hostMode?fieldLight:1);ctx.fillRect(X,Y,starSize,starSize);
      if(s[j+10]<9000)stamp(warm?11:9,X,Y,starSize*Math.min(9,11-s[j+10]*.001),Math.min(1,.65*starLight*(hostMode?fieldLight:1)))
@@ -922,6 +931,9 @@ function init3(){
   return c>=hrBox.x&&c<hrBox.y&&m>=hrBox.z&&m<hrBox.w;
  }
  uniform vec3 eye,r,u,f;uniform vec2 size;uniform float time,scale,gain,depthLimit,crowding,pointScale,magLift;uniform int style;
+ uniform int magMode,excluded;
+ uniform vec3 observer;
+ uniform float magLimit;
  out vec3 color;out float alpha;
  void main(){vec4 motion=velocity*(props.y*.01);
  vec4 at=vec4(motion.w,phot*.001,props.x);
@@ -950,11 +962,28 @@ function init3(){
  float floorLight=mix(.15,.022,crowding);
  float flux=floorLight+(.32+.33*resolved)*rank+.87*core*core;
  alpha=flux*gain*clamp(diameter/1.45,.32,1.);
+ if(magMode>0){
+  vec3 rel=p-observer;
+  float d2=dot(rel,rel);
+  float c=at.z;
+  float apparent=at.y+2.5*.30102999566*log2(max(d2,1.e-12)/max(dot(pos,pos),1.e-12));
+  if(magMode==1)apparent+=.02704+c*(-.01424+c*(.2156-.01426*c));
+  bool valid=magMode==2||(c>-.5&&c<5.);
+  if(valid&&gl_VertexID!=excluded&&d2>1.e-10&&apparent<=magLimit+.000001){
+   float strength=clamp((magLimit-apparent)*.16,0.,1.);
+   gl_PointSize=clamp((8.+9.*strength)*pointScale,3.8,32.);
+   color=mix(color,vec3(1.,.99,.92),.31);
+   alpha=(1.14+.9*strength)*gain;
+  }else{
+   color=vec3(.52,.55,.60);alpha=mix(.32,.17,crowding)*gain;
+   gl_PointSize=clamp(2.8*pointScale,1.6,6.);
+  }
+ }
  }`],[g.FRAGMENT_SHADER,`#version 300 es
  precision highp float;in vec3 color;in float alpha;out vec4 o;
  void main(){vec2 q=gl_PointCoord-.5;float d=dot(q,q);float l=exp2(-21.*d)*.54+exp2(-74.*d)*1.04;o=vec4(color*alpha*l,1.);}`]]){
  let s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));g.attachShader(pr,s)}
- g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))throw Error(g.getProgramInfoLog(pr));g.useProgram(pr);uniforms=Object.fromEntries(["r","u","f","eye","time","scale","gain","crowding","pointScale","magLift","depthLimit","style","size","population","hrBox"].map(n=>[n,g.getUniformLocation(pr,n)]));
+ g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))throw Error(g.getProgramInfoLog(pr));g.useProgram(pr);uniforms=Object.fromEntries(["magMode","observer","magLimit","excluded","r","u","f","eye","time","scale","gain","crowding","pointScale","magLift","depthLimit","style","size","population","hrBox"].map(n=>[n,g.getUniformLocation(pr,n)]));
  for(let j=0;j<4;j++)g.enableVertexAttribArray(j);
  picker=initPicker(g);for(const p of pages){uploadPage(p);compactPage(p)}
  g.enable(g.BLEND);g.blendEquation(g.MAX);
@@ -973,7 +1002,7 @@ function proj3(){
 }
 function draw3(){
  if(hostMode&&hostAtEpoch!==(year===0))updateHosts();
- trackCenter();
+ trackCenter();visibility.begin();
  if(!starCount){put('where','Loading local stars…');return}
  if(science&&!cinema?.active)science.refresh();
  const {f,r,u,eye,scale,project}=proj3(),q=qualityStep();
@@ -1000,22 +1029,27 @@ function draw3(){
  for(let [n,v] of Object.entries({r,u,f,eye}))g.uniform3fv(loc(n),v);
  for(const [n,v] of Object.entries({time:year,scale:scale*ratio,crowding,pointScale,magLift:clamp((fieldRatio-.6)*.89,0,2.13),gain,depthLimit:tiers[tier].radius/3.26156}))g.uniform1f(loc(n),v);
  g.uniform1i(loc('style'),starMode);g.uniform1i(loc('population'),population);g.uniform4fv(loc('hrBox'),hrBox);g.uniform2f(loc('size'),bw,bh);
+ visibility.uniforms(g,loc);
  submitted=hostsAlone()?0:renderPages(g,f,r,u,eye,scale,fraction);
  if(record||stillShot)ctx.drawImage(buffer,0,0,W,H)
  }
  ctx.globalCompositeOperation='lighter';
  flightFrame(drawnAt,partial,q,submitted);
  if(!hostsAlone()&&!gl)drawOverlayStars(f,r,u,eye,scale,fraction);
+ visibility.drawExtras({eye,f,r,u,scale});
  if(trails)drawMotionTrails({eye,f,r,u,scale});
  const ringLabels=rings&&!record&&!ui.hidden?drawRings(project,scale):[];
  if(hostMode)drawHosts(project,ringLabels);
  paintRingText(ringLabels);
- let sun=project([0,0,0]);stamp(11,...sun,19,1);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';if((hostMode||!picked)&&!record&&!ui.hidden){ctx.font='bold 13px Inter,system-ui';ctx.lineWidth=3;ctx.strokeStyle='#040915';ctx.strokeText('Sun',sun[0]+12,sun[1]+4);ctx.fillStyle='#ffe0a6';ctx.font='13px Inter';ctx.fillText('Sun',sun[0]+12,sun[1]+4)}
+ let sun=project([0,0,0]);if(visibility.solar()<=visibility.limit)stamp(11,...sun,19,1);
+ else{ctx.globalAlpha=.6;ctx.fillStyle='#aab4c0';ctx.fillRect(sun[0]-1.5,sun[1]-1.5,3,3)}
+ visibility.markObserver(project);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';if((hostMode||!picked)&&!record&&!ui.hidden){ctx.font='bold 13px Inter,system-ui';ctx.lineWidth=3;ctx.strokeStyle='#040915';ctx.strokeText('Sun',sun[0]+12,sun[1]+4);ctx.fillStyle='#ffe0a6';ctx.font='13px Inter';ctx.fillText('Sun',sun[0]+12,sun[1]+4)}
  if(population&&science){
   ctx.save();ctx.font='bold 14px Inter,system-ui';ctx.textAlign='right';ctx.shadowColor='#000';ctx.shadowBlur=5;ctx.fillStyle='#b9fbec';
   ctx.fillText(science.name(population),W-22,ui.hidden?35:Math.max(142,H*.23),W*.48);ctx.restore()
  }
- const marked=picked?.index!=null?picked:center;
+ const marked=picked?.index!=null||picked?.hyg?picked:center;
+ if(!ui.hidden&&!record&&!stillShot&&marked?.hyg)reticle(...project(centerAt(marked)),marked.hyg.name);
  if(!ui.hidden&&!record&&!stillShot&&marked?.index!=null)reticle(...project(xyz(marked.index)),names[marked.index]||'Gaia DR4');
  cameraCaption();
  put('year',(year>0?'+':'')+Math.round(year).toLocaleString('en-US')+' yr from J2017.5');$('time').value=year;fill($('time'))
@@ -1031,6 +1065,7 @@ function draw(){
  if(record)credit(ctx,W,H);dirty=false
 }
 function credit(c,w,h){c.save();c.font=Math.max(10,w*.0105)+'px Inter';c.textAlign='center';c.shadowColor='black';c.shadowBlur=5;c.fillStyle='#eee';c.fillText(mode?'Gaia DR4  ·  ESA/Gaia/DPAC  ·  Local sample, linear motion':'Adapted · ESA/Gaia/DPAC · S. Moreira, A. Moitinho / GAVS · CC BY-SA 3.0 IGO',w/2,h-13,w-22);
+ if(mode&&visibility.active)c.fillText(visibility.label+' · Gaia/DPAC · HYG 4.1 / David Nash · CC BY-SA 4.0',w/2,h-51,w-22);
  if(mode&&hostMode)c.fillText('NASA Exoplanet Archive  ·  Confirmed hosts within '+fmtN(hostRadius)+' ly  ·  '+hostMin+'+ planets',w/2,h-32,w-22);if(!mode&&starHits.length&&!(conf||cand))c.fillText('Gaia DR4 · Selected sources · ESA/Gaia/DPAC · GAVO',w/2,h-52,w-22);if(!mode&&(conf||cand))c.fillText([conf?'NASA Exoplanet Archive · confirmed hosts':'',cand?'Gaia candidate catalog · status varies':''].filter(Boolean).join('   /   '),w/2,h-32,w-22);c.restore()}
 function fill(el){el.style.setProperty('--pos',(el.value-el.min)*100/(el.max-el.min)+'%')}
 all('input[type=range]').forEach(el=>{el.addEventListener('input',()=>fill(el));fill(el)});
@@ -1424,7 +1459,9 @@ document.addEventListener('visibilitychange',()=>{frame.last=0;flight=null;perfL
 function details(o){
  stop();picked=o;pop();$('inspector').hidden=false;let data=[];
  $('focus').innerHTML=icon('focus')+(o.star?'Center and zoom':'Fly to target');
- if(o.host){data=hostDetails(o.host)}
+ $('magHere').hidden=!(mode&&(o.hyg||o.host||o.index!=null));$('magReadout').hidden=true;
+ if(o.hyg){put('iname',o.hyg.name);data=['HYG 4.1 · Visual magnitude '+o.hyg.mag.toFixed(2)+' from the Sun at J2000',(Math.hypot(...o.hyg.p)*3.26156).toFixed(2)+' ly at J2017.5']}
+ else if(o.host){data=hostDetails(o.host)}
  else if(o.star){data=starDetail(o.star)}
  else if(o.p){let p=o.p;put('iname',p[0]);if(o.kind===1){
  conf=true;min=Math.min(p[3],min);data=['Confirmed planets in system · '+p[3],p[4]?(p[4]*3.26156).toFixed(1)+' light-years':'Distance unavailable',p[5]?Math.round(p[5])+' K':'',p[6]?'Gaia DR4 '+p[6]:'','NASA Exoplanet Archive']
@@ -1455,6 +1492,7 @@ function results(){
  for(let p of list)item(p[0],p[3]+' planets',()=>{details({p,kind:1});$('focus').click()});
  if(q)for(let p of cands.filter(p=>matches(p[0])||matches(p[3])).slice(0,8))item(p[0].split(' / ')[0],'Gaia catalog',()=>{details({p,kind:2});$('focus').click()})
  }else{
+ if(q&&visibility.enabled)for(const h of visibility.extras.filter(h=>matches(h.name)).slice(0,6))item(h.name,'Visual V · HYG',()=>{details({hyg:h});flyTo({hyg:h})});
  if(!q||matches('Sun'))item('Sun','Zoom out',sunOverview);
  const results7=hostData.filter(h=>q?(matches(hostName(h))||matches(h.name)||h.id===q||h.planets.some(matches)):(h.d<=hostRadius&&h.planets.length>=hostMin&&(!year||h.v))).slice(0,q?18:10);
  for(const h of results7)item(hostName(h),h.planets.length+' pl · '+h.d.toFixed(1)+' ly',()=>showHost(h));
@@ -1471,7 +1509,7 @@ function pick(x,y){
  if(!mode){for(let [a,b,p,kind] of hit){let d=Math.hypot(a-x,b-y);if(d<closest){closest=d;found={p,kind}}}}
  else if(starCount){
   if(hostMode)found=pickHost(x,y);
-  if(!found&&!hostsAlone())found=pick3(x,y,closest)
+  if(!found&&!hostsAlone())found=visibility.hit(x,y,pick3(x,y,closest))
  }
  if(!mode&&!found)found=getStar(x,y,14);if(found)details(found);else clearPick()
 }
@@ -1529,5 +1567,255 @@ $('film').onclick=()=>{pop();if(mode&&(previewStars||requested!==tier))return no
  let stream=cv.captureStream(30),chunks=[],rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:12000000});rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());if(chunks.length)save(new Blob(chunks,{type}),type.includes('mp4')?'mp4':'webm');else note('Video unavailable. Try screen recording.')};
  rec.onerror=()=>{record=null;ui.hidden=false;$('stop').hidden=true;note('Recording failed. Use the device recorder.')};rec.start();record=rec;tour=0;arrive();stop();play();ui.hidden=true;$('stop').hidden=false
  }catch{note('Recording unavailable. Use Hide UI and screen recording.')}}
-requestAnimationFrame(frame);init();
+// Apparent magnitudes use a physical observer, independent of the orbit camera.
+// Solar positions are in pc at J2017.5, motion in pc/year. The measured G
+// and BP-RP stay untouched in both CPU storage and the compact GPU buffer.
+const visibility=(()=>{
+ let enabled=false,band='V',limit=6,origin=null,observer=[0,0,0],active=false;
+ let bright=null,loading=null,failed=false,extras=[],seenPages=[],hits=[],sumKey='',serial=0;
+ const zero=[0,0,0],signed=m=>(m>0?'+':'')+m.toFixed(1);
+ const visual=(g,c)=>c>-.5&&c<5?g+.02704+c*(-.01424+c*(.2156-.01426*c)):Infinity;
+ const shift=(m,r2,d2)=>r2<=1e-10||d2<=0?Infinity:m+2.5*Math.log10(r2/d2);
+ const now=s=>add(s.p,s.v,year);
+ const source=o=>{
+  if(!o||o.free)return null;
+  if(o.hyg)return o.hyg;
+  if(o.host){
+   const h=o.host;
+   return {name:hostName(h),p:h.p.slice(),v:h.v?h.v.map(x=>x*1.022712e-6):zero,idx:h.gi??-1,fixed:!h.v}
+  }
+  if(o.index==null||o.index>=starCount)return null;
+  const a=starInfo(o.index);
+  return {name:centerName({index:o.index,id:a.id}),p:[a.x,a.y,a.z],v:[a.vx,a.vy,a.vz].map(x=>x*1.022712e-6),idx:o.index,preview:previewStars}
+ };
+ const chosen=()=>picked?.host||picked?.hyg||picked?.index!=null?picked:anim?.target||(!center?.free?center:null);
+ const fromName=()=>origin?.name||'Sun';
+ const isVisual=()=>band==='V';
+ const withHyg=()=>active&&!previewStars&&isVisual()&&!population&&starMode!==1&&bright;
+ function measure(s,v,i){
+  const j=i*14,k=i*7,t=s[j+13]*year*1.022712e-8;
+  const x=v[k],y=v[k+1],z=v[k+2];
+  const dx=x+t*s[j+6]-observer[0],dy=y+t*s[j+7]-observer[1],dz=z+t*s[j+8]-observer[2];
+  const g=s[j+10]*.001;
+  return shift(isVisual()?visual(g,s[j+11]*.001):g,dx*dx+dy*dy+dz*dz,x*x+y*y+z*z)
+ }
+ // Keep only the bright positions needed to avoid re-adding catalog stars
+ // after GPU compaction. Do not retain any full-size second star buffer.
+ function indexPage(p){
+  if(p.bright)return;
+  const coords=[];
+  for(let i=0;i<p.n;i++)if(p.s[i*14+10]<9000)coords.push(p.v[i*7],p.v[i*7+1],p.v[i*7+2],p.start+i);
+  p.bright=new Float64Array(coords)
+ }
+ // J2000 HYG equatorial Cartesian data -> Galactic axes at the Gaia epoch.
+ function catalog(a,b,meta){
+  const buf=new Uint8Array(a.byteLength+b.byteLength);
+  buf.set(new Uint8Array(a));buf.set(new Uint8Array(b),a.byteLength);
+  const v=new Float32Array(buf.buffer),ids=new Uint32Array(buf.buffer);
+  const rot=j=>skyMatrix.map(r=>r[0]*v[j]+r[1]*v[j+1]+r[2]*v[j+2]);
+  const out=[];
+  for(let j=0;j<v.length;j+=9){
+   const pos=rot(j),d2=dot(pos,pos);
+   if(!(d2>0&&d2<99990**2))continue;
+   const vel=rot(j+3),p=add(pos,vel,17.5),id=ids[j+8];
+   out.push({h:j/9,name:meta.names[j/9]||(id?'HIP '+id:'HYG '+j/9),p,v:vel,d2,mag:v[j+6],color:v[j+7]})
+  }
+  return out
+ }
+ function loadBright(){
+  if(!loading&&!bright&&!failed){
+   loading=Promise.all([get('hyg-0.bin'),get('hyg-1.bin'),get('hyg.json')]).then(a=>{
+    bright=catalog(...a);seenPages=[];sumKey='';dirty=true
+   }).catch(()=>{failed=true;sumKey='';dirty=true}).finally(()=>{loading=null})
+  }
+  return loading
+ }
+ function merge(){
+  if(seenPages.length===live.length&&seenPages.every((p,i)=>p===live[i].bright&&p))return;
+  // 20 arcsec and a 20% distance tolerance. Bin by direction, then test
+  // actual angular separations, including neighbors across bin boundaries.
+  const bins=new Map(),cell=1e-4,key=(x,y,z)=>(x*25000+y)*25000+z;
+  for(const p of live){
+   indexPage(p);
+   const a=p.bright;
+   for(let i=0;i<a.length;i+=4){
+    const d=Math.hypot(a[i],a[i+1],a[i+2]),x=a[i]/d,y=a[i+1]/d,z=a[i+2]/d;
+    const k=key(Math.floor(x/cell),Math.floor(y/cell),Math.floor(z/cell));
+    if(!bins.has(k))bins.set(k,[]);
+    bins.get(k).push({x,y,z,d,i:a[i+3]})
+   }
+  }
+  extras=[];
+  for(const h of bright){
+   const d=Math.hypot(...h.p),x=h.p[0]/d,y=h.p[1]/d,z=h.p[2]/d;
+   const a=Math.floor(x/cell),b=Math.floor(y/cell),c=Math.floor(z/cell);
+   let best=(20*rad/3600)**2;h.match=null;
+   for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++)for(let k=c-1;k<=c+1;k++){
+    const list=bins.get(key(i,j,k));if(!list)continue;
+    for(const o of list){
+     const r=(x-o.x)**2+(y-o.y)**2+(z-o.z)**2;
+     if(r<best&&Math.abs(d-o.d)<d*.2){best=r;h.match=o.i}
+    }
+   }
+   if(h.match==null)extras.push(h)
+  }
+  seenPages=live.map(p=>p.bright)
+ }
+ function currentIndex(){
+  if(!origin)return -1;
+  if(origin.h!=null)return bright?.find(h=>h.h===origin.h)?.match??-1;
+  return !!origin.preview===previewStars?origin.idx??-1:-1
+ }
+ let exclude=-1;
+ // Solar absolute magnitudes at 10 pc. The Sun is a landmark and never
+ // included in catalog totals. Apply the same distance rule to its light.
+ function solar(){
+  return active&&origin?shift(isVisual()?4.83:4.67,dot(observer,observer),100):-Infinity
+ }
+ function markObserver(project){
+  if(!active||!origin||record||stillShot||ui.hidden)return;
+  const [x,y]=project(observer);
+  if(x<0||x>W||y<0||y>H)return;
+  ctx.save();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+  ctx.strokeStyle='#87efda';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.stroke();
+  ctx.restore()
+ }
+ function extraMag(h){
+  const t=year,p=h.p,v=h.v;
+  const x=p[0]+v[0]*t-observer[0],y=p[1]+v[1]*t-observer[1],z=p[2]+v[2]*t-observer[2];
+  return h.h===origin?.h?Infinity:shift(h.mag,x*x+y*y+z*z,h.d2)
+ }
+ function refreshCount(){
+  const use=!!withHyg(),id=[starCount,previewStars,starMode===1,population,...hrBox,limit,band,year,moving,use,failed,hostsAlone()].join('|');
+  if(id===sumKey)return;
+  sumKey=id;const ticket=++serial;
+  const display=s=>put('magCount',s);
+  if(hostsAlone()){display('Hosts only hides the star field.');return}
+  if(previewStars){display('Loading the 3D catalog…');return}
+  if(isVisual()&&!bright&&!failed){display('Loading bright stars…');return}
+  if(moving){display('Pause time for a count.');return}
+  if(live.some(p=>!p.v)){display('Filtering '+sampleTitle(starCount)+' stars · counts through 2M');return}
+  let n=0,page=0,i=0;
+  display('Counting stars…');
+  function batch(){
+   if(ticket!==serial||!active)return;
+   let budget=55000;
+   while(page<live.length&&budget){
+    const p=live[page],end=Math.min(p.n,i+budget);
+    budget-=end-i;
+    for(;i<end;i++){
+     if(p.start+i===exclude||starMode===1&&!p.s[i*14+12]||population&&!Population.test(population,p.s,p.v,i,hrBox))continue;
+     if(measure(p.s,p.v,i)<=limit)n++
+    }
+    if(i===p.n){page++;i=0}
+   }
+   if(page<live.length){setTimeout(batch,0);return}
+   if(use)for(const h of extras)if(extraMag(h)<=limit)n++;
+   display(fmtN(n)+' highlighted · '+(use?'Gaia + HYG':'Gaia')+(isVisual()?' · est. V':' · G'))
+  }
+  setTimeout(batch,55)
+ }
+ function sync(){
+  on('magSwitch',enabled);$('magBox').hidden=!enabled;
+  on('magV',isVisual());on('magG',!isVisual());on('magSun',!origin);
+  on('magTarget',!!origin);put('magOrigin',fromName()+(origin?.fixed?' · fixed':''));
+  $('magLimit').value=limit;fill($('magLimit'));put('magValue',signed(limit)+' '+band);
+  if(enabled&&isVisual())loadBright();
+  sumKey='';serial++;dirty=true
+ }
+ function begin(){
+  active=enabled&&!cinema?.active;
+  hits.length=0;
+  $('magHere').hidden=!mode||!(picked?.host||picked?.hyg||picked?.index!=null);
+  $('magReadout').hidden=true;
+  if(!active){sumKey='';return}
+  observer=origin?now(origin):zero;
+  $('magSolar').hidden=!origin;
+  if(origin){
+   const m=solar();
+   put('magSolar','Sun · '+signed(m)+' '+band+(m<=limit?' · bright':' · faint'))
+  }
+  $('magTarget').disabled=!chosen();
+  if(withHyg()&&!previewStars)merge();
+  exclude=currentIndex();
+  refreshCount();
+  put('magHelp',hostsAlone()?'Turn off Hosts only to see the field.':failed&&isVisual()?'Bright catalog unavailable. Gaia estimates only.':'Gray = fainter or unrated. Select a star to change the observer.');
+  if(!$('magHere').hidden&&!$('inspector').hidden){
+   const i=picked.index??picked.host?.gi;
+   let m=null;
+   if(picked.hyg&&isVisual())m=extraMag(picked.hyg);
+   if(i!=null&&i>=0&&i<starCount&&(!previewStars||!picked.host)){
+    const p=live.find(p=>i>=p.start&&i<p.start+p.n);
+    if(p?.v)m=measure(p.s,p.v,i-p.start);
+    else{
+     const s=starInfo(i),d=add(xyz(i),observer,-1);
+     m=shift(isVisual()?visual(s.mag,s.bp):s.mag,dot(d,d),s.x*s.x+s.y*s.y+s.z*s.z)
+    }
+   }
+   const self=origin&&(picked.hyg&&picked.hyg.h===origin.h||picked.host&&origin.name===hostName(picked.host)||i!=null&&i===exclude);
+   put('magReadout',self?'Current observer':!Number.isFinite(m)?band+' unavailable':(isVisual()&&!picked.hyg?'Estimated ':'')+band+' '+m.toFixed(2)+' from '+fromName()+(m<=limit?' · bright':' · faint'));
+   $('magReadout').hidden=false
+  }
+ }
+ function drawExtras({eye,f,r,u,scale}){
+  if(!withHyg()||hostsAlone())return;
+  ctx.save();ctx.globalCompositeOperation='source-over';ctx.fillStyle='#909aaa';
+  const gain=clamp(starLight*(hostMode?fieldLight:1),0,1);
+  for(const h of extras){
+   const x=h.p[0]+h.v[0]*year-eye[0],y=h.p[1]+h.v[1]*year-eye[1],z=h.p[2]+h.v[2]*year-eye[2],d=f[0]*x+f[1]*y+f[2]*z;
+   if(d<=.05)continue;
+   const X=W/2+(r[0]*x+r[1]*y+r[2]*z)*scale/d,Y=H/2-(u[0]*x+u[1]*y+u[2]*z)*scale/d;
+   if(X< -10||Y< -10||X>W+10||Y>H+10)continue;
+   const m=extraMag(h),lit=m<=limit;
+   if(lit)stamp(h.color<.4?9:h.color>1?11:10,X,Y,starSize*clamp(4+(limit-m)*.8,4,12),gain);
+   else{ctx.globalAlpha=.35*gain;ctx.fillRect(X,Y,starSize,starSize)}
+   hits.push({h,X,Y,lit})
+  }
+  ctx.restore()
+ }
+ function hit(x,y,other){
+  if(!hits.length)return other;
+  let best=121,hyg=null;
+  if(other?.index!=null){
+   const [a,b]=proj3().project(xyz(other.index));
+   best=(x-a)**2+(y-b)**2
+  }
+  for(const o of hits){
+   const d=(o.X-x)**2+(o.Y-y)**2;
+   if(d<best){best=d;hyg=o.h}
+  }
+  return hyg?{hyg}:other
+ }
+ function setObserver(o){
+  const target=source(o);if(o&&!target)return;
+  origin=target;enabled=true;failed=false;
+  if(hostsAlone()){hostSolo=false;updateHosts()}
+  sync();note('Brightness from '+fromName())
+ }
+ $('magSwitch').onclick=()=>{enabled=!enabled;failed=false;if(enabled&&hostsAlone()){hostSolo=false;updateHosts()}sync()};
+ $('magSun').onclick=()=>setObserver(null);
+ $('magTarget').onclick=()=>{if(chosen())setObserver(chosen())};
+ $('magHere').onclick=()=>{if(picked)setObserver(picked)};
+ $('magV').onclick=()=>{band='V';failed=false;sync()};
+ $('magG').onclick=()=>{band='G';sync()};
+ $('magReset').onclick=()=>{band='V';limit=6;sync()};
+ $('magLimit').oninput=e=>{limit=clamp(+e.target.value,-2,20);sync()};
+ function save(){return {enabled,band,limit,origin:origin&&{name:origin.name,p:origin.p,v:origin.v,idx:origin.idx,h:origin.h,fixed:origin.fixed,preview:origin.preview}}}
+ function restore(state){
+  ({enabled,band,limit,origin}=state||{enabled:false,band:'V',limit:6,origin:null});sync()
+ }
+ function uniforms(g,loc){
+  g.uniform1i(loc('magMode'),active?(isVisual()?1:2):0);
+  if(!active)return;
+  g.uniform3fv(loc('observer'),observer);g.uniform1f(loc('magLimit'),limit)
+ }
+ function quickStart(){
+  if(mode&&new URLSearchParams(location.search).get('visibility')==='1'){enabled=true;sync()}
+ }
+ return {begin,indexPage,measure,visual,shift,drawExtras,hit,save,restore,uniforms,quickStart,loadBright,
+  solar,markObserver,get enabled(){return enabled},get active(){return active},get limit(){return limit},get exclude(){return exclude},
+  get extras(){return withHyg()?extras:[]},get bright(){return bright},get label(){return band+' ≤ '+signed(limit)+' · '+fromName()}}
+})();
+
+requestAnimationFrame(frame);init();visibility.quickStart();
 

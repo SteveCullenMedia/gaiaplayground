@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><base href="/"><script>if(location.pathname==="/explorer/"&&!location.search&&!location.hash&&typeof location.replace==="function")location.replace("/explorer/research/")</script><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=27"><link rel="stylesheet" href="explorer/inspector.css?v=27"></head>
+<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=28"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=27"><link rel="stylesheet" href="explorer/inspector.css?v=27"></head>
 <body data-scene="sky">
 <div id="deck">
  <div id="signature"></div>
@@ -70,7 +70,22 @@
  <p id="discExplain"></p>
  <div id="discList"></div>
 </div>
-</div><div id="looks"><button class="switch" id="hosts3" aria-pressed="false" aria-controls="hostsBox"><b></b>Exoplanet hosts<i></i></button>
+</div><div id="looks"><div id="visibility">
+<button id="magSwitch" class="switch" aria-pressed="false" aria-controls="magBox"><b></b>Apparent magnitude<i></i></button>
+<section id="magBox" hidden aria-label="Apparent magnitude">
+ <div class="magCap">Seen from</div>
+ <strong id="magOrigin">Sun</strong>
+ <div class="magPair"><button id="magSun" aria-pressed="true">Sun</button><button id="magTarget" disabled>Selected star</button></div>
+ <div class="magPair"><button id="magV" aria-pressed="true">Visual V</button><button id="magG" aria-pressed="false">Gaia G</button></div>
+ <label for="magLimit">Faintest star <output id="magValue" for="magLimit">+6.0 V</output></label>
+ <input type="range" min="-2" max="20" step="0.1" id="magLimit" value="6" aria-label="Faintest apparent magnitude">
+ <button id="magReset">Naked eye · +6 V</button>
+ <div id="magCount" role="status"></div>
+ <div id="magSolar" hidden></div>
+ <div id="magHelp">Tap a star to change the observer. Fainter stars stay gray.</div>
+</section>
+</div>
+<button class="switch" id="hosts3" aria-pressed="false" aria-controls="hostsBox"><b></b>Exoplanet hosts<i></i></button>
 <div id="hostsBox" hidden>
  <label for="hostRange">From Sun<select id="hostRange" aria-label="Maximum host distance from the Sun"><option value="25">25 ly</option><option value="50">50 ly</option><option selected value="100">100 ly</option><option value="250">250 ly</option><option value="500">500 ly</option><option value="1000">1,000 ly</option><option value="2283">2,283 ly</option></select></label>
  <label for="hostMin">Min. planets<strong id="minHostVal">1</strong></label>
@@ -156,10 +171,14 @@
 </div>
 <section class="glass pop" id="find" hidden><div class="title">Find a destination<button data-dismiss data-icon="close" title="Close search"></button></div><input id="query" type="search" placeholder="Search stars and systems" autocomplete="off"><div id="results"></div></section>
 <section class="glass pop" id="shot" hidden><div class="title">Capture<button data-dismiss data-icon="close" title="Close"></button></div><button id="openStudio" data-icon="film">Cinematic Studio</button><button id="save" data-icon="camera">Save image</button><button id="film" data-icon="film">Record a 30s tour</button><p>Clean frame with source credit. Turn your device upright for a vertical clip.</p></section>
-<section class="glass pop" id="inspector" hidden><div class="title"><span id="iname"></span><button data-icon="close" title="Close details" id="unpick"></button></div><div id="idata"></div><button data-icon="focus" id="focus">Fly to target</button></section>
+<section class="glass pop" id="inspector" hidden><div class="title"><span id="iname"></span><button data-icon="close" title="Close details" id="unpick"></button></div><div id="idata"></div><div id="magReadout" hidden></div><button id="magHere" hidden>See from this star</button><button data-icon="focus" id="focus">Fly to target</button></section>
 <section class="glass pop" id="guide" hidden>
 <img class="guideLogo" src="cullen-studios-logo-white.svg" alt="Cullen Studios" draggable="false">
 <div class="title">Exploring Gaia<button data-dismiss data-icon="close" title="Close"></button></div>
+<h3>Which stars could you see?</h3>
+<p>In 3D, turn on Apparent magnitude. The Sun is the initial observer. Tap a star or exoplanet host and choose See from this star. Fly or orbit freely. The observer stays fixed to that star until you change it. Sun restores the Solar System reference. Smaller magnitudes are brighter. The slider lights stars at or below the limit. Gray points are fainter or lack usable color data. The observer is excluded.</p>
+<p>Visual V starts at +6, a rough naked-eye limit under dark skies. Gaia V is estimated from G and BP−RP using the <a href="https://gea.esac.esa.int/archive/documentation/GEDR3/Data_processing/chap_cu5pho/cu5pho_sec_photSystem/cu5pho_ssec_photRelations.html">ESA EDR3 color relation</a> for −0.5 &lt; BP−RP &lt; 5. Bright HYG stars with distances supplement the Gaia sample. Positional matches retain the Gaia estimate. Matches can miss companions or count a source twice. Switch to Gaia G for the loaded Gaia sample alone.</p>
+<p>Brightness changes with distance from the observer at the displayed time. Luminosity and extinction stay fixed. Motion is linear where available. No horizon, atmosphere, light pollution or light travel time is modeled. Results cover the catalog sample, not the entire sky. The Sun and host markers are landmarks. Discovery and temperature filters restrict which stars can be shown.</p>
 <h3>From your sky to a planetary system</h3>
 <p>Choose Earth, then Locate TRAPPIST-1. Find night checks the next 24 hours for a dark observing time. The marker shows where to aim, even for stars too faint to see. Choose Fly to star to depart from the Sun, then Explore planets to continue. Back retraces your stops. In Search, choose Earth beside a host to try another system.</p>
 <h3>Save your journey</h3>
@@ -409,4 +428,4 @@
   </div>
  </div>
 </div>
-<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="explorer/inspector.js?v=27"></script><script src="explorer/documentary.js?v=27"></script><script src="explorer/studio.js?v=27"></script><script src="orbits.js?v=18"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=27"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=2"></script><script src="explorer/navigation.js?v=27"></script><script src="explorer/library.js?v=26"></script><script src="explorer/survey.js?v=2"></script></body></html>
+<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=28"></script><script src="cinema.js?v=18"></script><script src="explorer/inspector.js?v=27"></script><script src="explorer/documentary.js?v=27"></script><script src="explorer/studio.js?v=27"></script><script src="orbits.js?v=18"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=27"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=2"></script><script src="explorer/navigation.js?v=28"></script><script src="explorer/library.js?v=28"></script><script src="explorer/survey.js?v=2"></script></body></html>

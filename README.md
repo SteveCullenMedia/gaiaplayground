@@ -12,7 +12,15 @@ To include an iPad, put both devices on trusted Wi-Fi and run `python3 scripts/p
 
 ## Gaia Explorer Research beta
 
-[Research](https://gaia-playground.thecullenstudios.com/explorer/research/) opens first at the bare Explorer URL. [Explore](https://gaia-playground.thecullenstudios.com/explorer/?explore=1), [Studio](https://gaia-playground.thecullenstudios.com/explorer/?studio=1) and existing deep links remain available. The root Playground stays independent.
+[Explorer](https://gaia-playground.thecullenstudios.com/explorer/) opens in Explore on the sky map. [Research](https://gaia-playground.thecullenstudios.com/explorer/research/) and [Studio](https://gaia-playground.thecullenstudios.com/explorer/?studio=1) retain direct links. The root Playground stays independent.
+
+### Apparent magnitude in 3D
+
+Open [Playground](https://gaia-playground.thecullenstudios.com/?view=local&visibility=1) or [Explorer](https://gaia-playground.thecullenstudios.com/explorer/?view=local&visibility=1). In Local 3D or Space, expand Layers and enable Apparent magnitude. Start with the Sun and the +6.0 Visual V preset. Tap a point and choose **See from this star**, or fly to a target and use **Selected star**. The observer follows the star at the displayed epoch independently of the camera. Sun in the filter changes the observer. Home changes the camera. The small mint ring marks a remote observer. The Sun is a separate landmark and excluded from catalog counts. Its approximate absolute magnitudes are V 4.83 and G 4.67. Explorer saves the observer with a Space journey.
+
+- The visual estimate uses the [ESA EDR3 G−V relation](https://gea.esac.esa.int/archive/documentation/GEDR3/Data_processing/chap_cu5pho/cu5pho_sec_photSystem/cu5pho_ssec_photRelations.html) on the local Gaia release within −0.5 < BP−RP < 5. It is approximate across releases. Outside that color interval stars stay dim. G mode uses the Gaia sample alone.
+- Visual V adds HYG 4.1 stars with available distances, including stars beyond the Gaia volume. HYG coordinates are advanced 17.5 years from J2000 before directional comparison. Within 20 arcseconds and 20 percent in distance of a Gaia point with G < 9, use the Gaia entry alone. This heuristic may misidentify binaries or miss matches. Discovery populations and temperature-only views omit the supplement. Stellar brightness assumes fixed luminosity and unchanged extinction. At a remote observer the magnitude shift is 5 log10(current separation / original solar distance). Missing velocities stay fixed. No atmospheric or local sky adjustment is applied.
+- The slider runs from −2 to +20. Counts are for eligible stars in the sample, independent of the current camera or preview reduction. They pause during time playback and above 2M on compact GPU samples. All tiers still filter in the renderer. Studio uses its original lighting. Cached offline packs should be refreshed after this release.
 
 ### Watch a transit in Systems
 

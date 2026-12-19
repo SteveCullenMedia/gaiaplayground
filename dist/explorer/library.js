@@ -60,7 +60,14 @@ const Journeys=(()=>{
     flags(a,'hostMode hostSolo hostLabels wideOrbit rings trails');
     check(word(a.pivot)&&int(a.section,3)&&range(a.dist,.00001,1e6)&&int(a.tier,10)&&int(a.population,8)&&int(a.starMode,4)&&vector(a.base,3)&&vector(a.hrBox,4));
     check([10000,100000,1000000].includes(a.timeLimit)&&ranges7.includes(a.hostRadius)&&int(a.hostMin,7));
-    if(a.index!=null)check(int(a.index,29999999))
+    if(a.index!=null)check(int(a.index,29999999));
+    if(a.visibility!=null){
+     const s=a.visibility,o=s.origin;
+     check(typeof s.enabled==='boolean'&&['G','V'].includes(s.band)&&range(s.limit,-2,20));
+     if(o!=null)check(word(o.name)&&vector(o.p,3)&&vector(o.v,3)&&
+       (o.idx==null||o.idx===-1||int(o.idx,29999999))&&(o.h==null||int(o.h,25569))&&
+       (o.preview==null||typeof o.preview==='boolean')&&(o.fixed==null||typeof o.fixed==='boolean'))
+    }
    }
   }
   return a

@@ -45,8 +45,8 @@ const Explorer=(()=>{
   if(!mode)return {...common,lon,lat,fov,roll,exposure,den,conf,cand,min,method};
   const focus=center?.host?.name;
   return {...common,section,tier,base:[...base],yaw,pitch,dist,year,timeLimit,wideOrbit,
-    pivot:focus||center?.id||(center?.free?'free':'sun'),index:center?.index,
-    population,hrBox:hrBox.slice(),starMode,starLight,starSize,trails,trailOpacity,trailYears,rings,ringWeight,
+    pivot:focus||(center?.hyg?'free':null)||center?.id||(center?.free?'free':'sun'),index:center?.index,
+    visibility:visibility.save(),population,hrBox:hrBox.slice(),starMode,starLight,starSize,trails,trailOpacity,trailYears,rings,ringWeight,
     hostMode,hostSolo,fieldLight,hostLabels,hostMin,hostRadius}
  }
  function snapshot(){
@@ -89,6 +89,7 @@ const Explorer=(()=>{
    if(t!==ticket)return;
    ({base,yaw,pitch,dist,year,population,hrBox,starLight,starSize,trails,trailOpacity,trailYears,rings,ringWeight,
     hostMode,hostSolo,fieldLight,hostLabels,hostMin,hostRadius,wideOrbit}=copy(a));
+   visibility.restore(a.visibility);
    center=null;orbitStart=null;
    if(a.pivot!=='sun')center={free:true};
    const h=hostData.find(h=>h.name===a.pivot);
@@ -168,6 +169,7 @@ const Explorer=(()=>{
    if(action?.index!=null&&await waitFor(()=>!previewStars&&action.index<starCount,t)){
     details({index:action.index});flyTo({index:action.index})
    }
+   if(action?.hyg){details({hyg:action.hyg});flyTo({hyg:action.hyg})}
    if(action?.sky){details(action.sky);$('focus').click()}
    if(a?.tier>tier&&isFinite(a.tier))note('View opened with the current sample. Original used '+sampleTitle(tiers[a.tier].n)+' stars.')
   }catch(e){console.warn(e);note('Unable to open this view. Check your connection and try again.')}
@@ -259,6 +261,7 @@ const Explorer=(()=>{
    if(l.childElementCount>=18)break
   }
   for(const [i,n] of Object.entries(stars))if(q?match(n):n==='Sirius'||n==='Vega')add(n,'Earth · Point',()=>go('earth',null,{star:+i}));
+  if(q&&visibility.enabled)for(const h of visibility.extras.filter(h=>match(h.name)).slice(0,6))add(h.name,'Space · Visual V',()=>go('space',null,{hyg:h}));
   if(q&&!previewStars){
    const a=named.filter(o=>o.index<starCount&&match(o.name)).slice(0,6);
    if(/^[1-9]\d{4,18}$/.test(q))findIds(q,a);

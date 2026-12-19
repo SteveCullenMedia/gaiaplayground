@@ -143,6 +143,44 @@ await run(`(async()=>{
  releasePage(page);assert.equal(page.gpu,null);
  console.log('Verified GPU record reads, ID',last.id,'at',starCount-1,'and',cold,'sampled paths on the last page')
 })()`)
+// Test real 3D photometry against the starter catalog, independent of camera.
+const fileBuf=f=>new Uint8Array(readFileSync(new URL('../dist/'+f,import.meta.url))).buffer
+context.getFixture=async f=>f.endsWith('json')?JSON.parse(read(f)):fileBuf(f)
+context.setTimeout=(fn)=>{fn();return 0}
+context.fetch=async f=>({ok:true,arrayBuffer:()=>context.getFixture(f),json:()=>context.getFixture(f)})
+await run(`(async()=>{
+ const vis=visibility;
+ gl=null;mode=1;year=0;hostMode=hostSolo=moving=playing=trails=false;
+ starMode=population=tier=requested=0;anim=center=picked=null;previewStars=false;
+ live.length=0;starCount=150000;
+ const p=makePage(await unpackLocal(await getFixture('local6/p0000.bin'),starCount,0),starCount,0);
+ live.push(p);starCache=null;
+ close(vis.shift(3,100,1),8);close(vis.shift(3,.01,1),-2);
+ assert.equal(vis.shift(1,0,1),Infinity);assert.equal(vis.visual(4,5),Infinity);
+ close(vis.visual(5,1),5.21414);
+ $('magSwitch').click();await vis.loadBright();vis.begin();
+ const count=()=>parseInt($('magCount').textContent.replaceAll(',',''));
+ const solar=count();
+ console.log('HYG with distances',vis.bright.length,'supplement',vis.extras.length,'Solar V',solar, 'status',$('magCount').textContent);
+ assert.ok(solar>4000&&solar<5600);assert.ok(vis.bright.length-vis.extras.length>2500);
+ $('magLimit').oninput({target:{value:4}});vis.begin();assert.ok(count()<solar);
+ $('magReset').click();vis.begin();assert.equal(count(),solar);
+ $('magG').click();vis.begin();assert.equal(count(),1394);
+ picked={index:100};$('magHere').click();vis.begin();assert.equal(vis.exclude,100);assert.equal(vis.measure(p.s,p.v,100),Infinity);
+ const pinned=vis.save(),g=vis.measure(p.s,p.v,400);clearPick();yaw+=2;dist*=5;vis.begin();close(vis.measure(p.s,p.v,400),g);
+ year=1000;vis.begin();assert.equal(vis.measure(p.s,p.v,100),Infinity);
+ year=0;picked={host:hostsFixture[0]};$('magTarget').click();vis.begin();
+ assert.equal($('magOrigin').textContent.split(' · ')[0],'Proxima Centauri');
+ assert.ok(Math.abs(vis.measure(p.s,p.v,400)-g)>1e-6);
+ $('magSun').click();vis.begin();assert.equal(count(),1394);
+ vis.restore(pinned);vis.begin();close(vis.measure(p.s,p.v,400),g);
+ $('magReset').click();vis.begin();picked={hyg:vis.extras[0]};$('magHere').click();vis.begin();
+ assert.equal(vis.save().origin.h,picked.hyg.h);assert.ok(count()>0);
+ $('magSun').click();vis.begin();assert.equal(count(),solar);
+ $('magSwitch').click();vis.begin();assert.ok(!vis.active);
+ console.log('Magnitude slider, Sun, Gaia, HYG, hosts, epoch and saved observer verified')
+})()`)
+assert.ok(!read('explorer/index.html').includes('location.replace("/explorer/research/")'))
 await import('./studio-test.mjs')
 await import('./systems-test.mjs')
 await import('./discovery-test.mjs')

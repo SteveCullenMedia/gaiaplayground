@@ -190,3 +190,32 @@ nav a.active{background:#345253;color:#ebfffd}
 #samples button:nth-child(n+10):not(.active){background:#ffbf790b;color:#ffcc92;box-shadow:inset 0 0 0 1px #ffca833d}
 .trial{font-size:12px;margin:7px 0;color:#efc699;line-height:1.35}
 #resetStars{color:var(--a);font-size:13px;min-height:36px;padding:1px 0}
+
+/* Local space · apparent magnitude */
+#visibility{border-bottom:1px solid var(--edge);padding:2px 0 5px;margin-bottom:4px}
+#visibility #magSwitch{font-size:13px;gap:5px;min-height:42px;white-space:normal;text-align:left;line-height:1.18}
+#visibility #magSwitch i{flex-shrink:0}
+#magSwitch b{display:none}
+#magBox{padding:3px 0 8px;line-height:1.4}
+#magBox .magCap{font-size:10px;text-transform:uppercase;letter-spacing:.11em;color:var(--faint)}
+#magBox #magOrigin{display:block;overflow-wrap:anywhere;line-height:1.3;color:#b5ffed;font:600 14px/1.3 Inter,system-ui;margin:4px 0 8px}
+#magBox .magPair{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-bottom:6px}
+#magBox .magPair:nth-of-type(2){grid-template-columns:.68fr 1.32fr}
+#magBox button,#inspector #magHere{display:flex;align-items:center;justify-content:center;width:100%;padding:6px 2px;min-height:36px;font-size:12px;line-height:1.2;text-align:center;white-space:normal;border-radius:9px;background:#b6d8ff0f;border:1px solid #a3bdde33;color:#dceafc}
+#magBox button.active,#magBox button:hover:not(:disabled),#inspector #magHere{color:#aff9e7;background:#194044;border-color:#73ddcb6b}
+#magBox button:disabled{opacity:.52}
+#magBox label{display:flex;align-items:center;justify-content:space-between;margin:11px 0 0;font-size:12px}
+#magBox output{font-weight:700;font-variant-numeric:tabular-nums;color:#b2ffed}
+#magBox #magLimit{height:32px;width:100%;margin:0 0 3px}
+#magCount,#magSolar,#magHelp,#magReadout{font-size:12px;line-height:1.48;color:#bccbdf;margin:7px 0 0}
+#magCount{font-variant-numeric:tabular-nums;color:#a6f4e2}
+#inspector #magHere{font-size:14px;min-height:42px;margin:9px 0 0}
+#inspector #magReadout{color:#b7f7eb}
+#inspector{max-height:calc(100dvh - 145px);overflow:auto;overscroll-behavior:contain}
+#magBox [hidden],#inspector #magHere[hidden],#inspector #magReadout[hidden],#magBox[hidden]{display:none!important}
+@media(pointer:coarse){#magBox button,#magBox #magLimit{min-height:42px}}
+
+#magSolar{margin-top:3px;color:#ffe2af}
+#visibility #magSwitch{justify-content:space-between}
+#deck #destinations #researchLink:not(:hover){background:transparent;color:#bbc9d9}
+#magBox #magLimit{touch-action:pan-y}
