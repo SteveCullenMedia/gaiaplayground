@@ -1,0 +1,165 @@
+'use strict';
+const Journeys=(()=>{
+ const X=Explorer,S='gaia.explorer.shelf.1',D=$('drawer');
+ let current,items=[];
+ const report=t=>put('xStatus',t);
+ const check=ok=>{if(!ok)throw Error('Invalid journey')};
+ const range=(x,a,b)=>Number.isFinite(x)&&x>=a&&x<=b;
+ const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>range(x,-1e7,1e7));
+ const int=(x,n)=>Number.isInteger(x)&&range(x,0,n);
+ const word=x=>typeof x==='string'&&x.length<=256;
+ function validate(a){
+  check(a&&word(a.title)&&['sky','space','earth','systems','discover','studio'].includes(a.kind));
+  const nums=(o,keys)=>keys.split(' ').forEach(k=>check(range(o[k],-1e9,1e9)));
+  const flags=(o,keys)=>keys.split(' ').forEach(k=>check(typeof o[k]==='boolean'));
+  if(a.kind==='studio'){
+   const p=a.project;
+   check(word(p.name)&&Array.isArray(p.keys)&&range(p.keys.length,2,60)&&[6,10,15,20,30,45,60].includes(p.duration));
+   check(int(a.tier,10)&&range(p.playhead,0,1));
+   const validLook=l=>{
+    for(const k of ['hosts','solo','titles','trails'])if(k in l)flags(l,k);
+    if('population'in l)check(int(l.population,8));
+    if('box'in l)check(vector(l.box,4));
+    if('color'in l)check(int(l.color,4));
+    for(const k of ['radius','history','minimum','opacity','field','size','light'])if(k in l)check(range(l[k],0,k==='history'?1e6:k==='radius'?2283:8));
+   };
+   validLook(p);check(int(p.color,4));
+   p.keys.forEach((k,i)=>{
+    nums(k,'t yaw pitch distance x y z fov bank year');
+    check(range(k.t,0,1)&&(!i||k.t>p.keys[i-1].t)&&range(k.fov,15,110)&&range(k.distance,.0001,1e7));
+    if(k.look)validLook(k.look)
+   });
+   check(p.keys[0].t===0&&p.keys.at(-1).t===1)
+  }else if(a.kind==='earth'){
+   check((/^(?:[0-9]|10|custom|device)$/).test(a.city)&&range(a.date,Date.UTC(1900,0,1),Date.UTC(2100,0,1)-1));
+   check(range(a.lat,-90,90)&&range(a.lon,-180,180)&&[100,1000,10000,100000,1000000].includes(a.span)&&range(a.offset,-a.span,a.span));
+   check(Number.isInteger(a.selected)&&range(a.selected,-1,a.localGaia?149999:25569)&&(!a.track||observatory.bodies.includes(a.track)));
+   nums(a,'rate direction az alt fov mag');check(range(a.fov,4,155)&&range(a.mag,1,17));
+   flags(a,'clock lines labels grid air ghost localGaia pinned moon planets')
+  }else if(a.kind==='systems'){
+   check(word(a.body)&&word(a.host)&&int(a.view,2)&&range(a.zoom,.3,1e6));
+   nums(a,'rotation tilt speed days');flags(a,'follow labels band');check(range(a.tilt,-1.55,1.55))
+  }else{
+   flags(a,'closed loop');check(range(a.tour,0,30));
+   if(a.kind==='sky'){
+    nums(a,'lon lat roll exposure');flags(a,'conf cand');
+    check(range(a.fov,minSpan,360)&&range(a.den,0,1)&&word(a.method)&&int(a.min,8))
+   }else{
+    nums(a,'yaw pitch year starLight starSize trailOpacity trailYears ringWeight fieldLight');
+    flags(a,'hostMode hostSolo hostLabels wideOrbit rings trails');
+    check(word(a.pivot)&&int(a.section,3)&&range(a.dist,.00001,1e6)&&int(a.tier,10)&&int(a.population,8)&&int(a.starMode,4)&&vector(a.base,3)&&vector(a.hrBox,4));
+    check([10000,100000,1000000].includes(a.timeLimit)&&ranges7.includes(a.hostRadius)&&int(a.hostMin,7));
+    if(a.index!=null)check(int(a.index,29999999))
+   }
+  }
+  return a
+ }
+ function parse(text){
+  check(text.length<=250000);
+  const data=JSON.parse(text,(key,v)=>{check(!['__proto__','constructor','prototype'].includes(key));return v});
+  check(data.format==='gaia-explorer-1');
+  return validate(data.view)
+ }
+ function serialize(a){return JSON.stringify({format:'gaia-explorer-1',view:validate(a)})}
+ function encode(a){
+  const s=serialize(a),u=new TextEncoder().encode(s);
+  return btoa(Array.from(u,n=>String.fromCharCode(n)).join('')).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
+ }
+ function decode(str){
+  check(str.length<90000);
+  return parse(new TextDecoder().decode(Uint8Array.from(atob(str.replaceAll('-','+').replaceAll('_','/')),s=>s.charCodeAt(0))))
+ }
+ try{items=JSON.parse(localStorage.getItem(S)||'[]').map(validate)}catch{items=[]}
+ function persist(list){
+  try{localStorage.setItem(S,JSON.stringify(list));items=list;refresh();return true}
+  catch{report('Device storage is unavailable. Use Export file.');return false}
+ }
+ function refresh(){
+  const l=$('xShelf'),r=$('xRecent');l.replaceChildren();r.replaceChildren();
+  if(!items.length)l.textContent='Saved views and Studio projects appear here.';
+  items.forEach((a,i)=>{
+   const box=document.createElement('div');l.append(box);
+   X.row(box,a.title,a.kind,()=>X.go(a.kind,a));
+   const remove=X.btn('×',()=>{const original=items;if(persist(items.filter((_,j)=>i!==j))){
+    report('Removed. ');$('xStatus').append(X.btn('Undo',()=>{if(persist(original))report('Restored.')}))
+   }});remove.setAttribute('aria-label','Remove '+a.title);box.append(remove)
+  });
+  if(!X.places.length)r.textContent='Visit another view to start a trail.';
+  for(const a of X.places.slice(-5).reverse())X.row(r,a.title,a.kind,()=>X.go(a.kind,a))
+ }
+ function open(){
+  current=X.snapshot();
+  X.open('collection');$('xCopy').hidden=true;$('xName').value=current.title;
+  put('xKind',current.kind==='studio'?'Studio project':current.kind+' view');
+  report(current.kind==='earth'&&['custom','device'].includes(current.city)?'Your local copy keeps coordinates. Shared links and files round them to the nearest degree.':'Views and projects are saved in this browser. Export a file for a backup.');
+  refresh();checkCache()
+ }
+ function named(external=false){
+  const a=JSON.parse(JSON.stringify(current));
+  a.title=$('xName').value.trim()||a.title;
+  if(a.project)a.project.name=a.title;
+  if(external&&a.kind==='earth'&&['custom','device'].includes(a.city)){
+   a.city='custom';a.lat=Math.round(a.lat);a.lon=Math.round(a.lon);a.title=a.title==='My location'?'Earth':a.title
+  }
+  return validate(a)
+ }
+ $('xLibrary').onclick=$('xStudio').onclick=open;
+ $('xSave').onclick=()=>{
+  try{if(items.length>=80)return report('Shelf full. Export and remove a view first.');
+   if(persist([named(),...items]))report('Saved to this browser.')
+  }catch{report('This view cannot be saved yet. Wait for the scene to finish loading.')}
+ };
+ $('xFile').onclick=()=>{
+  try{
+   const b=new Blob([serialize(named(true))],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Gaia-Explorer.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+  }catch{report('Unable to export this view.')}
+ };
+ $('xImport').onclick=()=>$('xUpload').click();
+ $('xUpload').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{check(f.size<250000);const a=parse(await f.text());await X.go(a.kind,a)}
+  catch{report('Choose a valid Gaia Explorer JSON file.')}
+ };
+ $('xShare').onclick=async()=>{
+  try{
+   const href=location.origin+'/explorer/#journey='+encode(named(true));
+   if(href.length>16000)return report('This cut is too long for a link. Export a file instead.');
+   try{await navigator.clipboard.writeText(href);report('Link copied. Larger star samples are optional for the recipient.')}
+   catch{const e=$('xCopy');e.hidden=false;e.value=href;e.select();report('Copy the selected link.')}
+  }catch{report('Unable to create this link.')}
+ };
+ function receive(){
+  if(!location.hash.startsWith('#journey='))return;
+  try{const a=decode(location.hash.slice(9));X.go(a.kind,a)}
+  catch{note('The shared journey is incomplete or invalid.')}
+ }
+ window.addEventListener('hashchange',receive);receive();
+ const message=t=>put('offlineState',t);
+ const offline=$('xOffline');
+ async function checkCache(){
+  if(!navigator.serviceWorker||!window.caches){offline.disabled=true;message('Offline storage requires a supported browser over HTTPS.');return}
+  try{
+   const keys=await caches.keys();
+   if(keys.some(k=>k.startsWith('gx-travel-'))){offline.textContent='Refresh essentials';message('Offline pack saved. Open /explorer/ directly when offline. Larger samples and archive queries need a connection.')}
+  }catch{}
+ }
+ offline.onclick=async()=>{
+  offline.disabled=true;
+  try{
+   message('Preparing offline storage…');
+   await navigator.serviceWorker.register('/explorer/sw.js',{scope:'/explorer/'});
+   const reg=await navigator.serviceWorker.ready,pipe=new MessageChannel();
+   await new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(Error()),150000);
+    pipe.port1.onmessage=e=>{
+     if(e.data.progress){message(e.data.progress);return}
+     clearTimeout(timeout);if(e.data.ok)resolve();else reject(Error())
+    };
+    reg.active.postMessage('download',[pipe.port2])
+   });
+   await checkCache()
+  }catch{message('Download incomplete. Check available storage and connection, then retry.')}
+  finally{offline.disabled=false}
+ };
+ return {validate,encode,decode,parse}
+})();

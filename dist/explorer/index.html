@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=18"><link rel="stylesheet" href="explorer/design.css?v=1"></head>
+<body data-scene="sky">
+<div id="deck">
+ <div id="signature"></div>
+ <div id="destinations" role="group" aria-label="Views"></div>
+ <div id="actions">
+ <button title="Previous view" id="xBack" disabled data-icon="chev"></button>
+ <button title="Search all views" id="xSearch" data-icon="search"></button>
+ <button id="xLibrary" title="Saved views, projects and sharing"><svg width="19" height="21" viewBox="0 0 20 22" stroke="currentColor" fill="none" stroke-width="1.65"><path d="M4 3Q4 2 6 2H14Q16 2 16 3V19L10 15L4 19Z"/></svg></button>
+ <button title="Save image or film" id="xCapture" data-icon="camera"></button>
+ </div>
+</div>
+<dialog id="drawer">
+ <div class="title"><span id="xTitle"></span><button title="Close" id="xClose" data-icon="close"></button></div>
+ <section id="finder"><input type="search" id="xTerm" placeholder="Star, planet, region or Gaia ID" autocomplete="off" aria-label="Search Explorer"><div id="xHits"></div></section>
+ <section id="collection" hidden>
+  <div class="over" id="xKind">Current view</div>
+  <input id="xName" maxlength="65" aria-label="Saved name">
+  <div class="xPair"><button id="xSave">Save here</button><button id="xShare">Copy link</button></div>
+  <div class="xPair"><button id="xFile">Export file</button><button id="xImport">Open file</button><input id="xUpload" type="file" accept=".json" hidden></div>
+  <input id="xCopy" aria-label="Copy this link" hidden readonly>
+  <p id="xStatus" role="status"></p>
+  <div class="over">On this device</div><div id="xShelf"></div>
+  <div class="over">Recent stops</div><div id="xRecent"></div>
+  <div class="over">Travel offline</div>
+  <button id="xOffline">Download essentials</button>
+  <p id="offlineState">Sky maps, nearby 150K, Earth, systems and built-in flights. Larger samples and live queries require a connection.</p>
+  <a href="/">Open Playground</a>
+ </section>
+</dialog>
+<div id="iris" hidden></div>
+<canvas id="space" aria-label="Interactive Gaia sky. Drag to look around, pinch or scroll to zoom."></canvas>
+<div id="chrome">
+<header>
+<div class="brand"><svg width="39" height="39" viewBox="-21 -21 42 42" fill="none" stroke="currentColor"><circle r="14.5" stroke-width="1.6"/><ellipse rx="21" ry="6.4" transform="rotate(-36)" stroke-width="1.5"/><path d="M0 -8Q1 -1 8 0Q1 1 0 8Q-1 1 -8 0Q-1 -1 0 -8" fill="currentColor" stroke="none"/><circle cx="10" cy="-11" r="2.7" fill="currentColor"/></svg><h1>Gaia <span>Explorer</span></h1><small>DR4</small></div>
+
+<div class="tools"><button id="launchStudio" title="Cinematic Studio" data-icon="film"><span>Studio</span></button><button id="search" title="Find a system" data-icon="search"></button><button id="capture" title="Capture" data-icon="camera"><span>Capture</span></button><button id="full" title="Full screen" data-icon="full"></button><button id="info" title="Guide and sources" data-icon="info"></button></div>
+</header>
+<nav class="glass"><a href="#sky" id="sky" class="active" data-icon="sky">Sky map</a><a href="#local-3d" id="local" data-icon="cube">Local 3D</a><button id="viewSwitch" data-icon="down" title="More views"><span>Explore</span></button></nav><div id="viewMenu" class="glass pop" hidden>
+ <div class="title">Explore<button data-dismiss title="Close" data-icon="close"></button></div>
+ <button id="toEarth" data-icon="sky">View from Earth</button>
+ <button id="toDiscovery" data-icon="star">Scientific discovery</button>
+ <button id="toSystems" data-icon="orbit">Planetary systems</button>
+</div>
+
+<aside id="layers" class="glass">
+<button id="collapse" data-icon="layers"><span>Layers</span><i data-icon="chev"></i></button>
+<div id="layerbody">
+<div id="skyLayers">
+<div class="over">All-sky atlas</div>
+<div class="maps"><button id="light" class="active"><em></em>Starlight</button><button id="density"><em></em>Density</button></div>
+<button id="dive" data-icon="focus"><span id="diveName">Resolve stars</span></button>
+<div class="divider"></div>
+<div class="over">Exoplanets</div>
+<button id="confirmed" class="switch"><b></b>Confirmed<i></i></button>
+<button id="candidate" class="switch"><b></b>Candidates<i></i></button>
+<div id="planetKey" hidden><label>Min. planets <strong id="minCount">1</strong></label><input id="min" aria-label="Minimum confirmed planets" type="range" min="1" max="8" value="1"><div id="key"></div><p id="ncount"></p></div>
+<div id="candKey" hidden><select id="method" aria-label="Detection method"><option value="">All methods</option><option>Astrometry</option><option>Transit</option><option>Radial velocity</option></select><p id="ccount"></p></div>
+</div>
+<div id="localLayers" hidden>
+<div id="sections" role="group" aria-label="Space settings"></div><div id="lab" hidden>
+<button id="discOpen" data-icon="star">Discovery layers</button>
+<div id="discBox" hidden>
+ <select id="discMode" aria-label="Stellar population"></select>
+ <div id="discCount" role="status"></div>
+ <canvas id="hrChart" width="580" height="520" aria-label="Color versus absolute magnitude. Drag a rectangle to isolate stars."></canvas>
+ <div id="discRule"></div>
+ <div class="discRow"><button id="discFit">Frame</button><button id="discClear">Clear</button><button id="discCSV">CSV</button></div>
+ <p id="discExplain"></p>
+ <div id="discList"></div>
+</div>
+</div><div id="looks"><button class="switch" id="hosts3" aria-pressed="false" aria-controls="hostsBox"><b></b>Exoplanet hosts<i></i></button>
+<div id="hostsBox" hidden>
+ <label for="hostRange">From Sun<select id="hostRange" aria-label="Maximum host distance from the Sun"><option value="25">25 ly</option><option value="50">50 ly</option><option selected value="100">100 ly</option><option value="250">250 ly</option><option value="500">500 ly</option><option value="1000">1,000 ly</option><option value="2283">2,283 ly</option></select></label>
+ <label for="hostMin">Min. planets<strong id="minHostVal">1</strong></label>
+ <input type="range" id="hostMin" min="1" max="7" value="1" aria-label="Minimum confirmed planets per host">
+ <div id="hostKey" aria-label="Color by confirmed planet count"></div>
+ <div id="hostSummary" role="status"></div>
+ <button class="switch" id="hostsOnly" aria-pressed="false">Hosts only<i></i></button>
+ <div id="fieldControl">
+  <label for="fieldLight">Background stars<strong id="fieldValue">100%</strong></label>
+  <input type="range" id="fieldLight" min="10" max="200" step="5" value="100" aria-label="Background star brightness">
+ </div>
+ <button class="switch active" id="hostLabel" aria-pressed="true">Name labels<i></i></button>
+ <button id="browseSystems" data-icon="orbit">Planetary systems</button><button id="hostFind" data-icon="search">Find a host</button>
+</div>
+<div class="divider"></div>
+
+</div><div id="speedLab" hidden><div class="over">Star sample</div><div id="samples" role="group" aria-label="Local star sample"><button id="tier0" aria-pressed="false">150K</button><button id="tier1" aria-pressed="false">300K</button><button id="tier2" aria-pressed="false">500K</button><button id="tier3" aria-pressed="false" title="One million stars">1M</button><button id="tier4" aria-pressed="false" title="Two million stars">2M</button><button id="tier5" aria-pressed="false" title="Five million stars">5M</button><button id="tier6" aria-pressed="false" title="Ten million stars · 101 MB more than 5M">10M</button><button id="tier7" aria-pressed="false" title="12 million stars · about 242 MB total">12M</button><button id="tier8" aria-pressed="false" title="15 million stars · about 303 MB total">15M</button>
+<button id="tier9" aria-pressed="false" title="20 million stars · about 404 MB total">20M</button>
+<button id="tier10" aria-pressed="false" title="30 million stars · about 607 MB total">30M</button></div>
+<div class="trial">20M · 404 MB &nbsp; / &nbsp; 30M · 607 MB</div>
+<div id="sampleBudget" hidden></div>
+<div class="both" id="perf"><span id="sampleStatus" aria-live="polite"></span><span id="fps" title="Most recent animation frame rate">— fps</span></div>
+<div class="both" id="gpuLine" title="Star vertices submitted in the latest sampled WebGL frame, before shader clipping"><span>Sent to GPU</span><strong id="gpuNow">—</strong></div>
+<button id="orbitAll" class="switch" aria-pressed="false" title="Frame the entire sample for a 30-second orbit. Press Play to start.">Full sample orbit<i></i></button>
+<section id="flightResult" hidden aria-label="Star flight performance">
+ <div class="both"><span id="flightSample"></span><strong id="flightAvg"></strong></div>
+ <canvas id="framePlot" width="360" height="48" role="img" aria-label="Longest frame per flight second. Amber marks spikes over 33.3 milliseconds."></canvas>
+ <div class="both">Minimum<strong id="flightMin"></strong></div>
+ <div class="both">Worst frame<strong id="flightPeak"></strong></div>
+ <div class="both">Spikes &gt;33.3 ms<strong id="flightSpikes"></strong></div>
+ <div class="both">GPU avg/frame<strong id="flightGpu"></strong></div>
+ <div id="flightDetail"></div>
+</section>
+
+</div><div id="looks2"><div class="over">Color stars by</div>
+<div id="starModes"><button class="active" data-icon="star">Stellar color</button><button data-icon="sun">Temperature</button><button data-icon="wave">Radial velocity</button><button data-icon="orbit">Distance</button><button data-icon="sun">Intrinsic brightness</button></div>
+<div id="localKey"></div>
+<div class="divider"></div>
+<label for="starLight">Star brightness<strong id="starLightVal">100%</strong></label>
+<input id="starLight" type="range" min="5" max="200" value="100" step="5">
+<label for="starSize">Star size<strong id="starSizeVal">100%</strong></label>
+<input id="starSize" type="range" min="45" max="180" value="100" step="5">
+<button id="resetStars">Reset star appearance</button><div class="divider"></div><button id="rings" class="switch active" aria-pressed="true">Distance rings<i></i></button>
+<div id="weightBox"><label for="weight">Ring weight<strong id="weightVal">1.0×</strong></label><input type="range" min="50" max="200" step="10" value="100" id="weight" aria-label="Ring weight"></div><div class="divider"></div>
+</div><div id="kinetics" hidden><button id="trails" class="switch" aria-pressed="false" aria-controls="trailOptions">Motion trails<i></i></button>
+<div id="trailOptions" hidden>
+<label for="trailSpan">Trail history<select id="trailSpan">
+<option value="10000">10k yr</option><option value="100000" selected>100k yr</option>
+<option value="500000">500k yr</option><option value="1000000">1M yr</option></select></label>
+<label for="trailOpacity">Trail opacity<strong id="trailOpacityVal">76%</strong></label>
+<input id="trailOpacity" type="range" min="5" max="100" value="76">
+<div id="trailStatus"></div></div>
+<div class="over">Time range · years</div>
+<div id="timeRanges" role="group" aria-label="Years before and after J2017.5">
+<button id="range10000" aria-pressed="true" class="active">±10k</button>
+<button id="range100000" aria-pressed="false">±100k</button>
+<button id="range1000000" aria-pressed="false">±1M</button></div>
+<button id="move" data-icon="play">Advance time</button>
+<label id="year" for="time"></label><input type="range" min="-10000" max="10000" step="1" id="time" value="0" aria-label="Years since J2017.5">
+<button id="epoch">Reset epoch</button><p id="caution" hidden></p>
+</div>
+</div><div id="skyExposure"><div id="survey"><div class="over">Archive · Gaia DR4</div>
+<button id="loadCone">Resolve this field</button>
+<p id="coneState">Load stars by sky position. Requests send field coordinates to GAVO.</p>
+<div class="xPair"><button id="nextCone" disabled>Next page</button><button id="endCone" disabled>Clear</button></div>
+</div><div class="divider"></div>
+<label for="exposure"><i data-icon="sun"></i>Exposure <strong id="ev">1.0×</strong></label><input id="exposure" type="range" min="30" max="200" value="100" aria-label="Exposure"></div>
+</div><div id="xUtility"><button id="xGuide" data-icon="info">Guide</button><button id="xScreen" data-icon="full">Full screen</button></div></aside>
+<button id="hostQuick" class="glass" hidden><i></i><span id="hostQuickText">Exoplanet hosts</span></button>
+<section class="glass" id="rail">
+<button id="plus" data-icon="plus" title="Zoom in"></button><button id="minus" data-icon="minus" title="Zoom out"></button><button id="home" data-icon="home" title="Reset view"></button>
+</section>
+<button id="resolveStatus" hidden></button><div id="modeHint" hidden>Drag to orbit · Pinch to zoom · Tap a star</div><div id="foot">
+<div id="place"><button id="targets" title="Go to a location"><span id="where">Galactic center</span><i data-icon="down"></i></button><div id="coords"></div></div>
+<div id="transport" class="glass"><button id="play" title="Play tour" data-icon="play"></button><div id="tourName">Sky tour</div><input type="range" min="0" max="3000" value="0" id="seek" aria-label="Tour time"><time id="clock">0:00 / 0:30</time><button id="loop" title="Loop tour" data-icon="loop"></button></div>
+<div id="studioCorner">
+<button id="hide" data-icon="eye" title="Hide controls"><span>Hide UI</span></button>
+<picture class="studioLogo">
+ <source media="(max-width: 750px), (max-height: 560px)" srcset="cullen-studios-mark-white.svg">
+ <img src="cullen-studios-logo-white.svg" alt="Cullen Studios" draggable="false">
+</picture>
+</div>
+</div>
+<section class="glass pop" id="find" hidden><div class="title">Find a destination<button data-dismiss data-icon="close" title="Close search"></button></div><input id="query" type="search" placeholder="Search stars and systems" autocomplete="off"><div id="results"></div></section>
+<section class="glass pop" id="shot" hidden><div class="title">Capture<button data-dismiss data-icon="close" title="Close"></button></div><button id="openStudio" data-icon="film">Cinematic Studio</button><button id="save" data-icon="camera">Save image</button><button id="film" data-icon="film">Record a 30s tour</button><p>Clean frame with source credit. Turn your device upright for a vertical clip.</p></section>
+<section class="glass pop" id="inspector" hidden><div class="title"><span id="iname"></span><button data-icon="close" title="Close details" id="unpick"></button></div><div id="idata"></div><button data-icon="focus" id="focus">Fly to target</button></section>
+<section class="glass pop" id="guide" hidden>
+<img class="guideLogo" src="cullen-studios-logo-white.svg" alt="Cullen Studios" draggable="false">
+<div class="title">Exploring Gaia<button data-dismiss data-icon="close" title="Close"></button></div>
+<h3>Zoom into the map</h3><p>Choose Density or Starlight, then tap Resolve stars for a smooth dive at the center of the screen. Pinch, scroll or use + to continue down to a 45-arcsecond span. Tap a resolved point to read its exact catalog ID, coordinates and magnitude. Home restores the wide view.</p>
+<p>Density starts as counts per pixel and uses a 16,000 × 8,000 tiled map as you approach. At closer zoom the map fades and individual sources appear, with the faintest stars revealed last. The blue-white points in Density mark individual detections. In Starlight, their colors approximate the BP−RP index. Point sizes are exaggerated. Counts refer to the sample on screen.</p>
+<p>Ten fields are stored with the viewer, including the Galactic center, Orion, Andromeda and Northern halo. Outside these fields the viewer sends the center and radius of a close view to the <a href="https://reg.g-vo.org/__system__/dc_tables/show/tableinfo/gaia.dr4lite">GAVO Gaia DR4 archive</a>. Live results are limited to 16,000 bright sources per request. Pan or zoom to refine. Network delays and sample boundaries may affect the display. An empty view does not mean empty space.</p><p>Drag the sky and pinch or scroll to zoom. Choose a destination at lower left. Tap a planet marker for its record. Gold rings identify entries in the Gaia candidate catalog, including previously known objects. Colored points show the confirmed planet count per host system.</p>
+<p>Local 3D starts centered on the Sun. Tap a star and choose Fly to target, or search for a destination. Drag or press Play to orbit it. Pinch to change distance. A two-finger pan moves the center into free space. Tap Sun below the zoom controls to return to the solar overview. Distance rings are centered on the Sun. They thicken as the sample grows. Use Ring weight to adjust that automatic width. The slider keeps your preference on this device when storage is available. Shift-drag or WASD moves the camera into free orbit. The time slider projects constant velocities from J2017.5. Choose ±10,000, ±100,000 or ±1 million years. Advance time takes 20 seconds from the catalog epoch to the end of each range. Motion trails show a sample of paths ending at the displayed time, with a white tip at the star and a gold trail for a focused target. Trail history sets the lookback independently of the timeline. Each path uses constant velocity relative to the Sun. The model omits Galactic gravity, acceleration and changes in luminosity. These are approximate trajectories. The map stays at the catalog epoch.</p>
+<p>Play a 30-second tour or scrub it. Drag to take control. H hides the controls. Tap once to reveal them. Capture saves the sky with credit. Review source terms before sharing.</p>
+<h3>Sky map</h3><p>Galactic plate carrée, rotated for framing. The <a href="https://www.esa.int/media/about-us/directorates/science/gaia/the-milky-way-in-full-colour-from-gaia-s-data-release-4">starlight</a> and <a href="https://www.esa.int/media/about-us/directorates/science/gaia/gaia-data-release-4-how-many-stars-per-pixel-of-milky-way">density</a> maps aggregate over two billion sources. Display contrast, color, crop, format and highlights adapted for this viewer. Additional highlights use 30,374 bright DR4 positions.</p>
+<p>Maps © ESA/Gaia/DPAC. Sandro Moreira and Andre Moitinho, University of Lisbon, Gaia Archive Visualisation Service (GAVS). Map adaptations under <a href="https://creativecommons.org/licenses/by-sa/3.0/igo/">CC BY-SA 3.0 IGO</a> as offered on ESA’s pages. Credit these sources and indicate changes when sharing.</p>
+<h3>Cinematic Studio</h3><p>Open Studio, choose a flight and press Play. Choose 9:16 for a portrait film. Use Edit on small screens to reach Flights, Camera and Look. To film a particular star, fly there in Local 3D, open Studio and choose Start from Explore.</p>
+<p>Drag the picture to orbit or use Free flight to look around. Pinch to zoom, use two fingers to pan or move with WASD. Scrub to a time, frame your shot and press Keyframe (K). Use Previous and Next or [ and ] to jump to a key. Gold diamonds mark look changes. Look edits save at the playhead and hold until that setting changes again. Select a diamond to revise it. Camera lets you retime or delete interior keys. Editing creates one personal sequence saved in this browser. A new edit of a guided film replaces that sequence.</p>
+<p>Preview speed affects playback only. Set the duration in seconds for export. Frame-by-frame MP4 uses the entire selected sample with source credits. Keep the tab visible. Live fallback recording depends on device speed. The films use star positions, with no planetary surface imagery.</p>
+<h3>Catalog snapshots · Dec 2026</h3>
+<p><a href="https://gea.esac.esa.int/archive/">Gaia DR4</a> · ESA and the Gaia Data Processing and Analysis Consortium. Candidate catalog, Sozzetti et al. 9,586 of 9,595 entries match 9,572 unique map locations by source ID. Nine lacked a main-table match. Catalog membership is not confirmation. Selection effects shape the apparent distribution.</p>
+<p><a href="https://exoplanetarchive.ipac.caltech.edu/">NASA Exoplanet Archive</a> · 4,877 distinct host names in the Planetary Systems Composite Parameters table. Counts are per system. Multiple components may share a count. NASA Exoplanet Science Institute, Caltech, under contract with NASA.</p>
+<h3>Exoplanet hosts in Local 3D</h3><p>Tap Exoplanet hosts to frame the Sun and nearby confirmed hosts. Each colored marker represents a NASA host entry. Marker color and size indicate how many confirmed planets NASA lists for that host. Tap a number to set the minimum. The selected Gaia sample appears behind the host markers by default. Adjust Background stars to change its brightness. Switch Hosts only on to hide those stars, then off to restore them at the same brightness. Select a marker or its label for planet names, then fly to it. The Sun button restores the selected neighborhood. Play orbits the current center.</p>
+<p>The <a href="https://exoplanetarchive.ipac.caltech.edu/docs/API_PS_columns.html">NASA Exoplanet Archive composite table</a> supplies names, distances and Galactic coordinates. This snapshot contains 3,333 hosts within 2,283 light-years, grouped by host name and distinct planet name. The Sky map uses system totals which may include companions. The local overlay counts planets per named host. It excludes unconfirmed candidates. A star without a marker may still have planets. Discovery coverage is uneven.</p>
+<p>The distance filter uses NASA catalog distances independently of the background star sample. For 2,508 hosts we use Gaia positions and velocities where a unique ID match also agrees within 20 arcseconds and 10% in distance. The rest use NASA coordinates and appear only at the catalog epoch. At other times only motion matches appear. The GPU counter covers the background stars. Host markers are drawn separately and persist during adaptive preview.</p><h3>Local sample</h3><p>Start with 150,000 Gaia DR4 sources within about 326 light-years. Larger samples add more records and extend the volume to about 711 light-years at 1M, 993 at 2M, 1,553 at 5M, 2,283 at 10M, 2,526 at 12M, 2,883 at 15M, 3,483 at 20M and 4,838 at 30M. Above 10M the sample adds stars by distance across all sky regions beyond 700 parsecs. The outer sample has been rebuilt, so the 12M and 15M boundaries have changed. The separate confirmed host catalog still ends at 2,283 light-years. All have parallax signal-to-noise over 10 and measured radial velocities. These selections are incomplete and uneven across the sky. Distances use inverse parallax. Display sizes are exaggerated. BP−RP colors are approximate. Temperature mode uses only matched estimates, whose coverage varies between samples. Positive barycentric velocities recede.</p>
+<p>Choose a star count under Layers. Higher counts load on demand. Each sample keeps every star from the smaller settings. Cold downloads total about 201 MB for 10M, 242 MB for 12M, 303 MB for 15M, 404 MB for 20M and 607 MB for 30M. The two largest samples are experimental. A 30M view uses about 1.14 GB of star buffers plus browser and graphics overhead. Your device may close this tab if memory runs low. Choose a smaller sample to cancel and free the extra buffers. If a page fails to load, the last completed sample stays available.</p>
+<h3>Star appearance</h3><p>In Local 3D, star brightness changes the light from each point. Star size controls its screen footprint. Crowded views reduce faint halos and keep the strongest light in each color channel where stars overlap. This is an illustrative display. Pixel brightness cannot be used for photometry or to count stars. For a wider view, try 75% brightness and 80% size. Reset star appearance restores both. Trails become sparser as you pull back. The selected path stays gold.</p>
+<p>This display uses rounded data. Compared with the original render buffers, the packed positions differ by less than 0.10 light-years, velocity components by at most 0.03 km/s and brightness or color by at most 0.005 mag. Source IDs, stored radial velocities and temperatures are preserved. The spherical edge of the orbit view is the sample boundary. </p><h3>Measure a Star flight</h3><p>Wait for the sample to finish loading. Play the full 30 seconds with the same color and layer settings at each size. Pausing ends the current segment. Seeking, switching samples or color modes, and leaving the tab reset the measurement. Turn looping off to keep the result on screen. For a heavier test, switch on Full sample orbit and press Play. At the catalog epoch the whole sample fits in view. Adaptive preview stays active if the frame rate drops.</p>
+<p>Live fps averages recent draws. The flight card measures time between drawn frames. Minimum fps is 1,000 divided by the longest interval in milliseconds. Amber bars mark seconds with a spike longer than 1/30 second. Each bar represents the worst interval in one second of the flight, capped visually at 53 ms. The numbers include longer stalls.</p>
+<p>Sent to GPU counts star vertices submitted in a sampled frame after skipping out-of-view groups and applying any preview reduction. The flight average counts every submitted frame. Individual stars can still be clipped or hidden by the shader. Full detail means no adaptive reduction was applied. Large samples begin motion with up to 12M stars. The viewer adapts point count and resolution to frame rate and restores full detail on settling. Motion preview temporarily draws a subset on slower devices, spread across the sample. Captures use the full selection. Use 150K for lighter browsing.</p>
+</section></div>
+<div id="busy" role="status">Loading Gaia DR4…</div><div id="notice" hidden></div><button id="stop" hidden>Stop recording</button>
+<div id="observatory" hidden>
+ <div class="ob-head"><button id="obClose" data-icon="chev">Back</button><b id="obTitle"></b><div class="ob-fill"></div><button id="obSnap" title="Save image" data-icon="camera"></button><button id="obOptions" data-icon="layers">Controls</button></div>
+ <div id="obScene">
+  <canvas id="obCanvas" aria-label="Interactive astronomical view"></canvas>
+  <div id="obStamp"><b id="obName"></b><span id="obMeta"></span></div>
+  <div id="obScale"></div>
+  <div id="obZoom"><button id="obPlus" data-icon="plus" title="Zoom in"></button><button id="obMinus" data-icon="minus" title="Zoom out"></button><button id="obReset" data-icon="home" title="Recenter"></button></div>
+ </div>
+ <div id="obPanel">
+  <div id="earthPane" hidden>
+   <div class="ob-cap">Solar System</div>
+<select id="solarTarget" aria-label="Track a Solar System object"></select>
+<div class="ob-row"><button id="solarBodies">Planets</button><button id="solarMoon">Moon</button></div>
+<p id="solarInfo"></p>
+<div class="ob-cap">Observer</div>
+   <select id="earthCity" aria-label="Observer location"></select>
+   <div class="ob-row"><label>Latitude<input id="earthLat" type="number" min="-90" max="90" step="any"></label><label>Longitude<input id="earthLon" type="number" min="-180" max="180" step="any"></label></div>
+   <button id="earthHere" class="earthWide" data-icon="focus">Use my location</button>
+   <div class="ob-cap">Local date &amp; time</div>
+   <input id="earthWhen" type="datetime-local" min="1900-01-01T00:00" max="2099-12-31T23:59" aria-label="Local observation date and time">
+   <div class="ob-row"><button id="earthNow">Now</button><button id="earthNight">10 pm</button></div>
+   <p id="earthZone"></p>
+   <div class="ob-cap">Catalog</div>
+   <select id="earthCatalog" aria-label="Star catalog"><option>Bright sky · HYG</option><option>Gaia · Local 150K</option></select>
+   <div class="ob-row"><button id="earthLines">Star patterns</button><button id="earthLabels">Names</button></div>
+   <div class="ob-row"><button id="earthDay">Atmosphere</button><button id="earthGrid">Alt / Az grid</button></div>
+   <label for="earthMag">Magnitude limit<output id="earthLimit"></output></label>
+   <input type="range" min="1" max="7.5" step=".1" value="6.5" id="earthMag">
+   <div id="earthFind">
+    <div class="ob-cap">Find a bright star</div>
+    <select id="earthTarget" aria-label="Point at a star"></select>
+   </div>
+   <div class="ob-cap">Stellar motion</div>
+   <select id="earthRange" aria-label="Years of motion"><option value="100">±100 years</option><option value="1000">±1,000 years</option><option value="10000">±10,000 years</option><option value="100000" selected>±100,000 years</option><option value="1000000">±1,000,000 years</option></select>
+   <div class="ob-row"><button id="earthGhost">Compare</button><button id="earthZero">Reset years</button></div>
+   <p>Choose Stellar motion below to keep the observing date and horizon fixed. Star positions follow straight paths at constant velocity. Long times are illustrative. Compare marks original bright stars.</p>
+   <details><summary>Sky model and sources</summary>
+    <p>Bright sky uses 25,570 HYG stars brighter than V 7.5. Local Gaia uses the nearest 150K sample in the Playground, in G magnitude. Each catalog has gaps. Stars outside the sample cannot enter the simulation.</p>
+    <p>The modern view uses mean sidereal time, precession and an approximate Sun for 1900–2099. It omits refraction and terrain. Lunar and planetary positions use Astronomy Engine by Don Cross (MIT). Disk sizes are enlarged for visibility. Dust, light pollution and atmospheric scattering are visual approximations. Star patterns are selected guide lines.</p>
+    <p>Velocities are relative to the Solar System. Unavailable radial components are approximated, and HYG entries without reliable distances stay fixed. The long-term display holds Earth's orientation and stellar luminosities fixed. No Galactic gravity or stellar evolution.</p>
+    <p>Adapted positions and names from <a href="https://github.com/astronexus/HYG-Database/tree/main/hyg">HYG v4.1 · David Nash / Astronexus</a>, distributed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Starlight backdrop adapted from ESA/Gaia/DPAC · S. Moreira and A. Moitinho / GAVS · CC BY-SA 3.0 IGO. Local stars from ESA/Gaia/DPAC.</p>
+   </details>
+  </div>
+  <div id="systemPane" hidden>
+   <div class="ob-cap">Find a system</div>
+   <input id="sysQuery" type="search" placeholder="Star or planet name" autocomplete="off" aria-label="Search host stars or planets">
+   <div id="sysMatches" hidden></div>
+   <div id="sysPicks"></div>
+   <div class="ob-cap">System view</div>
+   <div class="ob-tabs"><button id="sysOrbit">Orbits</button><button id="sysScale">True scale</button><button id="sysCompare">Sizes</button></div>
+   <div class="ob-row"><button id="sysBand">Flux band</button><button id="sysLabels">Labels</button></div>
+   <div class="ob-cap">Inspect a body</div>
+   <div id="sysBodies"></div>
+   <button id="closeOrbit">Close approach</button><div id="sysCard"></div>
+   <div class="ob-row"><button id="sysFollow">Follow</button><button id="sysLocal">Local 3D</button></div>
+   <p id="sysInfo"></p>
+   <details><summary>How to read this view</summary>
+    <p>Drag to tilt and rotate. Pinch to zoom. Select a body, then Follow to move with it. Orbits enlarges the bodies while keeping orbital distances proportional. True scale uses one physical scale for distances and known radii. Labels and selection marks remain visible.</p>
+    <p>Sizes compares radii with Earth. Colors and surface patterns are artistic. The shaded region receives approximately 0.35 to 1.1 times Earth’s stellar flux, estimated from stellar radius and temperature. It does not establish habitability.</p>
+    <p>Planets share an illustrative orbital plane. Starting phases and apsidal orientations are illustrative. Missing eccentricities use circular paths. A missing period or orbital size may be estimated using Kepler’s law and stellar mass. Binary dynamics and mutual perturbations are omitted.</p>
+    <p>Source · <a href="https://exoplanetarchive.ipac.caltech.edu/docs/pscp_about.html">NASA Exoplanet Archive</a>, composite parameters, December 2026. Estimates can combine different publications.</p>
+   </details>
+  </div>
+ </div>
+ <div id="obFoot">
+  <div id="earthTime">
+   <div class="ob-row"><button id="earthPlay" title="Play or pause"></button>
+    <select id="earthMode" aria-label="Time control"><option>Sky clock</option><option>Stellar motion</option></select>
+    <select id="earthSpeed" aria-label="Time per second"></select>
+    <button id="earthDirection" title="Reverse time">→</button>
+   </div>
+   <div class="ob-row"><input id="earthSeek" type="range" min="0" max="1440" step="1" aria-label="Time of day or years of motion"><output id="earthRead"></output></div>
+  </div>
+  <div id="sysTime" class="ob-row"><button id="sysPlay" title="Play or pause"></button><select id="sysSpeed" aria-label="Orbital speed"></select><input type="range" id="sysSeek" min="0" max="10000" value="0" aria-label="Elapsed orbital time"><output id="sysDays"></output></div>
+ </div>
+</div>
+<div id="studio" hidden>
+ <div class="cs-top cs-row">
+  <button id="csExit" data-icon="chev" title="Return to Explore"><span>Explore</span></button>
+  <div class="cs-brand" data-icon="film"><span>Cinematic </span>Studio</div>
+  <div class="cs-grow"></div><button id="xStudio">Projects</button>
+  <button id="csWatch" title="Play full preview" data-icon="full"><span>Preview</span></button>
+  <button id="csOutput" class="cs-main" data-icon="camera">Export</button>
+ </div>
+ <div id="csLayout">
+  <div id="csSide">
+   <div class="cs-tabs"><button id="csFlights">Flights</button><button id="csCamera">Camera</button><button id="csLook">Look</button></div>
+   <div id="csScroll">
+    <div id="csLibrary">
+     <div class="cs-label">Guided films</div>
+     <div id="csFilms"></div>
+     <div class="cs-label">Your sequence</div>
+     <button id="csMine" class="cs-wide" data-icon="film">My flight</button>
+     <button id="csFrom" class="cs-wide" data-icon="focus">Start from Explore</button>
+     <p id="csOrigin"></p>
+    </div>
+    <div id="csRig" hidden>
+     <div class="cs-label">Camera movement</div>
+     <div class="cs-tabs"><button id="csOrbit">Orbit</button><button id="csFree">Free flight</button></div>
+     <p id="csHint"></p>
+     <div class="cs-row"><button id="csBack" class="cs-wide" data-icon="minus">Back</button><button id="csFwd" class="cs-wide" data-icon="plus">Forward</button></div>
+     <div id="csLens"></div>
+     <div class="cs-label">Build a camera move</div>
+     <select id="csMove" aria-label="Camera move"><option>Orbit 360°</option><option>Fly past</option><option>Track target</option><option>Push in</option></select>
+     <button class="cs-wide" id="csBuild">Create from this view</button>
+     <p id="csTarget"></p>
+     <div class="cs-label">Keyframes</div>
+     <p>Scrub to a time, frame the shot, then save a keyframe. Editing a guided film creates a personal copy.</p>
+     <div id="csRetime" hidden><label for="csTime">Keyframe time<output id="csSeconds"></output></label><input type="range" id="csTime" step="1" aria-label="Keyframe time"></div>
+     <div class="cs-row"><button id="csUndo" class="cs-wide">Undo</button><button id="csRemove" class="cs-wide">Delete key</button></div>
+    </div>
+    <div id="csGrade" hidden>
+     <p id="csLookTime"></p>
+     <div class="cs-label">Color stars by</div>
+     <select id="csColor" aria-label="Color stars by"><option>Stellar color</option><option>Temperature</option><option>Radial velocity</option><option>Distance</option><option>Intrinsic brightness</option></select>
+     <div id="csLight"></div><div class="cs-label">Discovery layer</div><select id="csPopulation" aria-label="Discovery layer"></select>
+     <button class="cs-wide" id="csHosts" data-icon="orbit">Exoplanet hosts</button>
+     <div id="csHostBox" hidden>
+      <button class="cs-wide" id="csSolo">Hosts only</button>
+      <label>Host radius<select id="csRadius" aria-label="Host radius"></select></label>
+      <label>Min. planets<select id="csMinimum" aria-label="Minimum planets"></select></label>
+      <div id="csField"></div>
+     </div>
+     <button class="cs-wide" id="csTrails" data-icon="wave">Motion trails</button>
+     <div id="csTrailBox" hidden><label>Trail history<select id="csSpan" aria-label="Trail history"></select></label></div>
+     <p id="csLegend"></p>
+     <div class="cs-label">On screen</div>
+     <button class="cs-wide" id="csTitles" data-icon="film">Titles &amp; captions</button>
+     <input id="csTitle" aria-label="Film title" maxlength="55" autocomplete="off">
+     <p>Source credits stay in every export. Time shifts use constant stellar velocities. Uncertainty grows with time.</p>
+    </div>
+   </div>
+   <div class="cs-sample"><label for="csTier">Star sample<select id="csTier"></select></label><div id="csBudget"></div></div>
+  </div>
+  <div id="csDesk">
+   <div class="cs-row cs-meta">
+    <button id="csDrawer" data-icon="layers">Edit</button>
+    <div id="csName" class="cs-grow"></div>
+    <div class="cs-tabs"><button id="csWide" title="Landscape">16:9</button><button id="csTall" title="Portrait">9:16</button></div>
+   </div>
+   <div id="csViewport"><div id="csStage" aria-label="Drag to rotate, pinch to zoom. Two fingers to pan."></div></div>
+   <div class="cs-row cs-data"><span id="csStatus"></span><span class="cs-grow"></span><span id="csReadout"></span></div>
+   <div id="csEdit">
+    <div class="cs-row cs-controls">
+     <button id="csPlay" title="Play" class="cs-main"></button>
+     <output id="csClock"></output>
+     <button id="csLoop" title="Repeat" data-icon="loop"></button>
+     <div class="cs-grow"></div>
+     <select id="csSpeed" title="Preview speed" aria-label="Preview speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+     <select id="csDuration" title="Film duration" aria-label="Film duration"><option value="6">6 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option></select>
+     <button id="csKey" class="cs-accent"></button>
+    </div>
+    <div id="csJump" class="cs-row">
+     <button id="csPrev" title="Previous keyframe [">‹ Previous</button>
+     <b id="csIndex"></b>
+     <button id="csNext" title="Next keyframe ]">Next ›</button>
+     <span id="csNowLook" class="cs-grow"></span>
+    </div>
+    <div id="csTrack">
+     <input type="range" min="0" max="10000" step="1" value="0" id="csSeek" aria-label="Film position">
+     <div id="csPins"></div><div id="csNeedle"></div>
+    </div>
+    <div id="csTicks"></div>
+   </div>
+  </div>
+ </div>
+ <button id="csReturn" hidden data-icon="close" title="Exit preview"></button>
+ <div id="csShade" hidden>
+  <div id="csDialog" role="dialog" aria-modal="true" aria-labelledby="csExportTitle">
+   <div class="cs-row"><b id="csExportTitle" class="cs-grow">Export film</b><button id="csClose" data-icon="close" title="Close"></button></div>
+   <div id="csSetup">
+    <p id="csSummary"></p>
+    <div class="cs-row"><select id="csPixels" aria-label="Resolution"><option value="1.5">1080p · Full HD</option><option value="1">720p · HD</option></select>
+    <select id="csRate" aria-label="Frame rate"><option value="24">24 fps</option><option value="30">30 fps</option></select></div>
+    <p id="csSupport"></p>
+    <button id="csRender" class="cs-main cs-wide" disabled>Render MP4</button>
+    <button id="csPng" class="cs-wide">Save current frame · PNG</button>
+   </div>
+   <div id="csBusy" hidden><p id="csPercent" aria-live="polite"></p><progress id="csProgress" max="1" value="0"></progress><p>Keep this tab visible until the film finishes.</p><button id="csAbort" class="cs-wide">Cancel export</button></div>
+   <div id="csResult" hidden><video id="csVideo" controls playsinline></video><p id="csSize"></p><div class="cs-row"><a id="csDownload" class="cs-main cs-wide">Download</a><button class="cs-wide" id="csShare">Share</button></div></div>
+   <p role="alert" id="csError"></p>
+  </div>
+ </div>
+</div>
+<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="explorer/studio.js?v=1"></script><script src="orbits.js?v=18"></script><script src="explorer/observatory.js?v=1"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=1"></script><script src="explorer/navigation.js?v=1"></script><script src="explorer/library.js?v=1"></script><script src="explorer/survey.js?v=1"></script></body></html>

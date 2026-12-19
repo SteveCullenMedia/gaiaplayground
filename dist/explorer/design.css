@@ -1,0 +1,123 @@
+/* Instruments share the same top rail on the map, in space and at the telescope. */
+:root{color-scheme:dark}
+body{--a:#95efda;--edge:#c2def424;--pad:clamp(14px,2vw,30px);--chrome:calc(78px + env(safe-area-inset-top));--pane:#091320ed;--line:#bddeff21;--ink:#faf9f6}
+#chrome>header,#chrome>nav,#viewMenu,#obSnap,.brand small,#discOpen,#iris{display:none!important}
+#deck{position:fixed;inset:0 0 auto;z-index:9;height:var(--chrome);padding:env(safe-area-inset-top) max(var(--pad),env(safe-area-inset-right)) 0 max(var(--pad),env(safe-area-inset-left));display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;background:linear-gradient(180deg,#030713f5,#030813bf 70%,transparent);pointer-events:none}
+#deck>*{pointer-events:auto}
+#deck h1{font-size:20px;letter-spacing:-.95px;display:block;white-space:nowrap}
+#deck h1 span{color:#d9e7f2;display:inline}
+#signature{justify-self:start}
+#destinations,#actions,#sections,#xUtility,.xPair{display:flex;align-items:center;gap:3px}
+#actions{justify-self:end;gap:0}
+#deck button{min-height:44px;touch-action:manipulation}
+#actions button{padding:0;width:43px;filter:drop-shadow(0 1px 4px #000)}
+#xBack:disabled{opacity:.32}
+#destinations,.glass,dialog#drawer{border:1px solid var(--edge);background:linear-gradient(130deg,#122134e8,#080f1ded 75%);box-shadow:0 12px 60px #0005,inset 0 1px 0 #ffffff0a;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+#destinations{padding:4px;border-radius:30px}
+#destinations button{position:relative;gap:7px;color:#bbc9d9;padding:0 clamp(9px,1.05vw,19px);border-radius:24px;font-size:14px}
+#destinations button.active,#sections button.active{color:#b4ffed;background:linear-gradient(155deg,#205156,#16383b);box-shadow:inset 0 0 0 1px #96ffde36}
+#destinations button svg{width:17px}
+#deck button:hover:not(:disabled){color:white;background-color:#ffffff15}
+#chrome #layers:not(.closed),#chrome #layers:has(#localLayers:not([hidden])):not(.closed){width:min(274px,87vw);left:var(--pad);top:calc(var(--chrome) + 10px);transform:none;max-height:calc(100dvh - var(--chrome) - 119px - env(safe-area-inset-bottom));border-radius:22px;padding:0 17px 13px;scrollbar-width:thin}
+#chrome #layers.closed{top:calc(var(--chrome) + 10px);transform:none}
+#chrome #layers:not(.closed) #collapse{position:sticky;top:0;margin:0 -17px 8px;padding:0 17px;min-height:55px;width:calc(100% + 34px);border-radius:0;z-index:4;background:#101c2bf5;border-bottom:1px solid var(--line);font-size:16px;letter-spacing:-.4px}
+#collapse>svg{color:var(--a)} #xUtility{border-top:1px solid var(--edge);margin-top:12px;padding-top:5px;justify-content:space-between}
+#xUtility button{padding:0 4px;font-size:13px;color:#b6c6da}
+#sections{padding:3px;border-radius:13px;background:#030a15ad;margin-bottom:10px}
+#sections button{flex:1;font-size:12px;min-height:37px;padding:0 5px}
+#chrome #layers button.switch{min-height:44px}
+#chrome .over,#drawer .over{font-size:11px;text-transform:uppercase;letter-spacing:1.65px;font-weight:bold;color:#a7bbd2;margin:16px 0 8px}
+#lab #hrChart{margin:10px 0}
+#chrome #layers input[type=range],#obPanel input[type=range]{height:28px}
+#chrome #layers input[type=range]::-webkit-slider-runnable-track,#obPanel input[type=range]::-webkit-slider-runnable-track{height:3px}
+#chrome #hostQuick,#chrome .pop{top:calc(var(--chrome) + 10px)}
+#chrome #inspector{max-height:calc(100dvh - var(--chrome) - 116px);transform:none}
+#chrome #modeHint,#chrome #resolveStatus{top:calc(var(--chrome) + 18px);bottom:auto}
+#chrome .pop{z-index:7;max-height:calc(100dvh - var(--chrome) - 40px);overflow-y:auto}
+#observatory,#studio{--panel:#0b1421;--pane:#0b1421;--line:#b2d5fb1f}
+#observatory{padding-top:var(--chrome);background:radial-gradient(ellipse at 10% 0%,#12253a,#030912 70%)}
+#observatory .ob-head{position:absolute;left:16px;top:calc(var(--chrome) + 6px);right:16px;z-index:4;background:none;border:0;padding:0;pointer-events:none}
+#observatory .ob-head button{background:#0a1626ee;border:1px solid var(--edge);border-radius:22px;pointer-events:auto}
+#obTitle{display:none}
+#obScene{grid-row:1/3;grid-column:1}
+#obStamp{top:65px}
+#obPanel{grid-row:1/4;padding-bottom:max(22px,env(safe-area-inset-bottom))}
+#obFoot{grid-row:3;grid-column:1}
+#obPanel #closeOrbit,#xOffline,#loadCone,#xStudio{width:100%;background:#78f7de16;color:var(--a);border:1px solid #79d8cc35;margin:12px auto}
+#xStudio{width:auto;margin:0}
+#xStudio:before{content:'+';font-size:18px}
+#drawer{width:min(448px,94vw);padding:0 22px 22px;border-radius:22px;max-height:84dvh;overflow:auto;overscroll-behavior:contain;color:var(--ink)}
+#drawer::backdrop{background:#0007179c;backdrop-filter:blur(5px)}
+#drawer .title{position:sticky;top:0;background:#101a29;z-index:2;margin:0 -22px 12px;padding:9px 16px 9px 22px;font-size:18px;letter-spacing:-.55px;justify-content:space-between}
+#drawer input{display:block;width:100%;border-radius:13px;padding:14px 12px;font-size:16px;color:white;background:#030816a1;border:1px solid #beddee3b;user-select:text;-webkit-user-select:text}
+#drawer input:focus{outline:1px solid var(--a)}
+#xHits,#xShelf,#xRecent{margin-top:8px;color:#aebed3}
+#drawer button{min-height:44px}
+#xHits button,#xShelf button,#xRecent button{width:100%;justify-content:space-between;text-align:left;white-space:normal;border-bottom:1px solid #abcdee16;border-radius:6px;overflow-wrap:anywhere}
+#drawer button em{font-size:12px;color:var(--a);font-style:normal;text-align:right;flex:none}
+#drawer a{color:var(--a)}
+.xPair{gap:7px;margin:8px 0}
+.xPair button{flex:1;background:#ffffff09;border:1px solid var(--edge);font-size:13px}
+#drawer #xSave{background:var(--a);color:#0a2428;font-weight:bold}
+#drawer p,#survey p{font-size:13px;line-height:1.6;color:#b3c3d5}
+#xShelf>div{display:flex}#xShelf>div button+button{width:44px;color:#efb39f}
+#survey button:disabled{opacity:.45}
+#notice{z-index:15}
+body[data-scene=discover] #hostQuick{display:none}
+#chrome #layers:not(.closed) #collapse i{transform:none}
+@media(max-width:1100px){
+ #destinations button svg{display:none}
+ #destinations button{padding:0 10px}
+ #deck h1{font-size:18px}#deck .brand>svg{width:32px}
+ #actions button{width:39px}
+ #foot #studioCorner #hide span{display:none}
+}
+@media(max-width:935px){
+ #deck{grid-template-columns:auto 1fr auto;gap:4px}
+ #destinations{justify-self:center;padding:3px}
+ #deck h1{display:none}
+ #destinations button{font-size:13px;padding:0 8px}
+}
+@media(max-width:860px),(max-height:470px){
+ #observatory.expanded #obPanel{top:calc(var(--chrome) + 54px);padding-bottom:54px}
+ #obStamp{top:61px}#obScale{max-width:88%}
+}
+@media(max-width:750px) and (min-height:531px){
+ body{--chrome:calc(116px + env(safe-area-inset-top))}
+ #deck{grid-template-columns:auto 1fr;grid-template-rows:52px 62px;gap:0;padding-inline:12px}
+ #deck h1{display:block;font-size:17px}
+ #deck .brand{gap:6px}
+ #destinations{grid-row:2;grid-column:1/-1;display:grid;grid-template-columns:repeat(6,1fr);width:100%;gap:0;border-radius:18px}
+ #destinations button{padding:0;font-size:clamp(10px,2.85vw,13px);gap:4px;flex-direction:column;min-width:0;border-radius:14px}
+ #destinations button svg{display:block}
+ #chrome #layers:not(.closed),#chrome #layers:has(#localLayers:not([hidden])):not(.closed){max-height:calc(100dvh - var(--chrome) - 165px)}
+ #chrome #resolveStatus{top:auto;bottom:143px}
+ #chrome #modeHint{display:none}
+ #chrome #inspector,.pop,#chrome #guide{width:calc(100vw - 28px);right:14px;left:auto;top:calc(var(--chrome) + 7px);max-height:calc(100dvh - var(--chrome) - 62px)}
+ #chrome #layers:not(.closed){z-index:3}
+ #obFoot #earthTime #earthMode{max-width:35%}
+}
+@media(max-width:365px){
+ #deck .brand>svg,.cs-brand{display:none}#actions button{width:36px}
+}
+@media(max-height:530px){
+ body{--chrome:56px}
+ #deck{padding-top:0;grid-template-columns:1fr auto;gap:0}
+ #signature{display:none}#destinations{justify-self:start}#destinations button{padding:0 6px;font-size:12px}
+ #destinations button svg{display:none}#actions button{width:35px}
+ #obStamp{top:10px;left:115px}#obMeta{font-size:11px}
+ #chrome #layers:not(.closed),#chrome #layers:has(#localLayers:not([hidden])):not(.closed){max-height:calc(100dvh - 138px)}
+}
+@media(max-width:640px) and (max-height:530px){
+ #destinations{max-width:calc(100vw - 170px);overflow-x:auto}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#layers.closed #xUtility{display:none}
+#layers #speedLab p,#speedLab details{font-size:12px;color:#b6c8df;line-height:1.5}
+#speedLab select{width:100%;min-height:42px}
+#deck #xBack svg{transform:none}
+#chrome #layers input[type=range]::-webkit-slider-runnable-track,#obPanel input[type=range]::-webkit-slider-runnable-track{height:auto}
+#chrome #layers.closed #collapse:after{content:'Controls'}
+#notice{max-width:90vw}
+#chrome #layers.closed #collapse{font-size:14px}
+@media(max-width:790px) and (min-width:751px){#deck #destinations button{padding:0 6px}}
