@@ -1,0 +1,206 @@
+// Shared by Playground and Explorer. Units are stellar radii and days.
+// Foreground conjunction at phase zero. The sky-plane node is unconstrained.
+const Sight=(()=>{
+ const tau=Math.PI*2,rad=Math.PI/180;
+ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+ const ringStudies={
+  'HIP 41378 f':{url:'https://arxiv.org/abs/2002.11422',author:'Akinsanmi et al. (2020)',radius:3.74,inner:1.05,outer:2.59,tilt:24.85,angle:94.91},
+  'WASP-107 b':{url:'https://arxiv.org/abs/2606.11330',author:'Marston et al. (2026)'},
+  'TOI-1420 b':{url:'https://arxiv.org/abs/2606.11330',author:'Marston et al. (2026)'}
+ };
+ function ringFor(p){
+  const study=ringStudies[p.name];
+  if(!study)return null;
+  if(study.radius)return study;
+  // Illustrative opaque annulus chosen to match the catalog disk area when fully in front.
+  const inner=1.4,outer=2.3,tilt=40,angle=23;
+  return {...study,inner,outer,tilt,angle,radius:p.r/Math.sqrt(1+(outer**2-inner**2)*Math.cos(tilt*rad)),demo:true}
+ }
+ function geometry(star,p,ring=false,assume=false){
+  const t=Sightlines[p.name]||{},rs=(p.rs||star.rs)*Orbits.solar;
+  const a=t.a>1?t.a:p.a/rs;
+  const disk=t.k||p.radius/rs;
+  const k=disk>0&&disk<=1?disk:null;
+  const inc=!t.limit&&Number.isFinite(p.i)&&p.i>=0&&p.i<=180?p.i:null;
+  const fromInc=inc!=null&&Number.isFinite(a)?Math.abs(Math.cos(inc*rad))*a:null;
+  const known=t.transit&&t.b!=null&&t.b<=1+(k||1);
+  const b=assume?0:known?t.b:fromInc;
+  const valid=Number.isFinite(a)&&a>1&&p.period>0&&b!=null&&b<=a;
+  const study=ring&&ringFor(p);
+  const radius=study&&k?study.radius/p.r*k:k;
+  const through=valid&&k!=null&&b<1+k;
+  const angle=through?Math.asin(Math.sqrt(clamp(((1+k)**2-b*b)/(a*a-b*b),0,1))):0;
+  const unit=through?2*angle/tau*p.period:0;
+  const measured=through&&known&&t.hours>0&&t.hours<p.period*12;
+  const duration=measured?t.hours/24:unit;
+  const span=Math.min(p.period||1,duration*1.65)||p.period||1;
+  return {p,a,b,inc,valid,through,assume,known,measured,duration,unit,span,period:p.period,t,k:radius,disk:k,study,estimated:!t.k&&!!p.estimated}
+ }
+ function at(g,t,wide){
+  const phase=wide?t/g.period:t/g.period*(g.duration?g.unit/g.duration:1);
+  const a=tau*phase;
+  return {x:g.a*Math.sin(a),y:-g.b*Math.cos(a),front:Math.cos(a)>0}
+ }
+ // Exact intersection of a uniformly bright unit disk with a circular occultor.
+ function overlap(r,d){
+  if(!(r>0)||d>=1+r)return 0;
+  if(d<=Math.abs(1-r))return Math.min(1,r*r);
+  const arc=x=>Math.acos(clamp(x,-1,1));
+  return clamp((arc((d*d+1-r*r)/(2*d))+r*r*arc((d*d+r*r-1)/(2*d*r))-.5*Math.sqrt(Math.max(0,((1+r)**2-d*d)*(d*d-(1-r)**2))))/Math.PI,0,1)
+ }
+ function loss(g,q){
+  if(!g.valid||!g.k)return null;
+  if(!q.front)return 0;
+  const d=Math.hypot(q.x,q.y),r=g.k,ring=g.study;
+  if(!ring)return overlap(r,d);
+  if(d>=1+r*ring.outer)return 0;
+  // Integrate along the projected major axis, excluding any area behind the planet.
+  const a=ring.angle*rad,x=-(q.x*Math.cos(a)+q.y*Math.sin(a)),y=q.x*Math.sin(a)-q.y*Math.cos(a);
+  const n=320,ro=r*ring.outer,ri=r*ring.inner,dx=2*ro/n,f=Math.cos(ring.tilt*rad);
+  let area=0;
+  for(let i=0;i<n;i++){
+   const u=(i+.5)*dx-ro,u2=u*u,v=Math.sqrt(Math.max(0,1-(x-u)**2));
+   if(!v)continue;
+   const outside=f*Math.sqrt(Math.max(0,ro*ro-u2));
+   const inside=Math.max(Math.sqrt(Math.max(0,r*r-u2)),f*Math.sqrt(Math.max(0,ri*ri-u2)));
+   const length=h=>Math.max(0,Math.min(h,y+v)-Math.max(-h,y-v));
+   area+=Math.max(0,length(outside)-length(inside))
+  }
+  return clamp(overlap(r,d)+area*dx/Math.PI,0,1)
+ }
+ function percent(x){return x==null?'Unknown':(100*x).toFixed(x===0||x>=.01?2:x<.0001?4:3)+'%'}
+ function path(c,p,project,sunZ,front,selected){
+  // Split at the line of nodes in camera coordinates, even while following a planet.
+  c.beginPath();let last=null;
+  for(let j=0;j<=240;j++){
+   const [x,y,z]=project(Orbits.ellipse(p,j*tau/240)),depth=z-sunZ;
+   const use=(depth>=0)===front;
+   if(last&&use!==last.use){
+    const f=last.depth/(last.depth-depth),cx=last.x+(x-last.x)*f,cy=last.y+(y-last.y)*f;
+    if(use)c.moveTo(cx,cy);else c.lineTo(cx,cy)
+   }
+   if(use){if(!last)c.moveTo(x,y);else c.lineTo(x,y)}
+   last={x,y,depth,use}
+  }
+  c.lineWidth=selected?1.7:1;
+  if(front){c.strokeStyle='#041327ab';c.lineWidth+=2;c.stroke();c.lineWidth-=2}
+  c.strokeStyle=selected?(front?'#9dfff1':'#80d6cfa3'):(front?'#b3cef0b0':'#9abce675');c.stroke()
+ }
+ function rings(c,x,y,r,model,front,silhouette=false){
+  const f=Math.cos(rad*model.tilt);
+  c.save();c.translate(x,y);c.rotate(model.angle*rad);c.scale(1,f);
+  const ri=model.inner*r,ro=model.outer*r;
+  const g=c.createRadialGradient(0,0,ri,0,0,ro);
+  for(const [v,tone] of [[0,'#897863'],[.13,'#ffe5bd'],[.22,'#907969'],[.4,'#ead4ac'],[.65,'#ab977c'],[.68,'#71665a'],[.7,'#cfb994'],[1,'#9c8e7b']])g.addColorStop(v,tone);
+  const start=front?0:Math.PI;
+  c.fillStyle=silhouette?'#070910':g;c.beginPath();c.arc(0,0,ro,start,start+Math.PI);c.arc(0,0,ri,start+Math.PI,start,true);c.closePath();c.fill();c.restore()
+ }
+
+ function draw(c,w,h,g,scene,wide,t,zoom,labels,drawStar,drawBody){
+  const small=h<440;
+  const graphH=small?Math.min(72,h*.32):Math.min(158,h*.22);
+  const left=w<500?15:24,right=w-left,top=h-graphH-(small?25:44),bw=right-left;
+  const y0=top+(small?22:36),y1=top+graphH-(small?8:24);
+  const duration=wide?g.period:g.span,progress=clamp(t/duration+.5,0,1);
+  const head=small?55:w<500?121:128,cy=(head+top)*.5;
+  const R=Math.max(9,Math.min((top-head)*.455,(w-95)*.29))*zoom;
+  const cx=w<500?w*.455:w*.49;
+  if(!g.valid){
+   drawStar(cx,cy,Math.min(R,100));
+   c.fillStyle='#e3f6ff';c.textAlign='center';c.font='15px Inter, sans-serif';
+   c.fillText('Earth geometry unavailable',cx,top+18,bw);
+   c.fillStyle='#b6c8db';c.font='13px Inter, sans-serif';
+   c.fillText('Check the planet details for missing data.',cx,top+42,bw);
+   return
+  }
+  const q=at(g,t,wide),current=loss(g,q),mid=loss(g,at(g,0,true));
+  const scale=wide?Math.min(w*.41,Math.max(16,(top-head)*.41)*g.a/Math.max(1,g.b))/g.a*zoom:R;
+  const x=cx+scale*q.x,y=cy+scale*q.y,radPx=scale*(g.k||0);
+  const drawPath=(item,front,active)=>{
+   c.beginPath();
+   const n=wide?180:64;
+   for(let j=0;j<=n;j++){
+    const pt=at(item,wide?item.period*(j/n*.5+(front?-.25:.25)):g.span*(j/n-.5),wide);
+    const u=cx+pt.x*scale,v=cy+pt.y*scale;
+    if(!j)c.moveTo(u,v);else c.lineTo(u,v)
+   }
+   c.setLineDash(active&&front?[]:[3,5]);
+   if(front&&active){c.lineWidth=3;c.strokeStyle='#06121d80';c.stroke()}
+   c.lineWidth=active?1.35:1;c.strokeStyle=active?(front?'#83f6e7db':'#b3caff80'):'#88a4c14d';c.stroke();c.setLineDash([])
+  };
+  c.save();c.beginPath();c.rect(0,0,w,top-6);c.clip();
+  const others=wide?scene.filter(m=>m.valid&&m.p!==g.p):[];
+  if(wide){for(const a of others)drawPath(a,false,false);drawPath(g,false,true)}
+  if(!q.front&&radPx)drawBody(g.p,x,y,scale*g.disk);
+  drawStar(cx,cy,scale);
+  if(wide)for(const a of others)drawPath(a,true,false);
+  if(labels||wide)drawPath(g,true,true);
+  if(q.front&&radPx){
+   if(g.study)rings(c,x,y,radPx,g.study,false,true);
+   c.beginPath();c.arc(x,y,radPx,0,tau);c.fillStyle='#050813';c.fill();
+   if(g.study)rings(c,x,y,radPx,g.study,true,true)
+  }
+  const hidden=!q.front&&Math.hypot(q.x,q.y)+g.k*(g.study?.outer||1)<=1;
+  if(!hidden&&x>-8&&x<w+8&&y>0&&y<top){
+   const marker=Math.max(8,radPx*(g.study?.outer||1)+5);
+   if(wide||labels){
+    c.save();c.strokeStyle='#061527b5';c.beginPath();c.arc(x,y,marker,0,tau);c.lineWidth=3;c.stroke();
+    c.strokeStyle='#8efbec';c.lineWidth=1.4;c.stroke();
+    if(labels){
+     const a=y<120?1:-1,bx=clamp(x,80,Math.max(81,w-80)),by=y+a*(marker+29);
+     c.beginPath();c.moveTo(x,y+a*marker);c.lineTo(bx,by-a*12);c.stroke();
+     c.font='bold 13px Inter, sans-serif';c.textAlign='center';c.textBaseline='middle';
+     const text=g.p.name+(g.study?' · rings?':'');
+     const tw=Math.min(c.measureText(text).width+16,160);
+     c.fillStyle='#081622ed';c.beginPath();c.roundRect(bx-tw/2,by-12,tw,24,7);c.fill();c.fillStyle='#affff3';c.fillText(text,bx,by,tw-8)
+    }
+    c.restore()
+   }
+  }
+  c.restore();
+  // Compress long baselines without losing either contact between display pixels.
+  const key=wide?'orbitPlot':'crossingPlot';
+  if(!g[key]){
+   const u=new Set([0,.5,1]);
+   for(let i=0;i<=240;i++){
+    u.add(i/240);
+    if(wide&&g.through)u.add(.5+(i/240-.5)*Math.min(1,1.7*g.unit/g.period))
+   }
+   g[key]=Array.from(u).sort((a,b)=>a-b).map(f=>[f,loss(g,at(g,(f-.5)*duration,wide))||0])
+  }
+  const samples=g[key],depth=Math.max(1e-10,...samples.map(v=>v[1]));
+  const xAt=u=>left+13+u*(bw-26),yAt=v=>y0+(y1-y0)*.82*v/depth;
+  const px=xAt(progress),py=yAt(current||0);
+  c.save();c.fillStyle='#07111feb';c.beginPath();c.roundRect(left,top,bw,graphH,13);c.fill();
+  c.fillStyle='#e4edfc';c.font='bold '+(small?11:13)+'px Inter, sans-serif';
+  c.textAlign='left';c.fillText(w<510?'Light curve':'Modeled light curve',left+13,top+(small?15:22));
+  c.fillStyle='#99f2e2';c.textAlign='right';
+  const remaining=w>=610&&current!=null?((1-current)*100).toFixed(current>0&&current<.001?4:2)+'% light  ·  ':'';
+  c.fillText(current==null?'Radius unknown':remaining+percent(current)+' blocked',right-13,top+(small?15:22),bw*.57);
+  if(!small){
+   const unit=duration>2?'d':duration>.12?'h':'min',half=duration*(unit==='d'?.5:unit==='h'?12:720);
+   const label=Number(half.toPrecision(3))+' '+unit;
+   c.font='12px Inter, sans-serif';c.fillStyle='#aabbcf';
+   c.textAlign='left';c.fillText('−'+label,xAt(0),top+graphH-8);
+   c.textAlign='center';c.fillText(g.through?'Mid-transit':'Conjunction',xAt(.5),top+graphH-8);
+   c.textAlign='right';c.fillText('+'+label,xAt(1),top+graphH-8)
+  }
+  c.strokeStyle='#7692aa45';c.lineWidth=1;
+  for(let i=0;i<5;i++){c.beginPath();c.moveTo(xAt(i/4),y0-4);c.lineTo(xAt(i/4),y1+1);c.stroke()}
+  if(current!=null){
+   function trace(color){
+    c.beginPath();
+    for(let j=0;j<samples.length;j++){
+     const [u,v]=samples[j];if(j)c.lineTo(xAt(u),yAt(v));else c.moveTo(xAt(u),yAt(v))
+    }
+    c.strokeStyle=color;c.lineWidth=2.2;c.lineJoin='round';c.stroke()
+   }
+   trace('#455e76');c.save();c.beginPath();c.rect(left,top,px-left,graphH);c.clip();trace('#8beedb');c.restore();
+   c.strokeStyle='#f9cd80b3';c.lineWidth=1;c.beginPath();c.moveTo(px,y0-6);c.lineTo(px,y1+2);c.stroke();
+   c.beginPath();c.arc(px,py,4.7,0,tau);c.fillStyle='#ffd38c';c.fill();c.strokeStyle='#201a14';c.stroke();
+  }
+  c.restore();
+  return {left:left+13,width:bw-26,top,bottom:top+graphH,mid,current,hidden}
+ }
+ return {geometry,loss,at,path,draw,rings,ringFor,overlap,percent}
+})();

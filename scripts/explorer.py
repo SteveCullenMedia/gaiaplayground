@@ -74,8 +74,9 @@ patch('refraction, terrain, the Moon and planets.', 'refraction and terrain. Lun
 patch('<div id="sysCard">','<button id="closeOrbit">Close approach</button><div id="sysCard">')
 patch('<div class="cs-grow"></div>\n  <button id="csWatch"', '<div class="cs-grow"></div><button id="xStudio">Projects</button>\n  <button id="csWatch"')
 patch('<script src="population.js?v=18">','<script src="explorer/astro.js"></script><script src="population.js?v=18">')
-for n in ['studio','earth','observatory']: patch('src="'+n+'.js?v=18"', 'src="explorer/'+n+'.js?v=2"')
-patch('</body>', '<script src="explorer/navigation.js?v=3"></script><script src="explorer/library.js?v=2"></script><script src="explorer/survey.js?v=2"></script></body>')
+patch('src="observatory.js?v=23"', 'src="explorer/observatory.js?v=23"')
+for n in ['studio','earth']: patch('src="'+n+'.js?v=18"', 'src="explorer/'+n+'.js?v=2"')
+patch('</body>', '<script src="explorer/navigation.js?v=23"></script><script src="explorer/library.js?v=23"></script><script src="explorer/survey.js?v=2"></script></body>')
 patch('<div id="obScale"></div>', '<div id="obScale"></div><button id="tripLaunch" hidden>Fly to star</button>')
 patch('<div id="place">','<button hidden id="tripVisit">Explore planets</button><div id="place">')
 patch('<h3>Zoom into the map</h3>', """<h3>From your sky to a planetary system</h3>

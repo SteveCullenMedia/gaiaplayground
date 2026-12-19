@@ -74,3 +74,17 @@
 #earthReadout{position:absolute;top:92px;left:16px}
 #obMeta,#obScale{white-space:pre-line}
 @media(max-width:450px){#obFoot #earthTime select{font-size:13px;padding:6px}#earthTime .ob-row{gap:4px}#obFoot #earthTime #earthMode{max-width:39%}}
+
+#obPanel #sysEye,#obPanel #sysAssume,#obPanel #sysRings{width:100%;margin-top:10px;color:var(--a);border-color:#83e9d83f;background:#19534f42}
+#sightBox,#sysRingBox{margin:10px 0;padding:12px;border:1px solid #9ae8e426;background:linear-gradient(137deg,#10232f,#0a1421);border-radius:14px}
+#sightBox .ob-row{margin-top:0}#sightBox button{padding:0 6px;font-size:13px}
+#sightType{color:var(--a);font-size:14px;font-weight:700;margin:15px 0 9px}
+.sightGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;color:#acbfd5;font-size:12px;margin-bottom:10px}
+.sightGrid b{display:block;color:#f0f7ff;font-size:17px;margin-top:3px;font-variant-numeric:tabular-nums}
+#sysRingBox{font-size:14px;color:#ffcf93;border-color:#ffc47842;background:#2c241d70}
+#sysRingBox p{margin:7px 0}#sysRingBox a{color:#f2ca9c;font-size:13px}
+#obFoot #sysRate{width:86px;font-size:14px;padding:6px}
+#obFoot select[hidden],#sysRingBox[hidden],#sightBox[hidden],#obPanel #sysAssume[hidden],#obPanel #sysBand[hidden]{display:none!important}
+#sysBodies button.possible:after{content:"";width:16px;height:7px;display:inline-block;border:1.5px solid #ffc786;transform:rotate(-29deg);border-radius:50%;margin-left:4px}
+@media(max-height:440px){#observatory.sight-mode #obStamp{top:10px;left:110px}#observatory.sight-mode #obMeta{display:none}#observatory.sight-mode #obScale{bottom:3px;font-size:11px}}
+@media(max-width:440px){#obFoot #sysRate{width:68px}#obFoot #sysDays{min-width:62px;font-size:11px}}

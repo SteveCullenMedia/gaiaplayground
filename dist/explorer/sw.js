@@ -1,8 +1,8 @@
 // Opt-in. The worker controls only /explorer/ clients.
-const tag='gx-travel-v4',resources=[
+const tag='gx-travel-v5',resources=[
  ...['','research.js','research.css','science.js','fits.js','camera.js','transits.js','windows-0.json','windows-1.json','tess.json','targets.json','field-index.json','fields.bin','example.csv'].map(f=>'/explorer/research/'+f),
  '/explorer/','/explorer/app.webmanifest','/style.css','/studio.css','/observatory.css',
- '/population.js','/app.js','/cinema.js','/orbits.js','/discovery.js','/sky-math.js','/decode.js',
+ '/population.js','/app.js','/cinema.js','/orbits.js','/sightlines.js','/sight.js','/discovery.js','/sky-math.js','/decode.js',
  ...['design.css','astro.js','studio.js','observatory.js','earth.js','navigation.js','library.js','survey.js'].map(f=>'/explorer/'+f),
  '/Inter_400Regular.ttf','/Inter_700Bold.ttf','/cullen-studios-logo-white.svg','/cullen-studios-mark-white.svg',
  '/low.jpg','/light.jpg','/count.jpg','/sky.bin','/atlas.json','/hosts7.json','/planets.json','/discovery.json',

@@ -126,7 +126,7 @@ const Explorer=(()=>{
    if(!a&&!action&&['sky','space','earth','systems'].includes(k))a=last.get(k);
    if(a)await restore(a,t);
    else if(k==='earth')await O.earth();
-   else if(k==='systems')await O.system(action?.host||center?.host?.name||'TRAPPIST-1');
+   else if(k==='systems')await O.system(action?.host||center?.host?.name||'TRAPPIST-1',action?.link);
    else if(k==='studio')$('launchStudio').click();
    else{
     const v=Number(k!=='sky');if(mode!==v)change(v);
@@ -197,11 +197,11 @@ const Explorer=(()=>{
  const focus=$('focus').onclick;
  $('focus').onclick=()=>{remember();focus()};
  const showSystem=O.system;
- O.system=async n=>{if(!silent&&!O.active)remember();await showSystem(n);mark()};
+ O.system=async (n,link)=>{if(!silent&&!O.active)remember();await showSystem(n,link);mark()};
  const start=new URLSearchParams(location.search).get('journey');
  if(start)go('earth',null,{locate:start});
- const requestedSystem=new URLSearchParams(location.search).get('system');
- if(requestedSystem)ready().then(list=>{if(list.some(h=>h.name===requestedSystem))go('systems',null,{host:requestedSystem})}).catch(()=>note('Unable to load system.'));
+ const link=new URLSearchParams(location.search),requestedSystem=link.get('system');
+ if(requestedSystem)ready().then(list=>{if(list.some(h=>h.name===requestedSystem||h.planets.includes(requestedSystem)))go('systems',null,{host:requestedSystem,link})}).catch(()=>note('Unable to load system.'));
  $('researchLink').onclick=()=>location.assign('/explorer/research/');
  $('practiceLink').onclick=async()=>{
   const {host,body}=O.snapshot(),a=(await ready()).find(h=>h.name===host);

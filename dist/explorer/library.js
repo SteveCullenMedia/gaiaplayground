@@ -38,7 +38,10 @@ const Journeys=(()=>{
    nums(a,'rate direction az alt fov mag');check(range(a.fov,4,155)&&range(a.mag,1,17));
    flags(a,'clock lines labels grid air ghost localGaia pinned moon planets')
   }else if(a.kind==='systems'){
-   check(word(a.body)&&word(a.host)&&int(a.view,2)&&range(a.zoom,.3,1e6));
+   check(word(a.body)&&word(a.host)&&int(a.view,3)&&range(a.zoom,.3,1e6));
+   if(a.phase!=null)check(range(a.phase,0,1));
+   for(const key of ['wide','ringsOn','assume'])if(a[key]!=null)check(typeof a[key]==='boolean');
+   if(a.rate!=null)check([.25,.5,1,2,4].includes(a.rate));
    nums(a,'rotation tilt speed days');flags(a,'follow labels band');check(range(a.tilt,-1.55,1.55))
   }else{
    flags(a,'closed loop');check(range(a.tour,0,30));

@@ -8,6 +8,14 @@ Explore the Milky Way in a browser. Switch between the sky as seen from the Sola
 
 [Research](https://gaia-playground.thecullenstudios.com/explorer/research/) opens first at the bare Explorer URL. [Explore](https://gaia-playground.thecullenstudios.com/explorer/?explore=1), [Studio](https://gaia-playground.thecullenstudios.com/explorer/?studio=1) and existing deep links remain available. The root Playground stays independent.
 
+### Watch a transit in Systems
+
+[WASP-12 b](https://gaia-playground.thecullenstudios.com/explorer/?system=WASP-12%20b&transit=1) opens at mid-transit. In **Systems**, select a planet and choose **From Earth · Light curve**. Play traces the orbit in 18 seconds at 1×, or the shorter crossing in Transit mode. Drag the graph to move the planet and the gold cursor together. Center pauses at conjunction. Turn Labels off for a clean silhouette during a crossing.
+
+The curve predicts the fraction of a uniformly bright star covered by one planet. The archive measurement appears separately. The drawing uses the impact parameter when available, otherwise a circular projection from inclination. Full orbit uses a circular period. Transit mode matches a published duration where possible. Zero marks the modeled alignment, independent of today's date. Other tracks assume aligned nodes. The model omits limb darkening, planet light, companions and starspots. Missing orientations can sometimes be explored as a labeled edge-on demo. The TAP query for the [archive columns](https://exoplanetarchive.ipac.caltech.edu/docs/API_PS_columns.html) is in `scripts/pack-sightlines.py`.
+
+[HIP 41378 f](https://gaia-playground.thecullenstudios.com/explorer/?system=HIP%2041378%20f&transit=1&rings=1) compares the catalog disk with a smaller planet and opaque rings proposed by [Akinsanmi et al.](https://arxiv.org/abs/2002.11422). The curve counts each covered part of the star once. WASP-107 b and TOI-1420 b have illustrative ring models with assumed dimensions. All three scenarios are hypothetical. Choose Close approach to inspect the artwork.
+
 ### Start without a telescope
 
 1. [Open HD 189733 b](https://gaia-playground.thecullenstudios.com/explorer/research/?target=HD%20189733%20b&tab=simulator). Use the telescope menu to set an instrument, location, time zone and observing constraints. The default is a sample site in Columbus, Ohio. Save no sensitive personal details in exported notes.

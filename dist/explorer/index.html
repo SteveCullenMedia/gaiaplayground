@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><base href="/"><script>if(location.pathname==="/explorer/"&&!location.search&&!location.hash&&typeof location.replace==="function")location.replace("/explorer/research/")</script><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=18"><link rel="stylesheet" href="explorer/design.css?v=3"></head>
+<html lang="en"><head><base href="/"><script>if(location.pathname==="/explorer/"&&!location.search&&!location.hash&&typeof location.replace==="function")location.replace("/explorer/research/")</script><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=23"><link rel="stylesheet" href="explorer/design.css?v=3"></head>
 <body data-scene="sky">
 <div id="deck">
  <div id="signature"></div>
@@ -241,16 +241,34 @@
    <div id="sysPicks"></div>
    <div class="ob-cap">System view</div>
    <div class="ob-tabs"><button id="sysOrbit">Orbits</button><button id="sysScale">True scale</button><button id="sysCompare">Sizes</button></div>
+   <button id="sysEye">From Earth · Light curve</button>
+   <div id="sightBox" hidden>
+    <div class="ob-row"><button id="sysCross">Transit</button><button id="sysWhole">Full orbit</button><button id="sysMid">Center</button></div>
+    <div id="sightType"></div>
+    <div class="sightGrid">
+     <div>Peak blocked<b id="sightDepth"></b></div><div>Archive depth<b id="sightPublished"></b></div>
+     <div>Inclination<b id="sightIncl"></b></div><div>Center offset<b id="sightImpact"></b></div>
+    </div>
+    <div class="ob-fact">Transit duration<b id="sightDuration"></b></div>
+    <button id="sysAssume" hidden>Try edge-on demo</button>
+   </div>
    <div class="ob-row"><button id="sysBand">Flux band</button><button id="sysLabels">Labels</button></div>
    <div class="ob-cap">Inspect a body</div>
    <div id="sysBodies"></div>
+   <div id="sysRingBox" hidden>
+    <strong>Possible rings · unconfirmed</strong>
+    <p id="ringNote"></p><p id="ringSize"></p>
+    <a href="#" target="_blank" rel="noopener" id="ringCitation"></a><button id="sysRings">Show proposed rings</button>
+   </div>
    <button id="closeOrbit">Close approach</button><div id="sysCard"></div><button class="earthWide" id="practiceLink">Virtual telescope</button>
    <div class="ob-row"><button id="sysFollow">Follow</button><button id="sysLocal">Local 3D</button></div>
    <p id="sysInfo"></p>
    <details><summary>How to read this view</summary>
     <p>Drag to tilt and rotate. Pinch to zoom. Select a body, then Follow to move with it. Orbits enlarges the bodies while keeping orbital distances proportional. True scale uses one physical scale for distances and known radii. Labels and selection marks remain visible.</p>
     <p>Sizes compares radii with Earth. Colors and surface patterns are artistic. The shaded region receives approximately 0.35 to 1.1 times Earth’s stellar flux, estimated from stellar radius and temperature. It does not establish habitability.</p>
-    <p>Planets share an illustrative orbital plane. Starting phases and apsidal orientations are illustrative. Missing eccentricities use circular paths. A missing period or orbital size may be estimated using Kepler’s law and stellar mass. Binary dynamics and mutual perturbations are omitted.</p>
+    <p>From Earth shows an individual transit or a full circular projection. Choose a planet to bring its foreground conjunction to the center. The playback time is relative. It does not give today’s planet positions. At 1×, the displayed window takes 18 seconds. The teal outline is a locator. Turn Labels off for a clean silhouette.</p>
+    <p>The crossing uses the archive radius ratio and center offset where available, with physical radii and inclination as fallbacks. The close-up uses published duration when possible. Eccentricity, limb darkening, surface spots and other planets are excluded from light loss. Full orbit uses the period and an aligned horizontal axis. Measurements can come from different studies. Archive depth can differ from this simple geometric calculation.</p>
+    <p>In Orbits and True scale, planets share an illustrative orbital plane. Starting phases and apsidal orientations are illustrative. Missing eccentricities use circular paths. A missing period or orbital size may be estimated using Kepler’s law and stellar mass. Binary dynamics and mutual perturbations are omitted.</p>
     <p>Source · <a href="https://exoplanetarchive.ipac.caltech.edu/docs/pscp_about.html">NASA Exoplanet Archive</a>, composite parameters, December 2026. Estimates can combine different publications.</p>
    </details>
   </div>
@@ -264,7 +282,7 @@
    </div>
    <div class="ob-row"><input id="earthSeek" type="range" min="0" max="1440" step="1" aria-label="Time of day or years of motion"><output id="earthRead"></output></div>
   </div>
-  <div id="sysTime" class="ob-row"><button id="sysPlay" title="Play or pause"></button><select id="sysSpeed" aria-label="Orbital speed"></select><input type="range" id="sysSeek" min="0" max="10000" value="0" aria-label="Elapsed orbital time"><output id="sysDays"></output></div>
+  <div id="sysTime" class="ob-row"><button id="sysPlay" title="Play or pause"></button><select id="sysRate" aria-label="Earth-view replay speed" hidden><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><select id="sysSpeed" aria-label="Orbital speed"></select><input type="range" id="sysSeek" min="0" max="10000" value="0" aria-label="Elapsed orbital time"><output id="sysDays"></output></div>
  </div>
 </div>
 <div id="studio" hidden>
@@ -375,4 +393,4 @@
   </div>
  </div>
 </div>
-<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="explorer/studio.js?v=2"></script><script src="orbits.js?v=18"></script><script src="explorer/observatory.js?v=2"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=2"></script><script src="explorer/navigation.js?v=3"></script><script src="explorer/library.js?v=2"></script><script src="explorer/survey.js?v=2"></script></body></html>
+<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="explorer/studio.js?v=2"></script><script src="orbits.js?v=18"></script><script src="sightlines.js?v=1"></script><script src="sight.js?v=1"></script><script src="explorer/observatory.js?v=23"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=2"></script><script src="explorer/navigation.js?v=23"></script><script src="explorer/library.js?v=23"></script><script src="explorer/survey.js?v=2"></script></body></html>

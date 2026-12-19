@@ -15,7 +15,7 @@ observatory=(()=>{
  if(window.ResizeObserver)new ResizeObserver(layout).observe(canvas);
  function showPanel(v){root.classList.toggle('expanded',v);on('obOptions',v)}
  function open(view){
-  stop();pauseMotion();pop();ui.hidden=true;root.hidden=false;api.active=true;scene=view;
+  stop();pauseMotion();pop();ui.hidden=true;root.hidden=false;api.active=true;scene=view;root.classList.remove('sight-mode');scrub=null;plotArea=null;
   showPanel(false);put('obTitle',view.title);put('obMeta','');put('obName','');put('obScale','');
   for(const el of all('#obPanel>div,#obFoot>div'))el.hidden=el.id!==view.panel&&el.id!==view.foot;
   last=0;layout()
@@ -48,11 +48,17 @@ observatory=(()=>{
  };
  canvas.onpointerdown=e=>{
   if(root.classList.contains('expanded')){showPanel(false);return}
-  canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);
+  canvas.setPointerCapture(e.pointerId);
+  if(scene===orbitScene&&view===3&&plotArea){
+   const r=canvas.getBoundingClientRect(),y=e.clientY-r.top;
+   if(y>=plotArea.top&&y<=plotArea.bottom){tap=null;scrub=e.pointerId;setPhase(e.clientX-r.left);return}
+  }
+  pointers.set(e.pointerId,[e.clientX,e.clientY]);
   tap=pointers.size===1?[e.clientX,e.clientY]:null
  };
  const gap=()=>{const [a,b]=pointers.values();return Math.max(4,Math.hypot(a[0]-b[0],a[1]-b[1]))};
  canvas.onpointermove=e=>{
+  if(e.pointerId===scrub){setPhase(e.clientX-canvas.getBoundingClientRect().left);return}
   const a=pointers.get(e.pointerId);if(!a)return;
   const old=pointers.size===2?gap():0;
   pointers.set(e.pointerId,[e.clientX,e.clientY]);
@@ -61,11 +67,11 @@ observatory=(()=>{
   else if(pointers.size===1)scene.drag(e.clientX-a[0],e.clientY-a[1],w,h);
   needsDraw=true
  };
- canvas.onpointerup=e=>{
+ canvas.onpointerup=e=>{if(e.pointerId===scrub){scrub=null;return}
   pointers.delete(e.pointerId);
   if(tap){const r=canvas.getBoundingClientRect();scene.tap(e.clientX-r.left,e.clientY-r.top);tap=null;needsDraw=true}
  };
- canvas.onlostpointercapture=canvas.onpointercancel=e=>{pointers.delete(e.pointerId);tap=null};
+ canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(e.pointerId===scrub)scrub=null;pointers.delete(e.pointerId);tap=null};
  canvas.addEventListener('wheel',e=>{e.preventDefault();scene.zoom(Math.exp(-clamp(e.deltaY,-110,110)*.003));needsDraw=true},{passive:false});
  window.addEventListener('keydown',e=>{
   if(!api.active)return;
@@ -75,24 +81,105 @@ observatory=(()=>{
  const fmt=x=>Number(x.toPrecision(4)).toLocaleString('en-US',{maximumSignificantDigits:4});
  let catalog,local,host,model,body,running=false,days=0,speed=1,rotation=0,tilt=0,zoom=1,view=0,labels=true,band=false,follow=false,hits=[];
  const tau=Orbits.tau,speeds=[.001,.01,.1,.25,1,3,10,30,100,365.25,3652.5,36525,365250,3652500];
+  let sight,phase=.5,wide=false,assume=false,ringsOn=false,scrub=null,plotArea=null;
+ const ringModel=p=>ringsOn&&body===p?Sight.ringFor(p):null;
+ function refreshSight(resetPhase=true){
+  if(resetPhase){phase=.5;zoom=1;running=false}
+  sight=Sight.geometry(model.star,body,ringsOn,assume);
+  if(!sight.through)wide=true;
+  const g=sight,missing=!g.valid;
+  $('sysCross').disabled=!g.through;$('sysWhole').disabled=missing;$('sysMid').disabled=missing;
+  $('sysAssume').hidden=!assume&&(g.valid||!Number.isFinite(g.a)||!(g.a>1&&g.period));
+  on('sysAssume',assume);
+  put('sysAssume',assume?'Exit edge-on demo':'Try edge-on demo');
+  on('sysCross',!wide);on('sysWhole',wide);
+  const inc=g.inc!=null?fmt(g.inc)+'°':'Unknown';
+  put('sightType',assume?'Edge-on demo':g.known?'Transit geometry':g.valid?'Inclination estimate':'Missing geometry');
+  put('sightIncl',assume?'90° assumed':inc);
+  put('sightImpact',g.valid?fmt(g.b)+' R★':'—');
+  put('sightDepth',g.valid?Sight.percent(Sight.loss(g,Sight.at(g,0,true))):'—');
+  put('sightPublished',g.t.depth?fmt(g.t.depth)+'%':'—');
+  put('sightDuration',g.through?fmt((wide?g.unit:g.duration)*24)+' h'+(wide||!g.measured?' est.':''):'—');
+  put('sysInfo',(missing?'Missing '+(!(g.a>1&&Number.isFinite(g.a))?'orbital scale':!g.period?'period':'inclination or impact parameter')+'. ':
+   assume?'An illustrative central crossing. The orientation is unknown. ':
+   g.known?'The crossing uses the published impact parameter. ':
+   'The crossing uses the catalog inclination and a circular orbit. ')+
+   (g.valid&&!g.k?'No usable radius ratio. Light loss unavailable. ':g.valid&&!g.through?(g.t.transit?'Catalog values conflict with a reported transit. ':'The modeled orbit misses the stellar disk. '):'')+
+   (g.estimated?'The radius is estimated. ':'')+
+   (wide?'Faint tracks show available orbits with aligned nodes. ':g.measured?'The close-up uses the archive transit duration. ':'')+
+   'This circular model shows only the selected planet against a uniform star. Time is relative to conjunction. The surface is illustrative. Drag the curve to scrub.');
+  put('obMeta',body.name+' · '+(assume?'Edge-on demo':wide?'Orbit from Earth':'Transit from Earth')+(ringsOn?' · Hypothetical rings':''));
+  updateClockUI();needsDraw=true
+ }
+ function configureSight(p,changed){
+  if(changed){ringsOn=false;assume=false;wide=false}
+  const ring=Sight.ringFor(p);
+  $('sysRingBox').hidden=!ring;
+  if(ring){
+   put('ringNote',ring.demo?'Rings have been discussed as one possible explanation for low density. Try an illustrative ring with the same projected area. Its dimensions are assumed.':'One published alternative fits a smaller planet inside opaque rings. The ring interpretation is unconfirmed.');
+   put('ringCitation',ring.author+' ↗');$('ringCitation').href=ring.url;
+   put('ringSize',fmt(ring.radius)+' R⊕ body · '+ring.inner+'–'+ring.outer+' planet radii · '+fmt(ring.tilt)+'° tilt to sky');
+   put('sysRings',ringsOn?'Hide ring model':ring.demo?'Illustrate possible rings':'Show proposed rings');
+   on('sysRings',ringsOn)
+  }
+  if(view===3)refreshSight(changed);
+  else put('obMeta',fmt(host.d)+' ly from the Sun · '+host.planets.length+' confirmed planet'+(host.planets.length===1?'':'s')+(ringsOn?' · Hypothetical rings':''));
+ }
+ $('sysRings').onclick=()=>{ringsOn=!ringsOn;select(body);showPanel(false)};
+ $('sysEye').onclick=()=>{if(view!==3)setView(3);showPanel(false)};
+ $('sysAssume').onclick=()=>{assume=!assume;wide=false;refreshSight();showPanel(false)};
+ function switchWindow(full){
+  // Keep the cursor on the same part of the crossing when changing time scales.
+  if(wide!==full){
+   const g=sight,fraction=g.unit/g.duration*g.span/g.period;
+   const next=.5+(phase-.5)*(full?fraction:1/fraction);
+   phase=next>=0&&next<=1?next:.5;wide=full;zoom=1;refreshSight(false)
+  }
+  showPanel(false)
+ }
+ $('sysCross').onclick=()=>switchWindow(false);
+ $('sysWhole').onclick=()=>switchWindow(true);
+ $('sysMid').onclick=()=>{refreshSight();showPanel(false)};
+ $('sysRate').onchange=()=>{needsDraw=true};
+ function earthPaint(dt){
+  if(running&&sight.valid)phase=(phase+dt*(+$('sysRate').value||1)/18)%1;
+  const span=wide?sight.period:sight.span,t=(phase-.5)*span;
+  plotArea=Sight.draw(c,w,h,sight,wide?model.planets.map(p=>Sight.geometry(model.star,p)):[],wide,t,zoom,labels,
+   (x,y,r)=>bodyAt(model.star,x,y,r),(p,x,y,r)=>bodyAt(p,x,y,r,0,1));
+  $('sysSeek').value=phase*10000;fill($('sysSeek'));
+  const clock=t=>wide?fmt(t)+' d':fmt(t*60*24)+' min';
+  put('sysDays',sight.valid?clock(t):'—');
+  put('obScale',!plotArea?'No predicted light curve':(ringsOn?'Ring hypothesis · ':assume?'Demo · ':'')+
+   (plotArea.hidden?'Behind star':plotArea.current>0?'In transit':sight.through?'Outside transit':'Projected orbit')+
+   (w>510?'  ·  '+(wide?'One period':'Time from midpoint')+'  ·  Drag to scrub':' · Drag curve'))
+ }
+ function setPhase(x){
+  if(!plotArea)return;
+  phase=clamp((x-plotArea.left)/plotArea.width,0,1);running=false;updateClockUI();needsDraw=true
+ }
+
  const orbitScene={panel:'systemPane',foot:'sysTime',title:'Planetary systems',credit:'NASA Exoplanet Archive · illustrative phases and surfaces · Gaia Explorer',
-  running:()=>running&&view!==2,draw:paint,reset,play,zoom:f=>{approach=null;zoom=clamp(zoom*f,.3,1e6)},
-  drag:(dx,dy)=>{rotation+=dx*.007;tilt=clamp(tilt-dy*.007,-1.55,1.55)},
-  tap:(x,y)=>{
+  running:()=>running&&view!==2,draw:paint,reset,play,zoom:f=>{approach=null;zoom=clamp(zoom*f,.3,view===3?9:1e6)},
+  drag:(dx,dy)=>{if(view===3){if(sight.valid){phase=clamp(phase+dx/Math.max(w,1),0,1);running=false;updateClockUI()}return}rotation+=dx*.007;tilt=clamp(tilt-dy*.007,-1.55,1.55)},
+  tap:(x,y)=>{if(view===3)return;
    const a=hits.filter(m=>Math.hypot(x-m.x,y-m.y)<Math.max(18,m.r)).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
    if(a){select(a.p);showPanel(true);$('obPanel').scrollTop=$('sysCard').offsetTop-110}
   }};
  let approach=null;
- function reset(){approach=null;zoom=1;rotation=-.36;tilt=.88;follow=false;on('sysFollow',false);needsDraw=true}
- function play(){running=!running;updateClockUI()}
+ function reset(){if(view===3){zoom=1;phase=.5;running=false;needsDraw=true;updateClockUI();return}approach=null;zoom=1;rotation=-.36;tilt=.88;follow=false;on('sysFollow',false);needsDraw=true}
+ function play(){if(view===2||view===3&&!sight.valid)return;running=!running;updateClockUI();needsDraw=true}
  function updateClockUI(){
   $('sysPlay').innerHTML=icon(running&&view!==2?'pause':'play');
-  $('sysTime').querySelectorAll('button,select,input').forEach(el=>el.disabled=!model.cycle||view===2)
+  $('sysTime').querySelectorAll('button,select,input').forEach(el=>el.disabled=view===3?!sight?.valid:!model.cycle||view===2);
+  $('sysSpeed').hidden=view===3;$('sysRate').hidden=view!==3;
+  $('sysSeek').setAttribute('aria-label',view===3?'Time relative to conjunction':'Elapsed orbital time')
  }
  function select(p){
-  body=p;approach=null;needsDraw=true;
+  if(view===3&&p.star){ringsOn=false;body=p;setView(0);return}
+  const changed=p!==body;body=p;approach=null;needsDraw=true;
   $("closeOrbit").disabled=!body.radius||(!p.star&&!p.a)||view===2;
-  if(follow&&(!p.a||view===2))reset();
+  if(follow&&(!p.a||view>=2))reset();
+  configureSight(p,changed);
   const card=$('sysCard');card.replaceChildren();
   const title=document.createElement('h2');title.textContent=p.star?hostName(host):p.name;card.append(title);
   const fact=(key,value)=>{
@@ -102,7 +189,8 @@ observatory=(()=>{
   const value=(x,u)=>x>0?fmt(x)+' '+u:'Unknown';
   if(p.star){fact('Radius',value(p.rs,'R☉'));fact('Mass',value(p.ms,'M☉'));fact('Temperature',value(p.temp,'K'));fact('Distance',value(host.d,'ly'))}
   else{
-   fact('Radius',value(p.r,'R⊕')+(p.estimated?' · estimated':''));
+   if(Sight.ringFor(p))fact('Rings','Hypothesis only');
+   fact(ringsOn?'Catalog radius':'Radius',value(p.r,'R⊕')+(p.estimated?' · estimated':''));
    fact(p.via==='Msini'?'Min. mass':'Mass',value(p.mass,'M⊕')+(p.via==='M-R relationship'?' · estimated':''));
    fact('Orbital period',value(p.period,'days')+(p.periodDerived?' · derived':''));
    fact('Semimajor axis',value(p.a,'AU')+(p.derived?' · derived':''));
@@ -111,21 +199,29 @@ observatory=(()=>{
    fact('Stellar flux',value(p.flux,'S⊕')+(p.fluxDerived?' · derived':''));
    fact('Equilibrium T',value(p.temp,'K'));fact('Discovery',p.method+' · '+p.discovery)
   }
-  $('sysFollow').disabled=!p.a||view===2;
-  put('sysInfo',(!p.a&&!p.star?'No reliable orbital distance. This planet is listed only. ':!p.star&&!p.period?'No period available. This marker is stationary. ':'')+
+  $('sysFollow').disabled=!p.a||view>=2;
+  if(view!==3)put('sysInfo',(!p.a&&!p.star?'No reliable orbital distance. This planet is listed only. ':!p.star&&!p.period?'No period available. This marker is stationary. ':'')+
     (model.plotted.length!==model.planets.length?model.plotted.length+' of '+model.planets.length+' orbits available. ':'')+
     (band&&model.band?'Teal shows 0.35–1.1 Earth flux. ':'')+'Phases and orbital plane are illustrative. Drag to rotate and pinch to zoom.');
   Array.from($('sysBodies').children).forEach((b,i)=>b.classList.toggle('active',[model.star,...model.planets][i]===p))
  }
  function setView(n){
-  view=n;reset();
+  view=n;plotArea=null;scrub=null;
+  if(n===3){
+   if(body.star){body=model.planets.find(p=>Sightlines[p.name]?.transit)||model.planets[0];ringsOn=false}
+   wide=false;assume=false;follow=false;on('sysFollow',false)
+  }
+  root.classList.toggle('sight-mode',view===3);
+  $('sightBox').hidden=n!==3;on('sysEye',n===3);
+  $('sysBand').hidden=n===3;
+  reset();
   ['sysOrbit','sysScale','sysCompare'].forEach((id,i)=>on(id,n===i));
-  $('sysBand').disabled=!model.band||view===2;$('sysLabels').disabled=view===2;
+  $('sysBand').disabled=!model.band||view>=2;$('sysLabels').disabled=view===2;
   on('sysLabels',labels);on('sysBand',band&&!!model.band&&view!==2);
   select(body);updateClockUI()
  }
  function setHost(h){
-  host=h;model=Orbits.system(h,catalog);days=0;
+  ringsOn=false;assume=false;wide=false;host=h;model=Orbits.system(h,catalog);days=0;
   const p=model.plotted.find(p=>p.period)||model.planets[0];body=p;
   const target=(p.period||1)/18;speed=speeds.reduce((a,b)=>Math.abs(Math.log(a/target))<Math.abs(Math.log(b/target))?a:b);
   $('sysSpeed').value=speed;
@@ -134,11 +230,12 @@ observatory=(()=>{
   $('sysQuery').value='';$('sysMatches').hidden=true;$('sysBodies').replaceChildren();
   for(const p of [model.star,...model.planets]){
    const b=document.createElement('button');b.textContent=p.star?'Star':p.name.split(' ').at(-1);
-   b.title=p.name;b.onclick=()=>select(p);$('sysBodies').append(b)
+   if(Sight.ringFor(p))b.classList.add('possible');
+   b.title=p.name+(Sight.ringFor(p)?' · possible rings':'');b.setAttribute('aria-label',b.title);b.onclick=()=>select(p);$('sysBodies').append(b)
   }
   setView(0);showPanel(false);$('obPanel').scrollTop=0
  }
- async function system(name='TRAPPIST-1'){
+ async function system(name='TRAPPIST-1',link){
   const view=api.begin();
   if(!bright)get('sky.bin').then(a=>{bright=new Float32Array(a);needsDraw=true}).catch(()=>{});
   try{
@@ -147,7 +244,12 @@ observatory=(()=>{
    const h=local.find(h=>h.name.toLowerCase()===name.toLowerCase()||h.planets.some(p=>p.toLowerCase()===name.toLowerCase()));
    open(orbitScene);setHost(h||local.find(p=>p.name==='TRAPPIST-1'));
    if(!h)note('Outside this catalog. Showing TRAPPIST-1.');
-   if(h?.planets.includes(name))select(model.planets.find(p=>p.name===name))
+   const requested=model.planets.find(p=>p.name.toLowerCase()===name.toLowerCase());
+   if(requested)select(requested);
+   const params=link||new URLSearchParams(location.search);
+   if(h&&params.get('system')===name&&params.get('transit')==='1'){
+    setView(3);if(Sight.ringFor(body)&&params.get('rings')==='1'){ringsOn=true;select(body)}
+   }
   }catch(e){console.warn(e);note('Unable to open the planet catalog. Please retry.')}
  }
  $('sysQuery').oninput=e=>{
@@ -160,14 +262,14 @@ observatory=(()=>{
    b.onclick=()=>{Explorer.remember();setHost(h);const p=model.planets.find(p=>p.name.toLowerCase()===q);if(p)select(p)};list.append(b)
   }
  };
- for(const name of ['TRAPPIST-1','HD 110067','Proxima Cen','55 Cnc']){
+ for(const name of ['TRAPPIST-1','HD 110067','Proxima Cen','55 Cnc','HIP 41378 f']){
   const b=document.createElement('button');b.textContent=name;b.onclick=()=>{Explorer.remember();system(name)};$('sysPicks').append(b)
  }
  $('toSystems').onclick=$('browseSystems').onclick=()=>system();
  ['sysOrbit','sysScale','sysCompare'].forEach((id,i)=>$(id).onclick=()=>setView(i));
  $('sysSpeed').innerHTML=speeds.map(s=>'<option value="'+s+'">'+(s>=365?s/365.25+' yr/s':s+' d/s')+'</option>').join('');
  $('sysSpeed').onchange=e=>speed=+e.target.value;
- $('sysPlay').onclick=play;$('sysSeek').oninput=e=>{days=model.cycle*e.target.value/10000;running=false;updateClockUI();needsDraw=true};
+ $('sysPlay').onclick=play;$('sysSeek').oninput=e=>{if(view===3)phase=e.target.value/10000;else days=model.cycle*e.target.value/10000;running=false;updateClockUI();needsDraw=true};
  $('sysBand').onclick=()=>{band=!band;on('sysBand',band);select(body)};
  $('sysLabels').onclick=()=>{labels=!labels;on('sysLabels',labels);needsDraw=true};
  $('sysFollow').onclick=()=>{
@@ -244,9 +346,12 @@ observatory=(()=>{
    glow.addColorStop(0,tint+'eb');glow.addColorStop(.26,tint+'72');glow.addColorStop(.55,tint+'17');glow.addColorStop(1,tint+'00');
    c.fillStyle=glow;c.fillRect(x-size,y-size,2*size,2*size)
   }
+  const ring=ringModel(p);
+  if(ring&&r>0){r*=ring.radius/p.r;Sight.rings(c,x,y,r,ring,false)}
   if(r>0){c.save();c.translate(x,y);c.rotate(p.star?0:angle);c.drawImage(disk(p,r,phase),-r,-r,r*2,r*2);c.restore()}
+  if(ring&&r>0){Sight.rings(c,x,y,r,ring,true);r*=ring.outer}
   if(!p.earth)hits.push({x,y,p,r});
-  if(p===body&&view!==2){circle(x,y,Math.max(r+6,10));c.lineWidth=1.2;c.strokeStyle='#99ffed';c.stroke()}
+  if(p===body&&view<2){circle(x,y,Math.max(r+6,10));c.lineWidth=1.2;c.strokeStyle='#99ffed';c.stroke()}
  }
  function textLine(t,x,y,color='#e3edf9',align='center',size=13){
   c.save();c.textAlign=align;c.font='500 '+size+'px Inter, system-ui';c.shadowColor='#01020a';c.shadowBlur=6;
@@ -276,12 +381,13 @@ observatory=(()=>{
    const x=10+dx*(i%cols+.5),y=65+dy*(Math.floor(i/cols)+.45);
    bodyAt(p,x,y,p.radius*unit);
    textLine(dx<120&&!p.earth&&!p.star?p.name.split(' ').at(-1):p.name,x,y+dy*.36,p===body?'#9affed':'#eef7ff','center',12);
-   textLine(fmt(p.radius/Orbits.earth)+' R⊕'+(p.estimated?'*':''),x,y+dy*.36+17,'#b9c9dc','center',12)
+   textLine(fmt(ringModel(p)?.radius||p.radius/Orbits.earth)+' R⊕'+(ringModel(p)?' model':p.estimated?'*':''),x,y+dy*.36+17,'#b9c9dc','center',12)
   });
   put('obScale',body.star?'Common radius scale · * estimated':'Common radii · * estimated · Select Star to include it')
  }
  function paint(width,height,dt){
   w=width;h=height;hits=[];backdrop();
+  if(view===3){earthPaint(dt);return}
   if(view===2){compare();return}
   if(running)days+=speed*dt;
   if(approach){const t=clamp((performance.now()-approach.at)/1250,0,1);
@@ -304,27 +410,26 @@ observatory=(()=>{
    }
    c.fillStyle='#3bd5b32b';c.fill('evenodd')
   }
-  for(const p of model.plotted){
-   c.beginPath();
-   for(let j=0;j<=240;j++){
-    const [x,y]=xy(Orbits.ellipse(p,j*tau/240));if(j)c.lineTo(x,y);else c.moveTo(x,y)
-   }
-   c.lineWidth=p===body?1.6:1;c.strokeStyle=p===body?'#82dacfcb':'#9abce675';c.stroke()
-  }
+  const paths=front=>{for(const p of model.plotted)Sight.path(c,p,xy,sun[2],front,p===body)};
+  paths(false);
   const allBodies=[model.star,...model.plotted].map(p=>{
    const [x,y,z]=xy(Orbits.position(p,days)),physical=p.radius*s;
    const r=view===1?physical:Math.max(physical,p.star?14:p.r?clamp(4+Math.sqrt(p.r)*2,5,16):4);
    return {x,y,z,r,p}
   });
   allBodies.sort((a,b)=>a.z-b.z);
+  const star=allBodies.find(v=>v.p.star);
   for(const {x,y,z,r,p} of allBodies){
-   const light=Math.hypot(x-sun[0],y-sun[1],z-sun[2]);
-   bodyAt(p,x,y,r,Math.atan2(y-sun[1],x-sun[0]),light?(sun[2]-z)/light:1)
+   if(!p.star&&z<sun[2]&&Math.hypot(x-sun[0],y-sun[1])+r<=star.r)continue;
+   const light=Math.hypot(x-sun[0],y-sun[1],(z-sun[2])*s);
+   bodyAt(p,x,y,r,Math.atan2(y-sun[1],x-sun[0]),light?(sun[2]-z)*s/light:1);
+   if(p.star)paths(true)
   }
   if(labels){
    const used=[];
-   for(const {p,x,y,r} of allBodies.sort((a,b)=>Number(b.p===body)-Number(a.p===body))){
+   for(const {p,x,y,r,z} of allBodies.sort((a,b)=>Number(b.p===body)-Number(a.p===body))){
     if(x<0||x>w||y<0||y>h)continue;
+    if(z<sun[2]&&Math.hypot(x-sun[0],y-sun[1])+r<=star.r)continue;
     const name=p===body?p.name:p.star?'Star':p.name.split(' ').at(-1);
     const len=name.length*7+13,tx=clamp(x,len/2+4,w-len/2-4);
     for(const ty of [y-r-13,y+r+21,y-r-30]){
@@ -348,15 +453,17 @@ observatory=(()=>{
   showPanel(false);needsDraw=true
  };
  api.kind=()=>scene===orbitScene?'systems':'earth';
- api.snapshot=()=>scene===orbitScene?{kind:'systems',host:host.name,body:body.name,rotation,tilt,zoom,days,speed,view,follow,band,labels}:api.earthState();
+ api.snapshot=()=>scene===orbitScene?{kind:'systems',host:host.name,body:body.name,rotation,tilt,zoom,days,speed,view,follow,band,labels,phase,wide,assume,ringsOn,rate:+$('sysRate').value||1}:api.earthState();
  api.restore=a=>{
   const p=[model.star,...model.planets].find(p=>p.name===a.body);
   if(!p)return;
   running=false;labels=a.labels;band=a.band;setView(a.view);select(p);
   ({rotation,tilt,zoom,days,speed,follow}=a);$('sysSpeed').value=speed;
-  on('sysFollow',follow);updateClockUI();needsDraw=true
+  ringsOn=!!(a.ringsOn&&Sight.ringFor(p));assume=!!a.assume;wide=!!a.wide;phase=a.phase??.5;
+  $('sysRate').value=String(a.rate||1);
+  if(view===3){follow=false;zoom=Math.min(9,zoom)}
+  select(p);on('sysFollow',follow);updateClockUI();needsDraw=true
  };
- const target=new URLSearchParams(location.search).get('system');
- if(target)system(target);
+
  return api
 })();

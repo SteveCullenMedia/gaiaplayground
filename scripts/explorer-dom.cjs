@@ -48,6 +48,41 @@ async function main([w,h]){
  assert.equal(snap().host,'TRAPPIST-1');el('xBack').click();await wait(60);
  assert.equal(snap().pivot,'TRAPPIST-1');
  el('xBack').click();await wait(60);tick();assert.equal(snap().pointing,'TRAPPIST-1')
- console.log('Passed',w,h,snap().kind)
+ const planet=name=>run('Explorer.go("systems",null,{host:'+JSON.stringify(name)+'})')
+ const click=k=>{el(k).click();tick()}
+ const seek=n=>{el('sysSeek').value=n;el('sysSeek').oninput({target:el('sysSeek')});tick()}
+ await run("Explorer.go('systems',null,{host:'WASP-12 b',link:new URLSearchParams('system=WASP-12+b&transit=1')})");tick()
+ assert.equal(snap().view,3);click('sysOrbit')
+ assert.equal(snap().host,'WASP-12')
+ await run('observatory.restore({...observatory.snapshot(),tilt:1.39,zoom:1.42})');tick()
+ click('sysEye');assert.equal(snap().view,3)
+ assert.equal(el('sightDepth').textContent,'1.37%')
+ assert.match(el('obScale').textContent,/In transit/)
+ const graph=el('obCanvas'),pointer={pointerId:2,clientX:w/2,clientY:h-65}
+ graph.setPointerCapture=()=>{}
+ graph.getBoundingClientRect=()=>({left:0,top:0})
+ graph.onpointerdown(pointer);graph.onpointermove({...pointer,clientX:0});graph.onpointerup(pointer);tick()
+ assert.equal(snap().phase,0)
+ seek(100);assert.match(el('obScale').textContent,/Outside/)
+ click('sysPlay');run('observatory.tick(performance.now()+65)');assert.ok(snap().phase>.01)
+ click('sysWhole');seek(3300)
+ assert.equal(snap().wide,true)
+ seek(0);assert.match(el('obScale').textContent,/Behind/)
+ click('sysCross');seek(7750)
+ const save=snap()
+ await planet('HIP 41378 f');tick()
+ assert.equal(snap().body,'HIP 41378 f')
+ click('sysEye');assert.equal(el('sysRingBox').hidden,false)
+ click('sysRings');assert.equal(snap().ringsOn,true)
+ const ring=snap()
+ click('closeOrbit');assert.equal(snap().view,1)
+ await planet('Proxima Cen b');tick();click('sysEye')
+ assert.equal(el('sysAssume').hidden,false);assert.equal(el('sysPlay').disabled,true)
+ click('sysAssume');assert.equal(snap().assume,true);assert.match(el('obMeta').textContent,/demo/)
+ await run('Explorer.go("systems",'+JSON.stringify(save)+')');tick()
+ assert.equal(snap().phase,.775);assert.equal(snap().body,'WASP-12 b')
+ await run('Explorer.go("systems",'+JSON.stringify(ring)+')');tick()
+ assert.ok(snap().ringsOn);assert.equal(snap().view,3)
+ console.log(w,h,'Orbit paths, crossing, playback, occultation, ring and state checks passed')
 }
 (async()=>{for(const size of sizes)await main(size)})().catch(e=>{console.error(e.stack.slice(-1000));process.exit(1)})
