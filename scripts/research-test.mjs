@@ -50,3 +50,30 @@ const week=L.plan(catalog,s,mid,mid+7*L.day)
 assert.ok(week.length>0&&week.every(e=>e.alt>=25&&e.sun<=-12&&e.start<e.mid&&e.end>e.mid))
 console.log(catalog.length+' transit predictions, '+Object.keys(stars).length+' finder fields, camera FITS, photometry, WCS and time tests passed')
 
+const T=load('transits.js'),tics=load('tess.json'),windows={...load('windows-0.json'),...load('windows-1.json')}
+assert.equal(Object.keys(tics).length,366)
+let visits=0,samples=0
+for(const [name,rows] of Object.entries(windows)){
+ const info=tics[name],p=catalog.find(v=>v.name===name)
+ assert.ok(info.key.includes(info.tic.padStart(16,'0'))&&p)
+ assert.deepEqual(rows.map(v=>v.cycle),info.cycles)
+ for(const {cycle,rows:a} of rows){
+  samples+=a.length;visits++
+  assert.ok(a.every(([x,y],i)=>y>0&&Number.isFinite(x+y)&&(!i||x>a[i-1][0]&&x-a[i-1][0]<=6.101)))
+  const fit=T.fit(a.map(([x,y])=>({x,y})),p.hours*30)
+  assert.ok(fit.ok?Number.isFinite(fit.depth+fit.sigma):fit.why)
+  if(name==='HD 189733 b'&&cycle===2621){
+   assert.ok(Math.abs(fit.depth-2.364)<.01)
+   assert.ok(!fit.usable&&fit.cautions.includes('Correlated residuals'))
+  }
+ }
+}
+assert.equal(visits,308);assert.equal(samples,44456)
+const exact=Array.from({length:201},(_,i)=>({x:i-100,y:L.curve(i-104,60,2.4)+.001*i}))
+const result=T.fit(exact,60)
+assert.ok(result.usable&&result.offset===4&&Math.abs(result.depth-2.4)<.001&&result.duration===120)
+assert.ok(!T.fit(exact.slice(0,121),60).ok)
+assert.ok(!T.fit(exact.filter(r=>Math.abs(r.x)>20),60).ok)
+assert.ok(!T.fit(exact.map(r=>({...r,y:100})),60).ok)
+assert.throws(()=>T.tess(new ArrayBuffer(1024),'1',catalog[0]))
+console.log('Verified '+visits+' TESS visits, synthetic recovery, fit warnings and coverage checks.')

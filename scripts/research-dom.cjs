@@ -27,6 +27,30 @@ async function main([w,h],route){
  const click=k=>el(k).onclick(),val=k=>el(k).textContent;
  await wait(200)
  assert.equal(el('workspace').hidden,false,val('total'))
+ if(route.includes('archive=1')){
+  el('archive').showModal=function(){this.open=true};el('archive').close=function(){this.open=false};
+  assert.match(val('dataLabel'),/TESS · Sector 54/)
+  assert.match(val('fitStats'),/2.36/);assert.match(val('fitNote'),/Correlated/)
+  click('saveCurve')
+  const entries=JSON.parse(store.get('gx.research.logs'))
+  assert.equal(entries[0].kind,'tess')
+  click('demo');click('saveCurve');click('tab-log')
+  assert.equal(JSON.parse(store.get('gx.research.logs')).length,2)
+  const buttons=()=>[...el('entries').querySelectorAll('button')]
+  buttons().filter(b=>b.textContent==='Open curve').at(-1).onclick()
+  assert.match(val('dataLabel'),/TESS/)
+  click('tab-log');buttons().find(b=>b.textContent==='Compare').onclick()
+  assert.match(val('refLegend'),/Simulation/)
+  click('clearRef');await click('browse');assert.ok(el('archive').open)
+  assert.equal(el('visitDate').children.length,11)
+  el('visitDate').value='1';el('visitDate').onchange();click('overlay')
+  assert.match(val('refLegend'),/2622/)
+  await click('browse');el('visitDate').value='1';click('useEvent')
+  assert.match(val('dataLabel'),/TESS/);assert.match(val('night'),/2022/)
+  click('goSim');assert.equal(el('simulator').hidden,false)
+  console.log('Archive, fit, saved curve restore, cross-cycle overlay and simulation handoff passed')
+  return
+ }
  const practice=route.includes('TRAPPIST');
  console.log(w,route,val('planet'),val('total'))
  if(!practice){
@@ -51,4 +75,4 @@ async function main([w,h],route){
  click('tab-log');click('record');assert.ok(store.has('gx.research.logs'))
  }
 }
-(async()=>{await main([705,245],'?target=HD%20189733%20b&tab=simulator');await main([310,245],'?target=TRAPPIST-1%20b&tab=simulator');await main([600,245],'')})().catch(e=>{console.error(e);process.exit(1)})
+(async()=>{await main([705,245],'?target=HD%20189733%20b&cycle=2621&tab=light&archive=1');if(process.env.ARCHIVE_ONLY)return;await main([705,245],'?target=HD%20189733%20b&tab=simulator');await main([310,245],'?target=TRAPPIST-1%20b&tab=simulator');await main([600,245],'')})().catch(e=>{console.error(e);process.exit(1)})

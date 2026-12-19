@@ -14,7 +14,8 @@
 <aside>
 <div class="cap">Transit planner</div>
 <h1 id="locationName">Columbus, OH</h1>
-<div class="line"><input id="date" type="date" min="2024-01-01" max="2035-12-31" aria-label="Starting night"><select id="days" aria-label="Nights"><option value="1">1 night</option><option value="3">3 nights</option><option value="7" selected>7 nights</option><option value="14">14 nights</option><option value="30">30 nights</option></select></div>
+<div class="line"><input id="date" type="date" min="2018-01-01" max="2035-12-31" aria-label="Starting night"><select id="days" aria-label="Nights"><option value="1">1 night</option><option value="3">3 nights</option><option value="7" selected>7 nights</option><option value="14">14 nights</option><option value="30">30 nights</option></select></div>
+<button id="browse" hidden>Browse TESS transits ↗</button>
 <input type="search" id="query" placeholder="Find a planet or host" aria-label="Find a planet or host">
 <div class="line"><span id="total" class="sub" aria-live="polite"></span><select id="order" aria-label="Sort events"><option value="score">Best fit</option><option value="time">Earliest</option><option value="deep">Deepest</option></select></div>
 <div id="results"></div>
@@ -49,13 +50,22 @@
 </section>
 <section id="light" class="panel" hidden>
 <div class="line"><h2>Light curve</h2><select id="bin" aria-label="Bin width"><option value="1">1 min</option><option selected value="5">5 min</option><option value="10">10 min</option></select></div>
+<div class="actions" id="refTools"><button id="openArchive">Browse TESS</button><label class="button">Import TESS FITS<input type="file" hidden id="tessFile" accept=".fits,.fit"></label><button id="clearRef" hidden>Clear overlay</button></div>
+<p id="mission" hidden></p>
 <div id="dataLabel" class="cap"></div>
 <canvas id="flux" class="graph" role="img" aria-label="Flux versus minutes from predicted transit midpoint"></canvas>
-<div class="legend"><span>━ Model</span> · ● Samples · <b>━ Mean</b> · <em id="checkLegend">┄ Check</em></div>
+<div class="legend"><span>━ Model</span> · ● Samples · <b>━ Mean</b> · <em id="checkLegend">┄ Check</em> <i id="fitLegend">┄ Fit</i> <span id="refLegend" hidden></span></div>
 <div id="values"></div>
 <label class="check"><input type="checkbox" id="correct" checked>Correct with comparison stars</label>
 <div class="actions"><button id="demo">Simulate</button><label class="button">Import CSV<input type="file" id="csv" accept=".csv,.txt,text/csv" hidden></label><button id="download">Export CSV</button><button id="graphSave">Save PNG</button></div>
 <p id="analysis"></p>
+<div class="line"><h2>Transit fit</h2><label class="check"><input type="checkbox" id="slope" checked>Fit baseline drift</label></div>
+<div id="fitStats" class="measures"></div>
+<p id="fitNote" role="status"></p>
+<canvas class="graph" id="residual" role="img" aria-label="Measured flux minus fitted transit"></canvas>
+<div id="quality" class="measures"></div>
+<div class="actions"><button id="report">Export analysis</button><button id="saveCurve">Save curve to log</button><button id="goSim">Try virtual telescope</button></div>
+<details><summary>How to read the fit</summary><p>A pink trapezoid estimates the dip and duration. O−C is the fitted midpoint minus the catalog prediction in minutes. Positive values are late. The residuals show what the model missed. Check the baseline before and after transit, gaps and correlated structure.</p><p>Unweighted search over ±20% duration and ±20% of the predicted duration in time, capped at 30 minutes. The model assumes 15% ingress and egress. The fit uses samples within two hours of each end, grouping very dense series. Errors assume independent scatter and omit ephemeris uncertainty, limb darkening and instrument effects. Use for exploration only. Verify any timing or detection with calibrated data and a physical model.</p></details>
 <details><summary>CSV format and method</summary><p>Exports include a # GX provenance line before the CSV header. Use a header of minutes,flux,comparison,check with positive linear fluxes. The last two columns are optional. Minutes are relative to the selected midpoint. Replace minutes with utc for ISO UTC timestamps ending in Z or bjd_tdb for barycentric Julian dates. Each time must fall within 24 hours of the event.</p>
 <p>Flux is divided by the comparison and scaled to the median outside transit. Depth compares that baseline with the central 70% of transit. Bin means are for display. The illustrative trapezoid ignores limb darkening. No detection or timing significance is inferred. The simulation adds independent scatter and a shared cloud. Its noise floor is 0.3%, with additional noise scaled by aperture, exposure and stellar magnitude.</p><a href="example.csv" download>Synthetic example · HD 189733 b</a></details>
 </section>
@@ -94,7 +104,7 @@
 <h2>Observation log</h2><p id="logLabel"></p>
 <textarea id="notes" rows="3" placeholder="Field notes, sky conditions, settings and questions" aria-label="Observation notes"></textarea>
 <div class="actions"><button class="go" id="record">Save entry</button><button id="backup">Export log</button><label class="button">Merge backup<input type="file" hidden id="restore"></label></div>
-<p>Saved in this browser. Entries keep the plan, notes, instrument and summary. Export raw measurements separately. Backups include site coordinates.</p><div id="entries"></div>
+<p>Saved in this browser. Saved curves include measurements, bin width and correction settings. Keep original FITS images separately. Use Compare to overlay another visit to the current planet. Backups include site coordinates.</p><div id="entries"></div>
 </section>
 <section id="team" class="panel" hidden>
 <h2>Coordinate an observing campaign</h2>
@@ -107,6 +117,19 @@
 <footer><span id="credit"></span><img src="/cullen-studios-logo-white.svg" alt="Cullen Studios"></footer>
 </article>
 </main>
+<dialog id="archive">
+<div class="panel">
+<div class="line"><div class="cap">NASA · TESS</div><button id="dismiss">Close</button></div>
+<h2>Transit archive</h2>
+<p id="archiveCount"></p>
+<label>Planet<select id="tessPlanet"></select></label>
+<label>Transit · predicted midpoint<select id="visitDate"></select></label>
+<canvas class="graph" id="previewFlux" role="img" aria-label="TESS preview"></canvas>
+<div class="actions"><button id="useEvent" class="go">Open transit</button><button id="overlay">Overlay on my curve</button></div>
+<p id="missionInfo"></p>
+<a id="product" target="_blank" rel="noopener">Original MAST FITS ↗</a>
+<p>PDCSAP flux, quality flag zero. Each visit is normalized to its median outside transit. Coverage and quality cuts apply. Overlays align predicted midpoints across dates. Passbands and dilution may differ.</p>
+</div></dialog>
 <dialog id="settings">
 <form id="config"><div class="line"><h2>Observing setup</h2><button type="button" id="cancel" aria-label="Close">✕</button></div>
 <label>Location<select id="city"></select></label>
@@ -117,5 +140,5 @@
 <div class="grid" id="params"></div><p>Use measured noise at magnitude 10 for a 50 mm aperture and 20 s exposure, or leave the illustrative default. Coordinates and settings stay in this browser.</p>
 <button class="go" type="submit">Apply to planner</button></form>
 </dialog>
-<script src="../astro.js"></script><script src="science.js"></script><script src="fits.js"></script><script src="camera.js"></script><script src="research.js"></script>
+<script src="../astro.js"></script><script src="science.js"></script><script src="fits.js"></script><script src="camera.js"></script><script src="transits.js"></script><script src="research.js"></script>
 </body></html>

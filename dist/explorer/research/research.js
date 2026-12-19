@@ -111,7 +111,7 @@ function select(v,force=false){
  $('csv').parentElement.hidden=!!v.practice;
  if(v.practice&&!['simulator','light','other'].includes(tab))tab='simulator';
  e=v;list();const p=e.p;
- put('night',dayname(e.mid)+' · '+time(e.mid)+' midpoint');put('planet',p.name);
+ put('night',dayname(e.mid)+' '+time(e.mid,{year:'numeric'})+' · '+time(e.mid)+' midpoint');put('planet',p.name);
  put('summary',p.band+' '+fmt(p.mag,2)+'   ·   '+fmt(p.period,3)+' day orbit   ·   '+(e.ok?'Full window above '+s.cut+'°':'Window outside limits'));
  show('visit',hosts.has(p.host));$('visit').href='../?system='+encodeURIComponent(p.host);
  pairs('stats',[[p.estimate?'Estimated depth':'Published depth',fmt(p.depth,2)+'%'],['Transit length',fmt(e.half*2,0)+' min'],['Timing ±1σ',fmt(e.err,1)+' min'],['Min. altitude',e.alt===-90?'—':fmt(e.alt,0)+'°']]);
@@ -129,7 +129,7 @@ function select(v,force=false){
   pairs('stats',[['Injected dip',fmt(p.depth,3)+'%'],['Duration', '120 min'],['Assumed mag','10'],['Time reference','Synthetic']]);
  }
  if(changed){
-  origin='Simulation';kind='demo';$('practiceName').value='';data=Lab.simulate(e,s);partner=null;userSeries=null;clearFrames();$('correct').checked=true;put('join','');put('point','');stars=[];put('notes','');loadEntry();eclipse(p);
+  requestSerial++;overlay=null;sourceInfo=null;origin='Simulation';kind='demo';$('practiceName').value='';data=Lab.simulate(e,s);partner=null;userSeries=null;clearFrames();$('correct').checked=true;put('join','');put('point','');stars=[];put('notes','');loadEntry();eclipse(p);
  }
  goto(tab)
 }
@@ -201,7 +201,10 @@ const normalized=()=>Lab.reduce(data,e,$('correct').checked,+$('bin').value);
 function light(){
  const d=normalized(),width=+$('bin').value;
  const model=Array.from({length:161},(_,i)=>{let x=e.half*(i/60-4/3);return [x,Lab.curve(x,e.half,e.p.depth)]});
- plot('flux',[{v:d.a.map(q=>[q.x,q.y]),color:'#d1dbeb73',dot:1.55},{v:d.averaged.map(q=>[q.x,q.check]),color:purple,dash:true,gap:width*2},{v:d.averaged.map(q=>[q.x,q.y]),color:gold,gap:width*2},{v:model,color:cyan,line:2.4}],'Relative flux (%)','Minutes from midpoint',[-e.half,e.half]);
+ $('correct').disabled=data.every(x=>x.ref===1);
+ displayMission();
+ const fit=diagnostic(d);
+ plot('flux',[...(overlay?[{v:overlay.rows,color:'#85b3ff',dot:2}]:[]),{v:d.a.map(q=>[q.x,q.y]),color:'#d1dbeb73',dot:1.55},{v:d.averaged.map(q=>[q.x,q.check]),color:purple,dash:true,gap:width*2},{v:d.averaged.map(q=>[q.x,q.y]),color:gold,gap:width*2},{v:model,color:cyan,line:2.4},...(fit.ok?[{v:fit.curve,color:'#ff93a6',dash:true,line:2.6}]:[])],'Relative flux (%)','Minutes from midpoint',[-e.half,e.half]);
  put('dataLabel',origin+' · '+data.length+' samples');
  show('checkLegend',data.some(x=>Number.isFinite(x.check)));
  $('correct').disabled=data.every(x=>x.ref===1);
@@ -209,8 +212,8 @@ function light(){
  put('analysis',(d.enough?'Descriptive estimate only.':'Insufficient baseline or in-transit samples. Depth withheld.')+(kind==='demo'?' Synthetic series with a cloud before ingress. Switch correction off to reveal it. Assumed frame scatter '+fmt(Lab.scatter(e.p,s),2)+'%.':kind==='sim'?' Virtual camera data. Exclude from scientific submissions.':' Verify the time scale, passband, comparison stars and outliers.'))
 }
 $('bin').onchange=$('correct').onchange=light;
-function setData(a,k,t){
- Lab.reduce(a,e,true);data=a;origin=t;kind=k;partner=null;put('join','');$('correct').checked=true;goto('light')
+function setData(a,k,t,info=null){
+ Lab.reduce(a,e,true);sourceInfo=info;data=a;origin=t;kind=k;partner=null;put('join','');$('correct').checked=true;goto('light')
 }
 $('demo').onclick=()=>setData(Lab.simulate(e,s),'demo','Simulation');
 function validateCurve(file){
@@ -224,24 +227,24 @@ function imported(t,series=false){
  const tagged=t.startsWith('# GX '),meta=tagged?t.split('\n',1)[0].trim().split(' '):[];
  if(tagged&&meta[3]!=='example'&&!series&&(meta[3]!==encodeURIComponent(e.p.name)||+meta[4]!==e.n))throw Error('This export belongs to another transit.');
  const a=Lab.csv(tagged?t.slice(t.indexOf('\n')+1):t,e,s);
- return {a,sim:tagged&&meta[2]==='SIMULATED'}
+ return {a,sim:tagged&&meta[2]==='SIMULATED',tess:tagged&&meta[2]==='TESS'}
 }
-input('csv',t=>{const {a,sim}=imported(t);setData(a,sim?'sim':'csv',sim?'Simulated CSV':'Imported CSV')});
+input('csv',t=>{const {a,sim,tess}=imported(t);setData(a,sim?'sim':tess?'tess':'csv',sim?'Simulated CSV':tess?'TESS · imported CSV':'Imported CSV')});
 function csvText(){
  const ref=data.some(r=>r.ref!==1||Number.isFinite(r.check)),check=data.every(r=>Number.isFinite(r.check));
- return '# GX '+(synthetic()?'SIMULATED':'IMPORTED')+' '+encodeURIComponent(e.p.name)+' '+e.n+'\nminutes,flux'+(ref?',comparison':'')+(check?',check':'')+'\n'+data.map(r=>[r.x,r.y,...ref?[r.ref]:[],...check?[r.check]:[]].join(',')).join('\n')
+ return '# GX '+(synthetic()?'SIMULATED':kind==='tess'?'TESS':'IMPORTED')+' '+encodeURIComponent(e.p.name)+' '+e.n+'\nminutes,flux'+(ref?',comparison':'')+(check?',check':'')+'\n'+data.map(r=>[r.x,r.y,...ref?[r.ref]:[],...check?[r.check]:[]].join(',')).join('\n')
 }
 const synthetic=()=>kind==='demo'||kind==='sim';
-const prefix=()=>safe(e.p.name)+'-'+e.n+(synthetic()?'-SIMULATED':'-import');
+const prefix=()=>safe(e.p.name)+'-'+e.n+(synthetic()?'-SIMULATED':kind==='tess'?'-TESS':'-import');
 $('download').onclick=()=>download(prefix()+'.csv',csvText(),'text/csv');
 function png(id,txt){
  const src=$(id),c=document.createElement('canvas');c.width=Math.max(760,src.width);c.height=src.height+95;
  const ctx=c.getContext('2d');ctx.fillStyle='#08111f';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(src,(c.width-src.width)/2,90);
  ctx.fillStyle=cyan;ctx.font='bold 23px sans-serif';ctx.fillText(e.p.name+'   ·   '+txt,18,32,c.width-36);
- ctx.fillStyle=ink;ctx.font='18px sans-serif';ctx.fillText('Gaia Explorer   /   '+iso(e.mid).slice(0,16)+' UTC   /   '+s.scope,18,63,c.width-36);
+ ctx.fillStyle=ink;ctx.font='18px sans-serif';ctx.fillText('Gaia Explorer   /   '+iso(e.mid).slice(0,16)+' UTC   /   '+(id==='flux'&&kind==='tess'?origin:s.scope),18,63,c.width-36);
  c.toBlob(b=>b&&download(safe(e.p.name+'-'+txt)+'.png',b))
 }
-$('graphSave').onclick=()=>png('flux',(synthetic()?'SIMULATED':'IMPORTED')+' · Model / mean / check');
+$('graphSave').onclick=()=>png('flux',(synthetic()?'SIMULATED':kind==='tess'?'TESS':'IMPORTED')+' · Model / mean'+(overlay?' / '+overlay.label:''));
 $('chartSave').onclick=()=>png('field','Gaia DR3 finder · '+$('angle').value+'°');
 async function finder(){
  const p=e.p;
@@ -480,6 +483,22 @@ $('useMark').onclick=()=>{
  const i=$('utc1').value?2:1;
  $('ra'+i).value=point[0];$('dec'+i).value=point[1];$('utc'+i).value=iso(frame.mid).slice(0,19);motion()
 };
+const seriesRows=l=>l.rows.map(([x,y,ref,check])=>({x,y,ref,check:check??NaN}));
+function reopen(l){
+ if(!canSwitch())return;
+ const p=catalog.find(p=>p.name===l.name);
+ if(!p)return toast('Target unavailable.');
+ const event=Lab.event(p,l.n,s);
+ try{
+  if(l.rows)Lab.reduce(seriesRows(l),event,l.correct,l.bin)
+ }catch{return toast('Invalid saved data.')}
+ clearTimeout(searchTimer);picked=event;$('date').value=nights(event.mid);$('query').value=p.name;refresh();
+ $('notes').value=l.notes;
+ if(!l.rows)return goto('log');
+ overlay=null;setData(seriesRows(l),l.kind==='watch'?'fits':l.kind,l.origin,l.source);
+ $('bin').value=l.bin;$('correct').checked=l.correct;$('slope').checked=l.slope;light();
+ $('light').scrollIntoView?.()
+}
 function loadEntry(){
  const match=logs.find(l=>l.name===e.p.name&&l.n===e.n);
  $('notes').value=read('draft.'+e.p.name+'.'+e.n,null)??match?.notes??'';put('save',match?'Open log':'Save session');
@@ -487,27 +506,38 @@ function loadEntry(){
  const out=$('entries');out.replaceChildren();
  for(const l of logs){
   const a=node('div','');a.append(node('p',l.name+' · '+iso(l.mid).slice(0,16)+' UTC\n'+l.summary+'\n'+l.notes),
-   button('Open',()=>{if(!canSwitch())return;const p=catalog.find(p=>p.name===l.name);if(!p)return toast('Target unavailable.');
-    picked=Lab.event(p,l.n,s);$('date').value=nights(picked.mid);$('query').value=p.name;refresh();goto('log')}),
+   button(l.rows?'Open curve':'Open',()=>reopen(l)),
+   ...l.rows&&l.name===e.p.name?[button('Compare',()=>{
+    const series=Lab.reduce(seriesRows(l),e,l.correct,l.bin);
+    overlay={rows:series.a.map(r=>[r.x,r.y]),label:l.origin+' · cycle '+l.n,info:l.source};
+    goto('light');$('light').scrollIntoView?.()
+   })]:[],
    button('Remove',()=>{if(confirm('Remove this saved session?')){const copy=logs.filter(m=>m!==l);if(store('logs',copy)){logs=copy;loadEntry()}}}));
   out.append(a)
  }
 }
 function record(plan){
- const d=normalized(),l={name:e.p.name,n:e.n,mid:e.mid,setup:{...s},notes:$('notes').value.slice(0,8000),summary:plan?'Planned · '+s.scope:origin+' · '+s.scope+' · '+data.length+' samples · dip '+fmt(d.dip,2)+'%'};
- const copy=[l,...logs.filter(r=>r.name!==l.name||r.n!==l.n)];
+ const d=normalized(),l={name:e.p.name,n:e.n,mid:e.mid,setup:{...s},notes:$('notes').value.slice(0,8000),summary:plan?'Planned · '+s.scope:origin+(kind==='tess'?'':' · '+s.scope)+' · '+data.length+' samples · dip '+fmt(d.dip,2)+'%'};
+ if(!plan)Object.assign(l,{id:Date.now()+'-'+Math.random().toString(36).slice(2),kind,origin,source:sourceInfo,correct:!!$('correct').checked,slope:!!$('slope').checked,bin:+$('bin').value,rows:data.map(r=>[r.x,r.y,r.ref,r.check??null])});
+ const copy=[l,...logs.filter(r=>!plan||r.rows||r.name!==l.name||r.n!==l.n)];
  if(!store('logs',copy))return toast('No browser storage available. Free space and retry.');
  logs=copy;store('draft.'+e.p.name+'.'+e.n,null);loadEntry();toast('Session saved locally')
 }
+$('saveCurve').onclick=()=>record(false);
 $('record').onclick=()=>record(false);$('save').onclick=()=>{if($('save').textContent==='Save session')record(true);goto('log')};
-$('backup').onclick=()=>download('Gaia-observing-log.json',JSON.stringify(logs,null,2),'application/json');
+$('backup').onclick=()=>download('Gaia-observing-log.json',JSON.stringify(logs),'application/json');
 input('restore',t=>{
  const list=JSON.parse(t);if(!Array.isArray(list)||list.length>2000||list.some(l=>!l||!catalog.some(p=>p.name===l.name&&Math.abs(p.epoch+l.n*p.period-2461500)<9000)||!Number.isInteger(l.n)||!Number.isFinite(l.mid)||Math.abs(l.mid)>3e12||typeof l.notes!=='string'||typeof l.summary!=='string'))throw Error('Invalid log file.');
- const a=logs.slice();for(const l of list)if(!a.some(f=>f.name===l.name&&f.n===l.n))a.push(l);
+ for(const l of list)if(l.rows!=null){
+  if(!Array.isArray(l.rows)||l.rows.length<2||l.rows.length>100000||typeof l.id!=='string'||typeof l.origin!=='string'||!['csv','fits','watch','sim','demo','tess'].includes(l.kind)||typeof l.correct!=='boolean'||typeof l.slope!=='boolean'||![1,5,10].includes(l.bin)||l.rows.some(r=>!Array.isArray(r)||r.length!==4||!Number.isFinite(r[0])||Math.abs(r[0])>1440||r.slice(1).some((x,i)=>!(i===2&&x===null)&&(!Number.isFinite(x)||x<=0||x>1e30))))throw Error('Invalid saved measurements.');
+  if(l.source&&(!Number.isInteger(l.source.sector)||typeof l.source.tic!=='string'||l.source.key&&!originalLink(l.source)))throw Error('Invalid source metadata.');
+  Lab.reduce(seriesRows(l),{half:catalog.find(p=>p.name===l.name).hours*30},l.correct,l.bin)
+ }
+ const a=logs.slice();for(const l of list)if(!a.some(f=>l.rows?f.id===l.id:!f.rows&&f.name===l.name&&f.n===l.n))a.push(l);
  if(!store('logs',a))throw Error('Storage full.');logs=a;loadEntry();toast('Merged saved sessions')
 });
 $('contribute').onclick=()=>{
- const d=normalized();download(prefix()+'-campaign.json',JSON.stringify({version:1,target:e.p.name,cycle:e.n,bjd:e.j,simulated:synthetic(),instrument:s.scope,aperture:s.ap,correction:$('correct').checked,rows:d.a.map(v=>[v.x,v.y])}),'application/json')
+ const d=normalized();download(prefix()+'-campaign.json',JSON.stringify({version:1,target:e.p.name,cycle:e.n,bjd:e.j,simulated:synthetic(),instrument:kind==='tess'?'TESS':s.scope,aperture:kind==='tess'?null:s.ap,source:sourceInfo,correction:$('correct').checked,rows:d.a.map(v=>[v.x,v.y])}),'application/json')
 };
 input('peer',t=>{
  const r=JSON.parse(t);
@@ -521,8 +551,132 @@ function compare(){
   plot('compare',[{v:normalized().a.map(v=>[v.x,v.y]),color:cyan,dot:1.6},{v:partner.rows,color:gold,dot:1.6}],'Relative flux (%)','Minutes from midpoint')
  }else put('join','Current series · '+origin+' · '+data.length+' samples')
 }
+let missionIndex={},overlay=null,sourceInfo=null,visits=[],selectedPlanet,requestSerial=0;
+const sectorData={},products={};
+const dataUri=k=>'https://stpubdata.s3.amazonaws.com/'+k;
+const originalLink=x=>x?.key&&/^tess\/public\/tid\/[\w/.+-]+\.fits$/.test(x.key)?dataUri(x.key):null;
+function missionSource(p){
+ const meta=missionIndex[p.name];
+ return products[p.name]||meta
+}
+function displayMission(){
+ show('refTools',!e.practice);show('saveCurve',!e.practice);
+ const meta=missionSource(e.p);
+ $('tessFile').parentElement.hidden=!meta;
+ put('openArchive',meta?.cycles?'TESS · '+meta.cycles.length+' visits':'Browse TESS');
+ show('openArchive',Object.keys(missionIndex).length>0);
+ show('clearRef',!!overlay);show('refLegend',!!overlay);
+ put('refLegend',overlay?' ● '+overlay.label:'');
+ const info=sourceInfo||overlay?.info;
+ show('mission',!!info);
+ if(info){
+  put('mission','TIC '+info.tic+' · Sector '+info.sector+' · PDCSAP · QUALITY = 0 · '+(info.key?'MAST archive':'Local FITS'));
+  if(originalLink(info)){
+   const a=node('a','Original FITS ↗');a.href=originalLink(info);a.target='_blank';a.rel='noopener';$('mission').append(a)
+  }
+ }
+}
+function diagnostic(d){
+ const slope=$('slope').checked,fit=TransitTools.fit(d.a,e.half,slope),q=TransitTools.diagnostics(d.a,e);
+ const err=(x,z)=>fmt(x,2)+' ± '+fmt(z,2);
+ show('fitLegend',fit.ok);show('residual',fit.ok);show('fitStats',fit.ok);
+ const cautions=fit.ok?fit.cautions.join(' · '):fit.why;
+ put('fitNote',fit.ok?(cautions||'No automatic quality warnings')+' · Exploratory fit'+(fit.profile?' · Dense samples grouped':'')+'. Errors assume independent scatter.':cautions);
+ if(fit.ok){
+  pairs('fitStats',[['Depth (%)',err(fit.depth,fit.depthErr)],['Duration',fmt(fit.duration)+' min'],['O−C (min)',fit.offset==null?'Withheld':err(fit.offset,fit.timeErr)],['Residual scatter',fmt(fit.sigma,3)+'%']]);
+  plot('residual',[{v:[[fit.residual[0][0],0],[fit.residual.at(-1)[0],0]],color:gold,dash:true},{v:fit.residual,color:cyan,dot:1.85}],'Residual (percentage points)','Minutes from prediction',[-e.half,e.half])
+ }
+ pairs('quality',[['Before / after',q.before+' / '+q.after],['Median cadence',fmt(q.cadence*60,0)+' s'],['Largest gap',fmt(q.gap,2)+' min'],['Check star RMS',Number.isFinite(q.refNoise)?fmt(q.refNoise,3)+'%':'—']]);
+ $('report').onclick=()=>download(prefix()+'-analysis.json',JSON.stringify({version:1,target:e.p.name,cycle:e.n,predictedBjdTdb:e.j,predictedDurationMinutes:e.half*2,expectedDepthPercent:e.p.depth,origin,kind,simulated:synthetic(),source:sourceInfo,comparisonCorrected:$('correct').checked&&!$('correct').disabled,method:'Exploratory trapezoid. Flux and depth in percent. Times in minutes from prediction. Conditional errors ignore correlated noise and timing uncertainty.',slope,quality:q,fit,measurements:d.a.map(a=>[a.x,a.y,a.check]),overlay}),'application/json');
+ return fit
+}
+function archiveRow(){return visits[+$('visitDate').value]}
+function missionDetails(){
+ const {tic,key,sector}=missionSource(selectedPlanet);return {tic,key,sector}
+}
+function previewVisit(){
+ const r=archiveRow(),v=missionDetails();
+ if(!r)return;
+ plot('previewFlux',[{v:r.rows,color:cyan,dot:1.9}],'Relative flux (%)','Minutes from prediction',[-selectedPlanet.hours*30,selectedPlanet.hours*30]);
+ put('missionInfo','TIC '+v.tic+' · Sector '+v.sector+' · '+r.rows.length+' samples');
+ show('product',!!v.key);if(v.key)$('product').href=dataUri(v.key);
+ show('overlay',e?.p.name===selectedPlanet.name&&!$('workspace').hidden);
+ $('useEvent').disabled=$('overlay').disabled=false
+}
+async function browse(name,auto=false){
+ const serial=++requestSerial;
+ try{
+  const p=catalog.find(p=>p.name===name),meta=missionSource(p);
+  $('useEvent').disabled=$('overlay').disabled=true;
+  if(!meta?.cycles)throw Error('No archived visit for this target.');
+  if(!meta.events&&!sectorData[meta.part])sectorData[meta.part]=await fetch('windows-'+meta.part+'.json').then(r=>r.json());
+  if(serial!==requestSerial)return;
+  selectedPlanet=p;visits=meta.events||sectorData[meta.part][name];
+  const at=visits.findIndex(v=>v.cycle===e?.n&&name===e.p.name);
+  if(auto){
+   if(e?.p.name!==name||e?.n!==Number(q.get('cycle'))||kind!=='demo')return;
+   if(at<0)throw Error('Requested visit unavailable. Select a visit from Browse TESS.');
+   return useVisit(visits[at])
+  }
+  optionsForArchive();
+  $('tessPlanet').value=name;
+  $('visitDate').replaceChildren(...visits.map((v,i)=>{
+   const o=node('option',iso(Lab.event(p,v.cycle,s).mid).slice(0,16).replace('T',' ')+' UTC · '+v.cycle);o.value=i;return o
+  }));
+  $('visitDate').value=String(Math.max(0,at));
+  if(!$('archive').open)$('archive').showModal();
+  previewVisit()
+ }catch(err){$('archive').close();toast('TESS · '+err.message)}
+}
+function optionsForArchive(){
+ const names=Object.keys(missionIndex).filter(n=>missionSource({name:n}).cycles).sort();
+ const count=names.reduce((a,n)=>a+missionSource({name:n}).cycles.length,0);
+ put('archiveCount',count+' transit windows · '+names.length+' planets');
+ $('tessPlanet').replaceChildren();options('tessPlanet',names)
+}
+function useVisit(r){
+ if(!r||!canSwitch())return;
+ const info=missionDetails();
+ if($('archive').open)$('archive').close();
+ clearTimeout(searchTimer);
+ picked=Lab.event(selectedPlanet,r.cycle,s);$('query').value=selectedPlanet.name;$('date').value=nights(picked.mid);
+ refresh();overlay=null;
+ setData(r.rows.map(([x,y])=>({x,y,ref:1,check:NaN})),'tess','TESS · Sector '+info.sector,info);
+ $('light').scrollIntoView?.({block:'start'})
+}
+$('dismiss').onclick=()=>$('archive').close();
+$('archive').onclose=()=>requestSerial++;
+$('tessPlanet').onchange=()=>browse($('tessPlanet').value);
+$('visitDate').onchange=previewVisit;
+$('openArchive').onclick=$('browse').onclick=()=>browse(e&&missionSource(e.p)?.cycles?e.p.name:'HD 189733 b');
+$('useEvent').onclick=()=>useVisit(archiveRow());
+$('overlay').onclick=()=>{
+ if(e.p.name!==selectedPlanet.name)return;
+ const r=archiveRow();
+ overlay={rows:r.rows,label:'TESS · cycle '+r.cycle,info:missionDetails()};
+ $('archive').close();goto('light');$('light').scrollIntoView?.()
+};
+$('clearRef').onclick=()=>{overlay=null;light()};
+$('slope').onchange=light;
+$('goSim').onclick=()=>{
+ if(kind==='tess')overlay={rows:normalized().a.map(v=>[v.x,v.y]),label:'TESS · cycle '+e.n,info:sourceInfo};
+ goto('simulator');$('simulator').scrollIntoView?.()
+};
+$('tessFile').onchange=async ev=>{
+ const f=ev.target.files[0],current=e;ev.target.value='';if(!f)return;
+ try{
+  if(f.size>32000000)throw Error('Choose an uncompressed SPOC light curve under 32 MB.');
+  const tic=missionIndex[current.p.name]?.tic;
+  const product=TransitTools.tess(await f.arrayBuffer(),tic,current.p);
+  if(current!==e)return;
+  products[e.p.name]={...product,tic,cycles:product.events.map(r=>r.cycle)};
+  await browse(e.p.name)
+ }catch(error){toast(error.message)}
+};
+
 async function init(){
- const [archive,systemList]=await Promise.all([fetch('targets.json').then(r=>r.json()),fetch('/hosts7.json').then(r=>r.json()).catch(()=>[])]);
+ const [archive,systemList,tics]=await Promise.all([fetch('targets.json').then(r=>r.json()),fetch('/hosts7.json').then(r=>r.json()).catch(()=>[]),fetch('tess.json').then(r=>r.json()).catch(()=>({}))]);
+ missionIndex=tics;show('browse',!!missionIndex['HD 189733 b']?.cycles);
  catalog=archive.records.map(Lab.target);hosts=new Set(systemList.map(h=>h.name));
  put('credit','NASA Exoplanet Archive · '+catalog.length+' selected planets · '+archive.date+'   /   ESA Gaia DR3 · Astronomy Engine');
  resetDate();
@@ -554,6 +708,7 @@ async function init(){
  }
  if(q.has('tab')&&Object.hasOwn(pages,q.get('tab')))tab=q.get('tab');
  refresh();
+ if(p&&q.get('archive')==='1')await browse(p.name,true);
  if(!p&&q.has('target')&&!picked)toast('Planet unavailable. Showing the planner instead.');
  let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(()=>{if(e)draw()},110)});
  if('serviceWorker' in navigator)navigator.serviceWorker.register('/explorer/sw.js',{scope:'/explorer/'}).catch(()=>{});
