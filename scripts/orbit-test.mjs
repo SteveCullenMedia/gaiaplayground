@@ -144,3 +144,4 @@ await run(`(async()=>{
  console.log('Verified GPU record reads, ID',last.id,'at',starCount-1,'and',cold,'sampled paths on the last page')
 })()`)
 await import('./studio-test.mjs')
+await import('./systems-test.mjs')

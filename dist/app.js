@@ -9,7 +9,7 @@ const presets=[['Galactic center',0,0,138],['Cygnus',79,1,56],['Orion',-151,-18,
 let W,H,dpr,light,density,bright,hosts=[],cands=[],names={},named=[],picked=null,mode=0,lon=0,lat=0,fov=138,roll=-.25,exposure=1,den=0,conf=false,cand=false,min=1,method='',starMode=0,year=0,moving=false,trails=false,yaw=.3,pitch=.18,dist=157,base=[0,0,0],dirty=true,playing=false,tour=0,loop=false,anim=null,hit=[],record=null,noticeTimer,rendered=false;
 const on=(id,yes)=>{$(id).classList.toggle('active',!!yes);$(id).setAttribute('aria-pressed',!!yes)}, put=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t};
 function note(s){clearTimeout(noticeTimer);put('notice',s);$('notice').hidden=false;noticeTimer=setTimeout(()=>$('notice').hidden=true,3000)}
-let cinema=null,lens=1,bank=0;
+let observatory=null,cinema=null,lens=1,bank=0;
 function size(){if(cinema?.active)return cinema.resize();W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio,2,3000/Math.max(W,H));cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);dirty=true}
 size();window.addEventListener('resize',size);if(W<750||H<550)$('layers').classList.add('closed');
 const loadImg=src=>new Promise((res,rej)=>{let i=new Image;i.onload=()=>res(i);i.onerror=rej;i.src=src}),get=async (f,signal)=>{let r=await fetch(f,{signal});if(!r.ok)throw Error(f);return f.endsWith('json')?r.json():r.arrayBuffer()};
@@ -308,7 +308,10 @@ function hostDetails(h){
 function planetList(h){
  const el=document.createElement('div');el.className='planets7';
  for(const name of h.planets){const p=document.createElement('span');p.textContent=name;el.append(p)}
- $('idata').firstChild.after(el)
+ $('idata').firstChild.after(el);
+ if(observatory){
+  const b=document.createElement('button');b.className='visitSystem';b.textContent='Explore planetary system';b.onclick=()=>observatory.system(h.name);el.after(b)
+ }
 }
 function drawHosts(project,ringLabels){
  hostHits=[];hostRects=[];
@@ -1018,7 +1021,7 @@ for(const [id,v] of [['sky',0],['local',1]]){
  const el=$(id);el.addEventListener('click',e=>{e.preventDefault();switchTo(v)});
  el.addEventListener('pointerup',e=>{if(e.pointerType==='touch'||e.pointerType==='pen')switchTo(v)})
 }
-window.addEventListener('hashchange',()=>{if(cinema?.active)cinema.exit();let v=location.hash==='#local-3d'?1:0;if(v!==mode)change(v);if(!v&&location.hash==='#density'){den=1;keys()}});
+window.addEventListener('hashchange',()=>{if(observatory?.active)observatory.close();if(cinema?.active)cinema.exit();let v=location.hash==='#local-3d'?1:0;if(v!==mode)change(v);if(!v&&location.hash==='#density'){den=1;keys()}});
 let ringWeight=1;
 try{ringWeight=clamp(Number(localStorage.getItem('gaia.ringWeight'))||1,.5,2)}catch{}
 function updateWeight(){
@@ -1351,6 +1354,7 @@ function advanceFlight(now){
  dirty=true
 }
 document.addEventListener('visibilitychange',()=>{frame.last=0;flight=null;perfLast=0;if(document.hidden&&record)finish()});function frame(now){let dt=Math.min(1,(now-(frame.last||now))*.001);frame.last=now;
+ if(observatory?.active){requestAnimationFrame(frame);observatory.tick(now);return}
  if(cinema?.active){requestAnimationFrame(frame);cinema.tick(now);return}
  if(now<stepUntil&&!mode)dirty=true;
  if(zoomStart){
@@ -1462,7 +1466,7 @@ cv.onpointerup=e=>{if(fingers.has(e.pointerId)&&tap&&!swallow)pick(e.clientX,e.c
 function endTouch(e){fingers.delete(e.pointerId);if(fingers.size<2)pair=null;dirty=true;tap=null}
 cv.oncontextmenu=e=>e.preventDefault();
 cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(clamp(e.deltaY,-120,120)*.0031),e.clientX,e.clientY)},{passive:false});
-window.addEventListener('keydown',e=>{if(cinema?.active)return;if(e.key==='Escape'){if(record)finish();ui.hidden=false;pop();clearPick();stop();return}if(e.target.matches('input,select')||record)return;
+window.addEventListener('keydown',e=>{if(cinema?.active||observatory?.active)return;if(e.key==='Escape'){if(record)finish();ui.hidden=false;pop();clearPick();stop();return}if(e.target.matches('input,select')||record)return;
  const k=e.key.toLowerCase();if(k==='h')hide();if(k==='home'){e.preventDefault();sunOverview()}if(k===' '&&!e.target.matches('button'))play();if(mode&&'wasd'.includes(k)){gestureUntil=performance.now()+120;stop();freeCenter();base=add(base,'ws'.includes(k)?look():right(),('wa'.includes(k)?-1:1)*Math.max(.1,dist*.045))}});
 function save(blob,ext){if(!blob)return note('Capture failed');let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Gaia-'+(mode?'Local':'Sky')+'-'+Date.now()+'.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 $('save').onclick=()=>{pop();stillShot=true;try{draw()}finally{stillShot=false}credit(ctx,W,H);cv.toBlob(b=>save(b,'png'));dirty=true};

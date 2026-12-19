@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=15"><link rel="stylesheet" href="studio.css?v=15"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=16"><link rel="stylesheet" href="studio.css?v=16"><link rel="stylesheet" href="observatory.css?v=16"></head>
 <body>
 <canvas id="space" aria-label="Interactive Gaia sky. Drag to look around, pinch or scroll to zoom."></canvas>
 <div id="chrome">
@@ -8,7 +8,11 @@
 
 <div class="tools"><button id="launchStudio" title="Cinematic Studio" data-icon="film"><span>Studio</span></button><button id="search" title="Find a system" data-icon="search"></button><button id="capture" title="Capture" data-icon="camera"><span>Capture</span></button><button id="full" title="Full screen" data-icon="full"></button><button id="info" title="Guide and sources" data-icon="info"></button></div>
 </header>
-<nav class="glass"><a href="#sky" id="sky" class="active" data-icon="sky">Sky map</a><a href="#local-3d" id="local" data-icon="cube">Local 3D</a></nav>
+<nav class="glass"><a href="#sky" id="sky" class="active" data-icon="sky">Sky map</a><a href="#local-3d" id="local" data-icon="cube">Local 3D</a><button id="viewSwitch" data-icon="down" title="More views"><span>Explore</span></button></nav><div id="viewMenu" class="glass pop" hidden>
+ <div class="title">Explore<button data-dismiss title="Close" data-icon="close"></button></div>
+ <button id="toSystems" data-icon="orbit">Planetary systems</button>
+</div>
+
 <aside id="layers" class="glass">
 <button id="collapse" data-icon="layers"><span>Layers</span><i data-icon="chev"></i></button>
 <div id="layerbody">
@@ -36,7 +40,7 @@
   <input type="range" id="fieldLight" min="10" max="200" step="5" value="100" aria-label="Background star brightness">
  </div>
  <button class="switch active" id="hostLabel" aria-pressed="true">Name labels<i></i></button>
- <button id="hostFind" data-icon="search">Find a host</button>
+ <button id="browseSystems" data-icon="orbit">Planetary systems</button><button id="hostFind" data-icon="search">Find a host</button>
 </div>
 <div class="divider"></div>
 
@@ -132,6 +136,40 @@
 <p>Sent to GPU counts star vertices submitted in a sampled frame after skipping out-of-view groups and applying any preview reduction. The flight average counts every submitted frame. Individual stars can still be clipped or hidden by the shader. Full detail means no adaptive reduction was applied. Large samples begin motion with up to 12M stars. The viewer adapts point count and resolution to frame rate and restores full detail on settling. Motion preview temporarily draws a subset on slower devices, spread across the sample. Captures use the full selection. Use 150K for lighter browsing.</p>
 </section></div>
 <div id="busy" role="status">Loading Gaia DR4…</div><div id="notice" hidden></div><button id="stop" hidden>Stop recording</button>
+<div id="observatory" hidden>
+ <div class="ob-head"><button id="obClose" data-icon="chev">Back</button><b id="obTitle"></b><div class="ob-fill"></div><button id="obSnap" title="Save image" data-icon="camera"></button><button id="obOptions" data-icon="layers">Controls</button></div>
+ <div id="obScene">
+  <canvas id="obCanvas" aria-label="Interactive astronomical view"></canvas>
+  <div id="obStamp"><b id="obName"></b><span id="obMeta"></span></div>
+  <div id="obScale"></div>
+  <div id="obZoom"><button id="obPlus" data-icon="plus" title="Zoom in"></button><button id="obMinus" data-icon="minus" title="Zoom out"></button><button id="obReset" data-icon="home" title="Recenter"></button></div>
+ </div>
+ <div id="obPanel">
+  <div id="systemPane" hidden>
+   <div class="ob-cap">Find a system</div>
+   <input id="sysQuery" type="search" placeholder="Star or planet name" autocomplete="off" aria-label="Search host stars or planets">
+   <div id="sysMatches" hidden></div>
+   <div id="sysPicks"></div>
+   <div class="ob-cap">System view</div>
+   <div class="ob-tabs"><button id="sysOrbit">Orbits</button><button id="sysScale">True scale</button><button id="sysCompare">Sizes</button></div>
+   <div class="ob-row"><button id="sysBand">Flux band</button><button id="sysLabels">Labels</button></div>
+   <div class="ob-cap">Inspect a body</div>
+   <div id="sysBodies"></div>
+   <div id="sysCard"></div>
+   <div class="ob-row"><button id="sysFollow">Follow</button><button id="sysLocal">Local 3D</button></div>
+   <p id="sysInfo"></p>
+   <details><summary>How to read this view</summary>
+    <p>Drag to tilt and rotate. Pinch to zoom. Select a body, then Follow to move with it. Orbits enlarges the bodies while keeping orbital distances proportional. True scale uses one physical scale for distances and known radii. Labels and selection marks remain visible.</p>
+    <p>Sizes compares radii with Earth. Colors and surface patterns are artistic. The shaded region receives approximately 0.35 to 1.1 times Earth’s stellar flux, estimated from stellar radius and temperature. It does not establish habitability.</p>
+    <p>Planets share an illustrative orbital plane. Starting phases and apsidal orientations are illustrative. Missing eccentricities use circular paths. A missing period or orbital size may be estimated using Kepler’s law and stellar mass. Binary dynamics and mutual perturbations are omitted.</p>
+    <p>Source · <a href="https://exoplanetarchive.ipac.caltech.edu/docs/pscp_about.html">NASA Exoplanet Archive</a>, composite parameters, December 2026. Estimates can combine different publications.</p>
+   </details>
+  </div>
+ </div>
+ <div id="obFoot">
+  <div id="sysTime" class="ob-row"><button id="sysPlay" title="Play or pause"></button><select id="sysSpeed" aria-label="Orbital speed"></select><input type="range" id="sysSeek" min="0" max="10000" value="0" aria-label="Elapsed orbital time"><output id="sysDays"></output></div>
+ </div>
+</div>
 <div id="studio" hidden>
  <div class="cs-top cs-row">
   <button id="csExit" data-icon="chev" title="Return to Explore"><span>Explore</span></button>
@@ -240,4 +278,4 @@
   </div>
  </div>
 </div>
-<script src="app.js?v=15"></script><script src="cinema.js?v=15"></script><script src="studio.js?v=15"></script></body></html>
+<script src="app.js?v=16"></script><script src="cinema.js?v=16"></script><script src="studio.js?v=16"></script><script src="orbits.js?v=16"></script><script src="observatory.js?v=16"></script></body></html>
