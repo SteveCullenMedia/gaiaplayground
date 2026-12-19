@@ -1,0 +1,54 @@
+// Optional integration test with linkedom 0.18.12 and @napi-rs/canvas 0.1.100.
+// Simulated viewports and real canvas methods. No CSS, GPU or browser engine.
+const {parseHTML}=require('linkedom'),{readFileSync}=require('fs'),{createContext,runInContext}=require('vm'),{createCanvas,Image}=require('@napi-rs/canvas'),assert=require('assert/strict');
+const read=f=>readFileSync('dist/'+f,'utf8'),html=read('explorer/research/index.html');
+const sizes=[[1366,934],[834,1112],[390,800],[844,390],[1440,880]];
+async function main([w,h],route){
+ const {document,window}=parseHTML(html),el=id=>document.getElementById(id);
+ Object.defineProperty(window.HTMLSelectElement.prototype,'value',{get(){return this._v||this.children[this.selectedIndex||0]?.getAttribute('value')||''},set(v){this._v=String(v)},configurable:true});
+ for(const [k,v] of Object.entries({clientWidth:w,clientHeight:h,offsetWidth:w,offsetHeight:h}))Object.defineProperty(window.HTMLElement.prototype,k,{configurable:true,get(){return v}});
+ window.HTMLInputElement.prototype.checkValidity=()=>true;el("days").value=7;el("bin").value=5;el("cadence").value=2;el("weather").value="cloud";el("speed").value="10";
+ const cv=window.HTMLCanvasElement.prototype;
+ for(const attr of ['width','height'])Object.defineProperty(cv,attr,{get(){return this['_'+attr]||300},set(x){this['_'+attr]=x;if(this.buf)this.buf[attr]=x},configurable:true});
+ cv.getContext=function(t){
+  if(t!=='2d')return null;
+  const width=+this.width||300,height=+this.height||150;
+  if(this.buf)return this.ctx;
+  this.buf=createCanvas(width,height);const c=this.ctx=this.buf.getContext('2d'),draw=c.drawImage.bind(c);
+  c.drawImage=(a,...args)=>draw(a.buf||a,...args);return c
+ };
+ el('settings').showModal=function(){this.open=true};el('settings').close=function(){this.open=false};
+ const noop=()=>{},store=new Map(),location=new URL('https://localhost/explorer/research/'+route);
+ const ctx=createContext({document,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame:noop,addEventListener:noop,MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync((f.startsWith("/")?"dist":"dist/explorer/research/")+String(f).split('?')[0]))});
+ ctx.window=ctx;ctx.self=ctx;
+ const run=(s,f='test')=>runInContext(s,ctx,{filename:f,displayErrors:false});
+ for(let a of document.querySelectorAll('script[src]')){const f=a.getAttribute('src').split('?')[0];run(read("explorer/research/"+f),f)}
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const click=k=>el(k).onclick(),val=k=>el(k).textContent;
+ await wait(200)
+ assert.equal(el('workspace').hidden,false,val('total'))
+ const practice=route.includes('TRAPPIST');
+ console.log(w,route,val('planet'),val('total'))
+ if(!practice){
+ click('tab-finder');await wait(100);assert.match(val('fieldInfo'),/Gaia DR3/)
+ click('tab-plan')
+ click('tab-simulator')
+ }else assert.equal(el('tab-plan').hidden,true)
+ assert.match(val('counter'),/Ready/)
+ click('startSim');click('startSim');await click('finishSim')
+ assert.match(val('counter'),/frames/)
+ assert.ok(!el('inspectSim').disabled)
+ click('inspectSim')
+ assert.match(val('dataLabel'),/simulated/)
+ console.log(val('values'))
+ click('tab-other');click('pulsate');assert.match(val('varStatus'),/variable star/)
+ if(!practice){
+ click('tab-frames');await click('testFrames');click('measure')
+ for(let i=0;i<90&&!val('run').includes('measured');i++)await wait(50)
+ console.log(val('run'));assert.ok(!el('showData').hidden)
+ click('showData');assert.match(val('dataLabel'),/Simulated FITS/)
+ click('tab-team');assert.match(val('join'),/Simulated FITS/)
+ click('tab-log');click('record');assert.ok(store.has('gx.research.logs'))
+ }
+}
+(async()=>{await main([705,245],'?target=HD%20189733%20b&tab=simulator');await main([310,245],'?target=TRAPPIST-1%20b&tab=simulator');await main([600,245],'')})().catch(e=>{console.error(e);process.exit(1)})

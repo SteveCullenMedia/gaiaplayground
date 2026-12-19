@@ -132,3 +132,9 @@ body[data-scene=discover] #hostQuick{display:none}
 .starStudy canvas{display:block;margin:auto;width:100%;max-width:300px}
 .starStudy figcaption{font-size:12px;padding:0 4px 12px}
 @media(max-width:750px){.starStudy canvas{max-width:198px}}
+
+#deck #researchLink{color:#9aefdd;background:#193238}
+@media(min-width:751px) and (max-width:1260px){#destinations button svg{display:none}#deck #destinations button{padding-inline:8px}}
+@media(max-width:990px) and (min-width:751px){#deck h1{display:none}#deck{grid-template-columns:auto 1fr auto}#deck #destinations button{padding-inline:6px;font-size:13px}}
+@media(max-width:750px) and (min-height:531px){#deck #destinations{grid-template-columns:1.35fr repeat(6,1fr)}#deck #destinations button{font-size:clamp(10px,2.72vw,13px)}}
+@media(max-width:365px){#deck #destinations{display:flex;overflow:auto}#deck #destinations button{min-width:55px}}

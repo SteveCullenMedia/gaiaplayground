@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060b15"><title>Research · Gaia Explorer</title>
+<link rel="manifest" href="../app.webmanifest"><link rel="stylesheet" href="research.css">
+</head>
+<body>
+<header><a class="brand" href="./"><svg width="36" height="36" viewBox="-22 -22 44 44" fill="none" stroke="currentColor"><circle r="14.5" stroke-width="1.6"/><ellipse rx="21" ry="6.4" transform="rotate(-36)" stroke-width="1.5"/><path d="M0 -8Q1 -1 8 0Q1 1 0 8Q-1 1 -8 0Q-1 -1 0 -8" fill="currentColor" stroke="none"/><circle cx="10" cy="-11" r="2.7" fill="currentColor"/></svg><strong>Gaia <span>Explorer</span></strong></a>
+<nav aria-label="Workspace"><a aria-current="page" href="./">Research</a><a href="../?explore=1">Explore</a><a href="../?studio=1">Studio</a></nav>
+<button id="setup"><span id="rig">Seestar S50</span> <span aria-hidden="true">⌄</span></button></header>
+<div id="alert" role="status" hidden></div>
+<main>
+<aside>
+<div class="cap">Transit planner</div>
+<h1 id="locationName">Columbus, OH</h1>
+<div class="line"><input id="date" type="date" min="2024-01-01" max="2035-12-31" aria-label="Starting night"><select id="days" aria-label="Nights"><option value="1">1 night</option><option value="3">3 nights</option><option value="7" selected>7 nights</option><option value="14">14 nights</option><option value="30">30 nights</option></select></div>
+<input type="search" id="query" placeholder="Find a planet or host" aria-label="Find a planet or host">
+<div class="line"><span id="total" class="sub" aria-live="polite"></span><select id="order" aria-label="Sort events"><option value="score">Best fit</option><option value="time">Earliest</option><option value="deep">Deepest</option></select></div>
+<div id="results"></div>
+<button id="reset">All opportunities</button>
+</aside>
+<article id="workspace" hidden>
+<section id="hero">
+<canvas id="eclipse" aria-hidden="true" width="980" height="470"></canvas>
+<div class="heroText"><div id="night" class="cap"></div>
+<h1 id="planet"></h1><div id="summary"></div>
+<div class="actions"><button class="go" id="save">Save session</button><a id="visit" class="button" hidden>Explore system ↗</a></div></div>
+</section>
+<div id="stats"></div>
+<div id="tabs" aria-label="Research tools"></div>
+<section id="plan" class="panel">
+<div class="line"><h2>Observing window</h2><button id="calendar">+ Calendar</button></div>
+<div id="timing"></div>
+<canvas class="graph" id="alt" role="img" aria-label="Star altitude through the transit and baseline"></canvas>
+<div class="line sub"><span id="sky"></span><span id="zoneLabel"></span></div>
+<p id="warning"></p>
+<div class="actions"><button id="coords"></button><a id="source" target="_blank" rel="noopener">NASA archive ↗</a></div>
+<details><summary>Prediction and telescope assumptions</summary><p id="uncertainty"></p><p>Coverage requires the full padded session above your altitude limit with the Sun below −12°. Times use an approximate barycentric correction, fixed TT−UTC of 69.184 s and a linear orbit. The timing allowance combines period and epoch errors in quadrature. It omits covariance, transit timing variations and duration errors. Check an updated ephemeris before observing.</p>
+<p>Best fit favors greater depth, lower modeled noise, higher elevation, smaller timing uncertainty and distance from the Moon. Weather, extinction, obstructions, saturation and tracking are unknown. This is a relative ranking. Catalog selection is limited to bright systems with explicit BJD-TDB, published errors and available duration and depth or radius ratio.</p></details>
+</section>
+<section id="finder" class="panel" hidden>
+<div class="line"><h2>Finder chart</h2><button id="chartSave">Save PNG</button></div>
+<div class="fieldLayout"><canvas id="field" width="1000" height="1000" aria-label="Gaia field and telescope footprint" role="img"></canvas>
+<div><div id="fov"></div><label>Camera rotation <output id="deg">0°</output><input id="angle" type="range" min="-180" max="180" value="0"></label>
+<p class="legend"><b>◎ Target</b> · <span>○ Comparisons</span> · <em>◇ Check</em> · <i>× Variable flag</i></p>
+<div id="comps"></div><p id="point"></p></div></div>
+<p id="fieldInfo"></p><p>Compare with your actual frames before selecting stars. Check that candidates stay on the sensor, remain unsaturated and are stable. Unflagged stars can vary. Circles show candidates, not calibrated standards.</p>
+</section>
+<section id="light" class="panel" hidden>
+<div class="line"><h2>Light curve</h2><select id="bin" aria-label="Bin width"><option value="1">1 min</option><option selected value="5">5 min</option><option value="10">10 min</option></select></div>
+<div id="dataLabel" class="cap"></div>
+<canvas id="flux" class="graph" role="img" aria-label="Flux versus minutes from predicted transit midpoint"></canvas>
+<div class="legend"><span>━ Model</span> · ● Samples · <b>━ Mean</b> · <em id="checkLegend">┄ Check</em></div>
+<div id="values"></div>
+<label class="check"><input type="checkbox" id="correct" checked>Correct with comparison stars</label>
+<div class="actions"><button id="demo">Simulate</button><label class="button">Import CSV<input type="file" id="csv" accept=".csv,.txt,text/csv" hidden></label><button id="download">Export CSV</button><button id="graphSave">Save PNG</button></div>
+<p id="analysis"></p>
+<details><summary>CSV format and method</summary><p>Exports include a # GX provenance line before the CSV header. Use a header of minutes,flux,comparison,check with positive linear fluxes. The last two columns are optional. Minutes are relative to the selected midpoint. Replace minutes with utc for ISO UTC timestamps ending in Z or bjd_tdb for barycentric Julian dates. Each time must fall within 24 hours of the event.</p>
+<p>Flux is divided by the comparison and scaled to the median outside transit. Depth compares that baseline with the central 70% of transit. Bin means are for display. The illustrative trapezoid ignores limb darkening. No detection or timing significance is inferred. The simulation adds independent scatter and a shared cloud. Its noise floor is 0.3%, with additional noise scaled by aperture, exposure and stellar magnitude.</p><a href="example.csv" download>Synthetic example · HD 189733 b</a></details>
+</section>
+<section id="simulator" class="panel" hidden>
+<div class="line"><h2>Virtual telescope</h2><span class="cap">Simulation</span></div>
+<div class="grid"><label>Simulated sky<select id="weather"><option value="cloud">Passing cloud</option><option value="clear">Clear skies</option><option value="haze">Haze</option></select></label><label>Frame spacing<select id="cadence"><option value="1">1 min</option><option selected value="2">2 min</option><option value="5">5 min</option><option value="10">10 min</option></select></label></div>
+<div class="line"><input id="practiceName" list="practiceList" placeholder="Any system planet, e.g. TRAPPIST-1 b" aria-label="Find a practice planet"><datalist id="practiceList"></datalist><button id="switchTarget">Load target</button></div>
+<div id="simTitle"></div>
+<div class="fieldLayout"><canvas id="virtual" role="img" aria-label="Simulated target and reference stars"></canvas><div><div class="cap" id="counter"></div><p id="telemetry"></p><div class="actions"><button id="startSim" class="go">Start capture</button><button id="finishSim">Finish now</button><button id="resetSim">New run</button></div><label>Playback speed<select id="speed"><option value="2">2 frames/s</option><option selected value="10">10 frames/s</option><option value="30">30 frames/s</option></select></label></div></div>
+<canvas class="graph" id="liveGraph" role="img" aria-label="Simulated aperture photometry during capture"></canvas>
+<div class="actions"><button id="inspectSim">Analyze capture</button><button id="simFits">Save FITS frame</button><button id="simZip">Save FITS series</button></div>
+<p>Training mode uses the selected planet’s timing, magnitude and depth, with illustrative comparison stars, detector noise and tracking drift. This is a synthetic 240 × 176 crop, independent of the real finder chart. Exposure controls and aperture are in telescope settings. Practice any time, even during daylight. Runs span the transit plus baseline and up to 60 minutes of timing allowance per side.</p>
+</section>
+<section id="frames" class="panel" hidden>
+<div class="line"><h2>FITS photometry</h2><span class="cap">Local beta</span></div>
+<p>Load individual exposures of the selected field. Tap the target, then a comparison star, then an optional check star. Use isolated, unsaturated stars in calibrated, aligned frames.</p>
+<div class="actions"><label class="button go">Open FITS<input id="files" type="file" multiple hidden></label><button id="testFrames">Try sample</button><button id="watch">Watch folder</button></div>
+<p id="watchHelp"></p>
+<div class="imagebox"><canvas id="photo" hidden aria-label="FITS preview for aperture selection"></canvas></div>
+<p id="meta" aria-live="polite"></p><p id="marks"></p>
+<div class="actions"><label>Aperture radius (px) <input id="radius" type="number" min="2" max="20" value="5"></label><button id="clear">Reselect</button><button id="measure" class="go" disabled>Measure series</button></div>
+<p id="run" aria-live="polite"></p>
+<div class="actions"><button id="showData" hidden>Open light curve</button><button id="raw" hidden>Export measurements</button></div>
+<details><summary>Frame requirements and limits</summary><p>Uncompressed 2D primary FITS images up to 26 MP, with UTC DATE-OBS as exposure start and EXPTIME in seconds. Centroids follow small shifts. Large jumps and field rotation can lose the star. Compare centroids and peaks in the output. No plate solving, automatic calibration, debayering or detector linearity correction. Single-plane Bayer data is experimental. Known saturation thresholds only. Check the camera clock and confirm target identity independently.</p></details>
+</section>
+<section id="other" class="panel" hidden>
+<h2>Beyond transits</h2><p>Use a measured time series or a CSV to inspect variable stars, eclipsing binaries and rotating asteroids. The period is your hypothesis.</p>
+<div class="actions"><label>Period (hours) <input id="period" type="number" min="0.001" max="100000" step="any" value="2.5"></label><label class="button">Load series<input type="file" id="varCsv" hidden></label><button id="pulsate">Try variable star</button></div>
+<p id="varStatus"></p>
+<canvas id="phase" class="graph" role="img" aria-label="Phase folded relative brightness"></canvas>
+<details><summary>Time series format</summary><p>Use minutes,flux with elapsed minutes and positive brightness. Optional comparison and check columns follow. For the FITS series, use two or more apertures in Frames, then return here. Phase zero is the first sample. Inspection only, with no automatic period inference.</p></details>
+<h2>Asteroid and comet positions</h2><p>Open a plate-solved frame in Frames, then mark the object first. Simple TAN coordinates will appear below. Enter a second position to estimate its apparent motion. Verify the frame solution and centroid, especially for a diffuse coma.</p>
+<div id="positions"></div><button id="useMark">Use FITS position</button><p id="motion"></p>
+</section>
+<section id="log" class="panel" hidden>
+<h2>Observation log</h2><p id="logLabel"></p>
+<textarea id="notes" rows="3" placeholder="Field notes, sky conditions, settings and questions" aria-label="Observation notes"></textarea>
+<div class="actions"><button class="go" id="record">Save entry</button><button id="backup">Export log</button><label class="button">Merge backup<input type="file" hidden id="restore"></label></div>
+<p>Saved in this browser. Entries keep the plan, notes, instrument and summary. Export raw measurements separately. Backups include site coordinates.</p><div id="entries"></div>
+</section>
+<section id="team" class="panel" hidden>
+<h2>Coordinate an observing campaign</h2>
+<p>Invite another observer to this exact transit. The link contains only the planet name and orbital cycle. Each observer gets local times and a visibility check at their own site.</p>
+<div class="actions"><button id="share" class="go">Copy campaign link</button><button id="contribute">Export my curve</button><label class="button">Compare a curve<input id="peer" type="file" hidden></label></div>
+<p id="join"></p><canvas id="compare" class="graph" role="img" aria-label="Overlay of two observations of the same transit" hidden></canvas>
+<p>Exchange files directly. No public uploads. Shared curves include relative times, normalized flux and instrument settings. Each observer retains responsibility for calibration and scientific submission.</p>
+<div class="actions"><a href="https://science.nasa.gov/citizen-science/exoplanet-watch/" target="_blank" rel="noopener">NASA Exoplanet Watch ↗</a><a href="https://aavso.org/exoplanet-photometry/" target="_blank" rel="noopener">AAVSO guidance ↗</a></div>
+</section>
+<footer><span id="credit"></span><img src="/cullen-studios-logo-white.svg" alt="Cullen Studios"></footer>
+</article>
+</main>
+<dialog id="settings">
+<form id="config"><div class="line"><h2>Observing setup</h2><button type="button" id="cancel" aria-label="Close">✕</button></div>
+<label>Location<select id="city"></select></label>
+<div class="actions"><button type="button" id="locate">Use my location</button><span id="fix" role="status"></span></div>
+<div class="grid"><label>Latitude °<input id="lat" type="number" step="any" min="-90" max="90" required></label><label>Longitude ° east<input id="lon" type="number" step="any" min="-180" max="180" required></label></div>
+<label>Time zone<input id="zone" required placeholder="America/New_York"></label>
+<label>Telescope<select id="scope"></select></label>
+<div class="grid" id="params"></div><p>Use measured noise at magnitude 10 for a 50 mm aperture and 20 s exposure, or leave the illustrative default. Coordinates and settings stay in this browser.</p>
+<button class="go" type="submit">Apply to planner</button></form>
+</dialog>
+<script src="../astro.js"></script><script src="science.js"></script><script src="fits.js"></script><script src="camera.js"></script><script src="research.js"></script>
+</body></html>

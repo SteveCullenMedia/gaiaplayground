@@ -1,0 +1,562 @@
+'use strict';
+(()=>{
+const $=id=>document.getElementById(id),put=(id,t)=>$(id).textContent=t,show=(id,b)=>$(id).hidden=!b;
+const {cap,day,min}=Lab,fmt=(n,k=1)=>Number.isFinite(n)?n.toFixed(k):'—';
+const node=(tag,text)=>{const a=document.createElement(tag);a.textContent=text;return a};
+const button=(title,fn)=>{let b=node('button',title);b.type='button';b.onclick=fn;return b};
+const store=(k,x)=>{try{localStorage.setItem('gx.research.'+k,JSON.stringify(x));return true}catch{return false}};
+const read=(k,x)=>{try{return JSON.parse(localStorage.getItem('gx.research.'+k))??x}catch{return x}};
+let timer;
+const toast=t=>{clearTimeout(timer);put('alert',t);show('alert',true);timer=setTimeout(()=>show('alert',false),5500)};
+function download(name,body,type='text/plain'){
+ const a=document.createElement('a');a.download=name;
+ a.href=URL.createObjectURL(body instanceof Blob?body:new Blob([body],{type}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copied')}catch{prompt('Copy this text',t)}}
+const safe=n=>n.replace(/[^a-zA-Z0-9.+-]/g,'-');
+const sites={'Columbus, OH':[39.9612,-82.9988,'America/New_York'],'Mesa, AZ':[33.415,-111.832,'America/Phoenix'],'Prescott Valley, AZ':[34.61,-112.32,'America/Phoenix'],'Mauna Kea':[19.82,-155.47,'Pacific/Honolulu'],'Dublin, Ireland':[53.35,-6.26,'Europe/Dublin'],'Greenwich':[51.4779,0,'Europe/London'],'Atacama':[-23.02,-67.75,'America/Santiago'],'Cape Town':[-33.92,18.42,'Africa/Johannesburg'],'Sydney':[-33.87,151.21,'Australia/Sydney'],'Tokyo':[35.68,139.65,'Asia/Tokyo']};
+const scopes={'Seestar S50':[50,.73,1.29,20],'Seestar S30':[30,1.22,2.16,20],'100 mm refractor':[100,1.2,.8,30],'200 mm reflector':[200,.65,.45,45],'Custom':[50,.73,1.29,20]};
+const params={ap:['Aperture (mm)',10,2000],sec:['Exposure (s)',1,600],width:['Field width (°)',.02,12],height:['Field height (°)',.02,12],pad:['Baseline each side (min)',30,180],cut:['Minimum altitude (°)',5,85],noise:['Reference scatter (%)',.1,15]};
+function options(id,labels){for(const t of labels){let o=node('option',t);o.value=t;$(id).append(o)}}
+options('city',[...Object.keys(sites),'Custom']);options('scope',Object.keys(scopes));
+for(const [id,[t,low,high]] of Object.entries(params)){
+ const l=node('label',t),i=document.createElement('input');i.id=id;i.type='number';i.min=low;i.max=high;i.step='any';i.required=true;l.append(i);$('params').append(l)
+}
+const defaults={city:'Columbus, OH',lat:39.9612,lon:-82.9988,zone:'America/New_York',scope:'Seestar S50',ap:50,width:.73,height:1.29,sec:20,pad:45,cut:25,noise:1.5};
+let s=read('site',defaults),catalog=[],hosts=new Set(),events=[],e,tab='plan',data=[],origin='',kind='',userSeries,partner,fields,stars=[],logs=read('logs',[]);
+let picked=null,allView=false,now=Date.now(),allPlanets={},allSystems=[];
+const url=new URL(location.href),q=url.searchParams;
+const time=(t,opt={hour:'2-digit',minute:'2-digit'})=>new Intl.DateTimeFormat('en-US',{timeZone:s.zone,...opt}).format(t);
+const dayname=t=>time(t,{weekday:'short',month:'short',day:'numeric'});
+const iso=t=>new Date(t).toISOString();
+const nights=t=>Lab.relative(t,s);
+const same=(a,b)=>a&&b&&a.p.name===b.p.name&&a.n===b.n;
+function setSite(a){['lat','lon','zone'].forEach((k,i)=>$(k).value=a[i])}
+$('city').onchange=()=>{const a=sites[$('city').value];if(a)setSite(a)};
+for(const k of ['lat','lon','zone'])$(k).oninput=()=>$('city').value='Custom';
+$('scope').onchange=()=>['ap','width','height','sec'].forEach((id,i)=>$(id).value=scopes[$('scope').value][i]);
+for(const k of ['ap','width','height'])$(k).oninput=()=>$('scope').value='Custom';
+$('setup').onclick=()=>{for(const k of Object.keys(defaults))$(k).value=s[k];put('fix','');$('settings').showModal()};
+$('cancel').onclick=()=>$('settings').close();
+$('locate').onclick=()=>{
+ if(!navigator.geolocation)return put('fix','Location unavailable. Enter coordinates.');
+ put('fix','Locating…');navigator.geolocation.getCurrentPosition(({coords})=>{
+ $('city').value='Custom';setSite([+coords.latitude.toFixed(5),+coords.longitude.toFixed(5),Intl.DateTimeFormat().resolvedOptions().timeZone]);put('fix','Check your local time zone.')
+ },()=>put('fix','Location unavailable. Enter coordinates.'),{timeout:12000})
+};
+$('config').onsubmit=a=>{
+ a.preventDefault();const x={};
+ for(const k in defaults)x[k]=typeof defaults[k]==='string'?$(k).value.trim():+$(k).value;
+ try{Lab.noon('2026-12-19',x.zone)}catch{return put('fix','Use an IANA zone such as America/New_York.')}
+ if(!canSwitch())return;
+ s=x;if(!store('site',s))toast('Settings apply until you leave this page.');
+ $('settings').close();if(picked&&!picked.practice)picked=Lab.event(picked.p,picked.n,s);refresh(true)
+};
+function resetDate(){const t=Date.now();$('date').value=nights(t-(+time(t,{hour:'2-digit',hourCycle:'h23'})<8?day:0))}
+function canSwitch(){return !busy&&!watcher||(!busy&&confirm('Stop watching this folder and change sessions?')&&(stopWatch(),true))}
+function refresh(force=false){
+ if(!catalog.length)return;
+ put('locationName',s.city==='Custom'?fmt(s.lat,2)+'°, '+fmt(s.lon,2)+'°':s.city);put('rig',s.scope);
+ if(!$('date').value||!$('date').checkValidity())resetDate();
+ const from=Lab.noon($('date').value,s.zone),to=Lab.noon(nights(from+ +$('days').value*day),s.zone);
+ now=Date.now();
+ const term=$('query').value.trim().toLowerCase().replace(/[- ]/g,'');
+ const matched=catalog.filter(p=>p.name.toLowerCase().replace(/[- ]/g,'').includes(term));
+ const specify=!!term&&matched.length<=12;
+ events=Lab.plan(matched,s,from,to,specify);
+ if($('order').value==='time')events.sort((a,b)=>a.mid-b.mid);
+ if($('order').value==='deep')events.sort((a,b)=>b.p.depth-a.p.depth);
+ if(from<=now&&to>now)events.sort((a,b)=>(a.start<now)-(b.start<now));
+ allView=false;
+ if(picked){events=[picked,...events.filter(v=>!same(v,picked))]}
+ if(!events.length&&specify&&matched.length){
+  events=matched.map(p=>Lab.event(p,Math.ceil((Lab.bjd(from,p,s)-p.epoch)/p.period),s));allView=true
+ }
+ const current=force?null:events.find(v=>same(v,e));
+ show('workspace',!!events.length);if(!events.length)pauseSim();
+ if(events.length)select(current||events[0],force);
+ else{put('total','No matches');const trial=node('a','Practice with HD 189733 b →');trial.href='./?target=HD%20189733%20b&tab=simulator';$('results').replaceChildren(node('p','No qualifying events. Try more nights, a different altitude limit or an exact target name.'),trial)}
+ show('reset',!!term||!!picked||!events.length)
+}
+function list(){
+ put('total',allView?'Next known events':events.length+' events');
+ const out=$('results');out.replaceChildren();
+ for(const v of events){
+  const b=button('',()=>{if(canSwitch()){if(e?.practice&&!v.practice)tab='plan';select(v);if(innerWidth<791)$('workspace').scrollIntoView({block:'start'})}});
+  b.setAttribute('aria-current',String(same(e,v)));
+  b.append(node('b',v.p.name),node('span',fmt(v.p.depth,2)+'%'),node('small',v.practice?'Practice only · artificial timing':dayname(v.mid)+' · '+time(v.mid)+' · '+(v.end<now?'Past':v.start<now?'Started':v.ok?'↑ '+fmt(v.alt,0)+'° min':'Check window')));
+  out.append(b)
+ }
+}
+function filter(){if(!canSwitch())return;picked=null;refresh()}
+for(const id of ['order','date','days'])$(id).onchange=filter;
+let searchTimer;$('query').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(filter,290)};
+$('reset').onclick=()=>{if(canSwitch()){$('query').value='';$('days').value=7;resetDate();filter()}};
+const pages={plan:'Plan',finder:'Finder',simulator:'Telescope',light:'Light curve',frames:'Frames',other:'More science',log:'Log',team:'Campaign'};
+for(const id in pages){let b=button(pages[id],()=>goto(id));b.id='tab-'+id;$('tabs').append(b)}
+function goto(id){
+ if(id!=='simulator')pauseSim();tab=Object.hasOwn(pages,id)?id:'plan';
+ for(const k in pages){show(k,k===tab);$('tab-'+k).classList.toggle('active',k===tab);$('tab-'+k).setAttribute('aria-pressed',String(k===tab))}
+ if(e)draw()
+}
+function draw(){
+ if(tab==='simulator')virtualView();if(tab==='plan')altitude();if(tab==='finder')finder();if(tab==='light')light();if(tab==='other')phase();if(tab==='team')compare()
+}
+function pairs(id,rows){$(id).replaceChildren(...rows.map(([label,value])=>{const d=node('div','');d.append(node('span',label),node('strong',value));return d}))}
+function select(v,force=false){
+ if(e&&!same(e,v)&&$('notes').value!==(logs.find(l=>l.name===e.p.name&&l.n===e.n)?.notes||''))store('draft.'+e.p.name+'.'+e.n,$('notes').value.slice(0,8000));
+ const changed=!same(e,v)||force;
+ for(const id of ['plan','finder','frames','log','team'])show('tab-'+id,!v.practice);
+ for(const id of ['save','csv'])show(id,!v.practice);
+ $('csv').parentElement.hidden=!!v.practice;
+ if(v.practice&&!['simulator','light','other'].includes(tab))tab='simulator';
+ e=v;list();const p=e.p;
+ put('night',dayname(e.mid)+' · '+time(e.mid)+' midpoint');put('planet',p.name);
+ put('summary',p.band+' '+fmt(p.mag,2)+'   ·   '+fmt(p.period,3)+' day orbit   ·   '+(e.ok?'Full window above '+s.cut+'°':'Window outside limits'));
+ show('visit',hosts.has(p.host));$('visit').href='../?system='+encodeURIComponent(p.host);
+ pairs('stats',[[p.estimate?'Estimated depth':'Published depth',fmt(p.depth,2)+'%'],['Transit length',fmt(e.half*2,0)+' min'],['Timing ±1σ',fmt(e.err,1)+' min'],['Min. altitude',e.alt===-90?'—':fmt(e.alt,0)+'°']]);
+ pairs('timing',[['Start session',e.start],['Ingress',e.mid-e.half*min],['Egress',e.mid+e.half*min],['End session',e.end]].map(([t,x])=>[t+' · '+time(x,{day:'numeric',month:'short'}),time(x)]));
+ put('zoneLabel',s.zone);put('sky','Moon '+fmt(e.moon,0)+'° away at midpoint · '+s.pad+' min baseline per side');
+ const issues=[e.end<now?'Past event.':e.start<now?'Session has already started.':'',e.sun>-12?'Twilight or daylight overlaps the session.':'',e.alt<s.cut?'Target falls below your altitude limit.':'',e.err>10?'Large timing uncertainty. Check current predictions.':'',e.moon<30?'Nearby Moon.':'',p.depth<Lab.scatter(p,s)?'Modeled single-frame scatter exceeds the dip. Inspect the simulation.':''].filter(Boolean);
+ put('warning',issues.join(' ')||'Clear of the selected horizon and twilight limits. Check weather and detector saturation.');
+ put('coords','Copy RA '+fmt(p.ra,5)+'°  Dec '+fmt(p.dec,5)+'°');
+ $('coords').onclick=()=>copy(p.ra+', '+p.dec);
+ $('source').href='https://exoplanetarchive.ipac.caltech.edu/overview/'+encodeURIComponent(p.name);
+ put('uncertainty',(p.ref||'')+' · '+fmt(p.epoch,8)+' BJD-TDB + '+e.n+' × '+p.period+' d. '+(p.estimate?'Approximate depth from squared radius ratio.':'Archive transit depth.')+' Approximate frame count '+Math.floor((e.end-e.start)/(s.sec+2)/1000)+' allowing 2 s overhead.');
+ if(v.practice){
+  put('night','Virtual telescope · practice only');
+  put('summary','Hypothetical transit · no observing prediction');
+  pairs('stats',[['Injected dip',fmt(p.depth,3)+'%'],['Duration', '120 min'],['Assumed mag','10'],['Time reference','Synthetic']]);
+ }
+ if(changed){
+  origin='Simulation';kind='demo';$('practiceName').value='';data=Lab.simulate(e,s);partner=null;userSeries=null;clearFrames();$('correct').checked=true;put('join','');put('point','');stars=[];put('notes','');loadEntry();eclipse(p);
+ }
+ goto(tab)
+}
+function eclipse(p){
+ const c=$('eclipse'),ctx=c.getContext('2d'),w=c.width,h=c.height,img=ctx.createImageData(w,h),R=198;
+ let seed=127;const rng=()=>((seed=seed*16807%2147483647)/2147483647);
+ const noise=Array.from({length:65536},rng);
+ function n(x,y,z){
+  x/=z;y/=z;const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j;
+  const at=(l,k)=>noise[(l&255)+((k&255)<<8)];
+  return (1-v)*((1-u)*at(i,j)+u*at(i+1,j))+v*((1-u)*at(i,j+1)+u*at(i+1,j+1))-.5
+ }
+ const pr=R*Math.sqrt(p.depth/100);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(x+y*w)*4,a=x-655,b=y-245,d=Math.hypot(a,b)/R,dp=Math.hypot(a+69,b+34),ch=img.data;
+  if(d<1){
+   const mu=Math.sqrt(1-d*d),f=(.28+.72*mu**.6)*(1+.13*n(x,y,25)+.24*n(x,y,6)+.31*n(x,y,2)+.09*(rng()-.5));
+   const k=dp<pr?.015:dp<pr+1.4?.37:f;
+   ch[i]=325*k;ch[i+1]=210*k**1.18;ch[i+2]=105*k*k;ch[i+3]=255
+  }else{
+   ch[i]=255;ch[i+1]=138;ch[i+2]=59;ch[i+3]=195*(.82*Math.exp(-30*(d-1))+.18*Math.exp(-4*(d-1)))
+  }
+ }
+ ctx.putImageData(img,0,0)
+}
+function stamp(ms){return iso(ms).slice(0,19).replace(/[-:]/g,'')+'Z'}
+const campaign=()=>location.origin+'/explorer/research/?target='+encodeURIComponent(e.p.name)+'&cycle='+e.n;
+$('calendar').onclick=()=>download(safe(e.p.name)+'.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Cullen Studios//Gaia Explorer//EN','BEGIN:VEVENT','UID:'+safe(e.p.name)+'-'+e.n+'@thecullenstudios.com','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(e.start),'DTEND:'+stamp(e.end),'SUMMARY:'+e.p.name+' transit session','DESCRIPTION:Check forecast and ephemeris. Includes baseline.','URL:'+campaign(),'END:VEVENT','END:VCALENDAR',''].join('\r\n'),'text/calendar');
+$('share').onclick=()=>copy(campaign());
+const cyan='#92ebdd',gold='#ffcc8b',purple='#b6a4ff',ink='#afc3d9';
+function canvas(id){
+ const c=$(id),w=c.clientWidth||640,h=c.clientHeight||245,d=Math.max(1,Math.min(3,devicePixelRatio||1));
+ c.width=Math.round(w*d);c.height=Math.round(h*d);
+ const ctx=c.getContext('2d');ctx.scale(d,d);ctx.font='12px Inter, sans-serif';ctx.fillStyle='#0c1523';ctx.fillRect(0,0,w,h);return {w,h,ctx}
+}
+function plot(id,sets,title,axis,band){
+ const {w,h,ctx:c}=canvas(id);let xmin=Infinity,xmax=-Infinity,lo=Infinity,hi=-Infinity;
+ for(const a of sets)for(const [x,y] of a.v)if(Number.isFinite(y)){xmin=Math.min(x,xmin);xmax=Math.max(x,xmax);lo=Math.min(lo,y);hi=Math.max(hi,y)}
+ if(!Number.isFinite(lo))return;
+ const pad=Math.max(.05,(hi-lo)*.1);lo-=pad;hi+=pad;
+ const x=v=>55+(v-xmin)/(xmax-xmin||1)*(w-73),y=v=>h-47-(v-lo)/(hi-lo)*(h-85);
+ if(band){c.fillStyle='#89ebda12';c.fillRect(x(band[0]),32,x(band[1])-x(band[0]),h-75)}
+ c.fillStyle=ink;c.fillText(title,5,16);
+ c.textAlign='right';for(let i=0;i<5;i++){
+  const val=lo+i*(hi-lo)/4;
+  c.fillText(fmt(val,hi-lo>30?0:hi-lo<2?2:1),47,y(val)+4);c.fillStyle='#accaff21';c.fillRect(53,y(val),w-67,1);c.fillStyle=ink
+ }
+ c.textAlign='center';const n=w<420?2:4;for(let i=0;i<=n;i++){
+  let u=xmin+(xmax-xmin)*i/n;
+  c.fillText(fmt(u,axis==='Phase'?2:0),Math.min(w-24,x(u)),h-25)
+ }
+ c.fillText(axis,w/2+15,h-4);
+ for(const a of sets){
+  c.fillStyle=c.strokeStyle=a.color;c.lineWidth=a.line||1.7;c.setLineDash(a.dash?[5,4]:[]);
+  let prev=null;c.beginPath();
+  for(const [u,v] of a.v)if(Number.isFinite(v)){
+   if(a.dot){c.beginPath();c.arc(x(u),y(v),a.dot,0,Math.PI*2);c.fill()}
+   else{if(prev==null||a.gap&&u-prev>a.gap)c.moveTo(x(u),y(v));else c.lineTo(x(u),y(v));prev=u}
+  }
+  if(!a.dot)c.stroke()
+ }
+}
+function altitude(){
+ const span=Math.min((e.end-e.mid)/min,720);
+ const values=Array.from({length:81},(_,i)=>{const t=span*(i/40-1);return [t,Lab.horizon(e.p,e.mid+t*min,s).lat]});
+ plot('alt',[{v:values,color:cyan,line:2.4},{v:[[-span,s.cut],[span,s.cut]],color:gold,dash:true}],'Altitude °  ·  shaded transit  ·  dashed limit','Minutes from midpoint',[-e.half,e.half])
+}
+const normalized=()=>Lab.reduce(data,e,$('correct').checked,+$('bin').value);
+function light(){
+ const d=normalized(),width=+$('bin').value;
+ const model=Array.from({length:161},(_,i)=>{let x=e.half*(i/60-4/3);return [x,Lab.curve(x,e.half,e.p.depth)]});
+ plot('flux',[{v:d.a.map(q=>[q.x,q.y]),color:'#d1dbeb73',dot:1.55},{v:d.averaged.map(q=>[q.x,q.check]),color:purple,dash:true,gap:width*2},{v:d.averaged.map(q=>[q.x,q.y]),color:gold,gap:width*2},{v:model,color:cyan,line:2.4}],'Relative flux (%)','Minutes from midpoint',[-e.half,e.half]);
+ put('dataLabel',origin+' · '+data.length+' samples');
+ show('checkLegend',data.some(x=>Number.isFinite(x.check)));
+ $('correct').disabled=data.every(x=>x.ref===1);
+ put('values','Expected '+fmt(e.p.depth,2)+'%    ·    Median dip '+fmt(d.dip,2)+'%    ·    Baseline RMS '+fmt(d.rms,2)+'%');
+ put('analysis',(d.enough?'Descriptive estimate only.':'Insufficient baseline or in-transit samples. Depth withheld.')+(kind==='demo'?' Synthetic series with a cloud before ingress. Switch correction off to reveal it. Assumed frame scatter '+fmt(Lab.scatter(e.p,s),2)+'%.':kind==='sim'?' Virtual camera data. Exclude from scientific submissions.':' Verify the time scale, passband, comparison stars and outliers.'))
+}
+$('bin').onchange=$('correct').onchange=light;
+function setData(a,k,t){
+ Lab.reduce(a,e,true);data=a;origin=t;kind=k;partner=null;put('join','');$('correct').checked=true;goto('light')
+}
+$('demo').onclick=()=>setData(Lab.simulate(e,s),'demo','Simulation');
+function validateCurve(file){
+ if(file.size>6000000)throw Error('Limit CSV files to 6 MB.');
+}
+function input(id,fn){$(id).onchange=async ev=>{
+ const f=ev.target.files[0];ev.target.value='';if(!f)return;
+ try{validateCurve(f);const selected=e,t=await f.text();if(selected===e)await fn(t,f)}catch(err){toast(err.message)}
+}}
+function imported(t,series=false){
+ const tagged=t.startsWith('# GX '),meta=tagged?t.split('\n',1)[0].trim().split(' '):[];
+ if(tagged&&meta[3]!=='example'&&!series&&(meta[3]!==encodeURIComponent(e.p.name)||+meta[4]!==e.n))throw Error('This export belongs to another transit.');
+ const a=Lab.csv(tagged?t.slice(t.indexOf('\n')+1):t,e,s);
+ return {a,sim:tagged&&meta[2]==='SIMULATED'}
+}
+input('csv',t=>{const {a,sim}=imported(t);setData(a,sim?'sim':'csv',sim?'Simulated CSV':'Imported CSV')});
+function csvText(){
+ const ref=data.some(r=>r.ref!==1||Number.isFinite(r.check)),check=data.every(r=>Number.isFinite(r.check));
+ return '# GX '+(synthetic()?'SIMULATED':'IMPORTED')+' '+encodeURIComponent(e.p.name)+' '+e.n+'\nminutes,flux'+(ref?',comparison':'')+(check?',check':'')+'\n'+data.map(r=>[r.x,r.y,...ref?[r.ref]:[],...check?[r.check]:[]].join(',')).join('\n')
+}
+const synthetic=()=>kind==='demo'||kind==='sim';
+const prefix=()=>safe(e.p.name)+'-'+e.n+(synthetic()?'-SIMULATED':'-import');
+$('download').onclick=()=>download(prefix()+'.csv',csvText(),'text/csv');
+function png(id,txt){
+ const src=$(id),c=document.createElement('canvas');c.width=Math.max(760,src.width);c.height=src.height+95;
+ const ctx=c.getContext('2d');ctx.fillStyle='#08111f';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(src,(c.width-src.width)/2,90);
+ ctx.fillStyle=cyan;ctx.font='bold 23px sans-serif';ctx.fillText(e.p.name+'   ·   '+txt,18,32,c.width-36);
+ ctx.fillStyle=ink;ctx.font='18px sans-serif';ctx.fillText('Gaia Explorer   /   '+iso(e.mid).slice(0,16)+' UTC   /   '+s.scope,18,63,c.width-36);
+ c.toBlob(b=>b&&download(safe(e.p.name+'-'+txt)+'.png',b))
+}
+$('graphSave').onclick=()=>png('flux',(synthetic()?'SIMULATED':'IMPORTED')+' · Model / mean / check');
+$('chartSave').onclick=()=>png('field','Gaia DR3 finder · '+$('angle').value+'°');
+async function finder(){
+ const p=e.p;
+ if(!fields){
+  $('field').getContext('2d').clearRect(0,0,1000,1000);put('fieldInfo','Loading Gaia DR3 fields…');
+  try{fields=await Promise.all(['field-index.json','fields.bin'].map(async f=>{let r=await fetch(f);if(!r.ok)throw Error();return f.endsWith('bin')?r.arrayBuffer():r.json()}))}catch{put('fieldInfo','Field unavailable. Reconnect and retry.');return}
+  if(e.p!==p)return
+ }
+ const z=fields[0][p.host];if(!z)return put('fieldInfo','No Gaia field available.');
+ const view=new DataView(fields[1],...z),angle=+$('angle').value*Math.PI/180;
+ const c=$('field').getContext('2d'),extent=Math.max(.2,Math.hypot(s.width,s.height)*.55),scale=465/extent;
+ c.fillStyle='#040a14';c.fillRect(0,0,1000,1000);c.save();c.translate(500,500);
+ c.fillStyle='#101f32';c.fillRect(-s.width*scale/2,-s.height*scale/2,s.width*scale,s.height*scale);
+ c.strokeStyle='#86cfcf';c.lineWidth=2;c.strokeRect(-s.width*scale/2,-s.height*scale/2,s.width*scale,s.height*scale);
+ c.strokeStyle='#b1def837';c.beginPath();c.arc(0,0,.78*scale,0,2*Math.PI);c.stroke();
+ stars=[];
+ for(let k=0;k<view.byteLength;k+=6){
+  const u=view.getInt16(k,true)/36000,v=view.getInt16(k+2,true)/36000,b=view.getUint8(k+4);
+  const x=u*Math.cos(angle)-v*Math.sin(angle),y=v*Math.cos(angle)+u*Math.sin(angle);
+  const star={x,y,mag:(b&127)/8,variable:b>=128,color:view.getInt8(k+5)/25,d:Math.hypot(u,v),index:k/6+1};
+  stars.push(star);
+  c.fillStyle=star.color>1.5?'#ffdec2':'#e3efff';c.beginPath();c.arc(x*scale,y*scale,cap(14-star.mag*.88,1.8,9),0,2*Math.PI);c.fill()
+ }
+ const primary=stars.find(x=>x.d<.002);
+ const rank=a=>Math.abs(a.mag-(primary?.mag??p.mag))+.8*Math.abs(a.color-(primary?.color??1))+a.d;
+ const good=stars.filter(a=>a.d>.012&&!a.variable&&a.color> -5&&Math.abs(a.x)<s.width*.44&&Math.abs(a.y)<s.height*.44&&!stars.some(b=>b!==a&&Math.hypot(b.x-a.x,b.y-a.y)<.008)).sort((a,b)=>rank(a)-rank(b)).slice(0,4);
+ c.font='bold 24px Inter, sans-serif';c.lineWidth=3;
+ for(const a of stars)if(a.variable&&a!==primary){c.fillStyle='#ff93a6';c.fillText('×',a.x*scale-8,a.y*scale+8)}
+ const comp=[];
+ good.forEach((a,i)=>{
+  const check=i===good.length-1&&i>0,label=check?'K':'C'+(i+1);
+  a.label=label;const x=a.x*scale,y=a.y*scale;c.strokeStyle=c.fillStyle=check?purple:cyan;c.beginPath();
+  if(check){c.moveTo(x,y-19);c.lineTo(x+19,y);c.lineTo(x,y+19);c.lineTo(x-19,y);c.closePath()}
+  else c.arc(x,y,15,0,Math.PI*2);
+  c.stroke();c.fillText(label,x+19,y-12);comp.push(label+'   G '+fmt(a.mag,1)+'   ·   '+fmt(60*a.d,1)+'′')
+ });
+ c.strokeStyle=c.fillStyle=gold;c.beginPath();c.arc(0,0,21,0,Math.PI*2);c.stroke();c.fillText('T',24,-15);
+ c.restore();c.fillStyle=ink;c.font='26px Inter, sans-serif';c.fillText('N ↑    E ←    at 0°',22,40);c.fillText(s.width+'° × '+s.height+'°',22,976);
+ put('fov',s.scope+' · '+s.width+'° × '+s.height+'°');put('deg',$('angle').value+'°');
+ $('comps').replaceChildren(...comp.map(t=>node('div',t)));if(!comp.length)put('comps','No isolated candidates found.');
+ put('fieldInfo','ESA Gaia DR3 · '+stars.length+' sources, G < 14'+(stars.length===320?' (brightest 320)':'')+' · 0.78° radius. '+(extent>.86?'Outer field incomplete. ':'')+'Tap a star for details. Printed G values are rounded.');
+ $('field').onclick=ev=>{
+  const box=$('field').getBoundingClientRect(),x=((ev.clientX-box.left)/box.width*1000-500)/scale,y=((ev.clientY-box.top)/box.height*1000-500)/scale;
+  const a=stars.reduce((b,v)=>Math.hypot(v.x-x,v.y-y)<Math.hypot(b.x-x,b.y-y)?v:b);
+  put('point',(a.label||'Source '+a.index)+' · G '+fmt(a.mag,1)+' · '+fmt(a.d*60,2)+'′ from target'+(a.variable?' · Variable flag':''))
+ }
+}
+$('angle').oninput=finder;
+// File imports, watched folders and virtual cameras all deliver FITS ArrayBuffers.
+let frame,files=[],marks=[],measured=[],rejected=0,watcher=null,busy=false,seen=new Set(),sim=null,playing=0,run=0;
+const simName=()=>safe(e.p.name)+'-'+e.n+'-SIMULATED';
+let generation=0;function pauseSim(){generation++;clearTimeout(playing);playing=0;put('startSim',!sim?.index?'Start capture':sim.index===sim.camera.count?'Replay':'Resume')}
+function newRun(){
+ pauseSim();sim={camera:VirtualScope.session(e,s,+$('cadence').value,$('weather').value,++run),index:0,rows:[],lost:0};virtualView()
+}
+function drawMarks(c,f,a){
+ const ctx=c.getContext('2d');
+ for(let i=0;i<a.length;i++){
+  const [x,y]=a[i],cx=(x+.5)*c.width/f.w,cy=(f.ht-y-.5)*c.height/f.ht;
+  const r=Math.max(6,(c.id==='virtual'?5:+$('radius').value)*c.width/f.w);
+  ctx.strokeStyle=ctx.fillStyle=[gold,cyan,purple][i];ctx.lineWidth=Math.max(1,c.width/600);ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
+  ctx.font='bold '+Math.max(10,Math.round(c.width/45))+'px sans-serif';ctx.fillText(['T','C','K'][i],cx+r+2,cy)
+ }
+}
+function photometry(f,pts,r){
+ const [t,c,k]=pts.map(p=>Frames.measure(f,p,r));
+ return {x:(f.mid-e.mid)/min,y:t.flux,ref:c.flux,check:k?.flux??NaN,utc:iso(f.mid),peak:t.peak,bg:t.sky,px:t.x,py:t.y,pos:[t,c,k].filter(Boolean).map(q=>[q.x,q.y])}
+}
+function virtualView(){
+ if(!sim)return newRun();
+ const {camera,index,rows,lost}=sim;
+ const f=Frames.read(camera.exposure(Math.max(0,index-1)));
+ Frames.preview(f,$('virtual'));drawMarks($('virtual'),f,camera.marks);
+ put('simTitle',(e.practice?'Hypothetical event. '+e.practice+' No transit is implied. ':'')+e.p.name+' · '+s.scope+' · '+s.ap+' mm · '+s.sec+' s exposures · '+camera.step+' s cadence');
+ put('counter',index?index+' / '+camera.count+' frames':'Ready · '+camera.count+' frames');
+ put('telemetry',time(f.mid,{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · '+fmt((f.mid-e.mid)/min,1)+' min from midpoint. '+rows.length+' measured · '+lost+' rejected.');
+ const sets=[{v:Array.from({length:161},(_,i)=>{const x=(e.half+s.pad+Math.min(60,Math.ceil(e.err)))*(i/80-1);return [x,Lab.curve(x,e.half,e.p.depth)]}),color:cyan}];
+ if(rows.length){
+  const d=Lab.reduce(rows,e,true);sets.push({v:d.a.map(v=>[v.x,v.y]),dot:2.2,color:gold})
+ }
+ plot('liveGraph',sets,'Simulated flux (%) · line = model','Minutes from midpoint',[-e.half,e.half]);
+ $('inspectSim').disabled=rows.length<2;$('simZip').disabled=!index;$('finishSim').disabled=index===camera.count;
+ put('simZip','Save FITS series'+(index?' · '+fmt(index*.0893)+' MB':''))
+}
+function capture(){
+ const f=Frames.read(sim.camera.exposure(sim.index++));
+ try{sim.rows.push(photometry(f,sim.camera.marks,6))}catch{sim.lost++}
+}
+function play(){
+ capture();virtualView();if(sim.index===sim.camera.count){pauseSim();return}
+ playing=setTimeout(play,1000/+$('speed').value);put('startSim','Pause')
+}
+$('startSim').onclick=()=>{if(playing)return pauseSim();if(sim.index===sim.camera.count)newRun();play()};
+$('finishSim').onclick=async()=>{
+ pauseSim();const current=generation;
+ while(sim.index<sim.camera.count&&current===generation){
+  for(let k=0;k<12&&sim.index<sim.camera.count;k++)capture();
+  virtualView();
+  if(sim.index===sim.camera.count){pauseSim();break}
+  put('startSim','Pause');playing=-1;
+  await new Promise(resolve=>setTimeout(resolve,0));if(current!==generation)return
+ }
+};
+$('resetSim').onclick=$('cadence').onchange=$('weather').onchange=newRun;
+$('inspectSim').onclick=()=>setData(sim.rows.slice(),'sim','Virtual telescope · simulated');
+$('simFits').onclick=()=>download(simName()+'-'+Math.max(1,sim.index)+'.fits',sim.camera.exposure(Math.max(0,sim.index-1)),'application/fits');
+$('simZip').onclick=()=>{pauseSim();download(simName()+'.zip',VirtualScope.archive(sim.camera,sim.index))};
+function stopWatch(){
+ clearInterval(watcher);watcher=null;put('watch','Watch folder')
+}
+function clearFrames(){
+ stopWatch();pauseSim();sim=null;frame=null;marks=[];files=[];seen.clear();measured=[];rejected=0;
+ for(const id of ['meta','marks','run'])put(id,'');
+ for(const id of ['showData','photo','raw'])show(id,false);
+ $('measure').disabled=true
+}
+function preview(){
+ if(!frame)return;const c=$('photo');show('photo',true);Frames.preview(frame,c);drawMarks(c,frame,marks);
+ put('marks',marks.length?marks.map(([x,y],i)=>['Target','Comparison','Check'][i]+' ('+Math.round(x)+', '+Math.round(y)+')').join(' · '):'Tap the target first.');
+ $('measure').disabled=marks.length<2||busy;
+ const world=marks.length&&Frames.world(frame.h,...marks[0]);
+ if(world)put('marks',$('marks').textContent+' · '+world.map(v=>fmt(v,5)+'°').join(', '))
+}
+$('photo').onclick=ev=>{
+ if(!frame||busy||marks.length>=3||watcher&&measured.length)return;
+ const rect=$('photo').getBoundingClientRect(),scale=Math.min(rect.width/frame.w,rect.height/frame.ht);
+ const x=(ev.clientX-rect.left-rect.width/2)/scale+frame.w/2-.5,y=(rect.height/2-ev.clientY+rect.top)/scale+frame.ht/2-.5;
+ if(x<0||x>=frame.w||y<0||y>=frame.ht)return;
+ marks.push([x,y]);preview()
+};
+$('radius').onchange=()=>{if(!$('radius').checkValidity()||!$('radius').value)$('radius').value=5;preview()};
+$('clear').onclick=()=>{if(busy)return;marks=[];measured=[];rejected=0;seen.clear();show('showData',false);show('raw',false);put('run','');preview()};
+const key=f=>f.name+'_'+f.size+'_'+f.lastModified;
+async function getFrame(f){
+ if(f.size>120000000)throw Error('Frame over 120 MB.');
+ return Frames.read(await f.arrayBuffer())
+}
+function simFrame(f){return f.h.SIMULATE===true||f.h.INSTRUME==='GAIA VIRTUAL'}
+function sortFiles(a){return a.filter(f=>/\.fits?$|\.fts$/i.test(f.name)).sort((x,y)=>x.name.localeCompare(y.name,undefined,{numeric:true}))}
+async function openImages(list,training=false){
+ if(!list.length)throw Error('Select .fit, .fits or .fts files.');
+ const f=await getFrame(list[0]);files=list;frame=f;marks=[];measured=[];rejected=0;seen.clear();
+ if(training)marks=sim.camera.marks.map(p=>p.slice());
+ put('meta',(simFrame(f)?'SIMULATED · ':'')+files.length+' files · '+f.w+' × '+f.ht+' · '+(f.h.OBJECT||'Check target')+' · '+(Number.isFinite(f.mid)?iso(f.mid):'Missing time or exposure')+(f.h.BAYERPAT?' · RAW Bayer, uncalibrated':''));
+ show('showData',false);show('raw',false);put('run','');preview()
+}
+$('files').onchange=async ev=>{
+ if(busy)return;const batch=sortFiles(Array.from(ev.target.files));ev.target.value='';stopWatch();
+ try{await openImages(batch)}catch(a){toast(a.message)}
+};
+$('testFrames').onclick=async()=>{
+ if(busy)return;stopWatch();if(!sim)newRun();
+ const camera=sim.camera;
+ await openImages(Array.from({length:camera.count},(_,i)=>({name:'SIM-'+i+'.fits',size:89280,lastModified:i,arrayBuffer:()=>camera.exposure(i)})),true);
+ put('run','Synthetic practice frames. Target, comparison and check apertures are preselected.')
+};
+async function measure(){
+ if(busy||!frame||marks.length<2)return;
+ const r=+$('radius').value;if(r<2||r>20)return toast('Use 2 to 20 pixels.');
+ if(marks.some((a,i)=>marks.some((b,j)=>i!==j&&Math.hypot(a[0]-b[0],a[1]-b[1])<3.5*r)))return toast('Choose more widely separated stars.');
+ busy=true;$('measure').disabled=true;$('radius').disabled=true;
+ const pending=files.filter(f=>!seen.has(key(f)));let processed=0,reason='';
+ const times=new Set(measured.map(v=>v.utc));
+ try{
+  for(const file of pending){
+   try{
+    const f=await getFrame(file);
+    if(f.w!==frame.w||f.ht!==frame.ht||f.exp!==frame.exp||simFrame(f)!==simFrame(frame)||f.h.OBJECT!==frame.h.OBJECT||f.h.FILTER!==frame.h.FILTER)throw Error('Different frame settings');
+    if(!Number.isFinite(f.mid)||times.has(iso(f.mid)))throw Error('Missing or duplicate UTC time');
+    const m=photometry(f,measured.at(-1)?.pos||marks,r);
+    measured.push(m);times.add(m.utc)
+   }catch(a){rejected++;reason=a.message}
+   seen.add(key(file));
+   if(++processed%10===0){put('run','Processed '+processed+' of '+pending.length);await new Promise(resolve=>setTimeout(resolve,0))}
+  }
+  measured.sort((a,b)=>a.x-b.x);
+  const distant=measured.some(r=>Math.abs(r.x)>1440);
+  put('run',measured.length+' measured · '+rejected+' rejected. '+(reason?'Last issue — '+reason+'. ':'')+(distant?'Times outside this event. Use More science or export measurements.':'')+(watcher?' Watching for new files.':''));
+  show('showData',!distant&&measured.length>=2);show('raw',measured.length>0);
+  if(measured.length>=2){userSeries={rows:measured,label:simFrame(frame)?'Simulated FITS':'Imported FITS'};if(tab==='other')phase()}
+  if(watcher&&kind==='watch'&&tab==='light'&&!distant){data=measured.slice();light()}
+ }finally{busy=false;$('measure').disabled=false;$('radius').disabled=false}
+}
+$('measure').onclick=()=>{if(!watcher){seen.clear();measured=[];rejected=0}measure()};
+$('showData').onclick=()=>setData(measured.slice(),simFrame(frame)?'sim':watcher?'watch':'fits',simFrame(frame)?'Simulated FITS':'FITS measurements');
+$('raw').onclick=()=>download((simFrame(frame)?'SIMULATED-':'')+safe(e.p.name)+'-apertures.csv','utc,flux,comparison,check,peak,background,x,y,simulated\n'+measured.map(r=>[r.utc,r.y,r.ref,Number.isFinite(r.check)?r.check:'',r.peak,r.bg,r.px,r.py,simFrame(frame)].join(',')).join('\n'),'text/csv');
+const supported=typeof window.showDirectoryPicker==='function';$('watch').disabled=!supported;
+put('watchHelp',supported?'Read-only folder watch checks for new FITS every 8 seconds while open. Mark apertures and start measurement.':'For live monitoring use a desktop browser with folder access. On this device import individual files or a batch.');
+$('watch').onclick=async()=>{
+ if(watcher)return stopWatch();if(busy)return;
+ try{
+  const dir=await window.showDirectoryPicker({mode:'read'});frame=null;measured=[];marks=[];seen.clear();show('photo',false);show('showData',false);show('raw',false);
+  let polling=false;
+  const poll=async()=>{
+   if(busy||polling)return;polling=true;
+   try{
+    const list=[];for await(const handle of dir.values())if(handle.kind==='file'&&/\.(fits?|fts)$/i.test(handle.name))list.push(await handle.getFile());
+    if(!watcher)return;files=sortFiles(list);
+    if(!files.length)return put('run','Waiting for FITS files…');
+    if(!frame)await openImages(files);
+    else if(seen.size&&files.some(f=>!seen.has(key(f))))await measure()
+   }catch(err){stopWatch();toast(err.message)}finally{polling=false}
+  };
+  watcher=setInterval(poll,8000);put('watch','Stop watch');await poll()
+ }catch(err){if(err.name!=='AbortError')toast(err.message)}
+};
+// Variable stars and WCS-aware moving object work.
+function phase(){
+ const a=userSeries?.rows||data,period=+$('period').value;
+ if(!(period>=.001&&period<=100000))return;
+ const relative=a.map(r=>r.y/r.ref),base=Lab.median(relative),start=a[0].x;
+ const v=a.map((r,i)=>[((r.x-start)/(60*period)%1+1)%1,relative[i]*100/base]);
+ plot('phase',[{v,color:cyan,dot:2}],'Relative brightness (%)','Phase');
+ put('varStatus',(userSeries?.label||origin)+' · '+a.length+' samples · '+fmt((a.at(-1).x-start)/(60*period),2)+' cycles covered')
+}
+$('period').oninput=phase;
+$('pulsate').onclick=()=>{
+ $('period').value=2.5;userSeries={label:'Simulated variable star',rows:Array.from({length:362},(_,i)=>({x:i*2,y:1+.13*Math.sin(i*2*Math.PI/75)+.012*Math.sin(254*i),ref:1}))};phase()
+};
+input('varCsv',t=>{const {a,sim}=imported(t,true);userSeries={label:sim?'Simulated CSV':'Imported CSV',rows:a};phase()});
+for(let j=1;j<=2;j++)for(const [k,t] of [['ra','RA (°)'],['dec','Dec (°)'],['utc','UTC time']]){
+ const l=node('label',j+' · '+t),i=document.createElement('input');i.id=k+j;i.type=k==='utc'?'datetime-local':'number';i.step=k==='utc'?1:'any';l.append(i);$('positions').append(l)
+}
+function motion(){
+ const pos=[1,2].map(i=>[parseFloat($('ra'+i).value),parseFloat($('dec'+i).value),Date.parse($('utc'+i).value+'Z')]);
+ if(pos.some(([a,b,t])=>!Number.isFinite(a+b+t)||a<0||a>=360||Math.abs(b)>90))return put('motion','Enter two positions in degrees and UTC times.');
+ const [[a,b,t],[u,v,z]]=pos,r=Math.PI/180;
+ if(z<=t)return put('motion','The second observation must be later.');
+ const sep=2/r*Math.asin(Math.sqrt(cap(Math.sin((b-v)*r/2)**2+Math.cos(b*r)*Math.cos(v*r)*Math.sin((a-u)*r/2)**2,0,1)))*3600;
+ put('motion',fmt(sep,2)+'″ separation · '+fmt(sep*3600000/(z-t),2)+'″ per hour. Verify object identity and timing.')
+}
+$('positions').oninput=motion;
+$('useMark').onclick=()=>{
+ const point=frame&&marks.length&&Frames.world(frame.h,...marks[0]);
+ if(!point||!Number.isFinite(frame.mid))return toast('Select a source in a FITS image with a simple TAN solution and UTC time.');
+ const i=$('utc1').value?2:1;
+ $('ra'+i).value=point[0];$('dec'+i).value=point[1];$('utc'+i).value=iso(frame.mid).slice(0,19);motion()
+};
+function loadEntry(){
+ const match=logs.find(l=>l.name===e.p.name&&l.n===e.n);
+ $('notes').value=read('draft.'+e.p.name+'.'+e.n,null)??match?.notes??'';put('save',match?'Open log':'Save session');
+ put('logLabel',e.p.name+' · '+iso(e.mid).slice(0,16)+' UTC · '+s.scope);
+ const out=$('entries');out.replaceChildren();
+ for(const l of logs){
+  const a=node('div','');a.append(node('p',l.name+' · '+iso(l.mid).slice(0,16)+' UTC\n'+l.summary+'\n'+l.notes),
+   button('Open',()=>{if(!canSwitch())return;const p=catalog.find(p=>p.name===l.name);if(!p)return toast('Target unavailable.');
+    picked=Lab.event(p,l.n,s);$('date').value=nights(picked.mid);$('query').value=p.name;refresh();goto('log')}),
+   button('Remove',()=>{if(confirm('Remove this saved session?')){const copy=logs.filter(m=>m!==l);if(store('logs',copy)){logs=copy;loadEntry()}}}));
+  out.append(a)
+ }
+}
+function record(plan){
+ const d=normalized(),l={name:e.p.name,n:e.n,mid:e.mid,setup:{...s},notes:$('notes').value.slice(0,8000),summary:plan?'Planned · '+s.scope:origin+' · '+s.scope+' · '+data.length+' samples · dip '+fmt(d.dip,2)+'%'};
+ const copy=[l,...logs.filter(r=>r.name!==l.name||r.n!==l.n)];
+ if(!store('logs',copy))return toast('No browser storage available. Free space and retry.');
+ logs=copy;store('draft.'+e.p.name+'.'+e.n,null);loadEntry();toast('Session saved locally')
+}
+$('record').onclick=()=>record(false);$('save').onclick=()=>{if($('save').textContent==='Save session')record(true);goto('log')};
+$('backup').onclick=()=>download('Gaia-observing-log.json',JSON.stringify(logs,null,2),'application/json');
+input('restore',t=>{
+ const list=JSON.parse(t);if(!Array.isArray(list)||list.length>2000||list.some(l=>!l||!catalog.some(p=>p.name===l.name&&Math.abs(p.epoch+l.n*p.period-2461500)<9000)||!Number.isInteger(l.n)||!Number.isFinite(l.mid)||Math.abs(l.mid)>3e12||typeof l.notes!=='string'||typeof l.summary!=='string'))throw Error('Invalid log file.');
+ const a=logs.slice();for(const l of list)if(!a.some(f=>f.name===l.name&&f.n===l.n))a.push(l);
+ if(!store('logs',a))throw Error('Storage full.');logs=a;loadEntry();toast('Merged saved sessions')
+});
+$('contribute').onclick=()=>{
+ const d=normalized();download(prefix()+'-campaign.json',JSON.stringify({version:1,target:e.p.name,cycle:e.n,bjd:e.j,simulated:synthetic(),instrument:s.scope,aperture:s.ap,correction:$('correct').checked,rows:d.a.map(v=>[v.x,v.y])}),'application/json')
+};
+input('peer',t=>{
+ const r=JSON.parse(t);
+ if(r.version!==1||r.target!==e.p.name||r.cycle!==e.n||r.bjd!==e.j||typeof r.simulated!=='boolean'||!Array.isArray(r.rows)||r.rows.length<2||r.rows.length>100000||r.rows.some(a=>!Array.isArray(a)||a.length!==2||!a.every(Number.isFinite)||Math.abs(a[0])>1440||Math.abs(a[1])>100000))throw Error('Select a campaign export from this exact event.');
+ partner=r;compare()
+});
+function compare(){
+ show('compare',!!partner);
+ if(partner){
+  put('join','Teal · '+origin+'  /  Gold · '+(partner.simulated?'Simulation':'Imported')+' · '+String(partner.instrument).slice(0,32));
+  plot('compare',[{v:normalized().a.map(v=>[v.x,v.y]),color:cyan,dot:1.6},{v:partner.rows,color:gold,dot:1.6}],'Relative flux (%)','Minutes from midpoint')
+ }else put('join','Current series · '+origin+' · '+data.length+' samples')
+}
+async function init(){
+ const [archive,systemList]=await Promise.all([fetch('targets.json').then(r=>r.json()),fetch('/hosts7.json').then(r=>r.json()).catch(()=>[])]);
+ catalog=archive.records.map(Lab.target);hosts=new Set(systemList.map(h=>h.name));
+ put('credit','NASA Exoplanet Archive · '+catalog.length+' selected planets · '+archive.date+'   /   ESA Gaia DR3 · Astronomy Engine');
+ resetDate();
+ allSystems=systemList;
+ allPlanets=await fetch('/planets.json').then(r=>r.json()).catch(()=>({}));
+ const names=[...new Set([...catalog.map(a=>a.name),...Object.keys(allPlanets)])].sort();
+ function suggestions(){
+  const part=$('practiceName').value.trim().toLowerCase();
+  $('practiceList').replaceChildren(...names.filter(n=>n.toLowerCase().includes(part)).slice(0,70).map(n=>{const o=node('option','');o.value=n;return o}))
+ }
+ $('practiceName').oninput=suggestions;suggestions();
+ $('switchTarget').onclick=()=>{
+  const n=names.find(n=>n.toLowerCase()===$('practiceName').value.trim().toLowerCase());
+  if(!n)return toast('Select a planet from the suggestions.');
+  if(canSwitch())location.assign('./?target='+encodeURIComponent(n)+'&tab=simulator')
+ };
+ const p=catalog.find(a=>a.name===q.get('target'));
+ if(!p&&Object.hasOwn(allPlanets,q.get('target'))){
+  const name=q.get('target'),info=allPlanets[name],host=allSystems.find(a=>a.planets.includes(name))?.name;
+  const ratio=info.r&&info.rs?100*(info.r*.0091577/info.rs)**2:0;
+  const use=ratio>0&&ratio<15;
+  const body={name,host,mag:10,band:'V',depth:use?ratio:1,period:info.period||1,hours:2,estimate:true,ra:0,dec:0};
+  picked={p:body,n:0,mid:Date.UTC(2000,0,1,12),half:60,err:0,start:0,end:0,alt:-90,practice:use?'Depth uses catalog radii, which may be estimated.':'Depth assumed at 1%.'};
+  tab='simulator'
+ }
+ if(p){
+  const requested=Number(q.get('cycle')),cycle=q.has('cycle')&&Number.isSafeInteger(requested)&&Math.abs(p.epoch+requested*p.period-2461500)<9000?requested:Math.ceil((Lab.bjd(Date.now(),p,s)-p.epoch)/p.period);
+  picked=Lab.event(p,cycle,s);$('date').value=nights(picked.mid);$('query').value=p.name;
+ }
+ if(q.has('tab')&&Object.hasOwn(pages,q.get('tab')))tab=q.get('tab');
+ refresh();
+ if(!p&&q.has('target')&&!picked)toast('Planet unavailable. Showing the planner instead.');
+ let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(()=>{if(e)draw()},110)});
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('/explorer/sw.js',{scope:'/explorer/'}).catch(()=>{});
+}
+init().catch(err=>{console.error(err);put('total','Unable to initialize. Reload when connected.')})
+})();

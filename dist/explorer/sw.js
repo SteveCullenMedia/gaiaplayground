@@ -1,5 +1,6 @@
 // Opt-in. The worker controls only /explorer/ clients.
-const tag='gx-travel-v2',resources=[
+const tag='gx-travel-v3',resources=[
+ ...['','research.js','research.css','science.js','fits.js','camera.js','targets.json','field-index.json','fields.bin','example.csv'].map(f=>'/explorer/research/'+f),
  '/explorer/','/explorer/app.webmanifest','/style.css','/studio.css','/observatory.css',
  '/population.js','/app.js','/cinema.js','/orbits.js','/discovery.js','/sky-math.js','/decode.js',
  ...['design.css','astro.js','studio.js','observatory.js','earth.js','navigation.js','library.js','survey.js'].map(f=>'/explorer/'+f),
@@ -16,7 +17,7 @@ async function installPack(port){
   for(let i=0;i<resources.length;i+=4){
    await Promise.all(resources.slice(i,i+4).map(async key=>{
     const response=await fetch(key,{cache:'reload'});
-    if(!response.ok||key!='/explorer/'&&response.headers.get('content-type')?.includes('text/html'))throw Error(key);
+    if(!response.ok||!key.endsWith('/')&&response.headers.get('content-type')?.includes('text/html'))throw Error(key);
     await cache.put(key,response)
    }));
    port.postMessage({progress:Math.min(i+4,resources.length)+' / '+resources.length+' files'})

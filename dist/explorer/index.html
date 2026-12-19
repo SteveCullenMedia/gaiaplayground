@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=18"><link rel="stylesheet" href="explorer/design.css?v=2"></head>
+<html lang="en"><head><base href="/"><script>if(location.pathname==="/explorer/"&&!location.search&&!location.hash&&typeof location.replace==="function")location.replace("/explorer/research/")</script><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=18"><link rel="stylesheet" href="explorer/design.css?v=3"></head>
 <body data-scene="sky">
 <div id="deck">
  <div id="signature"></div>
- <div id="destinations" role="group" aria-label="Views"></div>
+ <div id="destinations" role="group" aria-label="Views"><button id="researchLink">Research</button></div>
  <div id="actions">
  <button title="Previous view" id="xBack" disabled data-icon="chev"></button>
  <button title="Search all views" id="xSearch" data-icon="search"></button>
@@ -244,7 +244,7 @@
    <div class="ob-row"><button id="sysBand">Flux band</button><button id="sysLabels">Labels</button></div>
    <div class="ob-cap">Inspect a body</div>
    <div id="sysBodies"></div>
-   <button id="closeOrbit">Close approach</button><div id="sysCard"></div>
+   <button id="closeOrbit">Close approach</button><div id="sysCard"></div><button class="earthWide" id="practiceLink">Virtual telescope</button>
    <div class="ob-row"><button id="sysFollow">Follow</button><button id="sysLocal">Local 3D</button></div>
    <p id="sysInfo"></p>
    <details><summary>How to read this view</summary>
@@ -375,4 +375,4 @@
   </div>
  </div>
 </div>
-<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="explorer/studio.js?v=2"></script><script src="orbits.js?v=18"></script><script src="explorer/observatory.js?v=2"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=2"></script><script src="explorer/navigation.js?v=2"></script><script src="explorer/library.js?v=2"></script><script src="explorer/survey.js?v=2"></script></body></html>
+<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="explorer/studio.js?v=2"></script><script src="orbits.js?v=18"></script><script src="explorer/observatory.js?v=2"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=2"></script><script src="explorer/navigation.js?v=3"></script><script src="explorer/library.js?v=2"></script><script src="explorer/survey.js?v=2"></script></body></html>

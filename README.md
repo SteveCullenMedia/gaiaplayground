@@ -4,6 +4,33 @@
 
 Explore the Milky Way in a browser. Switch between the sky as seen from the Solar System and a three-dimensional view of the stars around the Sun.
 
+## Gaia Explorer Research beta
+
+[Research](https://gaia-playground.thecullenstudios.com/explorer/research/) opens first at the bare Explorer URL. [Explore](https://gaia-playground.thecullenstudios.com/explorer/?explore=1), [Studio](https://gaia-playground.thecullenstudios.com/explorer/?studio=1) and existing deep links remain available. The root Playground stays independent.
+
+### Start without a telescope
+
+1. [Open HD 189733 b](https://gaia-playground.thecullenstudios.com/explorer/research/?target=HD%20189733%20b&tab=simulator). Use the telescope menu to set an instrument, location, time zone and observing constraints. The default is a sample site in Columbus, Ohio. Save no sensitive personal details in exported notes.
+2. Choose sky conditions and cadence. Start capture, pause, or finish the run. Analyze capture compares the aperture measurements to the expected dip. The reference star corrects shared dimming and the check star provides a separate diagnostic. A noisy or inconclusive result is possible.
+3. Save a single FITS or ZIP. Extract the series and load the individual exposures in Frames. Select the central star, lower left comparison and upper right check. The one-click practice sample uses the same reader with preset apertures.
+4. In Explore → Systems, select a planet and open Virtual telescope. If the name has no planner entry, practice uses an artificial time origin in 2000, magnitude 10, 120 minutes and a hypothetical central transit using the squared catalog radius ratio where possible, otherwise 1%. The method makes no claim that this planet transits. No observing schedule is generated for such a trial.
+
+### Scientific boundaries
+
+The planner snapshot contains 366 distinct planet names around 344 hosts. See scripts/pack-research.py for the [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) ps query, source selection and date. We choose a single publication per planet with explicit BJD-TDB, positive epoch and period errors, and duration, plus a measured depth or radius ratio. Compare predicted uncertainties near December 2026. Periods can become stale. Check timing with an up-to-date source. We assume independent uncertainties, add a one-sigma allowance to the baseline, and ignore TTVs, covariance, exposure smearing and stellar activity. BJD uses an approximate Earth and topocentric light travel correction with a fixed modern TT offset. This is for planning.
+
+The finder uses [ESA Gaia DR3](https://www.cosmos.esa.int/web/gaia/dr3) via ESA TAP. scripts/pack-fields.py packs a tangent-plane cutout within 0.78 degrees of each host, G < 14 and at most 320 sources sorted by brightness. Position offsets use tenths of an arcsecond and G uses eighth-magnitude steps. Gaia DR3 variability flags exclude some variables. Incomplete fields, high proper motion, blending, detector rotation and differences in passband can invalidate candidates. Verify the chart in actual exposures. This work uses data from ESA's Gaia mission processed by the Gaia Data Processing and Analysis Consortium (DPAC), and the NASA Exoplanet Archive operated by Caltech under contract with NASA.
+
+The virtual camera uses a 240 × 176 synthetic field and a simplified trapezoidal dip. Random realizations include a Gaussian PSF, noise, small pointing shifts and optional shared attenuation. The telescope presets and count levels are illustrative. A simulated observation never establishes a detection. SIMULATE = T, filenames, CSV comments and campaign metadata distinguish training output. Do not strip provenance or submit simulations. The simulator synthesizes images on demand, including for ZIP export. Sessions have a 900-frame limit.
+
+Files stay on the device. Frames reads uncompressed image HDUs in primary position, UTC exposure start and seconds of exposure, with small-shift centroid tracking and local sky subtraction. Use calibrated, aligned, linear data. No debayering, field derotation or automatic plate solution. Plate coordinates require a simple undistorted TAN solution. Verify saturation thresholds, target, instrument clock and reference stability. More science folds a brightness series on a trial period and measures angular motion from two positions. No orbit determination. Light curve summary is a descriptive median, not a vetted transit fit.
+
+The optional read-only folder watcher needs a supported desktop browser and a local application saving FITS files. No mount commands or direct Seestar control. Campaign links share event identity. Exchange normalized series manually using the Campaign panel. There is no hosted account service or automatic submission. Importing CSV, local logs, notes and downloads are user actions. Export measurements separately from log backups. Refresh the optional offline pack in Explore after updates.
+
+### Checks
+
+Run node scripts/orbit-test.mjs to include scripts/research-test.mjs. The optional node scripts/research-dom.cjs uses the same test modules as explorer-dom.cjs and exercises planning, virtual capture, FITS remeasurement and local logs. Validate with actual equipment and known calibration fields before relying on measurements.
+
 ## Gaia Explorer beta
 
 [Open Explorer](https://gaia-playground.thecullenstudios.com/explorer/) or [start the TRAPPIST-1 journey](https://gaia-playground.thecullenstudios.com/explorer/?journey=TRAPPIST-1). The original Playground remains at the root URL. Explorer uses the same static catalog files, a separate Studio save slot and its own offline scope.

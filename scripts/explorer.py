@@ -11,7 +11,9 @@ def patch(a,b):
  s=s.replace(a,b)
 s=read('index.html')
 patch('<head>','<head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest">')
-patch('</head>','<link rel="stylesheet" href="explorer/design.css?v=2"></head>')
+patch('<base href="/">', '<base href="/"><script>if(location.pathname==="/explorer/"&&!location.search&&!location.hash&&typeof location.replace==="function")location.replace("/explorer/research/")</script>')
+patch('<div id="sysCard"></div>','<div id="sysCard"></div><button class="earthWide" id="practiceLink">Virtual telescope</button>')
+patch('</head>', '<link rel="stylesheet" href="explorer/design.css?v=3"></head>')
 patch('<body>',"""<body data-scene="sky">
 <div id="deck">
  <div id="signature"></div>
@@ -73,7 +75,7 @@ patch('<div id="sysCard">','<button id="closeOrbit">Close approach</button><div 
 patch('<div class="cs-grow"></div>\n  <button id="csWatch"', '<div class="cs-grow"></div><button id="xStudio">Projects</button>\n  <button id="csWatch"')
 patch('<script src="population.js?v=18">','<script src="explorer/astro.js"></script><script src="population.js?v=18">')
 for n in ['studio','earth','observatory']: patch('src="'+n+'.js?v=18"', 'src="explorer/'+n+'.js?v=2"')
-patch('</body>', '<script src="explorer/navigation.js?v=2"></script><script src="explorer/library.js?v=2"></script><script src="explorer/survey.js?v=2"></script></body>')
+patch('</body>', '<script src="explorer/navigation.js?v=3"></script><script src="explorer/library.js?v=2"></script><script src="explorer/survey.js?v=2"></script></body>')
 patch('<div id="obScale"></div>', '<div id="obScale"></div><button id="tripLaunch" hidden>Fly to star</button>')
 patch('<div id="place">','<button hidden id="tripVisit">Explore planets</button><div id="place">')
 patch('<h3>Zoom into the map</h3>', """<h3>From your sky to a planetary system</h3>
@@ -81,6 +83,7 @@ patch('<h3>Zoom into the map</h3>', """<h3>From your sky to a planetary system</
 <h3>Save your journey</h3>
 <p>The bookmark icon saves views and shares links. In Studio, choose Projects to save named cuts. Shared links carry camera settings, titles and any observing site. Device and custom locations are rounded to whole degrees in links and exported files. Local saves keep your chosen coordinates. Larger catalogs stay opt-in.</p>
 <h3>Zoom into the map</h3>""")
+patch('<div id="destinations" role="group" aria-label="Views"></div>', '<div id="destinations" role="group" aria-label="Views"><button id="researchLink">Research</button></div>')
 emit('index.html',s.replace('Open Gaia Playground','Open Playground'))
 s=read('studio.js')
 patch('gaia.studio.cut.1','gaia.explorer.cut.1')

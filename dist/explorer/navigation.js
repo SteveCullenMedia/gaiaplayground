@@ -200,6 +200,13 @@ const Explorer=(()=>{
  O.system=async n=>{if(!silent&&!O.active)remember();await showSystem(n);mark()};
  const start=new URLSearchParams(location.search).get('journey');
  if(start)go('earth',null,{locate:start});
+ const requestedSystem=new URLSearchParams(location.search).get('system');
+ if(requestedSystem)ready().then(list=>{if(list.some(h=>h.name===requestedSystem))go('systems',null,{host:requestedSystem})}).catch(()=>note('Unable to load system.'));
+ $('researchLink').onclick=()=>location.assign('/explorer/research/');
+ $('practiceLink').onclick=async()=>{
+  const {host,body}=O.snapshot(),a=(await ready()).find(h=>h.name===host);
+  if(a)location.assign('/explorer/research/?target='+encodeURIComponent(a.planets.includes(body)?body:a.planets[0])+'&tab=simulator')
+ };
  const observe=new MutationObserver(mark);
  for(const node of [ui,$('observatory'),$('studio')])observe.observe(node,{attributes:true,attributeFilter:['hidden']});
  $('browseSystems').onclick=()=>go('systems',null,{host:center?.host?.name||'TRAPPIST-1'});
