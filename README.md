@@ -21,9 +21,16 @@ Open [the sky map](http://127.0.0.1:8000/) or [hosts within 100 light-years](htt
 
 ## Cloudflare Pages
 
-Use the GitHub integration with production branch `main`, no framework preset, repository root as the working directory, build command `exit 0` and output directory `dist`. The entire site is static. Publish the files with their original paths. The browser decodes the catalog pages using `decode.js`.
+The Pages project is `gaia-playground` and uses **Direct Upload**. The site is static. Upload the `dist` folder with its paths intact, or run these commands from the repository root with a recent Node.js installation and access to the Cloudflare account. The production branch is `main`.
 
-The intended custom hostname is `gaia-playground.thecullenstudios.com`. Associate it with the Pages project before pointing DNS to the assigned Pages hostname. Keep the apex domain and unrelated records unchanged.
+```sh
+node scripts/check.mjs
+npx wrangler@4 pages deploy dist --project-name=gaia-playground --branch=main
+```
+
+For a dashboard upload, use **Workers & Pages → gaia-playground → Create deployment → Production**. Select `dist` as the site folder. When using a ZIP, put `index.html` at the archive root. Exclude the Git repository metadata and local configuration files. A push to GitHub alone does not update Direct Upload projects.
+
+After deployment, check [the project hostname](https://gaia-playground.pages.dev/) and confirm that Local 3D loads real stars. In the Pages project's **Custom domains** tab, associate `gaia-playground.thecullenstudios.com` with this project. Check for an existing DNS record before letting Cloudflare create the subdomain record. Leave the apex and other records unchanged. Verify HTTPS on the custom hostname and test the **Hosts only** switch.
 
 ## Data and interpretation
 
