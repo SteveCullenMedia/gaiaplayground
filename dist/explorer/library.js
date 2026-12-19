@@ -31,6 +31,7 @@ const Journeys=(()=>{
    });
    check(p.keys[0].t===0&&p.keys.at(-1).t===1)
   }else if(a.kind==='earth'){
+   if(a.pointing!=null)check(word(a.pointing));
    check((/^(?:[0-9]|10|custom|device)$/).test(a.city)&&range(a.date,Date.UTC(1900,0,1),Date.UTC(2100,0,1)-1));
    check(range(a.lat,-90,90)&&range(a.lon,-180,180)&&[100,1000,10000,100000,1000000].includes(a.span)&&range(a.offset,-a.span,a.span));
    check(Number.isInteger(a.selected)&&range(a.selected,-1,a.localGaia?149999:25569)&&(!a.track||observatory.bodies.includes(a.track)));
@@ -140,7 +141,7 @@ const Journeys=(()=>{
   if(!navigator.serviceWorker||!window.caches){offline.disabled=true;message('Offline storage requires a supported browser over HTTPS.');return}
   try{
    const keys=await caches.keys();
-   if(keys.some(k=>k.startsWith('gx-travel-'))){offline.textContent='Refresh essentials';message('Offline pack saved. Open /explorer/ directly when offline. Larger samples and archive queries need a connection.')}
+   if((await Promise.all(keys.filter(k=>k.startsWith('gx-travel-')).map(async k=>(await caches.open(k)).match('/explorer/ready')))).some(Boolean)){offline.textContent='Refresh essentials';message('Offline pack saved. Open /explorer/ directly when offline. Larger samples and archive queries need a connection.')}
   }catch{}
  }
  offline.onclick=async()=>{

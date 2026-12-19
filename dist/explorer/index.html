@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=18"><link rel="stylesheet" href="explorer/design.css?v=1"></head>
+<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=18"><link rel="stylesheet" href="explorer/design.css?v=2"></head>
 <body data-scene="sky">
 <div id="deck">
  <div id="signature"></div>
@@ -144,7 +144,7 @@
 <button id="plus" data-icon="plus" title="Zoom in"></button><button id="minus" data-icon="minus" title="Zoom out"></button><button id="home" data-icon="home" title="Reset view"></button>
 </section>
 <button id="resolveStatus" hidden></button><div id="modeHint" hidden>Drag to orbit · Pinch to zoom · Tap a star</div><div id="foot">
-<div id="place"><button id="targets" title="Go to a location"><span id="where">Galactic center</span><i data-icon="down"></i></button><div id="coords"></div></div>
+<button hidden id="tripVisit">Explore planets</button><div id="place"><button id="targets" title="Go to a location"><span id="where">Galactic center</span><i data-icon="down"></i></button><div id="coords"></div></div>
 <div id="transport" class="glass"><button id="play" title="Play tour" data-icon="play"></button><div id="tourName">Sky tour</div><input type="range" min="0" max="3000" value="0" id="seek" aria-label="Tour time"><time id="clock">0:00 / 0:30</time><button id="loop" title="Loop tour" data-icon="loop"></button></div>
 <div id="studioCorner">
 <button id="hide" data-icon="eye" title="Hide controls"><span>Hide UI</span></button>
@@ -160,6 +160,10 @@
 <section class="glass pop" id="guide" hidden>
 <img class="guideLogo" src="cullen-studios-logo-white.svg" alt="Cullen Studios" draggable="false">
 <div class="title">Exploring Gaia<button data-dismiss data-icon="close" title="Close"></button></div>
+<h3>From your sky to a planetary system</h3>
+<p>Choose Earth, then Locate TRAPPIST-1. Find night checks the next 24 hours for a dark observing time. The marker shows where to aim, even for stars too faint to see. Choose Fly to star to depart from the Sun, then Explore planets to continue. Back retraces your stops. In Search, choose Earth beside a host to try another system.</p>
+<h3>Save your journey</h3>
+<p>The bookmark icon saves views and shares links. In Studio, choose Projects to save named cuts. Shared links carry camera settings, titles and any observing site. Device and custom locations are rounded to whole degrees in links and exported files. Local saves keep your chosen coordinates. Larger catalogs stay opt-in.</p>
 <h3>Zoom into the map</h3><p>Choose Density or Starlight, then tap Resolve stars for a smooth dive at the center of the screen. Pinch, scroll or use + to continue down to a 45-arcsecond span. Tap a resolved point to read its exact catalog ID, coordinates and magnitude. Home restores the wide view.</p>
 <p>Density starts as counts per pixel and uses a 16,000 × 8,000 tiled map as you approach. At closer zoom the map fades and individual sources appear, with the faintest stars revealed last. The blue-white points in Density mark individual detections. In Starlight, their colors approximate the BP−RP index. Point sizes are exaggerated. Counts refer to the sample on screen.</p>
 <p>Ten fields are stored with the viewer, including the Galactic center, Orion, Andromeda and Northern halo. Outside these fields the viewer sends the center and radius of a close view to the <a href="https://reg.g-vo.org/__system__/dc_tables/show/tableinfo/gaia.dr4lite">GAVO Gaia DR4 archive</a>. Live results are limited to 16,000 bright sources per request. Pan or zoom to refine. Network delays and sample boundaries may affect the display. An empty view does not mean empty space.</p><p>Drag the sky and pinch or scroll to zoom. Choose a destination at lower left. Tap a planet marker for its record. Gold rings identify entries in the Gaia candidate catalog, including previously known objects. Colored points show the confirmed planet count per host system.</p>
@@ -188,12 +192,16 @@
  <div id="obScene">
   <canvas id="obCanvas" aria-label="Interactive astronomical view"></canvas>
   <div id="obStamp"><b id="obName"></b><span id="obMeta"></span></div>
-  <div id="obScale"></div>
+  <div id="obScale"></div><button id="tripLaunch" hidden>Fly to star</button>
   <div id="obZoom"><button id="obPlus" data-icon="plus" title="Zoom in"></button><button id="obMinus" data-icon="minus" title="Zoom out"></button><button id="obReset" data-icon="home" title="Recenter"></button></div>
  </div>
  <div id="obPanel">
   <div id="earthPane" hidden>
-   <div class="ob-cap">Solar System</div>
+   <div class="ob-cap">From Earth to orbit</div>
+<button id="observeHost" class="earthWide">Locate TRAPPIST-1</button>
+<p id="hostHorizon"></p>
+<div class="ob-row" id="hostTrip" hidden><button id="hostNight">Find night</button><button id="hostLaunch">Fly to star</button></div>
+<div class="ob-cap">Solar System</div>
 <select id="solarTarget" aria-label="Track a Solar System object"></select>
 <div class="ob-row"><button id="solarBodies">Planets</button><button id="solarMoon">Moon</button></div>
 <p id="solarInfo"></p>
@@ -367,4 +375,4 @@
   </div>
  </div>
 </div>
-<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="explorer/studio.js?v=1"></script><script src="orbits.js?v=18"></script><script src="explorer/observatory.js?v=1"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=1"></script><script src="explorer/navigation.js?v=1"></script><script src="explorer/library.js?v=1"></script><script src="explorer/survey.js?v=1"></script></body></html>
+<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="explorer/studio.js?v=2"></script><script src="orbits.js?v=18"></script><script src="explorer/observatory.js?v=2"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=2"></script><script src="explorer/navigation.js?v=2"></script><script src="explorer/library.js?v=2"></script><script src="explorer/survey.js?v=2"></script></body></html>

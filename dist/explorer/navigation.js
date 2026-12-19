@@ -28,7 +28,7 @@ const Explorer=(()=>{
   mark()
  }
  function mark(){
-  const k=top();B.dataset.scene=k;deck.hidden=cinema.active||(!O.active&&ui.hidden);
+  const k=top();B.dataset.scene=k;if(!mode)$('tripVisit').hidden=true;deck.hidden=cinema.active||(!O.active&&ui.hidden);
   for(const [key] of tabs)on('dest-'+key,key===k);
   back.disabled=!places.length;
   $('collapse').querySelector('span').textContent=mode?section===3?'Discovery':'Local space':'Sky map';
@@ -113,9 +113,14 @@ const Explorer=(()=>{
    return
   }
   if(save)remember();
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const iris=$('iris');iris.hidden=false;
+   const glow=iris.animate?.([{opacity:.78},{opacity:0}],{duration:530,easing:'ease-out'});
+   if(glow)glow.onfinish=()=>iris.hidden=true;else iris.hidden=true
+  }
   const t=++ticket;silent=true;
   try{
-   if(O.active)O.close();if(cinema.active)cinema.exit();stop();pauseMotion();pop();
+   if(O.active)O.close();else O.begin();if(cinema.active)cinema.exit();stop();pauseMotion();pop();
    history.replaceState(null,'',location.pathname);
    
    if(!a&&!action&&['sky','space','earth','systems'].includes(k))a=last.get(k);
@@ -129,11 +134,28 @@ const Explorer=(()=>{
     else{panel(0,!compact());if(compact())layers.classList.add('closed');if(population){population=0;dirty=true}}
    }
    if(t!==ticket)return;
+   if(action?.locate){
+    const h=(await ready()).find(h=>h.name===action.locate);
+    if(t===ticket&&h)O.aimHost(h,true)
+   }
    if(action?.star!=null)await O.point(action.star);
    if(action?.solar)O.solar(action.solar);
    if(action?.region){clearPick();fly(action.region)}
    if(action?.host&&k==='space'){
-    const h=(await ready()).find(h=>h.name===action.host);if(t===ticket&&h)showHost(h)
+    const h=(await ready()).find(h=>h.name===action.host);if(t===ticket&&h){
+     showHost(h);
+     if(action.depart){
+      year=0;hostSolo=false;updateHosts();intro=0;
+      const [x,y,z]=h.p,d=Math.hypot(x,y,z);
+      yaw=Math.atan2(x,z);pitch=Math.asin(clamp(y/d,-1,1));
+      if(anim?.target){
+       anim.start=[0,0,0,.05];anim.radius=clamp(d*.025,.18,2);
+       anim.t=performance.now();anim.depart=true;
+       if(matchMedia('(prefers-reduced-motion: reduce)').matches)arrive()
+      }
+      $('layers').classList.add('closed');$('inspector').hidden=true;
+     }
+    }
    }
    if(action?.index!=null&&await waitFor(()=>!previewStars&&action.index<starCount,t)){
     details({index:action.index});flyTo({index:action.index})
@@ -147,9 +169,27 @@ const Explorer=(()=>{
  back.onclick=undo;
  $('obClose').onclick=()=>places.length?undo():O.close();
  $('csExit').onclick=()=>{if(places.length)undo();else cinema.exit()};
+ const advance=advanceFlight;
+ advanceFlight=now=>{
+  if(anim?.depart)now=anim.t+(now-anim.t)*.38;
+  advance(now)
+ };
+ const caption=cameraCaption;
+ cameraCaption=()=>{
+  caption();
+  $('tripVisit').hidden=!center?.host||!!anim||!$('inspector').hidden;
+  if(center?.host)put('tripVisit','Explore '+hostName(center.host))
+ };
+ $('tripVisit').onclick=()=>{if(center?.host)go('systems',null,{host:center.host.name})};
  const prevDetails=details;
  details=o=>{
   prevDetails(o);const h=o.kind===1&&hostData.find(h=>h.name===o.p[0]);
+  const source=o.host||(o.index!=null&&!previewStars?starInfo(o.index):null);
+  if(source?.temp>0){
+   const figure=document.createElement('figure'),cap=document.createElement('figcaption');
+   figure.className='starStudy';cap.textContent='Surface illustration · '+fmtN(Math.round(source.temp))+' K';
+   figure.append(O.portrait(source.id||source.name,source.temp),cap);$('idata').prepend(figure)
+  }
   if(h){const b=btn('Fly there in Space',()=>go('space',null,{host:h.name}));b.className='visitSystem';$('idata').append(b)}
  };
  const show=showHost;
@@ -158,8 +198,11 @@ const Explorer=(()=>{
  $('focus').onclick=()=>{remember();focus()};
  const showSystem=O.system;
  O.system=async n=>{if(!silent&&!O.active)remember();await showSystem(n);mark()};
+ const start=new URLSearchParams(location.search).get('journey');
+ if(start)go('earth',null,{locate:start});
  const observe=new MutationObserver(mark);
  for(const node of [ui,$('observatory'),$('studio')])observe.observe(node,{attributes:true,attributeFilter:['hidden']});
+ $('browseSystems').onclick=()=>go('systems',null,{host:center?.host?.name||'TRAPPIST-1'});
  $('sysLocal').onclick=()=>go('space',null,{host:O.snapshot().host});
  $('hostQuick').addEventListener('click',()=>panel(0,!compact()||hostMode));
  $('xGuide').onclick=()=>$('info').click();$('xScreen').onclick=()=>$('full').click();
@@ -183,7 +226,8 @@ const Explorer=(()=>{
    if(q?!(match(hostName(h))||match(h.name)||h.id===q||h.planets.some(match)):!['TRAPPIST-1','Proxima Cen','55 Cnc'].includes(h.name))continue;
    add(p||hostName(h),h.planets.length+' planets · Systems',()=>go('systems',null,{host:p||h.name}));
    add(hostName(h),'Fly · '+h.d.toFixed(1)+' ly',()=>go('space',null,{host:h.name}));
-   if(l.childElementCount>=16)break
+   add(hostName(h),'Earth · Locate',()=>go('earth',null,{locate:h.name}));
+   if(l.childElementCount>=18)break
   }
   for(const [i,n] of Object.entries(stars))if(q?match(n):n==='Sirius'||n==='Vega')add(n,'Earth · Point',()=>go('earth',null,{star:+i}));
   if(q&&!previewStars){

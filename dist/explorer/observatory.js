@@ -226,6 +226,15 @@ observatory=(()=>{
   }
   g.putImageData(image,0,0);if(disks.size>26)disks.clear();disks.set(id,tile);return tile
  }
+ api.portrait=(name,temp)=>{
+  const tile=document.createElement('canvas');tile.width=392;tile.height=192;
+  const ctx=tile.getContext('2d'),g=ctx.createRadialGradient(196,96,62,196,96,168);
+  g.addColorStop(0,temp>7000?'#619effae':temp>4600?'#ffce83af':'#fa6728ae');g.addColorStop(1,'#090f1a00');
+  ctx.fillStyle=g;ctx.fillRect(0,0,tile.width,tile.height);
+  ctx.drawImage(disk({star:true,temp,name},80,1),120,20,152,152);
+  tile.setAttribute('aria-label','Illustrative stellar surface at '+temp+' K');
+  return tile
+ };
  const circle=(x,y,r)=>{c.beginPath();c.arc(x,y,r,0,tau)};
  function bodyAt(p,x,y,r,angle=0,phase=.6){
   if(x+r*4<0||x-r*4>w||y+r*4<0||y-r*4>h)return;

@@ -21,6 +21,47 @@
  ];
  // Apparent, topocentric coordinates at the modern observing time.
  const solar=['Moon','Mercury','Venus','Mars','Jupiter','Saturn','Uranus','Neptune'];
+ let pointing=null;
+ function clearPoint(){
+  pointing=null;$('hostTrip').hidden=$('tripLaunch').hidden=true;
+  put('hostHorizon','Use Search to locate any cataloged host.');put('observeHost','Locate TRAPPIST-1')
+ }
+ function aim(h,at){
+  const sky=observer(at,lat,lon),t=(sky.years-17.5)*1.022712e-6;
+  const v=h.v?h.p.map((x,i)=>x+t*h.v[i]):h.p;
+  return altaz(mul(sky.local,v))
+ }
+ function night(){
+  if(!pointing)return;
+  const at=date;
+  let best=-1,next;
+  for(let i=0;i<=288;i++){
+   const ms=at+i*300000;
+   if(ms>=Date.UTC(2100,0,1))break;
+   const a=aim(pointing,ms)[1];
+   if(a>best&&a>0&&altaz(observer(ms,lat,lon).sun)[1]<-12){best=a;next=ms}
+  }
+  if(next){paused();jumpTime(next);O.panel(false)}
+  else note('No dark opportunity in the next day. Try a different date or latitude.')
+ }
+ O.aimHost=(h,seekNight=false)=>{
+  if(!h)return;
+  offset=0;setClockMode(true);track='';markSolar();pinned=false;selected=-1;
+  el('Target').value=-1;pointing=h;
+  put('observeHost','Clear '+hostName(h));$('hostTrip').hidden=$('tripLaunch').hidden=false;
+  put('tripLaunch','Fly to '+hostName(h));O.panel(false);
+  if(seekNight)night();O.invalidate()
+ };
+ $('observeHost').onclick=async()=>{
+  if(pointing){clearPoint();O.invalidate();return}
+  try{const h=hostData.length?hostData:await get('hosts7.json');O.aimHost(h.find(x=>x.name==='TRAPPIST-1'),true)}
+  catch{note('Unable to open the host catalog.')}
+ };
+ $('hostNight').onclick=night;
+ $('hostLaunch').onclick=$('tripLaunch').onclick=()=>{
+  if(pointing)Explorer.go('space',null,{host:pointing.name,depart:true})
+ };
+ clearPoint();
  let track='',moon=true,planets=true,cache,cacheKey='',solarHits=[];
  O.bodies=solar;
  $('solarTarget').innerHTML='<option value="">Track a body…</option>'+solar.map(n=>'<option>'+n+'</option>').join('');
@@ -39,7 +80,7 @@
   on('solarBodies',planets);on('solarMoon',moon);$('solarTarget').value=track;O.invalidate()
  }
  O.solar=name=>{
-  track=name;selected=-1;pinned=false;el('Target').value=-1;
+  clearPoint();track=name;selected=-1;pinned=false;el('Target').value=-1;
   if(track){if(track==='Moon')moon=true;else planets=true;O.panel(false)}
   markSolar()
  };
@@ -120,7 +161,7 @@
  }
  function paused(){going=false;el('Play').innerHTML=icon('play')}
  function play(){going=!going;el('Play').innerHTML=icon(going?'pause':'play');O.invalidate()}
- function reset(){track='';markSolar();az=lat<0?0:180;alt=34;fov=93;selected=-1;pinned=false;el('Target').value=-1;O.invalidate()}
+ function reset(){clearPoint();track='';markSolar();az=lat<0?0:180;alt=34;fov=93;selected=-1;pinned=false;el('Target').value=-1;O.invalidate()}
  function currentState(){
   const s=observer(date,lat,lon);
   return {s,years:s.years+offset-(data===gaia?17.5:0),axes:data===gaia?s.local:s.eq}
@@ -129,7 +170,7 @@
   const a=data.points,j=i*9;
   return [a[j]+a[j+3]*t,a[j+1]+a[j+4]*t,a[j+2]+a[j+5]*t]
  }
- function target(i){track='';markSolar();
+ function target(i){clearPoint();track='';markSolar();
   selected=i;pinned=i>=0;
   if(pinned){
    const {years,axes}=currentState(),[a,b]=altaz(mul(axes,star(i,years)));
@@ -192,7 +233,7 @@
   try{
    const next=await (localGaia?gaiaData():brightData());
    if(!view()||token!==job||cinema?.active||record)return;
-   data=next;selected=-1;pinned=false;mag=localGaia?13:6.5;
+   clearPoint();data=next;selected=-1;pinned=false;mag=localGaia?13:6.5;
    el('Target').value=-1;el('Catalog').selectedIndex=Number(localGaia);el('Mag').max=localGaia?17:7.5;el('Mag').value=mag;fill(el('Mag'));
    el('Lines').disabled=localGaia;el('Find').hidden=localGaia;
    write('Limit',mag.toFixed(1)+(localGaia?' G':' V'));
@@ -287,6 +328,12 @@
    if(pinned){az=a;alt=clamp(b,0,90)}
    info=data.id(selected)+' · '+b.toFixed(1)+'° alt · '+a.toFixed(1)+'° az'+(b<0?' · Below horizon':'')
   }
+  if(pointing&&offset)clearPoint();
+  if(pointing){
+   const [a,b]=aim(pointing,date);az=a;alt=Math.max(0,b);
+   info=hostName(pointing)+' · '+b.toFixed(1)+'° alt · '+a.toFixed(1)+'° az'+(b<0?' · Below horizon':' · Position marker');
+   put('hostHorizon',info+'. Visibility depends on magnitude. '+(pointing.v?'Motion corrected.':'Catalog position.'))
+  }
   const cam=camera(az,alt,w,h,fov),mat=compose(cam.rot,axes),scale=cam.scale;
   skyField(w,h,cam,s,sunAlt);
   c.save();c.drawImage(sky,0,0,w,h);
@@ -376,29 +423,39 @@
    if(ty<88||ty>h-53||used.some(([x,y])=>Math.abs(tx-x)<97&&Math.abs(ty-y)<21))continue;
    caption(title,tx,ty,p.i===selected?'#a6f7e3':'#d0e1f8',13,'left');used.push([tx,ty]);if(used.length>12)break
   }
-  drawSolar(project,cam,s,w,h,sunAlt);c.restore();
+  drawSolar(project,cam,s,w,h,sunAlt);
+  if(pointing&&aim(pointing,date)[1]>=0){
+   c.strokeStyle='#ffd184';c.lineWidth=1.5;c.shadowColor='#000';c.shadowBlur=5;
+   c.beginPath();c.arc(W,H,14,0,2*Math.PI);c.stroke();
+   caption(hostName(pointing),W,H-24,'#ffe6b6',15)
+  }
+  c.restore();
   const state=sunAlt>0?'Daylight':sunAlt>-18?'Twilight':'Night';
   put('obName',place);put('obMeta',local(date).replace('T','  ')+' · '+state+(offset?'\n'+yearLabel()+' · Linear star motion':''));
   put('obScale',(info?info+'\n':'')+Math.round(wrap(az))+'° az  ·  '+Math.round(alt)+'° alt  ·  '+visible.toLocaleString('en-US')+' stars  ·  '+(data===gaia?'Gaia G':'HYG V'))
  }
  const scene={title:'View from Earth',panel:'earthPane',foot:'earthTime',draw,play,reset,running:()=>going,
   dispose:()=>{job++;paused()},zoom:q=>{fov=clamp(fov/q,4,155)},
-  drag:(x,y,w,h)=>{if(track){track='';markSolar()}pinned=false;az=wrap(az-x*fov/Math.min(w,h));alt=clamp(alt+y*fov/Math.min(w,h),0,90)},
+  drag:(x,y,w,h)=>{if(pointing)clearPoint();if(track){track='';markSolar()}pinned=false;az=wrap(az-x*fov/Math.min(w,h));alt=clamp(alt+y*fov/Math.min(w,h),0,90)},
   tap:(x,y)=>{
    const planet=solarHits.find(p=>Math.hypot(x-p.x,y-p.y)<p.r+10);
    if(planet){O.solar(planet.name);return}
-   track='';markSolar();
+   clearPoint();track='';markSolar();
    let best=18,found=-1;
    for(const p of hits){const d=Math.hypot(p.x-x,p.y-y);if(d<best){best=d;found=p.i}}
    selected=found;pinned=false;
    if(data===catalog)el('Target').value=data.names[found]?found:-1
   }};
  O.point=async i=>{if(data!==catalog)await launch(false);if(data===catalog){el('Target').value=i;target(i)}};
- O.earthState=()=>({kind:'earth',city:list.value,lat,lon,date,offset,span,clock,rate,direction,az,alt,fov,lines,labels,grid,air,ghost,mag,localGaia:data===gaia,selected,pinned,track,moon,planets});
+ O.earthState=()=>({kind:'earth',pointing:pointing?.name,city:list.value,lat,lon,date,offset,span,clock,rate,direction,az,alt,fov,lines,labels,grid,air,ghost,mag,localGaia:data===gaia,selected,pinned,track,moon,planets});
  O.earth=async a=>{
   await launch(a?!!a.localGaia:!!data&&data===gaia);
   if(!a||!O.active||O.kind()!=='earth')return;
   el('Lat').value=a.lat;el('Lon').value=a.lon;locationAt(a.city);
+  if(a.pointing){
+   const hosts=hostData.length?hostData:await get('hosts7.json');
+   O.aimHost(hosts.find(h=>h.name===a.pointing))
+  }
   span=a.span;el('Range').value=span;setClockMode(a.clock);
   for(const [id,v] of [['Lines',a.lines],['Labels',a.labels],['Grid',a.grid],['Day',a.air],['Ghost',a.ghost]]){
    if(el(id).classList.contains('active')!==v)el(id).onclick()

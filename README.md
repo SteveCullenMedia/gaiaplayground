@@ -4,6 +4,25 @@
 
 Explore the Milky Way in a browser. Switch between the sky as seen from the Solar System and a three-dimensional view of the stars around the Sun.
 
+## Gaia Explorer beta
+
+[Open Explorer](https://gaia-playground.thecullenstudios.com/explorer/) or [start the TRAPPIST-1 journey](https://gaia-playground.thecullenstudios.com/explorer/?journey=TRAPPIST-1). The original Playground remains at the root URL. Explorer uses the same static catalog files, a separate Studio save slot and its own offline scope.
+
+- The top bar switches between Sky, Space, Earth, Systems, Discover and Studio. Use Search or Command/Ctrl K to look across views. The back button retraces stops. In Space, open Performance for star counts, interactive quality and frame timing.
+- On Earth, locate a host and choose **Find night**. The viewer samples the next 24 hours every five minutes, looking for the highest altitude above the horizon while the Sun is below −12°. The reticle marks the calculated direction independently of naked-eye visibility. **Fly to star** moves from near the Sun through the local catalog. **Explore** opens the planetary system, with orbital phases and surface appearances explicitly illustrative. **Close approach** pauses time and magnifies the true-scale scene. It requires a radius and a position.
+- The Moon and seven other planets use [Astronomy Engine 2.1.19](https://github.com/cosinekitty/astronomy) by Don Cross. Its MIT notice is included in the distributed JavaScript. The Moon shows the computed lit fraction. Symbols are enlarged, atmospheric scattering is approximate, and the modern Solar System date is held fixed when advancing the stellar-motion slider. The display omits terrain and refraction. Stellar surface studies approximate color using temperature, limb darkening and procedural texture.
+- The bookmark button and Studio Projects save named views and flights locally. Copy a link or export a JSON backup. Shared data is embedded in the link fragment. Exported files and links include names and settings. Device and custom coordinates are rounded to whole degrees when shared. Local browser data can be cleared or evicted. Shared views retain the sender’s sample size as a reference. Large downloads stay opt-in.
+- **Download essentials** saves an offline pack for this origin, including the starter catalog, sky maps, ten detailed fields, planets, bright sky and built-in tours. Revisit /explorer/ on the same device. Refresh after a release. Online sky queries, extra tiles and larger samples still require internet. The service worker controls only Explorer.
+- In Sky, **Resolve this field** pages through GAVO DR4 lite by source ID. A page holds up to 12,000 rows and a field up to 120,000. The viewer sends field coordinates and applies a magnitude cutoff. This is a sky-position survey, independent of the velocity-selected 3D volume. Catalog coverage and archive availability vary.
+
+### Explorer maintenance and limits
+
+Run `python scripts/explorer.py` to regenerate Explorer HTML and the Studio adapter after changes to their sources. Run `node scripts/orbit-test.mjs` for integration, solar and offline checks and `node scripts/check.mjs` for full catalog validation. The optional `node scripts/scale-test.mjs` repeats real group bounds to estimate CPU scheduling at larger counts. It does not create or render any extra sources. The 50M and 100M scenarios would require an estimated 1,856 MB and 3,656 MB of star buffers before browser overhead. The 30M level remains the largest real local selection.
+
+For optional simulated-viewport tests, install linkedom 0.18.12 and @napi-rs/canvas 0.1.100 in a temporary Node environment. Run `node scripts/explorer-dom.cjs` from the repository root with those modules on NODE_PATH. The harness exercises DOM handlers and the 2D renderer.
+
+Before wider distribution, check Safari on physical iPad and iPhone, macOS Safari and Windows Chromium. Verify touch, tab suspension, offline relaunch, hardware encoding, orientation, screen readers and recovery after memory pressure. Measurements from desktop tests do not establish device frame rates.
+
 ## Cinematic Studio
 
 [Open Studio](https://gaia-playground.thecullenstudios.com/?studio=1) or use the film icon in the toolbar. The five flights use the Local 3D catalog. Direct links use `?studio=1` through `?studio=5` in menu order. Larger samples remain opt-in.

@@ -1,5 +1,5 @@
 // Opt-in. The worker controls only /explorer/ clients.
-const tag='gx-travel-v1',resources=[
+const tag='gx-travel-v2',resources=[
  '/explorer/','/explorer/app.webmanifest','/style.css','/studio.css','/observatory.css',
  '/population.js','/app.js','/cinema.js','/orbits.js','/discovery.js','/sky-math.js','/decode.js',
  ...['design.css','astro.js','studio.js','observatory.js','earth.js','navigation.js','library.js','survey.js'].map(f=>'/explorer/'+f),
