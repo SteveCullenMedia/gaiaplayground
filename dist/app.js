@@ -9,6 +9,7 @@ const presets=[['Galactic center',0,0,138],['Cygnus',79,1,56],['Orion',-151,-18,
 let W,H,dpr,light,density,bright,hosts=[],cands=[],names={},named=[],picked=null,mode=0,lon=0,lat=0,fov=138,roll=-.25,exposure=1,den=0,conf=false,cand=false,min=1,method='',starMode=0,year=0,moving=false,trails=false,yaw=.3,pitch=.18,dist=157,base=[0,0,0],dirty=true,playing=false,tour=0,loop=false,anim=null,hit=[],record=null,noticeTimer,rendered=false;
 const on=(id,yes)=>{$(id).classList.toggle('active',!!yes);$(id).setAttribute('aria-pressed',!!yes)}, put=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t};
 function note(s){clearTimeout(noticeTimer);put('notice',s);$('notice').hidden=false;noticeTimer=setTimeout(()=>$('notice').hidden=true,3000)}
+let science=null,population=0,hrBox=[-500,4300,-6,18];
 let observatory=null,cinema=null,lens=1,bank=0;
 function size(){if(cinema?.active)return cinema.resize();W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio,2,3000/Math.max(W,H));cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);dirty=true}
 size();window.addEventListener('resize',size);if(W<750||H<550)$('layers').classList.add('closed');
@@ -120,7 +121,7 @@ function starInfo(i){
   v=new Float32Array(record.buffer);s=new Int16Array(record.buffer);j=k=0
  }
  const z=s[j+13]*.01;
- const star={id:p.ids[o].toString(),x:v[k],y:v[k+1],z:v[k+2],vx:s[j+6]*z,vy:s[j+7]*z,vz:s[j+8]*z,rv:s[j+9]*z,mag:s[j+10]*.001,temp:s[j+12]&65535};
+ const star={id:p.ids[o].toString(),x:v[k],y:v[k+1],z:v[k+2],vx:s[j+6]*z,vy:s[j+7]*z,vz:s[j+8]*z,rv:s[j+9]*z,mag:s[j+10]*.001,bp:s[j+11]*.001,temp:s[j+12]&65535};
  starCache={i,preview:previewStars,star};return star
 }
 function xyz(i,t=year){const s=starInfo(i),u=t*1.022712e-6;return [s.x+s.vx*u,s.y+s.vy*u,s.z+s.vz*u]}
@@ -704,14 +705,36 @@ let picker;
 function initPicker(g){
  const program=g.createProgram();
  const vs=`#version 300 es
- layout(location=0)in vec3 pos;layout(location=1)in vec4 velocity;layout(location=3)in vec2 props;
+ layout(location=0)in vec3 pos;layout(location=1)in vec4 velocity;layout(location=2)in vec2 phot;layout(location=3)in vec2 props;
+ uniform int population;
+ uniform vec4 hrBox;
+ bool includeStar(){
+  if(population==0)return true;
+  float d=dot(pos,pos);
+  if(population==7)return d<58.752895251117465;
+  if(population==5||population==6){
+   vec3 v=velocity.xyz*(props.y*.01);
+   float speed=dot(v,v);
+   if(population==5)return speed>=22500.;
+   float t=-dot(pos,v)/max(speed,.000001);
+   vec3 p=pos+v*t;
+   return speed>0.&&abs(t)<=1.022712&&dot(p,p)<9.400463240178794;
+  }
+  float m=phot.x*.001+5.-2.5*.30103*log2(max(d,.000001));
+  float c=phot.y;
+  if(population==1)return c>=850.&&m<1.5;
+  if(population==2)return c>=-500.&&c<1000.&&m>9.;
+  if(population==3)return c>=2000.&&m>8.;
+  if(population==4)return c>=-500.&&c<250.&&m<2.;
+  return c>=hrBox.x&&c<hrBox.y&&m>=hrBox.z&&m<hrBox.w;
+ }
  uniform vec3 eye,r,u,f;uniform float time,scale,radius;uniform vec2 tap;
  uniform int style,baseID;flat out highp uint id;
  void main(){
   vec3 v=pos+velocity.xyz*(props.y*.01)*(time*0.000001022712)-eye;
   float z=dot(v,f);vec2 delta=vec2(dot(r,v),-dot(u,v))*scale/max(.05,z)-tap;
   float d=dot(delta,delta)/(radius*radius);
-  gl_Position=(z>.05 && d<1. && (style!=1 || props.x>0.))?vec4(0.,0.,2.*d-1.,1.):vec4(2.,2.,0.,1.);
+  gl_Position=(z>.05 && d<1. && includeStar() && (style!=1 || props.x>0.))?vec4(0.,0.,2.*d-1.,1.):vec4(2.,2.,0.,1.);
   id=uint(baseID+gl_VertexID+1);gl_PointSize=1.;
  }`;
  const fs=`#version 300 es
@@ -742,7 +765,7 @@ function pickGpu(x,y,radius){
   g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.useProgram(program);
   for(const [key,value] of Object.entries({eye,f,r,u}))g.uniform3fv(loc(key),value);
   g.uniform2f(loc('tap'),x-W*.5,y-H*.5);g.uniform1f(loc('radius'),radius);
-  g.uniform1f(loc('scale'),scale);g.uniform1f(loc('time'),year);g.uniform1i(loc('style'),starMode);
+  g.uniform1f(loc('scale'),scale);g.uniform1f(loc('time'),year);g.uniform1i(loc('style'),starMode);g.uniform1i(loc('population'),population);g.uniform4fv(loc('hrBox'),hrBox);
   const id=loc('baseID');
   for(const p of live){
    bindPage(g,p);g.uniform1i(id,p.start);
@@ -763,7 +786,7 @@ function drawOverlayStars(f,r,u,eye,scale,fraction){
   visibleGroups(p,f,r,u,eye,scale,fraction,(first,n)=>{
    for(let i=first;i<first+n;i+=step){
     const k=i*7,j=k*2,temp=s[j+12]&65535;
-    if(starMode===1&&!temp)continue;
+    if(starMode===1&&!temp||population&&!Population.test(population,s,v,i,hrBox))continue;
     const a=t*s[j+13],x=v[k]+s[j+6]*a-eye[0],y=v[k+1]+s[j+7]*a-eye[1],z=v[k+2]+s[j+8]*a-eye[2],d=f[0]*x+f[1]*y+f[2]*z;
     if(d<=.05)continue;
     const X=W/2+(r[0]*x+r[1]*y+r[2]*z)*scale/d,Y=H/2-(u[0]*x+u[1]*y+u[2]*z)*scale/d;
@@ -830,7 +853,7 @@ function drawMotionTrails(camera){
     if(rank>=quota)break;
     const i=Math.floor(n*((.21+m*.61803398875+p.start*.00001313)%1));
     const j=i*14,k=i*7;
-    if((starMode===1&&!s[j+12])||p.start+i*stride===focus?.index)continue;
+    if((population&&!Population.test(population,s,v,i,hrBox))||(starMode===1&&!s[j+12])||p.start+i*stride===focus?.index)continue;
     const q=s[j+13]*.01;
     line(v[k],v[k+1],v[k+2],s[j+6]*q,s[j+7]*q,s[j+8]*q)
    }
@@ -852,7 +875,7 @@ function pick3(x,y,closest){
   const v=p.v,s=p.s;
   visibleGroups(p,f,r,u,eye,scale,1,(first,n)=>{
    for(let i=first;i<first+n;i++){
-    const k=i*7,j=k*2;if(starMode===1&&!s[j+12])continue;
+    const k=i*7,j=k*2;if(starMode===1&&!s[j+12]||population&&!Population.test(population,s,v,i,hrBox))continue;
     const a=t*s[j+13],X=v[k]+s[j+6]*a-eye[0],Y=v[k+1]+s[j+7]*a-eye[1],Z=v[k+2]+s[j+8]*a-eye[2],d=f[0]*X+f[1]*Y+f[2]*Z;
     if(d<=.05)continue;
     const dx=W*.5+(r[0]*X+r[1]*Y+r[2]*Z)*scale/d-x;if(dx*dx>=best)continue;
@@ -876,13 +899,35 @@ function init3(){
  let g=gl;pr=g.createProgram();
  for(const [type,src] of [[g.VERTEX_SHADER,`#version 300 es
  layout(location=0)in vec3 pos;layout(location=1)in vec4 velocity;layout(location=2)in vec2 phot;layout(location=3)in vec2 props;
+ uniform int population;
+ uniform vec4 hrBox;
+ bool includeStar(){
+  if(population==0)return true;
+  float d=dot(pos,pos);
+  if(population==7)return d<58.752895251117465;
+  if(population==5||population==6){
+   vec3 v=velocity.xyz*(props.y*.01);
+   float speed=dot(v,v);
+   if(population==5)return speed>=22500.;
+   float t=-dot(pos,v)/max(speed,.000001);
+   vec3 p=pos+v*t;
+   return speed>0.&&abs(t)<=1.022712&&dot(p,p)<9.400463240178794;
+  }
+  float m=phot.x*.001+5.-2.5*.30103*log2(max(d,.000001));
+  float c=phot.y;
+  if(population==1)return c>=850.&&m<1.5;
+  if(population==2)return c>=-500.&&c<1000.&&m>9.;
+  if(population==3)return c>=2000.&&m>8.;
+  if(population==4)return c>=-500.&&c<250.&&m<2.;
+  return c>=hrBox.x&&c<hrBox.y&&m>=hrBox.z&&m<hrBox.w;
+ }
  uniform vec3 eye,r,u,f;uniform vec2 size;uniform float time,scale,gain,depthLimit,crowding,pointScale,magLift;uniform int style;
  out vec3 color;out float alpha;
  void main(){vec4 motion=velocity*(props.y*.01);
  vec4 at=vec4(motion.w,phot*.001,props.x);
  vec3 p=pos+motion.xyz*(time*0.000001022712);vec3 v=p-eye;float z=dot(f,v);
  gl_Position=vec4(dot(r,v)*scale*2./size.x,dot(u,v)*scale*2./size.y,0.,z);
- if(z<=0.05 || any(greaterThan(abs(gl_Position.xy),vec2(z)*(vec2(1.)+vec2(26.)/size))) || (style==1 && at.w<1.)){
+ if(!includeStar() || z<=0.05 || any(greaterThan(abs(gl_Position.xy),vec2(z)*(vec2(1.)+vec2(26.)/size))) || (style==1 && at.w<1.)){
   gl_Position=vec4(2.,2.,0.,1.);gl_PointSize=1.;alpha=0.;color=vec3(0.);return;
  }
  // Apparent magnitude at the camera. Use true separation even at the frame edges.
@@ -909,7 +954,7 @@ function init3(){
  precision highp float;in vec3 color;in float alpha;out vec4 o;
  void main(){vec2 q=gl_PointCoord-.5;float d=dot(q,q);float l=exp2(-21.*d)*.54+exp2(-74.*d)*1.04;o=vec4(color*alpha*l,1.);}`]]){
  let s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));g.attachShader(pr,s)}
- g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))throw Error(g.getProgramInfoLog(pr));g.useProgram(pr);uniforms=Object.fromEntries(["r","u","f","eye","time","scale","gain","crowding","pointScale","magLift","depthLimit","style","size"].map(n=>[n,g.getUniformLocation(pr,n)]));
+ g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))throw Error(g.getProgramInfoLog(pr));g.useProgram(pr);uniforms=Object.fromEntries(["r","u","f","eye","time","scale","gain","crowding","pointScale","magLift","depthLimit","style","size","population","hrBox"].map(n=>[n,g.getUniformLocation(pr,n)]));
  for(let j=0;j<4;j++)g.enableVertexAttribArray(j);
  picker=initPicker(g);for(const p of pages){uploadPage(p);compactPage(p)}
  g.enable(g.BLEND);g.blendEquation(g.MAX);
@@ -930,6 +975,7 @@ function draw3(){
  if(hostMode&&hostAtEpoch!==(year===0))updateHosts();
  trackCenter();
  if(!starCount){put('where','Loading local stars…');return}
+ if(science&&!cinema?.active)science.refresh();
  const {f,r,u,eye,scale,project}=proj3(),q=qualityStep();
  const fraction=fastDraw&&!hostsAlone()?(gl?detailFraction:Math.min(1,90000/starCount)):1;
  const partial=fraction<1,previewCount=Math.floor(starCount*fraction);
@@ -946,14 +992,14 @@ function draw3(){
  const pressure=count*fraction/(Math.min(W,H)**2*ratio**2)*Math.min(16,.14+.40*fieldRatio**2);
  const crowding=pressure/(pressure+.83);
  const pointScale=starSize*clamp(Math.min(W,H)*ratio/1024,.77,2.05)*(1-.29*crowding);
- const gain=starLight*(hostMode?fieldLight*.80:1)*(trails ? .84:1)*(1+.15*crowding);
+ const gain=starLight*(population?1.5:1)*(hostMode?fieldLight*.80:1)*(trails ? .84:1)*(1+.15*crowding);
  if(gl){let g=gl;if(g.isContextLost())throw Error('Lost GPU');const bw=Math.round(W*ratio),bh=Math.round(H*ratio);
  if(buffer.width!==bw||buffer.height!==bh){buffer.width=bw;buffer.height=bh}
  g.viewport(0,0,bw,bh);g.clearColor(.008,.015,.045,1);g.clear(g.COLOR_BUFFER_BIT);
  let loc=n=>uniforms[n];
  for(let [n,v] of Object.entries({r,u,f,eye}))g.uniform3fv(loc(n),v);
  for(const [n,v] of Object.entries({time:year,scale:scale*ratio,crowding,pointScale,magLift:clamp((fieldRatio-.6)*.89,0,2.13),gain,depthLimit:tiers[tier].radius/3.26156}))g.uniform1f(loc(n),v);
- g.uniform1i(loc('style'),starMode);g.uniform2f(loc('size'),bw,bh);
+ g.uniform1i(loc('style'),starMode);g.uniform1i(loc('population'),population);g.uniform4fv(loc('hrBox'),hrBox);g.uniform2f(loc('size'),bw,bh);
  submitted=hostsAlone()?0:renderPages(g,f,r,u,eye,scale,fraction);
  if(record||stillShot)ctx.drawImage(buffer,0,0,W,H)
  }
@@ -965,6 +1011,10 @@ function draw3(){
  if(hostMode)drawHosts(project,ringLabels);
  paintRingText(ringLabels);
  let sun=project([0,0,0]);stamp(11,...sun,19,1);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';if((hostMode||!picked)&&!record&&!ui.hidden){ctx.font='bold 13px Inter,system-ui';ctx.lineWidth=3;ctx.strokeStyle='#040915';ctx.strokeText('Sun',sun[0]+12,sun[1]+4);ctx.fillStyle='#ffe0a6';ctx.font='13px Inter';ctx.fillText('Sun',sun[0]+12,sun[1]+4)}
+ if(population&&science){
+  ctx.save();ctx.font='bold 14px Inter,system-ui';ctx.textAlign='right';ctx.shadowColor='#000';ctx.shadowBlur=5;ctx.fillStyle='#b9fbec';
+  ctx.fillText(science.name(population),W-22,ui.hidden?35:Math.max(142,H*.23),W*.48);ctx.restore()
+ }
  const marked=picked?.index!=null?picked:center;
  if(!ui.hidden&&!record&&!stillShot&&marked?.index!=null)reticle(...project(xyz(marked.index)),names[marked.index]||'Gaia DR4');
  cameraCaption();
@@ -1383,6 +1433,7 @@ function details(o){
  }else{
  let i=o.index,s=starInfo(i);put('iname',previewStars?'Local star':names[i]||'Local star');data=['Gaia DR4 '+s.id,(Math.hypot(...xyz(i,0))*3.26156).toFixed(2)+' ly at J2017.5','Radial velocity · '+s.rv.toFixed(2)+' km/s',s.temp?'Temperature · '+s.temp+' K':'Temperature unavailable','G magnitude · '+s.mag.toFixed(2)]
 
+ if(science)data.push(...science.metrics(s));
  const h=hostLookup.get(i);if(h&&!previewStars){put('iname',hostName(h));data.unshift(h.planets.length+' confirmed planet'+(h.planets.length===1?'':'s')+' · NASA Exoplanet Archive')}
  }
  $('idata').replaceChildren(...data.filter(Boolean).map(t=>{let e=document.createElement('p');e.textContent=t;return e}));const known=o.host||(!previewStars&&mode&&o.index!=null&&hostLookup.get(o.index));if(known)planetList(known);dirty=true

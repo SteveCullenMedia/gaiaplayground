@@ -63,11 +63,12 @@ cinema=(()=>{
   while(i+1<film.keys.length&&film.keys[i+1].t<=t+1e-8)i++;
   if(!force&&lastKey===film.keys[i])return;
   lastKey=film.keys[i];
-  const g={color:film.color,light:film.light,size:film.size,hosts:film.hosts,solo:film.solo||false,
+  const g={population:film.population||0,box:film.box||[-500,4300,-6,18],color:film.color,light:film.light,size:film.size,hosts:film.hosts,solo:film.solo||false,
    radius:film.radius||100,minimum:film.minimum||1,field:film.field??1,trails:film.trails,
    history:film.history||100000,opacity:film.opacity??.7,titles:film.titles!==false};
   for(let j=0;j<=i;j++)Object.assign(g,film.keys[j].look);
-  activeLook=g;
+  activeLook=g;population=g.population;hrBox=g.box;
+  getEl('Population').value=population;
   starMode=g.color;starLight=g.light;starSize=g.size;hostMode=g.hosts;hostSolo=g.solo;
   fieldLight=g.field;hostMin=g.minimum;hostRadius=g.radius;
   trails=g.trails;trailYears=g.history;trailOpacity=g.opacity;titles=g.titles;
@@ -85,7 +86,7 @@ cinema=(()=>{
   if(k)seek(k.t)
  }
  function originalLook(){
-  return {color:prev.starMode,light:prev.starLight,size:prev.starSize,hosts:prev.hostMode,solo:prev.hostSolo,
+  return {population:prev.population,box:prev.hrBox,color:prev.starMode,light:prev.starLight,size:prev.starSize,hosts:prev.hostMode,solo:prev.hostSolo,
    radius:prev.hostRadius,minimum:prev.hostMin,field:prev.fieldLight,trails:prev.trails,history:prev.trailYears,opacity:prev.trailOpacity}
  }
  function library(){
@@ -133,7 +134,7 @@ cinema=(()=>{
   origin=mode?(c?centerName(c):center?'Explore camera':'Sun'):'Sun';
   const p=c?.index!=null?starInfo(c.index):null;
   point=p?{v:[p.vx,p.vy,p.vz]}:c?.host;
-  prev={mode,pose:mode?capture(0):Cinema.key(0,20,15,45,radFov),base,yaw,pitch,dist,year,starMode,starLight,starSize,trails,trailYears,trailOpacity,
+  prev={population,hrBox,mode,pose:mode?capture(0):Cinema.key(0,20,15,45,radFov),base,yaw,pitch,dist,year,starMode,starLight,starSize,trails,trailYears,trailOpacity,
    hostMode,hostSolo,hostMin,hostRadius,fieldLight,center,picked,wideOrbit,orbitStart,tour,lon,lat,fov,roll,closed:$('layers').classList.contains('closed'),scroll:$('layers').scrollTop};
   if(!mode)change(1);
   clearPick();center=null;wideOrbit=false;intro=0;anim=null;gestureUntil=0;perfLast=0;
@@ -159,7 +160,7 @@ cinema=(()=>{
   root.hidden=true;state.active=false;ui.before(buffer,cv);ui.hidden=false;
   bank=0;lens=1;stillShot=false;perfLast=0;gestureUntil=0;size();
   if(!prev.mode)change(0);
-  ({base,yaw,pitch,dist,year,starMode,starLight,starSize,trails,trailYears,trailOpacity,hostMode,hostSolo,hostMin,hostRadius,fieldLight,center,wideOrbit,orbitStart,tour,lon,lat,fov,roll}=prev);
+  ({population,hrBox,base,yaw,pitch,dist,year,starMode,starLight,starSize,trails,trailYears,trailOpacity,hostMode,hostSolo,hostMin,hostRadius,fieldLight,center,wideOrbit,orbitStart,tour,lon,lat,fov,roll}=prev);
   if(center?.index!=null&&center.index>=starCount){center=null;base=[0,0,0];dist=157}
   updateHosts();setStyle(starMode);on('orbitAll',wideOrbit);updateClock();
   $('layers').classList.toggle('closed',prev.closed);$('layers').scrollTop=prev.scroll;
@@ -371,6 +372,7 @@ cinema=(()=>{
  knob('Light','Star brightness',5,200,1,()=>starLight*100,pct,v=>grade({light:v/100}));
  knob('Light','Star size',35,180,1,()=>starSize*100,pct,v=>grade({size:v/100}));
  bind('Hosts',()=>grade({hosts:!hostMode}));bind('Trails',()=>grade({trails:!trails}));
+ getEl('Population').onchange=e=>grade({population:+e.target.value,box:[...hrBox]});
  getEl('Color').onchange=e=>grade({color:e.target.selectedIndex});
  bind('Titles',()=>grade({titles:!titles}));
  bind('Prev',()=>jump(-1));bind('Next',()=>jump(1));bind('Solo',()=>grade({solo:!hostSolo}));

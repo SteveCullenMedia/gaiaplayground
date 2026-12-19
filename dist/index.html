@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=16"><link rel="stylesheet" href="studio.css?v=16"><link rel="stylesheet" href="observatory.css?v=16"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=17"><link rel="stylesheet" href="studio.css?v=17"><link rel="stylesheet" href="observatory.css?v=17"></head>
 <body>
 <canvas id="space" aria-label="Interactive Gaia sky. Drag to look around, pinch or scroll to zoom."></canvas>
 <div id="chrome">
@@ -10,6 +10,7 @@
 </header>
 <nav class="glass"><a href="#sky" id="sky" class="active" data-icon="sky">Sky map</a><a href="#local-3d" id="local" data-icon="cube">Local 3D</a><button id="viewSwitch" data-icon="down" title="More views"><span>Explore</span></button></nav><div id="viewMenu" class="glass pop" hidden>
  <div class="title">Explore<button data-dismiss title="Close" data-icon="close"></button></div>
+ <button id="toDiscovery" data-icon="star">Scientific discovery</button>
  <button id="toSystems" data-icon="orbit">Planetary systems</button>
 </div>
 
@@ -27,6 +28,16 @@
 <div id="candKey" hidden><select id="method" aria-label="Detection method"><option value="">All methods</option><option>Astrometry</option><option>Transit</option><option>Radial velocity</option></select><p id="ccount"></p></div>
 </div>
 <div id="localLayers" hidden>
+<button id="discOpen" data-icon="star">Discovery layers</button>
+<div id="discBox" hidden>
+ <select id="discMode" aria-label="Stellar population"></select>
+ <div id="discCount" role="status"></div>
+ <canvas id="hrChart" width="580" height="520" aria-label="Color versus absolute magnitude. Drag a rectangle to isolate stars."></canvas>
+ <div id="discRule"></div>
+ <div class="discRow"><button id="discFit">Frame</button><button id="discClear">Clear</button><button id="discCSV">CSV</button></div>
+ <p id="discExplain"></p>
+ <div id="discList"></div>
+</div>
 <button class="switch" id="hosts3" aria-pressed="false" aria-controls="hostsBox"><b></b>Exoplanet hosts<i></i></button>
 <div id="hostsBox" hidden>
  <label for="hostRange">From Sun<select id="hostRange" aria-label="Maximum host distance from the Sun"><option value="25">25 ly</option><option value="50">50 ly</option><option selected value="100">100 ly</option><option value="250">250 ly</option><option value="500">500 ly</option><option value="1000">1,000 ly</option><option value="2283">2,283 ly</option></select></label>
@@ -209,7 +220,7 @@
      <p id="csLookTime"></p>
      <div class="cs-label">Color stars by</div>
      <select id="csColor" aria-label="Color stars by"><option>Stellar color</option><option>Temperature</option><option>Radial velocity</option><option>Distance</option><option>Intrinsic brightness</option></select>
-     <div id="csLight"></div>
+     <div id="csLight"></div><div class="cs-label">Discovery layer</div><select id="csPopulation" aria-label="Discovery layer"></select>
      <button class="cs-wide" id="csHosts" data-icon="orbit">Exoplanet hosts</button>
      <div id="csHostBox" hidden>
       <button class="cs-wide" id="csSolo">Hosts only</button>
@@ -278,4 +289,4 @@
   </div>
  </div>
 </div>
-<script src="app.js?v=16"></script><script src="cinema.js?v=16"></script><script src="studio.js?v=16"></script><script src="orbits.js?v=16"></script><script src="observatory.js?v=16"></script></body></html>
+<script src="population.js?v=17"></script><script src="app.js?v=17"></script><script src="cinema.js?v=17"></script><script src="studio.js?v=17"></script><script src="orbits.js?v=17"></script><script src="observatory.js?v=17"></script><script src="discovery.js?v=17"></script></body></html>
