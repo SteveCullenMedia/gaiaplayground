@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=9"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Playground</title><link rel="stylesheet" href="style.css?v=10"></head>
 <body>
 <canvas id="space" aria-label="Interactive Gaia sky. Drag to look around, pinch or scroll to zoom."></canvas>
 <div id="chrome">
@@ -73,12 +73,19 @@
 <button id="resolveStatus" hidden></button><div id="modeHint" hidden>Drag to orbit · Pinch to zoom · Tap a star</div><div id="foot">
 <div id="place"><button id="targets" title="Go to a location"><span id="where">Galactic center</span><i data-icon="down"></i></button><div id="coords"></div></div>
 <div id="transport" class="glass"><button id="play" title="Play tour" data-icon="play"></button><div id="tourName">Sky tour</div><input type="range" min="0" max="3000" value="0" id="seek" aria-label="Tour time"><time id="clock">0:00 / 0:30</time><button id="loop" title="Loop tour" data-icon="loop"></button></div>
+<div id="studioCorner">
 <button id="hide" data-icon="eye" title="Hide controls"><span>Hide UI</span></button>
+<picture class="studioLogo">
+ <source media="(max-width: 750px), (max-height: 560px)" srcset="cullen-studios-mark-white.svg">
+ <img src="cullen-studios-logo-white.svg" alt="Cullen Studios" draggable="false">
+</picture>
+</div>
 </div>
 <section class="glass pop" id="find" hidden><div class="title">Find a destination<button data-dismiss data-icon="close" title="Close search"></button></div><input id="query" type="search" placeholder="Search stars and systems" autocomplete="off"><div id="results"></div></section>
 <section class="glass pop" id="shot" hidden><div class="title">Capture<button data-dismiss data-icon="close" title="Close"></button></div><button id="save" data-icon="camera">Save image</button><button id="film" data-icon="film">Record a 30s tour</button><p>Clean frame with source credit. Turn your device upright for a vertical clip.</p></section>
 <section class="glass pop" id="inspector" hidden><div class="title"><span id="iname"></span><button data-icon="close" title="Close details" id="unpick"></button></div><div id="idata"></div><button data-icon="focus" id="focus">Fly to target</button></section>
 <section class="glass pop" id="guide" hidden>
+<img class="guideLogo" src="cullen-studios-logo-white.svg" alt="Cullen Studios" draggable="false">
 <div class="title">Exploring Gaia<button data-dismiss data-icon="close" title="Close"></button></div>
 <h3>Zoom into the map</h3><p>Choose Density or Starlight, then tap Resolve stars for a smooth dive at the center of the screen. Pinch, scroll or use + to continue down to a 45-arcsecond span. Tap a resolved point to read its exact catalog ID, coordinates and magnitude. Home restores the wide view.</p>
 <p>Density starts as counts per pixel and uses a 16,000 × 8,000 tiled map as you approach. At closer zoom the map fades and individual sources appear, with the faintest stars revealed last. The blue-white points in Density mark individual detections. In Starlight, their colors approximate the BP−RP index. Point sizes are exaggerated. Counts refer to the sample on screen.</p>

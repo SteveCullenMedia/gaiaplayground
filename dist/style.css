@@ -16,8 +16,8 @@ strong{margin-left:auto;color:var(--faint);font-size:13px;font-weight:400}input[
 .pop{position:absolute;right:var(--pad);top:88px;padding:16px;width:min(370px,90vw);max-height:calc(100dvh - 150px);overflow:auto;background:#0a101ff7;z-index:5}#guide{width:min(475px,93vw);user-select:text}#guide p{font-size:15px;line-height:1.55}a{color:var(--a)}.title{justify-content:space-between;font-size:17px;letter-spacing:-.3px;font-weight:700;margin:-5px 0 8px}.title button{padding:5px}#query,select{font-size:16px;width:100%;background:#1d2636;border:1px solid var(--edge);border-radius:10px;padding:10px}select{font-size:13px;appearance:none;background:#1d2636 url("data:image/svg+xml,%3Csvg width='15' height='10' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1l6 6 6-6' stroke='white' fill='none'/%3E%3C/svg%3E") right 10px center no-repeat}
 #results button,#shot>button,#starModes button,#move{width:100%;justify-content:start}#results button{margin-top:5px}#results strong{font-size:12px}p{font-size:13px;line-height:1.5;color:#c2ccda;margin:9px 0 4px}#key{justify-content:space-between;margin-top:6px;font-size:13px}#localKey{font-size:12px;color:#c3cddd;margin-top:6px}#starModes button.active,#focus,#move.active{background:#83e1dc19;color:var(--a)}#year{margin:6px 0}#epoch{font-size:13px;color:var(--a);min-height:30px}#busy,#notice,#stop{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);padding:14px 21px}#notice{top:78%;pointer-events:none;z-index:10}#stop{top:8%;color:#ffc68e}#iname{white-space:normal;font-size:16px;overflow-wrap:anywhere}#idata{user-select:text;margin-bottom:13px}#idata p{font-size:14px}.bar{height:5px;margin:6px 0;border-radius:5px}#planetKey,#candKey{padding-top:9px}
 @media(max-width:975px){.tools span,small,#hide span,#tourName{display:none}.tools{gap:0}#capture{padding:0 10px}#layers{width:202px}#transport{gap:9px}#coords{font-size:11px}#where{font-size:18px}h1{font-size:18px}}
-@media(max-width:750px){header{top:max(env(safe-area-inset-top),12px)}.brand svg{width:31px}.brand{gap:6px}.tools button,#capture{padding:0 8px}#capture{border:none;margin:0;background:none}nav{top:47px}nav a{min-height:34px;padding:0 13px}#full{display:none}#foot{bottom:max(15px,env(safe-area-inset-bottom))}#transport{bottom:0;width:100%;justify-content:space-between;padding:5px 9px;gap:7px}#tourName{display:block;font-size:13px}#seek{flex:1;min-width:35px}#place,#hide{position:relative;bottom:65px}#layers{top:123px;transform:none;max-height:calc(100dvh - 270px);width:195px}#rail{right:12px}#rail button{width:34px}.pop{top:114px;max-height:calc(100dvh - 180px)}#guide{width:calc(100% - 36px)}}
-@media(max-height:560px){#layers{top:65px;max-height:calc(100dvh - 145px);transform:none}header{top:9px}#foot{bottom:10px}nav{top:0}#place,#hide{bottom:0}#transport{width:auto;bottom:auto}#where{font-size:15px}#tourName{display:none}.pop{top:60px;max-height:calc(100dvh - 90px)}}
+@media(max-width:750px){header{top:max(env(safe-area-inset-top),12px)}.brand svg{width:31px}.brand{gap:6px}.tools button,#capture{padding:0 8px}#capture{border:none;margin:0;background:none}nav{top:47px}nav a{min-height:34px;padding:0 13px}#full{display:none}#foot{bottom:max(15px,env(safe-area-inset-bottom))}#transport{bottom:0;width:100%;justify-content:space-between;padding:5px 9px;gap:7px}#tourName{display:block;font-size:13px}#seek{flex:1;min-width:35px}#place,#studioCorner{position:relative;bottom:65px}#layers{top:123px;transform:none;max-height:calc(100dvh - 270px);width:195px}#rail{right:12px}#rail button{width:34px}.pop{top:114px;max-height:calc(100dvh - 180px)}#guide{width:calc(100% - 36px)}}
+@media(max-height:560px){#layers{top:65px;max-height:calc(100dvh - 145px);transform:none}header{top:9px}#foot{bottom:10px}nav{top:0}#place,#studioCorner{bottom:0}#transport{width:auto;bottom:auto}#where{font-size:15px}#tourName{display:none}.pop{top:60px;max-height:calc(100dvh - 90px)}}
 
 
 .both{display:flex;align-items:center;justify-content:space-between}.both button{padding:0 3px;font-size:13px}#long.active{color:#ffc56f}#localKey .scale{display:flex;justify-content:space-between}#iname{max-width:90%}#where{max-width:25vw;overflow:hidden;text-overflow:ellipsis}
@@ -149,3 +149,26 @@ nav a.active{background:#345253;color:#ebfffd}
 #chrome:has(#home.solar) #coords{white-space:nowrap}
 @media(min-width:751px){#chrome:has(#home.solar) #inspector{right:calc(var(--pad) + 58px);width:min(340px,36vw)}}
 @media(max-width:750px){#rail #home.solar{width:40px}#rail:has(.solar) button{width:40px}}
+
+/* Keep the studio credit with the controls, clear of the canvas and exports. */
+#foot #studioCorner{display:flex;align-items:center;gap:16px;pointer-events:none;flex:none}
+#studioCorner #hide{pointer-events:auto}
+.studioLogo{display:block;padding-left:17px;position:relative;flex:none}
+.studioLogo::before{content:"";position:absolute;left:0;top:20%;bottom:20%;width:1px;background:#ffffff42}
+.studioLogo img,.guideLogo{display:block;width:clamp(96px,8vw,116px);height:auto;filter:drop-shadow(0 1px 4px #000) drop-shadow(0 0 10px #000)}
+.guideLogo{width:142px;margin:10px auto 21px}
+@media(max-width:1070px){#studioCorner #hide span{display:none}#foot #studioCorner{gap:9px}.studioLogo{padding-left:14px}}
+@media(max-width:750px),(max-height:560px){
+ .studioLogo img{width:44px}
+ #foot #studioCorner{gap:5px}
+ .studioLogo{padding-left:11px}
+ #studioCorner #hide{min-width:42px}
+ #studioCorner #hide span{display:none}
+}
+@media(max-width:750px) and (min-height:561px){
+ #foot #place{max-width:calc(100% - 107px);min-width:0}
+ #place #targets{max-width:100%}
+ #place #where{min-width:0}
+ #place #coords{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(9px,2.75vw,11px)}
+}
+@media(max-height:560px) and (max-width:550px){#foot .studioLogo{display:none}}
