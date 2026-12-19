@@ -9,7 +9,8 @@ Explore the Milky Way in a browser. Switch between the sky as seen from the Sola
 - **Sky map** shows starlight or density. Zoom in and choose **Resolve stars** for individual sources.
 - **Local 3D** starts with 150,000 stars. Select larger samples in **Layers** to load up to 10 million stars on demand. The largest sample downloads about 201 MB of star data on a cold load.
 - **Exoplanet hosts** highlights confirmed systems against the star field. Use **Background stars** to adjust contrast, or **Hosts only** to isolate the markers. Color encodes the confirmed planet count. Tap a marker to inspect a system.
-- Drag to orbit, pinch or scroll to zoom, and use two fingers or Shift-drag to pan. Press **H** to hide controls. Play a tour or scrub the timeline.
+- **Local 3D** orbits the Sun by default. Search for a target or tap a star and choose **Fly to target**. Drag or press **Play** to orbit that star. The lower-left readout identifies the orbit center. Distance rings stay centered on the Sun.
+- Pinch or scroll to zoom. A two-finger pan or Shift-drag sets a free orbit center. Tap **Sun** under the zoom controls to re-center and zoom out to the selected sample or host range. Press **H** to hide controls.
 
 ## Run locally
 
@@ -19,13 +20,15 @@ Serve the contents of `dist/` over HTTP. No build or package installation is nee
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-Open [the sky map](http://127.0.0.1:8000/) or [hosts within 100 light-years](http://127.0.0.1:8000/?view=local&hosts=100#local-3d). WebGL 2 is recommended for the large samples. To check the bundled data, run `node scripts/check.mjs` from the repository root with Node.js 22 or newer.
+Open [the sky map](http://127.0.0.1:8000/) or [hosts within 100 light-years](http://127.0.0.1:8000/?view=local&hosts=100#local-3d). WebGL 2 is recommended for the large samples. To check the bundled data, run `node scripts/orbit-test.mjs
+node scripts/check.mjs` from the repository root with Node.js 22 or newer.
 
 ## Cloudflare Pages
 
 The Pages project is `gaia-playground` and uses **Direct Upload**. The site is static. Upload the `dist` folder with its paths intact, or run these commands from the repository root with a recent Node.js installation and access to the Cloudflare account. The production branch is `main`.
 
 ```sh
+node scripts/orbit-test.mjs
 node scripts/check.mjs
 npx wrangler@4 pages deploy dist --project-name=gaia-playground --branch=main
 ```
