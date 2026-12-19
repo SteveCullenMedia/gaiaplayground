@@ -1,0 +1,62 @@
+name: Deploy Gaia Playground
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'dist/**'
+      - 'scripts/check.mjs'
+      - 'scripts/orbit-test.mjs'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gaia-pages-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'SteveCullenMedia/gaiaplayground' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Validate the application and star samples
+        run: |
+          node --check dist/app.js
+          node scripts/orbit-test.mjs
+          node scripts/check.mjs
+      - name: Install Wrangler
+        run: npm install --prefix "$RUNNER_TEMP/gaia-cli" --no-audit --no-fund wrangler@4.176.0
+      - name: Publish to Cloudflare Pages
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || {
+            echo "::error::Configure the Cloudflare account ID and API token in Actions secrets."
+            exit 1
+          }
+          "$RUNNER_TEMP/gaia-cli/node_modules/.bin/wrangler" pages deploy dist \
+            --project-name=gaia-playground --branch=main --commit-hash="$GITHUB_SHA"
+      - name: Verify production
+        run: |
+          for attempt in {1..12}; do
+            if curl -fsS --max-time 20 "https://gaia-playground.thecullenstudios.com/?deploy=$GITHUB_SHA" | cmp -s dist/index.html - &&
+               curl -fsS --max-time 20 "https://gaia-playground.thecullenstudios.com/app.js?deploy=$GITHUB_SHA" | cmp -s dist/app.js - &&
+               curl -fsS --max-time 20 "https://gaia-playground.thecullenstudios.com/style.css?deploy=$GITHUB_SHA" | cmp -s dist/style.css -; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Could not verify the release at the public domain."
+          exit 1

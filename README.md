@@ -20,20 +20,21 @@ Serve the contents of `dist/` over HTTP. No build or package installation is nee
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-Open [the sky map](http://127.0.0.1:8000/) or [hosts within 100 light-years](http://127.0.0.1:8000/?view=local&hosts=100#local-3d). WebGL 2 is recommended for the large samples. To check the bundled data, run `node scripts/orbit-test.mjs
-node scripts/check.mjs` from the repository root with Node.js 22 or newer.
-
-## Cloudflare Pages
-
-The Pages project is `gaia-playground` and uses **Direct Upload**. The site is static. Upload the `dist` folder with its paths intact, or run these commands from the repository root with a recent Node.js installation and access to the Cloudflare account. The production branch is `main`.
+Open [the sky map](http://127.0.0.1:8000/) or [hosts within 100 light-years](http://127.0.0.1:8000/?view=local&hosts=100#local-3d). WebGL 2 is recommended for the large samples. Run the camera and catalog checks from the repository root with Node.js 24.
 
 ```sh
+node --check dist/app.js
 node scripts/orbit-test.mjs
 node scripts/check.mjs
-npx wrangler@4 pages deploy dist --project-name=gaia-playground --branch=main
 ```
 
-For a dashboard upload, use **Workers & Pages → gaia-playground → Create deployment → Production**. Select `dist` as the site folder. When using a ZIP, put `index.html` at the archive root. Exclude the Git repository metadata and local configuration files. A push to GitHub alone does not update Direct Upload projects.
+## Production deployment
+
+[Deploy Gaia Playground](https://github.com/SteveCullenMedia/gaiaplayground/actions/workflows/pages.yml) publishes the static `dist/` directory to the existing Cloudflare Pages project `gaia-playground`. Changes on `main` to the site, either validation script, or the deployment workflow trigger a release. Documentation-only changes skip deployment.
+
+The workflow checks the app, camera controls, and catalog before deploying with Wrangler. It then compares the public HTML, JavaScript, and CSS with the checked-out files. A failure during verification can occur after the upload succeeds. Check the running release before retrying. To redeploy the current release manually, choose **Run workflow** on `main`. To roll back code, revert the relevant change on `main`.
+
+Keep `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in GitHub Actions secrets. The account token needs Pages Write on the hosting account. Restrict repository write access to trusted maintainers and review changes to workflows. To rotate the token, replace the secret, verify a deployment, then revoke the old token in Cloudflare.
 
 After each release, check [the public site](https://gaia-playground.thecullenstudios.com/) and [the Pages hostname](https://gaia-playground.pages.dev/). Confirm that Local 3D loads the star sample, that **Hosts only** hides the background, and that switching it off restores the stars. The custom domain is already associated with the project. Normal releases require no DNS edits.
 
