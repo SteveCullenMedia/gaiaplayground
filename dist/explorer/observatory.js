@@ -74,7 +74,7 @@ observatory=(()=>{
  canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(e.pointerId===scrub)scrub=null;pointers.delete(e.pointerId);tap=null};
  canvas.addEventListener('wheel',e=>{e.preventDefault();scene.zoom(Math.exp(-clamp(e.deltaY,-110,110)*.003));needsDraw=true},{passive:false});
  window.addEventListener('keydown',e=>{
-  if(!api.active)return;
+  if(!api.active||$('targetInspector')?.open)return;
   if(e.key==='Escape'){if(root.classList.contains('expanded'))showPanel(false);else close()}
   else if(e.key===' '&&!e.target.matches('button,select,input')){e.preventDefault();scene.play();needsDraw=true}
  });
@@ -89,7 +89,7 @@ observatory=(()=>{
  const contacts=['First contact','End of ingress','Conjunction','Start of egress','Last contact'];
  const phaseAt=(g,i)=>g.contacts[i]==null?null:.5+g.contacts[i]*g.duration/g.unit/g.span;
  $('stepContact').onclick=()=>{
-  if(!sight?.through)return;
+  if(!sight?.valid||!sight.through||view!==3)return;
   switchWindow(false);
   const stops=contacts.map((_,i)=>phaseAt(sight,i)).filter(x=>x!=null);
   stopAt=stops.find(f=>f>phase+1e-7);
@@ -112,13 +112,13 @@ observatory=(()=>{
   const minutes=t*1440,row=g.obs.reduce((a,b)=>Math.abs(a[0]-minutes)<=Math.abs(b[0]-minutes)?a:b);
   if(Math.abs(row[0]-minutes)>1.6){put('sampleRead','No sample within 1.6 min');return}
   const expected=100*(1-Photometry.forceModel(g,row[0]/1440,false));
-  put('sampleRead','TESS at '+row[0].toFixed(2)+' min · '+row[1].toFixed(4)+'% · model '+expected.toFixed(4)+'% · residual '+Math.round((row[1]-expected)*1e4)+' ppm')
+  put('sampleRead','TESS '+g.cycle+' at '+row[0].toFixed(2)+' min · '+row[1].toFixed(4)+'% · model '+expected.toFixed(4)+'% · residual '+Math.round((row[1]-expected)*1e4)+' ppm')
  }
  function orbitGeometry(p){return Photometry.configure(Sight.geometry(model.star,p),0)}
  function buildLight(g){
   Photometry.configure(g,limb && !ringsOn ? linearU : 0);
   $('linearU').disabled=ringsOn;$('linearU').value=String(linearU);$('planetPpm').value=String(planetPpm);
-  put('uRead',linearU.toFixed(2));$('stepContact').hidden=!g.through;
+  put('uRead',linearU.toFixed(2));$('stepContact').hidden=!g.valid||!g.through;
   put('sampleRead','');$('toVisit').hidden=true;
   g.shadow=Photometry.eclipse(g);g.ppm=g.shadow==null?0:planetPpm;
   g.scene=model.planets.map(orbitGeometry);
@@ -144,9 +144,12 @@ observatory=(()=>{
   const select=$('systemVisit');
   try{
    put('visitStatus','Loading observations…');select.disabled=true;
-   if(!sectors[part])sectors[part]=await fetch('explorer/research/windows-'+part+'.json').then(r=>r.json());
+   if(!sectors[part])sectors[part]=fetch('explorer/research/windows-'+part+'.json')
+    .then(r=>{if(!r.ok)throw Error();return r.json()})
+    .catch(err=>{delete sectors[part];throw err});
+   const records=await sectors[part];
    if(g!==sight)return;
-   const visits=sectors[part][g.p.name];
+   const visits=records[g.p.name];
    select.replaceChildren();
    for(let i=-1;i<visits.length;i++){
     const o=document.createElement('option');o.value=i;o.textContent=i<0?'Model only':'TESS '+sector+' · cycle '+visits[i].cycle;select.append(o)
@@ -154,7 +157,7 @@ observatory=(()=>{
    select.disabled=false;
    function choose(i){
     const v=visits[i];archiveIndex=v?i:-1;select.value=String(archiveIndex);
-    g.obs=v?.rows;put('sampleRead','');
+    g.obs=v?.rows;g.cycle=v?.cycle;put('sampleRead','');
     put('visitStatus',v?'Violet dots · normalized TESS flux near the predicted transit. Outliers outside the plot are clipped.':'Select an observation to compare.');
     $('toVisit').hidden=!v;
     if(v)$('toVisit').href='/explorer/research/?target='+encodeURIComponent(g.p.name)+'&cycle='+v.cycle+'&tab=light&archive=1';
@@ -170,7 +173,7 @@ observatory=(()=>{
  $('occult').onclick=()=>{switchWindow(true);running=false;phase=(.5+sight.shadow/sight.period)%1;needsDraw=true;updateClockUI();showPanel(false)};
 
  function refreshSight(resetPhase=true){
-  stopAt=null;
+  if(stopAt!=null)running=false;stopAt=null;
   if(resetPhase){phase=.5;zoom=1;running=false}
   sight=Sight.geometry(model.star,body,ringsOn,assume);
   if(!sight.through)wide=true;
@@ -219,6 +222,7 @@ observatory=(()=>{
  $('sysAssume').onclick=()=>{assume=!assume;wide=false;refreshSight();showPanel(false)};
  function switchWindow(full){
   // Keep the cursor on the same part of the crossing when changing time scales.
+  stopAt=null;
   if(wide!==full){
    const g=sight,fraction=g.unit/g.duration*g.span/g.period;
    const next=.5+(phase-.5)*(full?fraction:1/fraction);
@@ -240,6 +244,12 @@ observatory=(()=>{
   plotArea=Sight.draw(c,w,h,sight,wide?sight.scene:[],wide,t,zoom,labels,
    (x,y,r)=>bodyAt(model.star,x,y,r),(p,x,y,r)=>bodyAt(p,x,y,r,0,1));
   if(sight.valid)reading(sight,t);else put('contactRead','');
+  // Keep timing and measured flux visible with the tablet controls folded away.
+  const sample=sight.obs?.length&&!wide?$('sampleRead').textContent:'';
+  const event=plotArea?.secondary?'Illustrative eclipse · '+Math.round(plotArea.current*1e6)+' ppm':
+   !wide&&sight.through?$('contactRead').textContent:'';
+  $('transitReadout').hidden=!event;
+  put('transitReadout',event+(sample?' · '+sample:''));
   $('sysSeek').value=phase*10000;fill($('sysSeek'));
   const clock=t=>wide?fmt(t)+' d':fmt(t*60*24)+' min';
   put('sysDays',sight.valid?clock(t):'—');
@@ -302,6 +312,7 @@ observatory=(()=>{
   Array.from($('sysBodies').children).forEach((b,i)=>b.classList.toggle('active',[model.star,...model.planets][i]===p))
  }
  function setView(n){
+  stopAt=null;$('transitReadout').hidden=true;
   view=n;plotArea=null;scrub=null;
   if(n===3){
    if(body.star){body=model.planets.find(p=>Sightlines[p.name]?.transit)||model.planets[0];ringsOn=false}

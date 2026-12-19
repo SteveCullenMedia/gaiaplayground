@@ -41,7 +41,7 @@ const Documentary=(()=>{
   sky.addColorStop(0,'#18273c');sky.addColorStop(1,'#020511');c.fillStyle=sky;c.fillRect(0,0,w,h);
   for(let i=1;i<540;i++)dot((i*313.29)%w,(i*i*41.31)%h,.4+(i%13)*.055,'#d3e4ff63');
   if(cross<1){
-   c.save();c.globalAlpha=intro*(1-cross);
+   c.save();c.globalAlpha=intro*(1-ease((t-.48)/.10));
    const scale=Math.min(w*.415,h*.5)/system.extent*(.8+.45*ease((t-.26)/.34));
    c.translate(x0,y0);c.rotate(-.32+.22*ease((t-.26)/.36));c.lineWidth=1.6;
    const marks=[];
@@ -57,8 +57,10 @@ const Documentary=(()=>{
    }
    const draw=m=>{if(m.p===planet)dot(m.x,m.y,15,'#9dfbec45');dot(m.x,m.y,m.p===planet?8:5,m.p===planet?'#aefff1':'#e5daca')};
    marks.filter(m=>m.y<0).forEach(draw);
+   // Fade out the small central disk before the close-up disk appears.
+   c.save();c.globalAlpha*=1-ease((t-.47)/.055);
    const glow=c.createRadialGradient(0,0,2,0,0,100);
-   glow.addColorStop(0,'#fff6cc');glow.addColorStop(.22,'#ffac5a99');glow.addColorStop(1,'#ff642300');dot(0,0,100,glow);dot(0,0,15,'#fff3c9');
+   glow.addColorStop(0,'#fff6cc');glow.addColorStop(.22,'#ffac5a99');glow.addColorStop(1,'#ff642300');dot(0,0,100,glow);dot(0,0,15,'#fff3c9');c.restore();
    marks.filter(m=>m.y>=0).forEach(draw);c.restore();
    if(titles){
     c.globalAlpha=intro*(1-ease((t-.47)/.065));
@@ -68,9 +70,9 @@ const Documentary=(()=>{
    }
   }
   if(cross>0){
-   c.globalAlpha=cross;
+   c.globalAlpha=ease((t-.505)/.065);
    const u=Math.min(1,Math.max(0,(t-.59)/.41)),time=(u-.5)*g.span,q=Photometry.at(g,time,false);
-   const flux=Photometry.forceModel(g,time,false),R=(square?158:wide?183:216)*(.76+.24*cross),cy=y0+((square?291:wide?262:470)-y0)*cross;
+   const flux=Photometry.forceModel(g,time,false),R=(square?158:wide?183:216)*(.10+.90*cross),cy=y0+((square?291:wide?262:470)-y0)*cross;
    const halo=c.createRadialGradient(x0,cy,R-1,x0,cy,R*1.56);
    halo.addColorStop(0,'#f98f4066');halo.addColorStop(1,'#fb6a1d00');dot(x0,cy,R*1.56,halo);
    const star=c.createRadialGradient(x0,cy,0,x0,cy,R);
@@ -84,8 +86,9 @@ const Documentary=(()=>{
    const left=wide&&!square?120:50,span=w-2*left,top=wide?532:880,height=wide?86:146;
    c.strokeStyle='#9ec2d145';c.lineWidth=1.3;
    for(let i=0;i<=2;i++){c.beginPath();c.moveTo(left,top+i*height/2);c.lineTo(w-left,top+i*height/2);c.stroke()}
-   for(const f of [1,u]){
-    c.beginPath();c.strokeStyle=f===1?'#98c6d367':'#95ffea';c.lineWidth=f===1?2:3.4;
+   for(const live of [false,true]){
+    const f=live?u:1;
+    c.beginPath();c.strokeStyle=live?'#95ffea':'#98c6d367';c.lineWidth=live?3.4:2;
     for(let i=0;i<=360*f;i++)c.lineTo(left+i/360*span,top+height*curve[i]/peak);
     c.stroke()
    }
@@ -109,7 +112,7 @@ const Documentary=(()=>{
     }
     c.globalAlpha=cross;
     text('Light blocked    '+(100*flux).toFixed(3)+'%',left,top-21,21,'#99f0dd',700);
-    text((time>=0?'+':'')+(time*1440).toFixed(1)+' min from conjunction',left,top+height+37,18,'#c4d9f1')
+    text((Math.abs(time*1440)<.05?'0.0':(time>0?'+':'')+(time*1440).toFixed(1))+' min from conjunction',left,top+height+37,18,'#c4d9f1')
    }
   }
   c.globalAlpha=intro;text('NASA Exoplanet Archive   /   Modeled system',46,h-38,14,'#9cafc4');c.restore()

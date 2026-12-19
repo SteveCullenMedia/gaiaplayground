@@ -278,6 +278,12 @@ const Explorer=(()=>{
  $('xClose').onclick=()=>D.close();
  D.addEventListener('click',e=>{if(e.target===D&&e.clientX<D.getBoundingClientRect().left)D.close()});
  window.addEventListener('keydown',e=>{
+  const modal=$('targetInspector');
+  if(modal?.open){
+   e.stopImmediatePropagation();
+   if(e.key==='Escape'){e.preventDefault();modal.close()}
+   return
+  }
   if(D.open){e.stopImmediatePropagation();if(e.key==='Escape'){e.preventDefault();D.close()}return}
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('xSearch').click()}
  },true);

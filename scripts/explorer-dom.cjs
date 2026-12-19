@@ -17,8 +17,8 @@ async function main([w,h]){
   c.drawImage=(a,...args)=>draw(a.buf||a,...args);return c
  };
  el('drawer').showModal=function(){this.open=true};el('drawer').close=function(){this.open=false};
- const noop=()=>{},store=new Map(),location=new URL('https://localhost/explorer/');
- const ctx=createContext({document,Math,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout,clearTimeout,requestAnimationFrame:noop,addEventListener:noop,MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync('dist/'+String(f).split('?')[0]))});
+ const keyListeners=[],noop=()=>{},store=new Map(),location=new URL('https://localhost/explorer/');
+ const ctx=createContext({document,Math,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout,clearTimeout,requestAnimationFrame:noop,addEventListener:(name,fn,capture)=>{if(name==='keydown'&&capture===true)keyListeners.push(fn)},MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync('dist/'+String(f).split('?')[0]))});
  ctx.window=ctx;ctx.self=ctx;
  const run=(s,f='test')=>runInContext(s,ctx,{filename:f,displayErrors:false});
  for(let a of document.querySelectorAll('script[src]')){const f=a.getAttribute('src').split('?')[0];run(read(f),f)}
@@ -35,7 +35,10 @@ async function main([w,h]){
  await go('systems');tick();assert.equal(snap().host,'TRAPPIST-1');
  const dialog=el('targetInspector');dialog.showModal=function(){this.open=true};dialog.close=function(){this.open=false}
  el('sysBodies').firstElementChild.click();await el('sysDetails').onclick()
- assert.match(dialog.textContent,/Catalog planets/);assert.match(dialog.textContent,/TRAPPIST-1 b/);dialog.close()
+ assert.match(dialog.textContent,/Catalog planets/);assert.match(dialog.textContent,/TRAPPIST-1 b/)
+ let prevented=false
+ for(const fn of keyListeners)fn({key:'Escape',preventDefault(){prevented=true},stopImmediatePropagation(){}})
+ assert.ok(prevented&&!dialog.open);assert.equal(snap().kind,'systems')
  el('sysBodies').children[1].click()
  el('closeOrbit').click();tick();assert.equal(snap().view,1);
  await go('earth');tick();assert.equal(snap().track,'Moon');
@@ -50,6 +53,9 @@ async function main([w,h]){
  el('csSquare').click();run('cinema.tick(performance.now())')
  assert.equal(run('W+"/"+H'),'720/720')
  assert.ok(JSON.parse(store.get('gaia.explorer.cut.1')).square)
+ const scrub=value=>{el('csSeek').value=value;el('csSeek').oninput({target:el('csSeek')})}
+ scrub(7950);el('csSquare').click();scrub(1000);el('csMine').click()
+ assert.equal(snap().project.playhead,.795)
  const story=snap()
  await go('sky');await run('Explorer.go("studio",'+JSON.stringify(story)+')')
  assert.equal(snap().project.annotation,'A planetary shadow')
@@ -73,10 +79,12 @@ async function main([w,h]){
  const planet=name=>run('Explorer.go("systems",null,{host:'+JSON.stringify(name)+'})')
  const click=k=>{el(k).click();tick()}
  const seek=n=>{el('sysSeek').value=n;el('sysSeek').oninput({target:el('sysSeek')});tick()}
- if(w===1366){
+ if(w===1366||w===834){
   await run("Explorer.go('systems',null,{host:'HD 189733 b',link:new URLSearchParams('system=HD+189733+b&transit=1&tess=1&cycle=2622')})")
   await wait(50);click('jumpMiddle');assert.equal(snap().visit,1)
   assert.match(el('sampleRead').textContent,/97.4314%.*residual/)
+  assert.match(el('transitReadout').textContent,/TESS 2622/)
+  assert.equal(el('transitReadout').hidden,false)
   assert.match(el('toVisit').href,/cycle=2622/)
   await go('studio');assert.equal(el('csSubject').value,'HD 189733 b')
  }

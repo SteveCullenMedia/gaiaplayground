@@ -4,6 +4,12 @@
 
 Explore the Milky Way in a browser. Switch between the sky as seen from the Solar System and a three-dimensional view of the stars around the Sun.
 
+## Local device checks for Gaia Explorer
+
+From the extracted development branch folder on a Mac with Python 3.9 or newer, run `python3 scripts/preview.py`. Open the printed Mac URL in Safari. The six checks use packaged examples, including archived TESS visits and simulated telescope data.
+
+To include an iPad, put both devices on trusted Wi-Fi and run `python3 scripts/preview.py --lan` instead. This makes the static site readable on that network while the script runs. Open the printed iPad URL in Safari. If the Mac has several adapters, specify the Wi-Fi address after `--lan`. Use the Mac loopback URL for features requiring a secure context. Press Control-C to stop the preview. The checklist and local server remain outside the deployed site.
+
 ## Gaia Explorer Research beta
 
 [Research](https://gaia-playground.thecullenstudios.com/explorer/research/) opens first at the bare Explorer URL. [Explore](https://gaia-playground.thecullenstudios.com/explorer/?explore=1), [Studio](https://gaia-playground.thecullenstudios.com/explorer/?studio=1) and existing deep links remain available. The root Playground stays independent.

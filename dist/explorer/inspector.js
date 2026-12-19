@@ -20,7 +20,7 @@ const TargetInspector=(()=>{
    const value=(v,unit,precision=3)=>v!=null&&Number.isFinite(v)?Number(v.toFixed(precision))+' '+unit:'Unknown';
    const host=hosts.find(h=>h.name===name||source?.id&&h.id===source.id);
    const button=(label,action)=>{const b=make('button',label);b.onclick=action;return b};
-   dialog.scrollTop=0;
+   dialog.scrollTop=0;close.focus?.({preventScroll:true});
    if(host||source){
     const star=host||source;
     if(host)heading.textContent=host.name;

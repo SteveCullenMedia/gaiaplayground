@@ -90,16 +90,24 @@ async function main([w,h],route){
  assert.match(val('connection'),/complete/)
  assert.match(val('counter'),/frames/)
  assert.ok(!el('inspectSim').disabled)
+ assert.equal(+el('captureProgress').value,+el('captureProgress').max)
  click('inspectSim')
  assert.match(val('dataLabel'),/simulated/)
  console.log(val('values'))
  click('tab-other');click('pulsate');assert.match(val('varStatus'),/variable star/)
  click('scanPeriod');assert.ok(Math.abs(+el('period').value-2.5)<.02)
  click('twicePeriod');assert.ok(Math.abs(+el('period').value-5)<.04);click('halfPeriod')
+ el('period').value='0';el('period').oninput();assert.ok(el('phase').hidden)
+ el('period').value='2.5';el('period').oninput();assert.ok(!el('phase').hidden)
  if(!practice){
   await click('labDemo');assert.match(val('plateInfo'),/TAN header/)
   if(route.includes('HD%20')){
+   el('pairLabels').checked=true
    click('autoPlate');assert.match(val('plateResult'),/RMS/)
+   const labeled=el('plate').buf.toDataURL()
+   el('pairLabels').checked=false;el('pairLabels').onchange()
+   assert.notEqual(el('plate').buf.toDataURL(),labeled)
+   click('blink');assert.match(val('blink'),/Stop/);click('blink');assert.equal(val('blink'),'Blink frames')
    assert.ok(el('navExplore').href.includes('HD%20189733%20b'))
    assert.ok(el('navStudio').href.includes('film='))
   }
@@ -108,6 +116,8 @@ async function main([w,h],route){
   el('plate').onclick({clientX:119,clientY:88});click('addPoint');assert.match(val('track'),/2 positions/)
  }
  if(!practice){
+ click('tab-simulator');click('resetSim')
+ assert.equal(val('startSim'),'Start capture');assert.equal(+el('captureProgress').value,0)
  click('tab-frames');await click('testFrames');click('measure')
  for(let i=0;i<90&&!val('run').includes('measured');i++)await wait(50)
  console.log(val('run'));assert.ok(!el('showData').hidden)

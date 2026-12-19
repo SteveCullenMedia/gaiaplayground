@@ -18,3 +18,11 @@ dialog#targetInspector{width:min(94vw,480px);max-height:90dvh;overflow:auto;marg
 #targetInspector nav a,#targetInspector button{min-height:44px;touch-action:manipulation;max-width:100%;white-space:normal}
 #targetInspector :focus-visible{outline:2px solid #afffec;outline-offset:2px}
 @media(pointer:coarse){#targetInspector nav{gap:12px}#targetInspector section{padding:18px}}
+
+#targetInspector section>header{position:sticky;top:0;z-index:1;gap:12px;padding:10px 0;background:#102035}
+#targetInspector section{padding-top:0}
+#targetInspector header button{width:auto;flex:0 0 auto}
+#targetInspector h2{min-width:0}
+#targetInspector nav>*{flex:1 1 42%}
+#targetInspector nav{overflow:visible;margin-top:12px}
+#targetInspector{overscroll-behavior:contain}

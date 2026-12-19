@@ -76,3 +76,36 @@ aside{min-width:0;overflow-y:auto;scrollbar-width:thin}aside>*{flex-shrink:0}asi
 #bestReason,#refTest,#trendNote{padding:12px 14px;color:#b0ebdf;border-left:3px solid #52c9b8;background:#0f2731}
 #trendNote:empty{display:none}#conditions input{padding:8px}#refScreen{font-size:14px}
 @media(max-width:790px){#conditions .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#captureProgress{width:100%;height:9px;accent-color:var(--sea)}
+#connectSim[aria-pressed=true],#blink[aria-pressed=true]{background:#1e393d;border-color:#70d9ca;color:#b8fff4}
+#connection{font-size:14px;color:var(--sea)}
+#virtual,#field,#plate,#reference{max-width:100%;height:auto;align-self:start}
+.panel .grid,.panel .fieldLayout,.panel .actions,.panel label,.panel .grid>*{min-width:0}
+#conditions .grid,#optics .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#conditions input,.panel .grid select{min-width:0;width:100%;max-width:100%}
+#tabs button,#shortcuts button{min-height:44px}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #9df5ed;outline-offset:-3px}
+#plateInfo,#coord,#hostOffset,#counter,#telemetry{font-variant-numeric:tabular-nums}
+#hostOffset:empty{display:none}
+@media(min-width:791px) and (max-width:1024px){
+ #tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+ #tabs button{padding:5px;font-size:14px}
+ #hero .actions{display:grid;grid-template-columns:1fr 1fr}
+ #hero .actions>*{padding:8px}
+ .measures{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .measures strong{font-size:16px;overflow-wrap:anywhere}
+}
+@media(pointer:coarse){
+ aside select,.panel select,#conditions input,#config input{font-size:16px}
+ button,.button,nav a,summary,.check{min-height:44px}
+ #nights{scroll-snap-type:x proximity}
+ #nights button{scroll-snap-align:start}
+ #date{min-width:0}
+}
+@media(max-width:790px){
+ aside>.line,#browse,#conditions,#query,#reset{grid-column:1/-1}
+ #results button{scroll-snap-align:start}
+ #results{scroll-snap-type:x proximity}
+ #date{min-width:0}
+}

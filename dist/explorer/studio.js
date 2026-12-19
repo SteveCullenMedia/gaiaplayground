@@ -374,7 +374,7 @@ cinema=(()=>{
  stage.onpointerup=stage.onlostpointercapture=stage.onpointercancel=e=>pointers.delete(e.pointerId);
  stage.addEventListener('wheel',e=>{e.preventDefault();if(!watch&&!rendering)travel(-clamp(e.deltaY,-130,130)*.0025)},{passive:false});
  window.addEventListener('keydown',e=>{
-  if(!state.active)return;
+  if(!state.active||$('targetInspector')?.open)return;
   if(e.key==='Escape'){
    if(!getEl('Shade').hidden)cancelExport();else if(watch){watching(false);pause()}
    else if(root.classList.contains('drawer'))drawer(false);else exit();return
@@ -459,7 +459,7 @@ cinema=(()=>{
  bind('Orbit',()=>setFree(false));bind('Free',()=>setFree(true));
  bind('Back',()=>travel(-.24));bind('Fwd',()=>travel(.24));
  bind('From',()=>build(0,true));bind('Build',()=>build(getEl('Move').selectedIndex));
- bind('Mine',()=>{if(saved)choose(saved)});
+ bind('Mine',()=>{if(saved){choose(saved);seek(saved.playhead||0)}});
  bind('Key',()=>{saveKey();note('Keyframe saved · '+(nowAt*sec).toFixed(2)+' s')});
  getEl('Time').oninput=e=>{
   const t=+e.target.value/10000;
@@ -557,7 +557,7 @@ cinema=(()=>{
  function ready(blob){
   section('Result');outputUrl=URL.createObjectURL(blob);
   const ext=blob.type.includes('mp4')?'mp4':'webm';
-  const name='Gaia-'+film.name.replace(/[^a-z0-9]+/gi,'-')+'-'+recipe.height+'h.'+ext;
+  const name='Gaia-'+film.name.replace(/[^a-z0-9]+/gi,'-')+'-'+recipe.width+'x'+recipe.height+'.'+ext;
   video.src=outputUrl;
   write('Size',ext.toUpperCase()+' · '+recipe.width+' × '+recipe.height+' · '+(blob.size/1e6).toFixed(1)+' MB');
   const a=getEl('Download');a.href=outputUrl;a.download=name;a.removeAttribute('target');

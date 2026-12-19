@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#060b15"><title>Research · Gaia Explorer</title>
-<link rel="manifest" href="../app.webmanifest"><link rel="stylesheet" href="research.css?v=26">
-<link rel="stylesheet" href="../inspector.css?v=26"></head>
+<link rel="manifest" href="../app.webmanifest"><link rel="stylesheet" href="research.css?v=27">
+<link rel="stylesheet" href="../inspector.css?v=27"></head>
 <body>
 <header><a class="brand" href="./"><svg width="36" height="36" viewBox="-22 -22 44 44" fill="none" stroke="currentColor"><circle r="14.5" stroke-width="1.6"/><ellipse rx="21" ry="6.4" transform="rotate(-36)" stroke-width="1.5"/><path d="M0 -8Q1 -1 8 0Q1 1 0 8Q-1 1 -8 0Q-1 -1 0 -8" fill="currentColor" stroke="none"/><circle cx="10" cy="-11" r="2.7" fill="currentColor"/></svg><strong>Gaia <span>Explorer</span></strong></a>
 <nav aria-label="Workspace"><a aria-current="page" href="./">Research</a><a id="navExplore" href="../?explore=1">Explore</a><a id="navStudio" href="../?studio=1">Studio</a></nav>
@@ -107,7 +107,7 @@
 <label>Read noise (counts)<input id="readNoise" type="number" min="0" max="100" step=".5" placeholder="Profile default"></label>
 <label>Field<select id="fieldMode"><option value="gaia">Gaia if available</option><option value="training">Isolated training stars</option></select></label>
 </div><p>Changing these controls starts a fresh capture. Sky adds a uniform background. Moonlight adds a gradient from 80% to 120% of your input. Drift and rotation broaden each exposure. Readout follows Tonight settings. All counts, blur and motion are simulated. Extinction uses the predicted altitude with a 15° floor. Instrument parameters are illustrative.</p><button id="editScope">Exposure and telescope</button></details>
-<div class="fieldLayout"><canvas id="virtual" role="img" aria-label="Simulated target and reference stars"></canvas><div><div class="cap" id="counter"></div><p id="telemetry"></p><div class="actions"><button id="startSim" class="go">Start capture</button><button id="finishSim">Finish now</button><button id="resetSim">New run</button></div><label>Playback speed<select id="speed"><option value="2">2 frames/s</option><option selected value="10">10 frames/s</option><option value="30">30 frames/s</option></select></label></div></div>
+<div class="fieldLayout"><canvas id="virtual" role="img" aria-label="Simulated target and reference stars"></canvas><div><div class="cap" id="counter"></div><progress id="captureProgress" aria-label="Simulated frames captured" value="0" max="1"></progress><p id="telemetry"></p><div class="actions"><button id="startSim" class="go">Start capture</button><button id="finishSim">Finish now</button><button id="resetSim">New run</button></div><label>Playback speed<select id="speed"><option value="2">2 frames/s</option><option selected value="10">10 frames/s</option><option value="30">30 frames/s</option></select></label></div></div>
 <canvas class="graph" id="liveGraph" role="img" aria-label="Simulated aperture photometry during capture"></canvas>
 <div class="actions"><button id="inspectSim">Analyze capture</button><button id="simFits">Save FITS frame</button><button id="simZip">Save FITS series</button></div>
 <p>Training mode uses the selected planet’s timing, magnitude and depth, with detector noise and tracking drift. The synthetic 240 × 176 field uses compressed star spacing and approximate brightness. Crowding and rotation may cause rejected measurements. The camera selects isolated comparisons when available. Exposure controls and aperture are in telescope settings. Practice any time, even during daylight. Runs span the transit plus baseline and up to 60 minutes of timing allowance per side.</p>
@@ -129,16 +129,16 @@
 <p>Compare a FITS sequence against Gaia DR3. Select a star or small body in each frame to measure its apparent motion. Use the same object throughout.</p>
 <div class="actions"><button id="labDemo" class="go">Load virtual capture</button><button id="labPrev">Previous</button><button id="labNext">Next</button><button id="blink">Blink frames</button></div>
 <label>Blink interval<select id="blinkRate"><option value="550">0.55 s</option><option value="250">0.25 s</option><option value="1200">1.2 s</option></select></label>
-<p id="plateInfo" role="status"></p>
+<label class="check"><input type="checkbox" id="pairLabels" checked>Show matched stars</label><p id="plateInfo" role="status">Open FITS images or load a virtual capture.</p>
 <div class="imagebox"><canvas id="plate" hidden aria-label="Select image position"></canvas></div>
 <div class="actions"><label class="check"><input type="checkbox" id="centroid" checked>Refine centroid</label><button id="addPoint" disabled>Record position</button><button id="removePoint">Undo position</button></div>
 <p id="hostOffset"></p><p id="coord" role="status"></p><p id="track"></p>
 <div class="actions"><button id="positionsCSV" disabled>Save track CSV</button><button id="clearTrack">Clear track</button></div>
 <details id="match"><summary>Match stars to Gaia and solve this frame</summary>
 <p>Choose a bright isolated star in the FITS frame above, then tap its match on the chart below. Add four or more pairs across the field. North is up and east is left in the chart. The frame can be rotated. A solution applies only to this frame.</p>
-<canvas id="reference" width="820" height="820" aria-label="Gaia DR3 reference stars"></canvas>
+<canvas id="reference" hidden width="820" height="820" aria-label="Gaia DR3 reference stars"></canvas>
 <div class="actions"><button class="go" id="autoPlate">Auto-match Gaia</button><button id="solvePlate">Fit plate</button><button id="undoPair">Undo pair</button><button id="resetPlate">Reset solution</button></div>
-<p id="plateResult"></p>
+<p id="plateResult" role="status"></p>
 <p>Auto-match refines an existing TAN header or manual fit using at least six isolated centroids. It replaces pairs on success. Field references are fixed Gaia DR3 positions. Only matched hosts with space velocities have a separate linear epoch prediction. These estimates omit distortion, parallax and atmospheric effects. A small residual alone cannot verify a match. Do not use the virtual camera to measure real stellar motion.</p>
 </details>
 <h2>Variable stars</h2><p>Use a measured time series or a CSV to inspect variable stars, eclipsing binaries and rotating asteroids. The period is your hypothesis.</p>
@@ -189,5 +189,5 @@
 <div class="grid" id="params"></div><p>Use measured noise at magnitude 10 for a 50 mm aperture and 20 s exposure, or leave the illustrative default. Coordinates and settings stay in this browser.</p>
 <button class="go" type="submit">Apply to planner</button></form>
 </dialog>
-<script src="../astro.js"></script><script src="science.js"></script><script src="fits.js"></script><script src="camera.js?v=26"></script><script src="transits.js"></script><script src="../../orbits.js"></script><script src="../../sightlines.js"></script><script src="../../geometry.js"></script><script src="../../sight.js"></script><script src="../../photometry.js"></script><script src="astrometry.js?v=26"></script><script src="workbench.js?v=26"></script><script src="../inspector.js?v=26"></script><script src="research.js?v=26"></script>
+<script src="../astro.js"></script><script src="science.js"></script><script src="fits.js"></script><script src="camera.js?v=26"></script><script src="transits.js"></script><script src="../../orbits.js"></script><script src="../../sightlines.js"></script><script src="../../geometry.js"></script><script src="../../sight.js"></script><script src="../../photometry.js"></script><script src="astrometry.js?v=26"></script><script src="workbench.js?v=26"></script><script src="../inspector.js?v=27"></script><script src="research.js?v=27"></script>
 </body></html>

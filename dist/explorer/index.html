@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><base href="/"><script>if(location.pathname==="/explorer/"&&!location.search&&!location.hash&&typeof location.replace==="function")location.replace("/explorer/research/")</script><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=26"><link rel="stylesheet" href="explorer/inspector.css?v=26"></head>
+<html lang="en"><head><base href="/"><script>if(location.pathname==="/explorer/"&&!location.search&&!location.hash&&typeof location.replace==="function")location.replace("/explorer/research/")</script><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=27"><link rel="stylesheet" href="explorer/inspector.css?v=27"></head>
 <body data-scene="sky">
 <div id="deck">
  <div id="signature"></div>
@@ -192,7 +192,7 @@
  <div id="obScene">
   <canvas id="obCanvas" aria-label="Interactive astronomical view"></canvas>
   <div id="obStamp"><b id="obName"></b><span id="obMeta"></span></div>
-  <div id="obScale"></div><button id="tripLaunch" hidden>Fly to star</button>
+  <div id="obScale"></div><div id="transitReadout" hidden></div><button id="tripLaunch" hidden>Fly to star</button>
   <div id="obZoom"><button id="obPlus" data-icon="plus" title="Zoom in"></button><button id="obMinus" data-icon="minus" title="Zoom out"></button><button id="obReset" data-icon="home" title="Recenter"></button></div>
  </div>
  <div id="obPanel">
@@ -247,8 +247,8 @@
     <div id="contactBar"><div class="ob-cap">Jump to contact</div>
     <div class="ob-row"><button id="jumpFirst" title="First contact">1</button><button id="jumpSecond" title="End of ingress">2</button><button id="jumpMiddle">Mid</button><button id="jumpThird" title="Start of egress">3</button><button id="jumpLast" title="Last contact">4</button></div></div>
     <button class="earthWide" id="stepContact">Play to next contact</button>
-<output id="contactRead"></output>
-<div id="tessBox"><output id="sampleRead"></output><label for="systemVisit">Compare an observation</label><select id="systemVisit"></select><small id="visitStatus"></small><a id="toVisit" hidden>Analyze this visit ↗</a></div>
+<output aria-live="off" id="contactRead"></output>
+<div id="tessBox"><output aria-live="off" id="sampleRead"></output><label for="systemVisit">Compare an observation</label><select id="systemVisit"></select><small id="visitStatus"></small><a id="toVisit" hidden>Analyze this visit ↗</a></div>
     <div class="ob-row"><button id="limb">Limb darkening</button><button id="occult">Secondary eclipse</button></div>
     <details id="transitSettings"><summary>Model settings</summary>
 <label>Linear limb coefficient <output id="uRead"></output><input id="linearU" type="range" min="0" max="1" step=".01" value=".54"></label>
@@ -257,7 +257,7 @@
 <button id="doubleDip"></button><small id="orbitNote"></small>
     <div id="sightType"></div>
     <div class="sightGrid">
-     <div>Midpoint loss<b id="sightDepth"></b></div><div>Archive depth<b id="sightPublished"></b></div>
+     <div>Loss at conjunction<b id="sightDepth"></b></div><div>Archive depth<b id="sightPublished"></b></div>
      <div>Inclination<b id="sightIncl"></b></div><div>Center offset<b id="sightImpact"></b></div>
     </div>
     <div class="ob-fact">Transit duration<b id="sightDuration"></b></div>
@@ -409,4 +409,4 @@
   </div>
  </div>
 </div>
-<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="explorer/inspector.js?v=26"></script><script src="explorer/documentary.js?v=26"></script><script src="explorer/studio.js?v=26"></script><script src="orbits.js?v=18"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=26"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=2"></script><script src="explorer/navigation.js?v=26"></script><script src="explorer/library.js?v=26"></script><script src="explorer/survey.js?v=2"></script></body></html>
+<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="explorer/inspector.js?v=27"></script><script src="explorer/documentary.js?v=27"></script><script src="explorer/studio.js?v=27"></script><script src="orbits.js?v=18"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=27"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=2"></script><script src="explorer/navigation.js?v=27"></script><script src="explorer/library.js?v=26"></script><script src="explorer/survey.js?v=2"></script></body></html>

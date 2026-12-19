@@ -148,3 +148,31 @@ body[data-scene=discover] #hostQuick{display:none}
 #transitSettings summary{cursor:pointer;padding:10px 0}#contactBar .active{outline:1px solid #b3ffe9}
 
 @media(pointer:coarse){#studio .cs-tabs button,#sysDetails,#stepContact,#contactBar button{min-height:44px}}
+
+#transitReadout{display:none}
+@media(max-width:860px) and (min-height:650px){
+ #observatory.sight-mode:not(.expanded) #transitReadout:not([hidden]){
+  display:block;position:absolute;top:120px;left:15px;right:15px;pointer-events:none;
+  color:#d7ccff;font:14px/1.45 Inter,system-ui;font-variant-numeric:tabular-nums;
+  max-width:550px;padding:7px 10px;background:#081224e8;border:1px solid #a4b9d840;border-radius:10px
+ }
+}
+#deck button:focus-visible,#observatory button:focus-visible,#studio button:focus-visible{outline:2px solid #96efde;outline-offset:-3px}
+#obPanel #stepContact{min-height:44px}
+#obPanel #contactBar .ob-row{gap:4px}
+#obPanel #contactBar button{min-width:0;padding:0 2px}
+#obPanel .sightGrid{grid-template-columns:repeat(2,minmax(0,1fr));overflow-wrap:anywhere}
+#obPanel #planetPpm{font-size:16px}
+#obPanel #linearU{padding:0}
+#obPanel #toVisit{min-height:44px;line-height:44px}
+#studio #csAnnotationBox{align-items:stretch;flex-direction:column;gap:2px}
+#studio #csSubject,#studio #csAnnotation{min-height:44px;min-width:0;user-select:text;-webkit-user-select:text}
+@media(min-width:751px) and (max-width:920px){
+ #deck #destinations{min-width:0;max-width:100%;gap:1px}
+ #deck #destinations button{min-height:44px;padding-inline:6px}
+ #deck #actions button{width:44px}
+}
+@media(pointer:coarse){
+ #observatory button,#studio .cs-controls button,#studio #csDetails,#studio #csStory{min-height:44px}
+ #obPanel #linearU{height:44px}
+}

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gaia Explorer · Device checks</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:clamp(16px,4vw,48px);max-width:1100px;color:#ecf5ff;font:16px/1.5 system-ui;background:radial-gradient(ellipse at 15% 0,#143250,transparent 60%),#060b15;color-scheme:dark}
+h1{font-size:clamp(29px,5vw,44px);letter-spacing:-.04em;line-height:1.1;margin:.45em 0}
+h2{font-size:20px;line-height:1.3;margin:0}
+strong,output{color:#8be6d6;font-weight:650}
+p{color:#bed0e5;margin:10px 0 18px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,365px),1fr));gap:16px;margin:18px 0}
+section{display:flex;flex-direction:column;background:#0f1d30;border:1px solid #284158;border-radius:16px;padding:20px}
+footer{margin-top:auto;display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+a,label{display:flex;align-items:center;min-height:46px;gap:8px;cursor:pointer}
+a{padding:8px 16px;border-radius:10px;background:#9ce8dc;color:#082633;text-decoration:none;font-weight:650}
+input{width:21px;height:21px;accent-color:#9ce8dc}
+:focus-visible{outline:3px solid #ffdc99;outline-offset:4px}
+</style>
+<header>
+<strong>GAIA EXPLORER &nbsp; / &nbsp; DEVELOPMENT</strong>
+<h1>Safari device checks</h1>
+<p>Open each scene in a new tab. Rotate your iPad or resize your Mac window, then return here to mark what worked. Checks are saved in this browser only.</p>
+<output id="count" aria-live="polite"></output> &nbsp; · &nbsp; <span id="screenSize"></span>
+</header>
+<main>
+<section>
+<h2>01 &nbsp; Transit playback</h2>
+<p>Choose 1, then Play to next contact. Try Mid and fold the controls away in portrait. Look for the archived TESS cycle 2622 reading and the model residual.</p>
+<footer><a href="/explorer/?system=HD+189733+b&amp;transit=1&amp;tess=1&amp;cycle=2622" target="_blank" rel="noopener">Open transit ↗</a><label><input type="checkbox" id="transit">Passed</label></footer>
+</section>
+<section>
+<h2>02 &nbsp; Research</h2>
+<p>Check the TESS light curve and Printable report. Open Multi-night to compare visits. Then choose Tonight and change Observing assumptions. Watch for the new score or an empty list.</p>
+<footer><a href="/explorer/research/?target=HD+189733+b&amp;cycle=2622&amp;tab=light&amp;archive=1" target="_blank" rel="noopener">Open Research ↗</a><label><input type="checkbox" id="research">Passed</label></footer>
+</section>
+<section>
+<h2>03 &nbsp; Telescope simulation</h2>
+<p>Connect the simulator and start a capture. Disconnect after several frames. Reconnect and resume from the same count. Try Finish now, then New run. Progress should reset to zero.</p>
+<footer><a href="/explorer/research/?target=HD+189733+b&amp;tab=simulator" target="_blank" rel="noopener">Open telescope ↗</a><label><input type="checkbox" id="camera">Passed</label></footer>
+</section>
+<section>
+<h2>04 &nbsp; Astrometry</h2>
+<p>Load virtual capture, then Auto-match Gaia. Toggle Show matched stars and check the frame edges. Start blinking, switch tabs and return. Blinking should have stopped.</p>
+<footer><a href="/explorer/research/?target=HD+189733+b&amp;tab=other" target="_blank" rel="noopener">Open lab ↗</a><label><input type="checkbox" id="lab">Passed</label></footer>
+</section>
+<section>
+<h2>05 &nbsp; Studio</h2>
+<p>Play through the orbit-to-transit transition. Scrub to a new time, select 1:1 and edit the annotation. Reopen My flight to check the saved frame. On the Mac, try a square export and play it back.</p>
+<footer><a href="/explorer/?film=HD+189733+b" target="_blank" rel="noopener">Open Studio ↗</a><label><input type="checkbox" id="film">Passed</label></footer>
+</section>
+<section>
+<h2>06 &nbsp; Object inspector</h2>
+<p>Open Star details, choose TRAPPIST-1 b and check the planet name. Close with the button or Escape on Mac. Systems should remain open. Reopen the planet and follow a workspace link.</p>
+<footer><a href="/explorer/?system=TRAPPIST-1&amp;star=1" target="_blank" rel="noopener">Open system ↗</a><label><input type="checkbox" id="star">Passed</label></footer>
+</section>
+</main>
+<p id="cap"></p>
+<script>
+const boxes=Array.from(document.querySelectorAll('input'));
+function update(){
+ document.getElementById('count').textContent=boxes.filter(b=>b.checked).length+' of 6 passed';
+ document.getElementById('screenSize').textContent=innerWidth+' × '+innerHeight+' CSS pixels';
+}
+for(const box of boxes){
+ const key='gaia.device.v27.'+box.id;
+ try{box.checked=localStorage.getItem(key)==='1'}catch{}
+ box.onchange=()=>{try{localStorage.setItem(key,box.checked?'1':'0')}catch{}update()}
+}
+document.getElementById('cap').textContent=isSecureContext?
+ 'Offline storage and video formats depend on your Safari settings and device.':
+ 'This Wi-Fi preview uses HTTP. Test offline storage and video encoding on the Mac loopback address. Use the supplied examples here.';
+addEventListener('resize',update);addEventListener('pageshow',update);update();
+</script>
+</html>
