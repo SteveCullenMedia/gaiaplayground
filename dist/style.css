@@ -20,7 +20,7 @@ strong{margin-left:auto;color:var(--faint);font-size:13px;font-weight:400}input[
 @media(max-height:560px){#layers{top:65px;max-height:calc(100dvh - 145px);transform:none}header{top:9px}#foot{bottom:10px}nav{top:0}#place,#studioCorner{bottom:0}#transport{width:auto;bottom:auto}#where{font-size:15px}#tourName{display:none}.pop{top:60px;max-height:calc(100dvh - 90px)}}
 
 
-.both{display:flex;align-items:center;justify-content:space-between}.both button{padding:0 3px;font-size:13px}#long.active{color:#ffc56f}#localKey .scale{display:flex;justify-content:space-between}#iname{max-width:90%}#where{max-width:25vw;overflow:hidden;text-overflow:ellipsis}
+.both{display:flex;align-items:center;justify-content:space-between}.both button{padding:0 3px;font-size:13px}#localKey .scale{display:flex;justify-content:space-between}#iname{max-width:90%}#where{max-width:25vw;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:750px){#where{max-width:64vw}#layers.closed #collapse:after{content:'Layers';font-size:13px;font-weight:normal}#layers.closed{background:#080f1eab}#layers:not(.closed){z-index:1}.tools button{width:36px}}
 @media(max-width:370px){.brand h1{font-size:16px}#tourName{display:none}}
 @media(max-height:560px) and (max-width:750px){.brand h1{display:none}nav a{padding:0 9px}.brand svg{width:28px}#coords{display:none}#seek{width:60px;flex:none}#where{max-width:20vw}}
@@ -172,3 +172,12 @@ nav a.active{background:#345253;color:#ebfffd}
  #place #coords{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(9px,2.75vw,11px)}
 }
 @media(max-height:560px) and (max-width:550px){#foot .studioLogo{display:none}}
+
+#timeRanges{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;background:#060b1680;border:1px solid var(--edge);border-radius:11px;padding:3px;margin:5px 0}
+#timeRanges button{padding:0;min-height:38px;font-size:14px;font-weight:700}
+#timeRanges button.active{background:#345b5c;color:#e8ffff;box-shadow:inset 0 0 0 1px #8ce8de33}
+#trailSpan{margin-left:auto;min-height:38px;width:98px;padding:5px 10px}
+#trailStatus{font-size:12px;color:var(--a);padding:4px 0 8px}
+#trailStatus:before{content:"";display:inline-block;width:23px;height:3px;background:linear-gradient(90deg,transparent,#57ccff,#f1ffff);vertical-align:middle;margin-right:6px}
+#epoch{color:var(--a);padding:0 3px}
+#caution{font-size:12px;line-height:1.4;color:#ffce94;margin:2px 0 10px}

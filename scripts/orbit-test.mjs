@@ -64,3 +64,36 @@ assert.equal(year,9999);assert.equal(tour,0);
 mode=0;sunOverview();assert.equal(fov,138);
 `)
 console.log('Orbit tests passed for Sun, Gaia stars, hosts, time, gestures, playback and reset.')
+
+// Exercise the same overlay pass the canvas uses, including long paths and
+// the hosts-only mode. Record projected coordinates instead of rasterizing.
+const lines=[]
+canvas.createLinearGradient=(...points)=>{lines.push(points);return {addColorStop:noop}}
+canvas.measureText=s=>({width:s.length*7})
+document.body=element()
+context.lines=lines
+context.requestAnimationFrame=noop
+run(`
+mode=1;hostMode=false;hostSolo=false;year=0;W=1024;H=768;live.length=0;
+loadStarter();previewStars=true;reset();$('trails').click();assert.ok(trails);
+draw3();assert.ok(lines.length>10);
+const starterTrails=lines.length;
+$('trailSpan').onchange({target:{value:1000000}});
+lines.length=0;draw3();
+assert.ok(lines.some(([x,y,u,v])=>Math.hypot(x-u,y-v)>140));
+assert.ok(lines.flat().every(Number.isFinite));
+$('trails').click();lines.length=0;draw3();assert.equal(lines.length,0);
+hostMode=true;hostSolo=true;hostRadius=100;updateHosts();frameHosts();
+$('trails').click();draw3();assert.ok(lines.length>0);
+for(const n of [10000,100000,1000000]){
+ $('range'+n).click();assert.equal(timeLimit,n);assert.equal(+$('time').min,-n);
+ $('time').oninput({target:{value:-n}});assert.equal(year,-n);
+ $('epoch').click();assert.equal(year,0);
+ $('move').click();frame.last=1000;frame(2000);
+ assert.equal(year,n/20);
+ $('time').oninput({target:{value:n}});assert.equal(year,n);assert.ok(!moving);
+}
+$('range10000').click();assert.equal(year,10000);
+$('epoch').click();assert.equal(year,0);
+console.log('Passed all three time ranges, hosts-only, long trails and',starterTrails,'starter trails.')
+`)

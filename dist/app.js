@@ -608,7 +608,7 @@ function drawSky(){
 function reticle(x,y,t){ctx.save();ctx.lineWidth=1.4;ctx.strokeStyle='#befffc';ctx.beginPath();ctx.arc(x,y,14,0,7);ctx.stroke();ctx.fillStyle='white';ctx.shadowColor='#000';ctx.shadowBlur=5;ctx.font='13px Inter, sans-serif';ctx.fillText(t,x+21,y+5);ctx.restore()}
 
 const buffer=document.createElement('canvas'),look=()=>[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)],right=()=>[Math.cos(yaw),0,-Math.sin(yaw)],up=()=>[-Math.sin(yaw)*Math.sin(pitch),Math.cos(pitch),-Math.cos(yaw)*Math.sin(pitch)],dot=(v,w)=>v[0]*w[0]+v[1]*w[1]+v[2]*w[2],add=(v,w,m=1)=>v.map((e,i)=>e+w[i]*m);
-let uniforms,gl,pr,long=false,stillShot=false,detailFraction=1;
+let uniforms,gl,pr,timeLimit=10000,trailYears=100000,stillShot=false,detailFraction=1;
 buffer.id='galaxy';buffer.hidden=true;cv.before(buffer);
 // A sphere around every group expands conservatively with the fastest star's displacement.
 function visibleGroups(p,f,r,u,eye,scale,fraction,send){
@@ -638,8 +638,8 @@ function renderPages(g,f,r,u,eye,scale,fraction){
  }
  return submitted
 }
-function drawOverlayStars(f,r,u,eye,scale,fraction,project){
- const t=year*1.022712e-8,step=gl?Math.max(17,Math.floor(starCount/4100)):1;
+function drawOverlayStars(f,r,u,eye,scale,fraction){
+ const t=year*1.022712e-8,step=1;
  for(const p of live){
   const v=p.v,s=p.s;
   visibleGroups(p,f,r,u,eye,scale,fraction,(first,n)=>{
@@ -656,14 +656,68 @@ function drawOverlayStars(f,r,u,eye,scale,fraction,project){
      ctx.globalAlpha=.45*(hostMode?fieldLight:1);ctx.fillRect(X,Y,1,1);
      if(s[j+10]<9000)stamp(warm?11:9,X,Y,Math.min(9,11-s[j+10]*.001),.75*(hostMode?fieldLight:1))
     }
-    if(trails&&(gl||i%Math.max(17,Math.floor(starCount/4100))===0)){
-     const [x2,y2]=project(xyz(p.start+i,year-(long?30000:10000)));
-     if(Math.hypot(x2-X,y2-Y)>140)continue;
-     ctx.globalAlpha=.58;ctx.strokeStyle=warm?'#ffb384':'#73bbff';ctx.beginPath();ctx.moveTo(X,Y);ctx.lineTo(x2,y2);ctx.stroke()
-    }
    }
   })
  }
+}
+// Draw a stable sample in a separate pass. The same projected positions drive
+// the heads and the stars. A tail always covers a stated interval in the past.
+function drawMotionTrails(camera){
+ const {eye,f,r,u,scale}=camera;
+ const span=trailYears*1.022712e-6,t=year*1.022712e-6;
+ const limit=clamp(Math.round(W*H/600),850,2600);
+ const focus=center&&!center.free?center:picked;
+ let drawn=0;
+ ctx.save();ctx.globalCompositeOperation='source-over';ctx.lineCap='round';
+ function line(px,py,pz,vx,vy,vz,priority=false,host=false){
+  const x=px+t*vx-eye[0],y=py+t*vy-eye[1],z=pz+t*vz-eye[2];
+  const d=x*f[0]+y*f[1]+z*f[2];
+  if(d<=.05)return;
+  const X=W/2+(x*r[0]+y*r[1]+z*r[2])*scale/d;
+  const Y=H/2-(x*u[0]+y*u[1]+z*u[2])*scale/d;
+  if(X<0||Y<0||X>W||Y>H)return;
+  // Clip to the near plane, so a close fly-by can't reverse the trail.
+  const vd=vx*f[0]+vy*f[1]+vz*f[2];
+  const dt=vd>0?Math.min(span,(d-.05)/vd):span;
+  const a=x-vx*dt,b=y-vy*dt,c=z-vz*dt,k=scale/(d-vd*dt);
+  let dx=W/2+(a*r[0]+b*r[1]+c*r[2])*k-X;
+  let dy=H/2-(a*u[0]+b*u[1]+c*u[2])*k-Y;
+  const len=Math.hypot(dx,dy);
+  if(len<.35)return;
+  const clip=Math.min(1,Math.hypot(W,H)/len);
+  dx*=clip;dy*=clip;
+  const w=priority?2.6:host?1.8:1.35;
+  ctx.globalAlpha=priority?1:clamp(len/4,.38,.93);
+  ctx.beginPath();ctx.moveTo(X+dx,Y+dy);ctx.lineTo(X,Y);
+  ctx.strokeStyle='rgba(1,5,15,.72)';ctx.lineWidth=w+1.7;ctx.stroke();
+  const g=ctx.createLinearGradient(X+dx,Y+dy,X,Y);
+  g.addColorStop(0,priority?'#ffad4000':'#469aff00');
+  g.addColorStop(.58,priority?'#ffb65e':'#57ccff');
+  g.addColorStop(1,priority?'#fff4bc':'#bcfff7');
+  ctx.strokeStyle=g;ctx.lineWidth=w;ctx.stroke();
+  ctx.fillStyle=priority?'#fff4b2':'#f1ffff';ctx.beginPath();
+  ctx.arc(X,Y,priority?2.8:1.55,0,Math.PI*2);ctx.fill();drawn++
+ }
+ if(!hostsAlone()&&(!hostMode||fieldLight>0)){
+  const step=Math.max(1,Math.ceil(starCount/limit));
+  for(const p of live){
+   const {s,v}=p;
+   for(let i=(step-p.start%step)%step;i<p.n;i+=step){
+    const j=i*14,k=i*7;
+    if(starMode===1&&!s[j+12]||p.start+i===focus?.index)continue;
+    const q=s[j+13]*.01;
+    line(v[k],v[k+1],v[k+2],s[j+6]*q,s[j+7]*q,s[j+8]*q)
+   }
+  }
+ }
+ if(hostMode)for(const h of hostSubset)if(h.v&&h!==focus?.host)line(...h.p,...h.v,false,true);
+ if(focus?.host?.v)line(...focus.host.p,...focus.host.v,true,true);
+ if(focus?.index!=null&&!hostsAlone()){
+  const s=starInfo(focus.index);
+  if(starMode!==1||s.temp)line(s.x,s.y,s.z,s.vx,s.vy,s.vz,true)
+ }
+ ctx.restore();
+ put('trailStatus',drawn?fmtN(drawn)+(drawn===1?' trail':' trails')+' in view':hostMode&&hostsAlone()?'No moving hosts in view':'Zoom in or lengthen trails');
 }
 function pick3(x,y,closest){
  const {eye,f,r,u,scale}=proj3(),t=year*1.022712e-8;let best=closest*closest,found;
@@ -752,14 +806,15 @@ function draw3(){
  const spread=Math.max(.30,fieldRatio);
  const crowding=hostMode?2.7*(starCount*fraction/1e7)*Math.pow(Math.min(1,spread),1.25)*Math.pow(Math.max(1,spread),.42)*Math.pow(H/Math.min(W,H),2):0;
  const coreLift=hostMode ? .26*clamp((fieldRatio-.75)/1.73,0,1):0;
- for(let [n,v] of Object.entries({time:year,scale:scale*ratio,crowding,coreLift,gain:1.25*orbitGain*(hostMode?fieldLight:1)*(wideOrbit?exposure:(!stillShot&&!record?Math.max(1,exposure):1)),depthLimit:tiers[tier].radius/3.26156}))g.uniform1f(loc(n),v);
+ for(let [n,v] of Object.entries({time:year,scale:scale*ratio,crowding,coreLift,gain:1.25*orbitGain*(trails ? .57 : 1)*(hostMode?fieldLight:1)*(wideOrbit?exposure:(!stillShot&&!record?Math.max(1,exposure):1)),depthLimit:tiers[tier].radius/3.26156}))g.uniform1f(loc(n),v);
  g.uniform1i(loc('style'),starMode);g.uniform2f(loc('size'),bw,bh);
  submitted=hostsAlone()?0:renderPages(g,f,r,u,eye,scale,fraction);
  if(record||stillShot)ctx.drawImage(buffer,0,0,W,H)
  }
  ctx.globalCompositeOperation='lighter';
  flightFrame(drawnAt,partial,q,submitted);
- if(!hostsAlone()&&(!gl||trails))drawOverlayStars(f,r,u,eye,scale,fraction,project);
+ if(!hostsAlone()&&!gl)drawOverlayStars(f,r,u,eye,scale,fraction);
+ if(trails)drawMotionTrails({eye,f,r,u,scale});
  const ringLabels=rings&&!record&&!ui.hidden?drawRings(project,scale):[];
  if(hostMode)drawHosts(project,ringLabels);
  paintRingText(ringLabels);
@@ -1065,9 +1120,30 @@ function setStyle(i){
  $('localKey').innerHTML='<div class="bar" style="background:linear-gradient(90deg,'+['#65aaff,#fff5de,#ff9151','#ff5713,#ffed9d,#418bff','#218bff,#c6d3ed,#ff3d18','#eeffda,#4642ff'][i]+')"></div>'+['Blue ···················· Red','2,200 ··············· 9,800','−55 ······ 0 ······ +55','0 ····················· 326'][i]+'<p>'+(previewStars?'Preview · 4,096 stars':sampleLabel(i))+'</p>';dirty=true
 }
 all('#starModes button').forEach((el,i)=>el.onclick=()=>{clearPick();setStyle(i)});setStyle(0);
-$('time').oninput=e=>{pauseMotion();year=+e.target.value;dirty=true};$('long').onclick=()=>{long=!long;on('long',long);$('caution').hidden=!long;let k=long?100000:10000;$('time').min=-k;$('time').max=k;year=clamp(year,-k,k);dirty=true};$('epoch').onclick=()=>{year=0;pauseMotion();dirty=true};
-$('trails').onclick=()=>{trails=!trails;on('trails',trails);dirty=true};
-$('move').onclick=()=>{if(moving)pauseMotion();else{if(year>=(long?100000:10000))year=0;moving=true;on('move',true);$('move').innerHTML=icon('pause')+'Pause time'}};
+function showProjectionNote(){
+ const el=$('caution');
+ el.hidden=timeLimit===10000&&!trails;
+ if(!el.hidden)el.textContent=timeLimit===1000000||trails&&trailYears>=500000?
+  'Straight-line estimate. Over long spans, gravity and measurement errors can shift paths substantially.':
+  'Straight-line estimate. Uncertainty grows with time.'
+}
+function setRange(limit){
+ if(![10000,100000,1000000].includes(limit))return;
+ pauseMotion();timeLimit=limit;
+ const slider=$('time');slider.min=-limit;slider.max=limit;
+ year=clamp(year,-limit,limit);slider.value=year;fill(slider);
+ for(const n of [10000,100000,1000000])on('range'+n,limit===n);
+ showProjectionNote();dirty=true
+}
+for(const n of [10000,100000,1000000])$('range'+n).onclick=()=>setRange(n);
+$('time').oninput=e=>{pauseMotion();year=+e.target.value;dirty=true};
+$('epoch').onclick=()=>{year=0;pauseMotion();dirty=true};
+$('trails').onclick=()=>{
+ trails=!trails;on('trails',trails);$('trailOptions').hidden=!trails;
+ showProjectionNote();dirty=true
+};
+$('trailSpan').onchange=e=>{trailYears=+e.target.value;showProjectionNote();dirty=true};
+$('move').onclick=()=>{if(moving)pauseMotion();else{if(year>=timeLimit)year=0;moving=true;on('move',true);$('move').innerHTML=icon('pause')+'Pause time';dirty=true}};
 function zoom(x){zoomAt(x)}
 $('plus').onclick=()=>zoom(mode?.76:.58);$('minus').onclick=()=>zoom(mode?1.32:1/.58);
 function hide(){ui.hidden=!ui.hidden;dirty=true}
@@ -1110,7 +1186,7 @@ document.addEventListener('visibilitychange',()=>{frame.last=0;flight=null;perfL
  yaw=-.34+1.12*b;pitch=.24+.26*b;dist=226-108*b;dirty=true;if(a===1)intro=0
  }
  if(playing){tour+=dt;if(tour>=30){finishFlight(true);if(record){stop();tour=30;finish()}else if(loop)tour=0;else{tour=30;stop()}}position(tour)}
- if(moving){year=Math.min(long?100000:10000,year+dt*(long?5000:500));if(year>=(long?100000:10000))pauseMotion();dirty=true}
+ if(moving){year=Math.min(timeLimit,year+dt*timeLimit/20);if(year>=timeLimit)pauseMotion();dirty=true}
  if(anim)advanceFlight(now);
  requestAnimationFrame(frame);if(dirty){try{draw()}catch(e){if(mode&&gl){gl=null;dirty=true;note('Using compatibility graphics')}else{dirty=false;console.warn(e);note('View interrupted. Reset the view to continue.')}}}
 }
