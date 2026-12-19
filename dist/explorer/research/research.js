@@ -54,6 +54,21 @@ $('config').onsubmit=a=>{
 };
 function resetDate(){const t=Date.now();$('date').value=nights(t-(+time(t,{hour:'2-digit',hourCycle:'h23'})<8?day:0))}
 function canSwitch(){return !busy&&!watcher||(!busy&&confirm('Stop watching this folder and change sessions?')&&(stopWatch(),true))}
+const planKeys={lost:'lostPct',sky:'skyFactor',ext:'planExt',overhead:'overhead',floor:'noiseFloor'};
+let scenario={};
+for(const [key,id] of Object.entries(planKeys)){
+ const input=$(id),saved=read('assumptions',{})[key];
+ if(Number.isFinite(saved)&&saved>=+input.min&&saved<=+input.max)input.value=saved;
+ scenario[key]=+input.value
+}
+$('applyNight').onclick=()=>{
+ for(const id of Object.values(planKeys))if(!$(id).value||!$(id).checkValidity())return toast('Check the observing assumptions.');
+ if(!canSwitch())return;
+ for(const [key,id] of Object.entries(planKeys))scenario[key]=+$(id).value;
+ store('assumptions',scenario);
+ if(sim&&sim.camera.config.overhead!==scenario.overhead){pauseSim();sim=null}
+ refresh();$('conditions').open=false
+};
 function refresh(force=false,first=false){
  activeNight="";
  if(!catalog.length)return;
@@ -65,6 +80,12 @@ function refresh(force=false,first=false){
  const matched=catalog.filter(p=>p.name.toLowerCase().replace(/[- ]/g,'').includes(term));
  const specify=!!term&&matched.length<=12;
  events=Lab.plan(matched,s,from,to,specify);
+ if(!specify&&+ $('days').value===1&&from<=now&&to>now)events=events.filter(v=>v.start>=now);
+ for(const v of events){
+  const f=Workbench.forecast(v,s,scenario);
+  v.score=(f.power==null?0:f.snr)*Math.min(1,v.moon/45)*Math.sin(v.alt*Math.PI/180)/(1+v.err/10)
+ }
+ if($('order').value==='score'&&!specify)events.sort((a,b)=>b.score-a.score);
  if($('order').value==='time')events.sort((a,b)=>a.mid-b.mid);
  if($('order').value==='deep')events.sort((a,b)=>b.p.depth-a.p.depth);
  if(from<=now&&to>now)events.sort((a,b)=>(a.start<now)-(b.start<now));
@@ -120,7 +141,9 @@ function select(v,force=false){
  put('summary',p.band+' '+fmt(p.mag,2)+'   ·   '+fmt(p.period,3)+' day orbit   ·   '+(e.ok?'Full window above '+s.cut+'°':'Window outside limits'));
  show('visit',!!allPlanets[p.name]);show('makeFilm',!!Workbench.template(p,allPlanets[p.name]));
  $('makeFilm').href='../?film='+encodeURIComponent(p.name);
- $('visit').href='../?system='+encodeURIComponent(p.name)+'&transit=1';
+ $('visit').href='../?system='+encodeURIComponent(p.name)+'&transit=1'+(missionIndex[p.name]?.cycles?.includes(e.n)?'&tess=1&cycle='+e.n:'');
+ $('navExplore').href=$('visit').hidden?'../?explore=1':$('visit').href;
+ $('navStudio').href=$('makeFilm').hidden?'../?studio=1':$('makeFilm').href;
  pairs('stats',[[p.estimate?'Estimated depth':'Published depth',fmt(p.depth,2)+'%'],['Transit length',fmt(e.half*2,0)+' min'],['Timing ±1σ',fmt(e.err,1)+' min'],['Min. altitude',e.alt===-90?'—':fmt(e.alt,0)+'°']]);
  pairs('timing',[['Start session',e.start],['Ingress',e.mid-e.half*min],['Egress',e.mid+e.half*min],['End session',e.end]].map(([t,x])=>[t+' · '+time(x,{day:'numeric',month:'short'}),time(x)]));
  put('zoneLabel',s.zone);put('sky','Moon '+fmt(e.moon,0)+'° away at midpoint · '+s.pad+' min baseline per side');
@@ -129,7 +152,7 @@ function select(v,force=false){
  put('coords','Copy RA '+fmt(p.ra,5)+'°  Dec '+fmt(p.dec,5)+'°');
  $('coords').onclick=()=>copy(p.ra+', '+p.dec);
  $('source').href='https://exoplanetarchive.ipac.caltech.edu/overview/'+encodeURIComponent(p.name);
- put('uncertainty',(p.ref||'')+' · '+fmt(p.epoch,8)+' BJD-TDB + '+e.n+' × '+p.period+' d. '+(p.estimate?'Approximate depth from squared radius ratio.':'Archive transit depth.')+' Approximate frame count '+Math.floor((e.end-e.start)/(s.sec+2)/1000)+' allowing 2 s overhead.');
+ put('uncertainty',(p.ref||'')+' · '+fmt(p.epoch,8)+' BJD-TDB + '+e.n+' × '+p.period+' d. '+(p.estimate?'Approximate depth from squared radius ratio.':'Archive transit depth.')+' Approximate frame count '+Math.floor((e.end-e.start)/(s.sec+scenario.overhead)/1000)+' allowing '+scenario.overhead+' s overhead.');
  if(v.practice){
   put('night','Virtual telescope · practice only');
   put('summary','Hypothetical transit · no observing prediction');
@@ -209,7 +232,8 @@ function altitude(){
 const normalized=()=>Lab.reduce(data,e,$('correct').checked,+$('bin').value);
 function light(){
  const d=normalized(),width=+$('bin').value;
- const model=Array.from({length:161},(_,i)=>{let x=e.half*(i/60-4/3);return [x,Lab.curve(x,e.half,e.p.depth)]});
+ const predictFlux=(!e.practice&&Workbench.template(e.p,allPlanets[e.p.name]))||Lab.curve;
+ const model=Array.from({length:161},(_,i)=>{let x=e.half*(i/60-4/3);return [x,predictFlux(x,e.half,e.p.depth)]});
  $('correct').disabled=data.every(x=>x.ref===1);
  displayMission();
  const fit=diagnostic(d);
@@ -218,6 +242,8 @@ function light(){
  show('checkLegend',data.some(x=>Number.isFinite(x.check)));
  $('correct').disabled=data.every(x=>x.ref===1);
  put('values','Expected '+fmt(e.p.depth,2)+'%    ·    Median dip '+fmt(d.dip,2)+'%    ·    Baseline RMS '+fmt(d.rms,2)+'%');
+ const check=Workbench.validateCheck(data,e.half);
+ put('refTest',check?'Check / comparison · '+check.n+' baseline frames · robust scatter '+fmt(check.noise,3)+'% · before-to-after change '+fmt(check.drift,3)+'%. '+(check.flag?'Drift flagged. Recheck both stars.':'No large drift flagged. This does not establish stability.'):kind==='tess'?'TESS pipeline flux. No local reference stars.':'Reference test needs four check-star measurements on each side of the transit.');
  put('analysis',(d.enough?'Descriptive estimate only.':'Insufficient baseline or in-transit samples. Depth withheld.')+(kind==='demo'?' Synthetic series with a cloud before ingress. Switch correction off to reveal it. Assumed frame scatter '+fmt(Lab.scatter(e.p,s),2)+'%.':kind==='sim'?' Virtual camera data. Exclude from scientific submissions.':' Verify the time scale, passband, comparison stars and outliers.'))
 }
 $('bin').onchange=$('correct').onchange=light;
@@ -284,7 +310,7 @@ async function finder(){
  const auto=node('option','Auto · best available');auto.value='0';
  $('refChoice').replaceChildren(auto,...choices.slice(0,30).map((a,i)=>{const o=node('option','#'+a.index+' · G '+fmt(a.mag,1)+' · '+fmt(a.d*60,1)+'′');o.value=String(a.index);return o}));
  if(!choices.slice(0,30).some(a=>a.index===referenceKey))referenceKey=0;
- $('refChoice').value=String(referenceKey);
+ $('refChoice').value=String(referenceKey);screenRef();
  c.font='bold 24px Inter, sans-serif';c.lineWidth=3;
  for(const a of stars)if(a.variable&&a!==primary){c.fillStyle='#ff93a6';c.fillText('×',a.x*scale-8,a.y*scale+8)}
  const comp=[];
@@ -310,9 +336,35 @@ $('angle').oninput=finder;
 // File imports, watched folders and virtual cameras all deliver FITS ArrayBuffers.
 let frame,files=[],marks=[],measured=[],rejected=0,watcher=null,busy=false,seen=new Set(),sim=null,playing=0,run=0;
 const simName=()=>safe(e.p.name)+'-'+e.n+'-SIMULATED';
-let generation=0;function pauseSim(){generation++;clearTimeout(playing);playing=0;put('startSim',!sim?.index?'Start capture':sim.index===sim.camera.count?'Replay':'Resume')}
+let connected=false,finishing=false;
+function cameraState(){
+ $('connectSim').setAttribute('aria-pressed',String(connected));
+ put('connectSim',connected?'Disconnect simulator':'Connect simulator');
+ const done=sim&&sim.index===sim.camera.count;
+ put('connection',!connected?'Disconnected · '+(sim?.index?'frames retained':'preview only'):'Simulation · '+(done?'complete':finishing?'finishing':playing?'capturing':sim?.index?'paused':'connected'));
+ $('startSim').disabled=!connected||!sim;
+ $('finishSim').disabled=!connected||!sim||finishing||!!done
+}
+$('connectSim').onclick=()=>{connected=!connected;pauseSim()};
+function validCamera(){
+ for(const input of $('optics').querySelectorAll('input')){
+  if(!input.checkValidity()||(input.id!=='readNoise'&&input.value==='')){
+   $('optics').open=true;input.focus();toast('Check camera inputs before capture.');return false
+  }
+ }
+ return true
+}
+let generation=0;function pauseSim(){generation++;clearTimeout(playing);playing=0;finishing=false;cameraState();put('startSim',!sim?.index?'Start capture':sim.index===sim.camera.count?'Replay':'Resume')}
 function newRun(){
- pauseSim();sim={camera:VirtualScope.session(e,s,+$('cadence').value,$('weather').value,++run,settings()),index:0,rows:[],lost:0};virtualView()
+ pauseSim();
+ try{
+  const camera=VirtualScope.session(e,s,+$('cadence').value,$('weather').value,++run,settings());
+  sim={camera,index:0,rows:[],lost:0};virtualView();return true
+ }catch(err){
+  sim=null;put('counter','Invalid simulation settings');put('telemetry',err.message);
+  for(const id of ['startSim','finishSim','inspectSim','simZip','simFits'])$(id).disabled=true;
+  return false
+ }
 }
 function drawMarks(c,f,a){
  const ctx=c.getContext('2d');
@@ -344,7 +396,8 @@ function virtualView(){
   sets.push({v:d.a.map(v=>[v.x,v.y]),dot:2.2,color:gold})
  }
  plot('liveGraph',sets,'Simulated flux (%) · line = model','Minutes from midpoint',[-e.half,e.half]);
- $('inspectSim').disabled=rows.length<2;$('simZip').disabled=!index;$('finishSim').disabled=index===camera.count;
+ $('simFits').disabled=false;$('inspectSim').disabled=rows.length<2;$('simZip').disabled=!index;cameraState();
+ put('cameraProfile',(camera.profile.sensor?camera.profile.sensor+' · '+camera.profile.lens+' mm · 1080 × 1920 reference · '+fmt(s.width*3600/1080,2)+'″/px nominal. ':'')+'Simulated grid '+fmt(camera.scale,1)+'″/px · '+fmt(100*camera.blend,1)+'% approximate blend by source centers within 6 px.');
  put('simZip','Save FITS series'+(index?' · '+fmt(index*.0893)+' MB':''))
 }
 function capture(){
@@ -353,11 +406,12 @@ function capture(){
 }
 function play(){
  capture();virtualView();if(sim.index===sim.camera.count){pauseSim();return}
- playing=setTimeout(play,1000/+$('speed').value);put('startSim','Pause')
+ playing=setTimeout(play,1000/+$('speed').value);put('startSim','Pause');cameraState()
 }
-$('startSim').onclick=()=>{if(playing)return pauseSim();if(sim.index===sim.camera.count)newRun();play()};
+$('startSim').onclick=()=>{if(!connected||!sim)return;if(playing)return pauseSim();if(!validCamera())return;if(sim.index===sim.camera.count&&!newRun())return;play()};
 $('finishSim').onclick=async()=>{
- pauseSim();const current=generation;
+ if(!connected||!sim||finishing||!validCamera()||sim.index>=sim.camera.count)return;
+ pauseSim();finishing=true;const current=generation;
  while(sim.index<sim.camera.count&&current===generation){
   for(let k=0;k<12&&sim.index<sim.camera.count;k++)capture();
   virtualView();
@@ -366,7 +420,7 @@ $('finishSim').onclick=async()=>{
   await new Promise(resolve=>setTimeout(resolve,0));if(current!==generation)return
  }
 };
-$('resetSim').onclick=$('cadence').onchange=$('weather').onchange=newRun;
+$('resetSim').onclick=$('cadence').onchange=$('weather').onchange=()=>{pauseSim();if(validCamera())newRun()};
 $('inspectSim').onclick=()=>setData(sim.rows.slice(),'sim','Virtual telescope · simulated');
 $('simFits').onclick=()=>download(simName()+'-'+Math.max(1,sim.index)+'.fits',sim.camera.exposure(Math.max(0,sim.index-1)),'application/fits');
 $('simZip').onclick=()=>{pauseSim();download(simName()+'.zip',VirtualScope.archive(sim.camera,sim.index))};
@@ -414,7 +468,7 @@ $('files').onchange=async ev=>{
  try{await openImages(batch)}catch(a){toast(a.message)}
 };
 $('testFrames').onclick=async()=>{
- if(busy)return;stopWatch();if(!sim)newRun();
+ if(busy)return;stopWatch();if(!validCamera()||!sim&&!newRun())return;
  const camera=sim.camera;
  await openImages(Array.from({length:camera.count},(_,i)=>({name:'SIM-'+i+'.fits',size:89280,lastModified:i,arrayBuffer:()=>camera.exposure(i)})),true);
  put('run','Synthetic practice frames. Target, comparison and check apertures are preselected.')
@@ -707,14 +761,17 @@ function calendarStrip(){
 $('tonight').onclick=()=>{if(!canSwitch())return;clearTimeout(searchTimer);$('query').value='';$('days').value='1';$('order').value='score';resetDate();tab='plan';filter(true)};
 $('fortnight').onclick=()=>{if(!canSwitch())return;clearTimeout(searchTimer);$('query').value='';$('days').value='14';resetDate();filter(true)};
 function predict(){
- const f=Workbench.forecast(e,s);
- pairs('power', [['Modeled ≥3σ chance',f.power==null?'Unavailable':f.power>.995?'>99%':f.power<.005?'<1%':fmt(100*f.power,0)+'%'],['Depth S/N',fmt(f.snr)],['Trial exposure',f.suggestion+' s'],['Trial cadence',(f.suggestion+2)+' s']]);
- put('powerHint',e.ok?'At '+s.sec+' s, the model expects '+f.inside+' in-transit samples with 2 s overhead. Test the suggested exposure on a single frame for saturation.':'The entire observing window must clear your altitude and twilight limits.');
+ const f=Workbench.forecast(e,s,scenario);
+ const rank=events.filter(v=>v.ok&&v.start>=now&&v.score>0).sort((a,b)=>b.score-a.score).findIndex(v=>same(e,v));
+ put('bestReason',(rank>=0?'Rank '+(rank+1)+' among upcoming windows · ':'')+'Minimum altitude '+fmt(e.alt,0)+'° · Moon separation '+fmt(e.moon,0)+'° · modeled scatter '+fmt(f.noise,2)+'% per frame. '+(s.sec>f.limit?'Bright target for this setup. Check peak counts before capture.':''));
+
+ pairs('power', [['Modeled ≥3σ chance',f.power==null?'Unavailable':f.power>.995?'>99%':f.power<.005?'<1%':fmt(100*f.power,0)+'%'],['Depth S/N',f.power==null?'—':fmt(f.snr)],['Trial exposure',f.suggestion+' s'],['Trial cadence',(f.suggestion+f.overhead)+' s']]);
+ put('powerHint',e.ok?'At '+s.sec+' s, the model expects '+f.inside+' in-transit and '+f.outside+' baseline samples after '+scenario.lost+'% losses and '+f.overhead+' s readout. Trial settings require a saturation check.':'The entire observing window must clear your altitude and twilight limits.');
  $('trySetup').onclick=()=>{$('setup').onclick();$('sec').value=f.suggestion}
 }
 async function stackVisits(){
  const event=e,version=++stackVersion,mode=$('seriesSource').value||'archive',groups=new Map();
- $('seriesGraph').hidden=$('ocGraph').hidden=$('seriesSave').hidden=true;
+ put('trendNote','');$('timingCSV').hidden=$('detrended').hidden=$('seriesGraph').hidden=$('ocGraph').hidden=$('seriesSave').hidden=true;
  put('seriesStatus','Aligning each visit to its predicted midpoint…');$('timingRows').replaceChildren();
  try{
   if(mode==='archive'){
@@ -731,14 +788,21 @@ async function stackVisits(){
   if(!groups.size)throw Error('Save observations of this planet in Light curve to compare nights.');
   const {curve,timing}=Workbench.stack(groups,event);
   if(!timing.length)throw Error('No visits had enough baseline on both sides of transit.');
-  const points=timing.filter(r=>Number.isFinite(r.offset)).map(r=>[r.cycle,r.offset]);
-  put('seriesStatus',(mode==='sim'?'SIMULATED · ':mode==='own'?'Imported · ':'TESS · ')+timing.length+' of '+groups.size+' cycles combined · '+points.length+' usable timings. '+(points.length<2?'Add a second timed visit to compare offsets.':'Review flags before interpreting any variation.'));
+  const points=timing.filter(r=>r.usable&&Number.isFinite(r.offset)).map(r=>[r.cycle,r.offset]);
+  const flagged=timing.filter(r=>!r.usable&&Number.isFinite(r.offset)).map(r=>[r.cycle,r.offset]);
+  const displayed=[...points,...flagged].sort((a,b)=>a[0]-b[0]);
+  put('seriesStatus',(mode==='sim'?'SIMULATED · ':mode==='own'?'Imported · ':'TESS · ')+timing.length+' of '+groups.size+' cycles combined · '+points.length+' usable timings. '+(flagged.length?'Gold points have quality flags and are excluded from the trend.':'Review timing errors before interpreting any variation.'));
   show('seriesGraph',true);
   plot('seriesGraph',[{v:curve,color:cyan,line:2.5,gap:8},{v:curve,color:gold,dot:2}],'Median flux (%)','Minutes from prediction',[-e.half,e.half]);
-  if(points.length>1){show('ocGraph',true);plot('ocGraph',[{v:[[points[0][0],0],[points.at(-1)[0],0]],color:ink,dash:true},{v:points,color:purple,dot:3}],'Observed minus calculated (min)','Transit cycle')}
+  if(displayed.length>1){show('ocGraph',true);plot('ocGraph',[{v:[[displayed[0][0],0],[displayed.at(-1)[0],0]],color:ink,dash:true},{v:points,color:purple,dot:3},{v:flagged,color:gold,dot:3}],'Observed minus calculated (min)','Transit cycle')}
   for(const r of timing)$('timingRows').append(node('p','Cycle '+r.cycle+'  ·  '+(r.offset==null?'Timing withheld':fmt(r.offset,2)+' ± '+fmt(r.error,2)+' min')+'  '+r.note));
+  const trend=Workbench.trend(timing);
+  put('trendNote',trend?'Fitted period correction '+fmt(trend.slope*60,2)+' ± '+fmt(trend.formalError*60,2)+' s per orbit · residual RMS '+fmt(trend.rms,2)+' min. Correlated and withheld timings excluded. Formal errors omit ephemeris uncertainty. A trend alone cannot establish timing variations.':'Three usable, uncorrelated timings are needed for a linear trend. Flagged visits remain in the table.');
+  if(trend){show('detrended',true);plot('detrended',[{v:trend.residuals,color:cyan,dot:3}],'After linear trend removal (min)','Transit cycle')}
+  show('timingCSV',true);
+  $('timingCSV').onclick=()=>download(safe(event.p.name)+'-'+(mode==='sim'?'SIMULATED':mode)+'-timing.csv',['source,cycle,offset_min,error_min,used_in_trend,residual_min,flags',...timing.map(r=>[mode,r.cycle,r.offset,r.error,!!trend?.residuals.some(v=>v[0]===r.cycle),trend?.residuals.find(v=>v[0]===r.cycle)?.[1],r.note].join(','))].join('\n'),'text/csv');
   show('seriesSave',true);
-  $('seriesSave').onclick=()=>download(safe(event.p.name)+'-'+(mode==='sim'?'SIMULATED':mode)+'-nights.json',JSON.stringify({target:event.p.name,source:mode,units:'minutes, percent, visits',curve,timing}),'application/json')
+  $('seriesSave').onclick=()=>download(safe(event.p.name)+'-'+(mode==='sim'?'SIMULATED':mode)+'-nights.json',JSON.stringify({target:event.p.name,source:mode,units:'minutes, percent, visits',curve,timing,trend}),'application/json')
  }catch(err){if(event===e&&version===stackVersion)put('seriesStatus',err.message)}
 }
 $('seriesSource').onchange=stackVisits;
@@ -747,6 +811,11 @@ $('paper').onclick=()=>{
  const label=synthetic()?'SIMULATED':kind==='tess'?'TESS':'IMPORTED';
  const page=document.createElement('article');
  page.append(node('h1',e.p.name+' · '+label),node('p',origin+' · cycle '+e.n+' · '+data.length+' samples'),node('p',e.practice?'Practice only':iso(e.mid)+' predicted midpoint · '+fmt(e.j,6)+' BJD-TDB'),node('p','Predicted depth '+fmt(e.p.depth,3)+'% · baseline scatter '+fmt(d.rms,3)+'%'));
+ page.append(node('p','Reference check · '+$('refTest').textContent),node('p','Display bins '+$('bin').value+' min · comparison correction '+($('correct').checked&&!$('correct').disabled?'on':'off')+' · baseline drift '+($('slope').checked?'fitted':'off')));
+ if(overlay)page.append(node('p','Overlay · '+overlay.label));
+ if(kind==='tess'&&sourceInfo)page.append(node('p','TIC '+sourceInfo.tic+' · sector '+sourceInfo.sector));
+ if(!e.practice)page.append(node('p',Workbench.template(e.p,allPlanets[e.p.name])?'Cyan curve uses the limb-darkened model scaled to catalog duration and depth.':'Cyan curve uses a trapezoid approximation.'));
+ if(!e.practice)page.append(node('p','Catalog timing uncertainty ± '+fmt(e.err,2)+' min · '+(e.p.ref||'Archive prediction')));
  if(fit.ok)page.append(node('p','Fitted depth '+fmt(fit.depth,3)+' ± '+fmt(fit.depthErr,3)+'% · duration '+fmt(fit.duration)+' min · O−C '+(fit.offset==null?'withheld':fmt(fit.offset,2)+' ± '+fmt(fit.timeErr,2)+' min')));
  for(const k of fit.ok?['flux','residual']:['flux']){
   const img=document.createElement('img');img.src=$(k).toDataURL('image/png');img.style.width='100%';page.append(img)
@@ -757,24 +826,30 @@ $('paper').onclick=()=>{
 
 function settings(){
  const val=(id,def=0)=>{const x=$(id);return x.value!==''&&x.checkValidity()?Number(x.value):def};
- return {stars:$('fieldMode').value==='training'||e.practice?[]:Workbench.field(fields,e.p.host),ref:referenceKey,angle:val('angle'),seeing:val('seeing',1.5),tracking:val('tracking',1),rotation:val('rotation'),extinction:val('extinction'),sky:val('skyNoise'),moon:val('moonNoise'),readNoise:val('readNoise',undefined) || ($('readNoise').value==='0'?0:undefined),curve:e.practice?null:Workbench.template(e.p,allPlanets[e.p.name])}
+ return {overhead:scenario.overhead,stars:$('fieldMode').value==='training'||e.practice?[]:Workbench.field(fields,e.p.host),ref:referenceKey,angle:val('angle'),seeing:val('seeing',1.5),tracking:val('tracking',1),rotation:val('rotation'),extinction:val('extinction'),sky:val('skyNoise'),moon:val('moonNoise'),readNoise:val('readNoise',undefined) || ($('readNoise').value==='0'?0:undefined),curve:e.practice?null:Workbench.template(e.p,allPlanets[e.p.name])}
 }
 $('planetDetails').onclick=()=>TargetInspector.open(e.p.name);
 $('editScope').onclick=()=>$('setup').onclick();
-$('refChoice').onchange=()=>{referenceKey=+$('refChoice').value};
+function screenRef(){
+ const a=stars.find(x=>x.index===referenceKey),target=stars.find(x=>x.d<.002);
+ if(!a)return put('refScreen','Candidates pass field-edge, neighbor, color and Gaia variability checks. Verify stability with an independent check star.');
+ const distance=Math.min(...stars.filter(x=>x!==a).map(x=>Math.hypot(a.x-x.x,a.y-x.y)))*3600;
+ put('refScreen','Nearest catalog neighbor '+fmt(distance,1)+'″ · '+(target?'ΔG '+fmt(a.mag-target.mag,2):'Target G unavailable')+' · '+(target&&target.color> -5?'Δ(BP−RP) '+fmt(a.color-target.color,2):'Unknown color difference')+'. Verify on the actual frames.')
+}
+$('refChoice').onchange=()=>{referenceKey=+$('refChoice').value;screenRef()};
 $('useField').onclick=()=>{pauseSim();sim=null;$('fieldMode').value='gaia';goto('simulator')};
-for(const id of ['seeing','tracking','rotation','extinction','skyNoise','moonNoise','readNoise','fieldMode'])$(id).onchange=()=>{if($(id).checkValidity())newRun();else $(id).reportValidity()};
+for(const id of ['seeing','tracking','rotation','extinction','skyNoise','moonNoise','readNoise','fieldMode'])$(id).onchange=()=>{pauseSim();if(validCamera())newRun()};
 
 let blinkTimer=0,plateIndex=0,plate=null,plateToken=0,point=null,track=[],references=[],solutions=new Map(),matches=new Map();
 function stopBlink(){clearInterval(blinkTimer);blinkTimer=0;put('blink','Blink frames')}
 function resetPlates(){
- stopBlink();plateToken++;plateIndex=0;plate=point=null;track=[];matches.clear();solutions.clear();show('plate',false);drawTrack();put('coord','');put('plateResult','');$('addPoint').disabled=true
+ stopBlink();plateToken++;plateIndex=0;plate=point=null;track=[];matches.clear();solutions.clear();show('plate',false);drawTrack();put('coord','');put('hostOffset','');put('plateResult','');$('addPoint').disabled=true
 }
 function drawTrack(){
  $('positionsCSV').disabled=!track.length;
  const v=track.length>=2&&Astrometry.angular(track);
  const units=v&&v.hours>24*180?8766e3:1;
- put('track',(track.some(r=>r.sim)?'SIMULATED · ':'')+track.length+' positions'+(v?' · '+fmt(v.speed*units,3)+(units===1?'″/h':' mas/yr')+' · east '+fmt(v.east*units,3)+' / north '+fmt(v.north*units,3)+' · linear sky motion, uncorrected for parallax and observer motion.':''))
+ put('track',(track.some(r=>r.sim)?'SIMULATED · ':'')+track.length+' positions'+(v?' · '+fmt(v.speed*units,3)+(units===1?'″/h':' mas/yr')+' · east '+fmt(v.east*units,3)+' / north '+fmt(v.north*units,3)+(v.speed?' · PA '+fmt(v.pa,1)+'° east of north':'')+(track.length>2?' · fit RMS '+fmt(v.rms,3)+'″':'')+' · linear sky motion, uncorrected for parallax and observer motion.':''))
 }
 function paintPlate(){
  const f=plate;if(!f)return;
@@ -791,6 +866,16 @@ function paintPlate(){
  if(point)mark(...point,gold,'+');
  $('addPoint').disabled=!w||!Number.isFinite(f.mid);
  put('coord',point?'Pixel '+point.map(v=>fmt(v,2)).join(', ')+(w?' · RA '+fmt(w[0],6)+'° · Dec '+fmt(w[1],6)+'°':' · No solution'):'Tap the image to select a source.');
+ const host=allSystems.find(h=>h.name===e.p.host);
+ const predicted=w&&!simFrame(f)&&!e.practice&&Astrometry.hostAt(host,f.mid);
+ let message='';
+ if(predicted){
+  const east=((w[0]-predicted.ra+540)%360-180)*3600*Math.cos(predicted.dec*Math.PI/180);
+  const north=(w[1]-predicted.dec)*3600;
+  message='Gaia '+host.id+' · '+host.name+' at J'+fmt(predicted.epoch,4)+' · '+fmt(predicted.ra,6)+'°, '+fmt(predicted.dec,6)+'°. ';
+  message+=Math.hypot(east,north)<30?'Selected point minus prediction · E '+fmt(east,2)+'″ · N '+fmt(north,2)+'″. Verify identity.':'Selection >30″ away. Check target and solution.'
+ }else if(w&&!simFrame(f))message='Host comparison requires a matched velocity and UTC timestamp.';
+ put('hostOffset',message);
  references=Workbench.field(fields,e.p.host);
  const ref=$('reference'),c=ref.getContext('2d');c.fillStyle='#030911';c.fillRect(0,0,820,820);
  for(const a of references){
@@ -819,7 +904,7 @@ $('blink').onclick=()=>{
  if(blinkTimer)return stopBlink();
  if(files.length<2)return toast('Open at least two FITS images.');
  put('blink','Stop blinking');let loading=false;
- blinkTimer=setInterval(async()=>{if(loading)return;loading=true;try{await openPlate(plateIndex+1)}finally{loading=false}},550)
+ blinkTimer=setInterval(async()=>{if(loading)return;loading=true;try{await openPlate(plateIndex+1)}finally{loading=false}},+$('blinkRate').value||550)
 };
 $('plate').onclick=ev=>{
  if(!plate)return;stopBlink();plateToken++;
@@ -839,6 +924,15 @@ $('reference').onclick=ev=>{
  if(rows.some(r=>r[4]===a.index||Math.hypot(r[0]-point[0],r[1]-point[1])<2))return toast('Already matched.');
  matches.set(plateIndex,[...rows,[...point,a.x,a.y,a.index]]);solutions.delete(plateIndex);point=null;paintPlate()
 };
+$('blinkRate').onchange=()=>{if(blinkTimer){stopBlink();$('blink').onclick()}};
+$('autoPlate').onclick=()=>{
+ stopBlink();plateToken++;
+ if(!plate||!references.length||e.practice)return put('plateResult','Open a frame and choose a target with a Gaia chart.');
+ try{
+  const {pairs,solution}=Astrometry.match(plate,references,e.p,Frames,solutions.get(plateIndex)?.h||plate.h);
+  matches.set(plateIndex,pairs);solutions.set(plateIndex,solution);point=null;paintPlate()
+ }catch(err){put('plateResult',err.message)}
+};
 $('solvePlate').onclick=()=>{try{solutions.set(plateIndex,Astrometry.solve(matches.get(plateIndex)||[],e.p));paintPlate()}catch(err){put('plateResult',err.message)}};
 $('undoPair').onclick=()=>{matches.get(plateIndex)?.pop();solutions.delete(plateIndex);paintPlate()};
 $('resetPlate').onclick=()=>{matches.delete(plateIndex);solutions.delete(plateIndex);paintPlate()};
@@ -852,6 +946,11 @@ $('addPoint').onclick=()=>{
 $('removePoint').onclick=()=>{track.pop();drawTrack()};
 $('clearTrack').onclick=()=>{track=[];drawTrack()};
 $('positionsCSV').onclick=()=>download((track[0]?.sim?'SIMULATED-':'')+safe(e.p.name)+'-track.csv','utc,ra_deg,dec_deg,x,y,method,rms_arcsec,simulated\n'+track.map(a=>[iso(a.ms),a.ra,a.dec,a.x,a.y,a.method,a.rms,a.sim].join(',')).join('\n'),'text/csv');
+for(const [id,k] of [['halfPeriod',.5],['twicePeriod',2]])$(id).onclick=()=>{
+ const hours=+$('period').value*k;
+ if(hours<.001||hours>100000)return toast('Period outside range.');
+ $('period').value=hours;phase()
+};
 $('scanPeriod').onclick=()=>{try{$('period').value=Astrometry.period(userSeries?.rows||data).toFixed(6);phase();put('varStatus',$('varStatus').textContent+' · Candidate sinusoidal period. Inspect aliases and harmonics.')}catch(err){toast(err.message)}};
 
 async function init(){

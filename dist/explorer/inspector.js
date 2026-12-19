@@ -3,22 +3,49 @@
 const TargetInspector=(()=>{
  let pending,token=0;
  const make=(tag,t)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;return e};
- const dialog=make('dialog');dialog.id='targetInspector';dialog.setAttribute('aria-label','Planet details');document.body.append(dialog);
- const load=()=>pending??=Promise.all(['planets.json','explorer/research/targets.json','explorer/research/tess.json'].map(async path=>{
+ const dialog=make('dialog');dialog.id='targetInspector';dialog.setAttribute('aria-label','Object details');document.body.append(dialog);
+ const load=()=>pending??=Promise.all(['planets.json','explorer/research/targets.json','explorer/research/tess.json','hosts7.json'].map(async path=>{
   const r=await fetch('/'+path);if(!r.ok)throw Error();return r.json()
  })).catch(error=>{pending=null;throw error});
- async function open(name){
+ async function open(name,source){
   if(!name)return;
   const job=++token,close=make('button','Close'),section=make('section'),header=make('header'),heading=make('h2',name);
   close.onclick=()=>dialog.close();header.append(heading,close);section.append(header);
   dialog.replaceChildren(section);if(!dialog.open)dialog.showModal();
   try{
-   const [planets,targets,tess]=await load();
+   const [planets,targets,tess,hosts]=await load();
    if(job!==token)return;
    const record=targets.records.find(t=>t[0]===name),p=planets[name],visits=tess[name]?.cycles?.length;
    const pair=(title,value)=>{const row=make('div');row.append(make('span',title),make('strong',value));section.append(row)};
    const value=(v,unit,precision=3)=>v!=null&&Number.isFinite(v)?Number(v.toFixed(precision))+' '+unit:'Unknown';
-   if(record)pair('Host',record[1]);
+   const host=hosts.find(h=>h.name===name||source?.id&&h.id===source.id);
+   const button=(label,action)=>{const b=make('button',label);b.onclick=action;return b};
+   dialog.scrollTop=0;
+   if(host||source){
+    const star=host||source;
+    if(host)heading.textContent=host.name;
+    if(star.id)pair('Gaia source',star.id);
+    if(star.temp)pair('Temperature',value(star.temp,'K',0));
+    const distance=star.d??(source?.x!=null?Math.hypot(source.x,source.y,source.z)*3.26156:null);
+    if(distance)pair('Distance',value(distance,'ly',2));
+    if(star.rv!=null)pair('Radial velocity',value(star.rv,'km/s',2));
+    if(source?.mag!=null||source?.g!=null)pair('G magnitude',value(source.mag??source.g,'mag'));
+    if(source?.l!=null)pair('Galactic ℓ / b',value(source.l,'°',5)+' / '+value(source.b,'°',5));
+    if(host){
+     pair('Catalog planets',host.planets.length);
+     const nav=make('nav');nav.setAttribute('aria-label','Explore this star');
+     for(const [label,path] of [['Earth sky','journey='],['System','system=']]){
+      const a=make('a',label);a.href='/explorer/?'+path+encodeURIComponent(host.name)+(label==='System'?'&star=1':'');nav.append(a)
+     }
+     section.append(make('p','Choose a planet for Research, telescope practice or a Studio film.'),nav);
+     for(const child of host.planets)nav.append(button(child,()=>open(child)))
+    }
+    section.append(make('p','Gaia stellar catalog'+(host?' · NASA Exoplanet Archive':' · No confirmed system linked in this sample.')));
+    return
+   }
+   const parent=hosts.find(h=>h.planets.includes(name));
+   if(parent)section.append(button('Host star · '+parent.name,()=>open(parent.name)));
+   else if(record)pair('Host',record[1]);
    pair('Orbital period',value(record?.[6]??p?.period,'days',6));
    if(p){
     pair('Radius',value(p.r,'R⊕')+(p.estimated?' · estimated':''));

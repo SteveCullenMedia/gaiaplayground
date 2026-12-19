@@ -5,7 +5,16 @@ const VirtualScope=(()=>{
  const L=typeof Lab==='undefined'?require('./science.js'):Lab;
  const w=240,h=176;
  function session(e,s,cadence,conditions,run=1,config={}){
-  const profile=s.scope==='Seestar S50'?{lens:250,read:3}:s.scope==='Seestar S30'?{lens:150,read:4}:{lens:null,read:6};
+  // Legacy training runs omitted the optional field size. Use the selected preset.
+  if(s.width==null&&s.height==null&&!config.stars?.length){
+   if(s.scope==='Seestar S50')s={...s,width:.73,height:1.29};
+   if(s.scope==='Seestar S30')s={...s,width:1.22,height:2.16}
+  }
+  if(![s.width,s.height,s.ap,s.sec,cadence].every(v=>Number.isFinite(v)&&v>0)||!Number.isFinite(e.mid))throw Error('Invalid exposure, field, cadence or time.');
+  for(const [key,min,max] of [['seeing',.9,3],['tracking',0,4],['sky',0,5000],['moon',0,5000],['rotation',-45,45],['readNoise',0,100],['overhead',0,300],['extinction',0,.8]]){
+   const v=config[key];if(v!=null&&(!Number.isFinite(v)||v<min||v>max))throw Error('Invalid camera setting for '+key)
+  }
+  const profile=s.scope==='Seestar S50'?{lens:250,sensor:'IMX462',read:3}:s.scope==='Seestar S30'?{lens:150,sensor:'IMX662',read:4}:{lens:null,read:6};
   const marks=[[119,87],[49,51],[178,119]],scale=Math.min(w/s.width,h/s.height);
   const stars=config.stars||[],actual=stars.length>0;
   const theta=(config.angle||0)*Math.PI/180;
@@ -29,7 +38,7 @@ const VirtualScope=(()=>{
    return [119+c*(x-119)-b*(y-87),87+b*(x-119)+c*(y-87)]
   };
   const at=i=>marks.map(([x,y])=>turn(x,y,i));
-  const step=Math.max(cadence*60,s.sec+2),span=e.half+s.pad+Math.min(60,Math.ceil(e.err));
+  const step=Math.max(cadence*60,s.sec+(config.overhead??2)),span=e.half+s.pad+Math.min(60,Math.ceil(e.err));
   const count=Math.max(1,Math.min(900,Math.floor((span*120-s.sec)/step)+1));
   let hash=(e.n+131*run)>>>0;for(const c of e.p.name)hash=(hash*31+c.charCodeAt(0))>>>0;
   const rng=start=>{let state=start>>>0;return ()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return (state+.5)/4294967296}};
@@ -45,7 +54,7 @@ const VirtualScope=(()=>{
    if(marks.every(([a,b])=>Math.hypot(x-a,y-b)>21))background.push([x,y,300+field()**4*28000])
   }
   function exposure(index){
-   if(index<0||index>=count)throw Error('End of session');
+   if(!Number.isInteger(index)||index<0||index>=count)throw Error('End of session');
    const random=rng(hash+Math.imul(index+7,2246822519)),gauss=()=>Math.sqrt(-2*Math.log(random()))*Math.cos(2*Math.PI*random());
    const t=(index-(count-1)/2)*step/60,mid=e.mid+60000*t;
    const tracking=config.tracking??1;
@@ -54,20 +63,26 @@ const VirtualScope=(()=>{
    const altitude=config.extinction&&e.p.unit?L.horizon(e.p,mid,s).lat:90;
    const air=1/Math.sin(Math.max(15,altitude)*Math.PI/180);
    const amp=(conditions==='clear'?1:1-.16*Math.exp(-(((t+e.half+s.pad*.48)/7)**2)))*10**(-.4*(config.extinction||0)*(air-1));
+   // Approximate the velocity during the shutter interval in synthetic pixels.
+   const vx=tracking*1.2*.074*Math.cos(index*.074),vy=tracking*1.5*.047*Math.cos(index*.047);
+   const omega=fieldAngle/Math.max(1,count-1);
    const sky=((conditions==='haze'?1400:360)+(config.sky||0)+(config.moon||0))*Math.max(.1,s.sec/20);
    const pixels=new Float32Array(w*h),scatter=L.cap(L.scatter(e.p,s)/100,.001,.18);
    function star(x,y,flux){
-    const z=flux*amp/(2*Math.PI*seeing**2);
-    [x,y]=turn(x,y,index);x+=dx;y+=dy;
+    [x,y]=turn(x,y,index);
+    const tx=(vx-omega*(y-87))*s.sec/step,ty=(vy+omega*(x-119))*s.sec/step;
+    const a=seeing**2+tx*tx/12,b=tx*ty/12,d=seeing**2+ty*ty/12,det=a*d-b*b;
+    const z=flux*amp/(2*Math.PI*Math.sqrt(det));
+    x+=dx;y+=dy;
     for(let j=Math.max(0,Math.floor(y-9));j<Math.min(h,y+9);j++)
     for(let i=Math.max(0,Math.floor(x-9));i<Math.min(w,x+9);i++)
-     pixels[j*w+i]+=z*Math.exp(-((x-i)**2+(y-j)**2)/(2*seeing**2))
+     pixels[j*w+i]+=z*Math.exp(-(d*(x-i)**2+a*(y-j)**2-2*b*(x-i)*(y-j))/(2*det))
    }
    for(const a of background)star(...a);
    const f=L.cap(2e5*(s.ap/50)**2*(s.sec/20)*10**(-.4*(e.p.mag-10)),26000,580000);
    star(...marks[0],f*(1+scatter*gauss())*(config.curve||L.curve)(t,e.half,e.p.depth)/100);
    star(...marks[1],(selected.length?intensity(selected[0].mag):380000)*(1+.003*gauss()));star(...marks[2],(selected.length?intensity(selected[1].mag):260000)*(1+.004*gauss()));
-   const cards={SIMPLE:true,BITPIX:16,NAXIS:2,NAXIS1:w,NAXIS2:h,BZERO:32768,BSCALE:1,SIMULATE:true,OBJECT:e.p.name,INSTRUME:'GAIA VIRTUAL',TELESCOP:s.scope,FOCALLEN:profile.lens||0,'DATE-OBS':new Date(mid-500*s.sec).toISOString().slice(0,-1),TIMESYS:'UTC',EXPTIME:s.sec,APERTURE:s.ap,FRAMEID:index+1};
+   const cards={SIMPLE:true,BITPIX:16,NAXIS:2,NAXIS1:w,NAXIS2:h,BZERO:32768,BSCALE:1,SIMULATE:true,OBJECT:e.p.name,INSTRUME:'GAIA VIRTUAL',TELESCOP:s.scope,FOCALLEN:profile.lens||0,'DATE-OBS':new Date(mid-500*s.sec).toISOString().slice(0,-1),TIMESYS:'UTC',EXPTIME:s.sec,APERTURE:s.ap,FRAMEID:index+1,SIMSKY:sky,SIMREAD:config.readNoise??profile.read,SIMROT:config.rotation||0,SIMSTEP:step,SIMBLUR:seeing};
    if(actual){
     const a=-theta+fieldAngle*(index/Math.max(1,count-1)-.5);
     Object.assign(cards,{CTYPE1:'RA---TAN',CTYPE2:'DEC--TAN',CRVAL1:e.p.ra,CRVAL2:e.p.dec,CRPIX1:120+dx,CRPIX2:88+dy,CD1_1:-Math.cos(a)/scale,CD1_2:-Math.sin(a)/scale,CD2_1:-Math.sin(a)/scale,CD2_2:Math.cos(a)/scale})
@@ -77,13 +92,15 @@ const VirtualScope=(()=>{
    bytes.set(new TextEncoder().encode(header.padEnd(2880)));
    const view=new DataView(bytes.buffer);
    for(let i=0;i<pixels.length;i++){
-    const v=pixels[i]+sky;
+    const v=Math.max(0,pixels[i]+sky+(config.moon||0)*Math.max(.1,s.sec/20)*.4*(i%w/(w-1)-.5));
     view.setInt16(2880+i*2,Math.round(L.cap(v+gauss()*Math.sqrt(v+(config.readNoise??profile.read)**2),0,65535))-32768)
    }
    return bytes.buffer
   }
   const nearby=background.filter(([x,y])=>Math.hypot(x-119,y-87)<8).length;
-  return {count,step,marks:at(0),at,exposure,actual,selected,profile,config,nearby}
+  const blended=background.reduce((sum,[x,y,f])=>sum+(Math.hypot(x-119,y-87)<6?f:0),0);
+  const target=L.cap(2e5*(s.ap/50)**2*(s.sec/20)*10**(-.4*(e.p.mag-10)),26000,580000);
+  return {blend:blended/(blended+target),scale:3600/scale,count,step,marks:at(0),at,exposure,actual,selected,profile,config,nearby}
  }
  // Store FITS files without changing the data or loading a third party archive writer.
  const table=Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0});

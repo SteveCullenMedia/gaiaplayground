@@ -14,6 +14,8 @@ const Journeys=(()=>{
   const flags=(o,keys)=>keys.split(' ').forEach(k=>check(typeof o[k]==='boolean'));
   if(a.kind==='studio'){
    const p=a.project;
+   if('square' in p){flags(p,'square');check(!(p.square&&p.portrait))}
+   if('portrait' in p)flags(p,'portrait');
    if(p.documentary!=null)check(word(p.documentary));
    if(p.annotation!=null)check(word(p.annotation)&&p.annotation.length<=62);
    check(word(p.name)&&Array.isArray(p.keys)&&range(p.keys.length,2,60)&&[6,10,15,20,30,45,60].includes(p.duration));
@@ -43,6 +45,8 @@ const Journeys=(()=>{
    check(word(a.body)&&word(a.host)&&int(a.view,3)&&range(a.zoom,.3,1e6));
    if(a.phase!=null)check(range(a.phase,0,1));
    for(const key of ['wide','ringsOn','assume','dual','limb'])if(a[key]!=null)check(typeof a[key]==='boolean');
+   if(a.linearU!=null)check(range(a.linearU,0,1));
+   if(a.planetPpm!=null)check(int(a.planetPpm,10000));
    if(a.visit!=null)check(a.visit===-1||int(a.visit,100));
    if(a.rate!=null)check([.05,.1,.25,.5,1,2,4].includes(a.rate));
    nums(a,'rotation tilt speed days');flags(a,'follow labels band');check(range(a.tilt,-1.55,1.55))

@@ -85,10 +85,42 @@ observatory=(()=>{
  const ringModel=p=>ringsOn&&body===p?Sight.ringFor(p):null;
  let limb=true,dual=false,archiveIndex=-1;
  const sectors={};
+ let stopAt=null,linearU=.54,planetPpm=100,requestedCycle=null;
+ const contacts=['First contact','End of ingress','Conjunction','Start of egress','Last contact'];
+ const phaseAt=(g,i)=>g.contacts[i]==null?null:.5+g.contacts[i]*g.duration/g.unit/g.span;
+ $('stepContact').onclick=()=>{
+  if(!sight?.through)return;
+  switchWindow(false);
+  const stops=contacts.map((_,i)=>phaseAt(sight,i)).filter(x=>x!=null);
+  stopAt=stops.find(f=>f>phase+1e-7);
+  if(stopAt==null){phase=0;stopAt=stops[0]}
+  running=true;needsDraw=true;updateClockUI();showPanel(false)
+ };
+ $('linearU').oninput=()=>{linearU=+$('linearU').value;limb=true;refreshSight(false)};
+ $('planetPpm').onchange=()=>{
+  const f=$('planetPpm');
+  if(f.value===''||!Number.isInteger(+f.value)||+f.value<0||+f.value>10000){f.value=planetPpm;return}
+  planetPpm=+f.value;refreshSight(false)
+ };
+ function reading(g,t){
+  const active=wide||!g.through?-1:contacts.findIndex((_,i)=>phaseAt(g,i)!=null&&Math.abs(phaseAt(g,i)-phase)<1e-5);
+  const key=['First','Second','Middle','Third','Last'];
+  key.forEach((s,i)=>on('jump'+s,i===active));
+  const text=active>=0?contacts[active]:wide?'Full orbital period':(t*1440).toFixed(2)+' min from conjunction';
+  put('contactRead',text+(g.pair?' · '+g.pair.p.p.name+' offset '+(g.pair.offset*1440).toFixed(1)+' min':''));
+  if(!g.obs?.length||wide)return;
+  const minutes=t*1440,row=g.obs.reduce((a,b)=>Math.abs(a[0]-minutes)<=Math.abs(b[0]-minutes)?a:b);
+  if(Math.abs(row[0]-minutes)>1.6){put('sampleRead','No sample within 1.6 min');return}
+  const expected=100*(1-Photometry.forceModel(g,row[0]/1440,false));
+  put('sampleRead','TESS at '+row[0].toFixed(2)+' min · '+row[1].toFixed(4)+'% · model '+expected.toFixed(4)+'% · residual '+Math.round((row[1]-expected)*1e4)+' ppm')
+ }
  function orbitGeometry(p){return Photometry.configure(Sight.geometry(model.star,p),0)}
  function buildLight(g){
-  Photometry.configure(g,limb && !ringsOn ? .54 : 0);
-  g.shadow=Photometry.eclipse(g);g.ppm=g.shadow==null?0:100;
+  Photometry.configure(g,limb && !ringsOn ? linearU : 0);
+  $('linearU').disabled=ringsOn;$('linearU').value=String(linearU);$('planetPpm').value=String(planetPpm);
+  put('uRead',linearU.toFixed(2));$('stepContact').hidden=!g.through;
+  put('sampleRead','');$('toVisit').hidden=true;
+  g.shadow=Photometry.eclipse(g);g.ppm=g.shadow==null?0:planetPpm;
   g.scene=model.planets.map(orbitGeometry);
   const pair=g.through&&!assume&&!ringsOn?Photometry.companions(g,g.scene):null;
   if(dual&&pair&&!wide)g.pair=pair;
@@ -102,8 +134,8 @@ observatory=(()=>{
    const b=$('jump'+name);b.disabled=g.contacts[i]==null;
    b.onclick=()=>{switchWindow(false);running=false;phase=.5+g.contacts[i]*g.duration/g.unit/g.span;needsDraw=true;updateClockUI();showPanel(false)}
   });
-  put('orbitNote',(g.e?'Eccentric · e '+g.e.toFixed(3)+' · ω '+OrbitData.angles[g.p.name]+'°':'Circular approximation')+(g.u?' · assumed linear u = 0.54':'')+
-   (g.pair?' · Approximate overlap from linear ephemerides. Aligned nodes, no timing variations.':'')+(wide&&g.shadow!=null?' · Illustrative planet light of 100 ppm.':''));
+  put('orbitNote',(g.e?'Eccentric · e '+g.e.toFixed(3)+' · ω '+OrbitData.angles[g.p.name]+'°':'Circular approximation')+(g.u?' · assumed linear u = '+linearU.toFixed(2):'')+
+   (g.pair?' · Approximate overlap from linear ephemerides. Aligned nodes, no timing variations.':'')+(wide&&g.shadow!=null?' · Illustrative planet light of '+planetPpm+' ppm.':''));
   const info=OrbitData.tess[body.name];
   $('tessBox').hidden=!info||wide||!!g.pair||!g.through;
   if(!$('tessBox').hidden)loadVisits(g,info)
@@ -122,13 +154,15 @@ observatory=(()=>{
    select.disabled=false;
    function choose(i){
     const v=visits[i];archiveIndex=v?i:-1;select.value=String(archiveIndex);
-    g.obs=v?.rows;
+    g.obs=v?.rows;put('sampleRead','');
     put('visitStatus',v?'Violet dots · normalized TESS flux near the predicted transit. Outliers outside the plot are clipped.':'Select an observation to compare.');
     $('toVisit').hidden=!v;
     if(v)$('toVisit').href='/explorer/research/?target='+encodeURIComponent(g.p.name)+'&cycle='+v.cycle+'&tab=light&archive=1';
     needsDraw=true
    }
-   select.onchange=()=>choose(+select.value);choose(archiveIndex)
+   select.onchange=()=>choose(+select.value);
+   if(requestedCycle!=null){archiveIndex=visits.findIndex(v=>v.cycle===requestedCycle);requestedCycle=null}
+   choose(archiveIndex)
   }catch{if(g===sight)put('visitStatus','Observations unavailable. Reopen online.')}
  }
  $('limb').onclick=()=>{limb=!limb;refreshSight(false)};
@@ -136,6 +170,7 @@ observatory=(()=>{
  $('occult').onclick=()=>{switchWindow(true);running=false;phase=(.5+sight.shadow/sight.period)%1;needsDraw=true;updateClockUI();showPanel(false)};
 
  function refreshSight(resetPhase=true){
+  stopAt=null;
   if(resetPhase){phase=.5;zoom=1;running=false}
   sight=Sight.geometry(model.star,body,ringsOn,assume);
   if(!sight.through)wide=true;
@@ -166,7 +201,7 @@ observatory=(()=>{
   updateClockUI();needsDraw=true
  }
  function configureSight(p,changed){
-  if(changed){dual=false;archiveIndex=-1;ringsOn=false;assume=false;wide=false}
+  if(changed){requestedCycle=null;stopAt=null;dual=false;archiveIndex=-1;ringsOn=false;assume=false;wide=false}
   const ring=Sight.ringFor(p);
   $('sysRingBox').hidden=!ring;
   if(ring){
@@ -196,16 +231,21 @@ observatory=(()=>{
  $('sysMid').onclick=()=>{refreshSight();showPanel(false)};
  $('sysRate').onchange=()=>{needsDraw=true};
  function earthPaint(dt){
-  if(running&&sight.valid)phase=(phase+dt*(+$('sysRate').value||1)/18)%1;
+  if(running&&sight.valid){
+   const next=phase+dt*(+$('sysRate').value||1)/18;
+   if(stopAt!=null&&next>=stopAt){phase=stopAt;running=false;stopAt=null;updateClockUI()}else phase=next%1
+  }
+  if(!running)stopAt=null;
   const span=wide?sight.period:sight.span,t=(phase-.5)*span;
   plotArea=Sight.draw(c,w,h,sight,wide?sight.scene:[],wide,t,zoom,labels,
    (x,y,r)=>bodyAt(model.star,x,y,r),(p,x,y,r)=>bodyAt(p,x,y,r,0,1));
+  if(sight.valid)reading(sight,t);else put('contactRead','');
   $('sysSeek').value=phase*10000;fill($('sysSeek'));
   const clock=t=>wide?fmt(t)+' d':fmt(t*60*24)+' min';
   put('sysDays',sight.valid?clock(t):'—');
   put('obScale',!plotArea?'No predicted light curve':(ringsOn?'Ring hypothesis · ':assume?'Demo · ':'')+
    (plotArea.secondary?'Secondary eclipse · demo':plotArea.hidden?'Behind star':plotArea.current>0?(!wide&&sight.contacts[1]!=null&&t<sight.contacts[1]*sight.duration/sight.unit?'Ingress':!wide&&sight.contacts[3]!=null&&t>sight.contacts[3]*sight.duration/sight.unit?'Egress':'In transit'):sight.through?'Outside transit':'Projected orbit')+
-   (w>510?'  ·  '+(wide?'One period':'Time from midpoint')+'  ·  Drag to scrub':' · Drag curve'))
+   (w>510?'  ·  '+(wide?'One period':'Time from conjunction')+'  ·  Drag to scrub':' · Drag curve'))
  }
  function setPhase(x){
   if(!plotArea)return;
@@ -221,7 +261,7 @@ observatory=(()=>{
   }};
  let approach=null;
  function reset(){if(view===3){zoom=1;phase=.5;running=false;needsDraw=true;updateClockUI();return}approach=null;zoom=1;rotation=-.36;tilt=.88;follow=false;on('sysFollow',false);needsDraw=true}
- function play(){if(view===2||view===3&&!sight.valid)return;running=!running;updateClockUI();needsDraw=true}
+ function play(){stopAt=null;if(view===2||view===3&&!sight.valid)return;running=!running;updateClockUI();needsDraw=true}
  function updateClockUI(){
   $('sysPlay').innerHTML=icon(running&&view!==2?'pause':'play');
   $('sysTime').querySelectorAll('button,select,input').forEach(el=>el.disabled=view===3?!sight?.valid:!model.cycle||view===2);
@@ -234,8 +274,8 @@ observatory=(()=>{
   $("closeOrbit").disabled=!body.radius||(!p.star&&!p.a)||view===2;
   if(follow&&(!p.a||view>=2))reset();
   configureSight(p,changed);
-  $('sysDetails').hidden=!!p.star;
-  $('sysDetails').onclick=()=>TargetInspector.open(p.name);
+  put('sysDetails',p.star?'Star details':'Planet details');
+  $('sysDetails').onclick=()=>TargetInspector.open(p.star?host.name:p.name,p.star?host:null);
   const card=$('sysCard');card.replaceChildren();
   const title=document.createElement('h2');title.textContent=p.star?hostName(host):p.name;card.append(title);
   const fact=(key,value)=>{
@@ -277,7 +317,7 @@ observatory=(()=>{
   select(body);updateClockUI()
  }
  function setHost(h){
-  dual=false;archiveIndex=-1;ringsOn=false;assume=false;wide=false;host=h;model=Orbits.system(h,catalog);days=0;
+  requestedCycle=null;dual=false;archiveIndex=-1;ringsOn=false;assume=false;wide=false;host=h;model=Orbits.system(h,catalog);days=0;
   const p=model.plotted.find(p=>p.period)||model.planets[0];body=p;
   const target=(p.period||1)/18;speed=speeds.reduce((a,b)=>Math.abs(Math.log(a/target))<Math.abs(Math.log(b/target))?a:b);
   $('sysSpeed').value=speed;
@@ -303,8 +343,9 @@ observatory=(()=>{
    const requested=model.planets.find(p=>p.name.toLowerCase()===name.toLowerCase());
    if(requested)select(requested);
    const params=link||new URLSearchParams(location.search);
+   if(h&&params.get('system')===name&&params.has('star'))select(model.star);
    if(h&&params.get('system')===name&&params.get('transit')==='1'){
-    archiveIndex=params.has('tess')?0:-1;dual=params.has('overlap');setView(3);if(Sight.ringFor(body)&&params.get('rings')==='1'){ringsOn=true;select(body)}
+    requestedCycle=params.has('cycle')?Number(params.get('cycle')):null;archiveIndex=params.has('tess')?0:-1;dual=params.has('overlap');setView(3);if(Sight.ringFor(body)&&params.get('rings')==='1'){ringsOn=true;select(body)}
    }
   }catch(e){console.warn(e);note('Unable to open the planet catalog. Please retry.')}
  }
@@ -509,13 +550,13 @@ observatory=(()=>{
   showPanel(false);needsDraw=true
  };
  api.kind=()=>scene===orbitScene?'systems':'earth';
- api.snapshot=()=>scene===orbitScene?{kind:'systems',host:host.name,body:body.name,rotation,tilt,zoom,days,speed,view,follow,band,labels,phase,wide,assume,ringsOn,limb,dual,visit:archiveIndex,rate:+$('sysRate').value||1}:api.earthState();
+ api.snapshot=()=>scene===orbitScene?{kind:'systems',host:host.name,body:body.name,rotation,tilt,zoom,days,speed,view,follow,band,labels,phase,wide,assume,ringsOn,limb,dual,linearU,planetPpm,visit:archiveIndex,rate:+$('sysRate').value||1}:api.earthState();
  api.restore=a=>{
   const p=[model.star,...model.planets].find(p=>p.name===a.body);
   if(!p)return;
   running=false;labels=a.labels;band=a.band;setView(a.view);select(p);
   ({rotation,tilt,zoom,days,speed,follow}=a);$('sysSpeed').value=speed;
-  limb=a.limb!==false;dual=!!a.dual;archiveIndex=a.visit??-1;
+  linearU=a.linearU??.54;planetPpm=a.planetPpm??100;limb=a.limb!==false;dual=!!a.dual;archiveIndex=a.visit??-1;
   ringsOn=!!(a.ringsOn&&Sight.ringFor(p));assume=!!a.assume;wide=!!a.wide;phase=a.phase??.5;
   $('sysRate').value=String(a.rate||1);
   if(view===3){follow=false;zoom=Math.min(9,zoom)}

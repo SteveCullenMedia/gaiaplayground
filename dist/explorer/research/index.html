@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#060b15"><title>Research · Gaia Explorer</title>
-<link rel="manifest" href="../app.webmanifest"><link rel="stylesheet" href="research.css?v=25">
-<link rel="stylesheet" href="../inspector.css"></head>
+<link rel="manifest" href="../app.webmanifest"><link rel="stylesheet" href="research.css?v=26">
+<link rel="stylesheet" href="../inspector.css?v=26"></head>
 <body>
 <header><a class="brand" href="./"><svg width="36" height="36" viewBox="-22 -22 44 44" fill="none" stroke="currentColor"><circle r="14.5" stroke-width="1.6"/><ellipse rx="21" ry="6.4" transform="rotate(-36)" stroke-width="1.5"/><path d="M0 -8Q1 -1 8 0Q1 1 0 8Q-1 1 -8 0Q-1 -1 0 -8" fill="currentColor" stroke="none"/><circle cx="10" cy="-11" r="2.7" fill="currentColor"/></svg><strong>Gaia <span>Explorer</span></strong></a>
-<nav aria-label="Workspace"><a aria-current="page" href="./">Research</a><a href="../?explore=1">Explore</a><a href="../?studio=1">Studio</a></nav>
+<nav aria-label="Workspace"><a aria-current="page" href="./">Research</a><a id="navExplore" href="../?explore=1">Explore</a><a id="navStudio" href="../?studio=1">Studio</a></nav>
 <button id="setup"><span id="rig">Seestar S50</span> <span aria-hidden="true">⌄</span></button></header>
 <div id="alert" role="status" hidden></div>
 <main>
@@ -16,6 +16,15 @@
 <h1 id="locationName">Columbus, OH</h1>
 <div class="line"><input id="date" type="date" min="2018-01-01" max="2035-12-31" aria-label="Starting night"><select id="days" aria-label="Nights"><option value="1">1 night</option><option value="3">3 nights</option><option value="7" selected>7 nights</option><option value="14">14 nights</option><option value="30">30 nights</option></select></div>
 <div id="shortcuts" class="line"><button id="tonight">Tonight</button><button id="fortnight">Next 14 nights</button></div>
+<details id="conditions"><summary>Observing assumptions</summary>
+<p>Manual scenario, no live weather. Adjust these settings to rank full observing windows.</p>
+<div class="grid">
+<label>Lost frames (%)<input id="lostPct" type="number" value="0" min="0" max="100" step="1"></label>
+<label>Sky background ×<input id="skyFactor" type="number" value="1" min="1" max="30" step="any"></label>
+<label>Extinction (mag / air mass)<input id="planExt" type="number" value="0.15" min="0" max="2" step="any"></label>
+<label>Readout (s)<input id="overhead" type="number" value="2" min="0" max="60" step="any"></label>
+<label>Noise floor (%)<input id="noiseFloor" type="number" value="0.15" min="0" max="5" step="any"></label>
+</div><button id="applyNight">Update ranking</button></details>
 <div id="nights" aria-label="Full observing windows by night"></div>
 <button id="browse" hidden>Browse TESS transits ↗</button>
 <input type="search" id="query" placeholder="Find a planet or host" aria-label="Find a planet or host">
@@ -35,8 +44,8 @@
 <section id="plan" class="panel">
 <div class="line"><h2>Observing window</h2><button id="calendar">+ Calendar</button></div>
 <div id="timing"></div>
-<div id="power" class="measures"></div><div class="line"><p id="powerHint"></p><button id="trySetup">Review exposure</button></div>
-<details><summary>How reliable is this estimate?</summary><p>This planning model assumes complete coverage and a known transit shape. It uses 85% of the expected depth, your noise settings, a 0.15 percentage point systematic floor and a one-sided 3σ threshold. It excludes weather, blending, saturation and timing errors. The probability describes repeat trials under these assumptions. It cannot confirm a planet. The trial exposure is a starting point based on brightness, aperture and duration.</p></details>
+<p id="bestReason"></p><div id="power" class="measures"></div><div class="line"><p id="powerHint"></p><button id="trySetup">Review exposure</button></div>
+<details><summary>How reliable is this estimate?</summary><p>This planning model assumes complete coverage and a known transit shape. It uses 85% of the expected depth, your noise settings, the selected systematic floor and a one-sided 3σ threshold. The noise estimate uses the lowest session altitude and assumes the reference sky contributes 12% of variance at magnitude 10. Lost frames are treated as evenly distributed. Cloud gaps, blending, saturation and timing errors can invalidate this estimate. Ranks favor signal, elevation, Moon separation and more precise predictions. The probability describes repeat trials under these assumptions. It cannot confirm a planet. The trial exposure is a starting point based on brightness, aperture and duration.</p></details>
 <canvas class="graph" id="alt" role="img" aria-label="Star altitude through the transit and baseline"></canvas>
 <div class="line sub"><span id="sky"></span><span id="zoneLabel"></span></div>
 <p id="warning"></p>
@@ -49,7 +58,7 @@
 <div class="fieldLayout"><canvas id="field" width="1000" height="1000" aria-label="Gaia field and telescope footprint" role="img"></canvas>
 <div><div id="fov"></div><label>Camera rotation <output id="deg">0°</output><input id="angle" type="range" min="-180" max="180" value="0"></label>
 <p class="legend"><b>◎ Target</b> · <span>○ Comparisons</span> · <em>◇ Check</em> · <i>× Variable flag</i></p>
-<div id="comps"></div><label>Preferred comparison<select id="refChoice"></select></label><button id="useField">Use in telescope</button><p id="point"></p></div></div>
+<div id="comps"></div><p id="refScreen"></p><label>Preferred comparison<select id="refChoice"></select></label><button id="useField">Use in telescope</button><p id="point"></p></div></div>
 <p id="fieldInfo"></p><p>Compare with your actual frames before selecting stars. Check that candidates stay on the sensor, remain unsaturated and are stable. Unflagged stars can vary. Circles show candidates, not calibrated standards.</p>
 </section>
 <section id="light" class="panel" hidden>
@@ -62,7 +71,7 @@
 <div id="values"></div>
 <label class="check"><input type="checkbox" id="correct" checked>Correct with comparison stars</label>
 <div class="actions"><button id="demo">Simulate</button><label class="button">Import CSV<input type="file" id="csv" accept=".csv,.txt,text/csv" hidden></label><button id="download">Export CSV</button><button id="graphSave">Save PNG</button></div>
-<p id="analysis"></p>
+<p id="refTest"></p><p id="analysis"></p>
 <div class="line"><h2>Transit fit</h2><label class="check"><input type="checkbox" id="slope" checked>Fit baseline drift</label></div>
 <div id="fitStats" class="measures"></div>
 <p id="fitNote" role="status"></p>
@@ -78,11 +87,13 @@
 <p id="seriesStatus" role="status"></p>
 <canvas class="graph" id="seriesGraph" aria-label="Combined transit"></canvas>
 <canvas class="graph" id="ocGraph" aria-label="Timing residual by cycle"></canvas>
-<div id="timingRows"></div><button id="seriesSave" hidden>Export combined data</button>
+<p id="trendNote"></p><canvas class="graph" id="detrended" hidden aria-label="Timing residuals after linear drift removal"></canvas><div id="timingRows"></div><button id="timingCSV" hidden>Timing CSV</button><button id="seriesSave" hidden>Export combined data</button>
 <details><summary>Reading a timing difference</summary><p>Each visit contributes one mean per five-minute bin. Gold points show the median across visits. The timing plot shows fitted midpoint minus predicted midpoint. Positive values mean a late transit. Check individual fits, gaps and correlated noise before drawing conclusions. Formal errors omit prediction uncertainty. Only the most recent saved curve per cycle and source is used.</p></details>
 </section>
 <section id="simulator" class="panel" hidden>
 <div class="line"><h2>Virtual telescope</h2><span class="cap">Simulation</span></div>
+<div class="actions"><button id="connectSim" aria-pressed="false">Connect simulator</button><span role="status" id="connection">Disconnected · preview only</span></div>
+<p id="cameraProfile"></p>
 <div class="grid"><label>Simulated sky<select id="weather"><option value="cloud">Passing cloud</option><option value="clear">Clear skies</option><option value="haze">Haze</option></select></label><label>Frame spacing<select id="cadence"><option value="1">1 min</option><option selected value="2">2 min</option><option value="5">5 min</option><option value="10">10 min</option></select></label></div>
 <div class="line"><input id="practiceName" list="practiceList" placeholder="Any system planet, e.g. TRAPPIST-1 b" aria-label="Find a practice planet"><datalist id="practiceList"></datalist><button id="switchTarget">Load target</button></div>
 <div id="simTitle"></div><p id="fieldSource"></p>
@@ -95,7 +106,7 @@
 <label>Moon counts / 20 s<input id="moonNoise" type="number" min="0" max="5000" value="0"></label>
 <label>Read noise (counts)<input id="readNoise" type="number" min="0" max="100" step=".5" placeholder="Profile default"></label>
 <label>Field<select id="fieldMode"><option value="gaia">Gaia if available</option><option value="training">Isolated training stars</option></select></label>
-</div><p>Changing these controls starts a fresh capture. Sky and Moon counts are adjustable backgrounds. Extinction uses the predicted altitude with a 15° floor. Instrument parameters are illustrative.</p><button id="editScope">Exposure and telescope</button></details>
+</div><p>Changing these controls starts a fresh capture. Sky adds a uniform background. Moonlight adds a gradient from 80% to 120% of your input. Drift and rotation broaden each exposure. Readout follows Tonight settings. All counts, blur and motion are simulated. Extinction uses the predicted altitude with a 15° floor. Instrument parameters are illustrative.</p><button id="editScope">Exposure and telescope</button></details>
 <div class="fieldLayout"><canvas id="virtual" role="img" aria-label="Simulated target and reference stars"></canvas><div><div class="cap" id="counter"></div><p id="telemetry"></p><div class="actions"><button id="startSim" class="go">Start capture</button><button id="finishSim">Finish now</button><button id="resetSim">New run</button></div><label>Playback speed<select id="speed"><option value="2">2 frames/s</option><option selected value="10">10 frames/s</option><option value="30">30 frames/s</option></select></label></div></div>
 <canvas class="graph" id="liveGraph" role="img" aria-label="Simulated aperture photometry during capture"></canvas>
 <div class="actions"><button id="inspectSim">Analyze capture</button><button id="simFits">Save FITS frame</button><button id="simZip">Save FITS series</button></div>
@@ -117,20 +128,21 @@
 <div class="line"><h2>Astrometry Lab</h2><button id="labFiles">Frames</button></div>
 <p>Compare a FITS sequence against Gaia DR3. Select a star or small body in each frame to measure its apparent motion. Use the same object throughout.</p>
 <div class="actions"><button id="labDemo" class="go">Load virtual capture</button><button id="labPrev">Previous</button><button id="labNext">Next</button><button id="blink">Blink frames</button></div>
+<label>Blink interval<select id="blinkRate"><option value="550">0.55 s</option><option value="250">0.25 s</option><option value="1200">1.2 s</option></select></label>
 <p id="plateInfo" role="status"></p>
 <div class="imagebox"><canvas id="plate" hidden aria-label="Select image position"></canvas></div>
 <div class="actions"><label class="check"><input type="checkbox" id="centroid" checked>Refine centroid</label><button id="addPoint" disabled>Record position</button><button id="removePoint">Undo position</button></div>
-<p id="coord" role="status"></p><p id="track"></p>
+<p id="hostOffset"></p><p id="coord" role="status"></p><p id="track"></p>
 <div class="actions"><button id="positionsCSV" disabled>Save track CSV</button><button id="clearTrack">Clear track</button></div>
 <details id="match"><summary>Match stars to Gaia and solve this frame</summary>
 <p>Choose a bright isolated star in the FITS frame above, then tap its match on the chart below. Add four or more pairs across the field. North is up and east is left in the chart. The frame can be rotated. A solution applies only to this frame.</p>
 <canvas id="reference" width="820" height="820" aria-label="Gaia DR3 reference stars"></canvas>
-<div class="actions"><button id="solvePlate">Fit plate</button><button id="undoPair">Undo pair</button><button id="resetPlate">Reset solution</button></div>
+<div class="actions"><button class="go" id="autoPlate">Auto-match Gaia</button><button id="solvePlate">Fit plate</button><button id="undoPair">Undo pair</button><button id="resetPlate">Reset solution</button></div>
 <p id="plateResult"></p>
-<p>This assisted fit uses a linear tangent plane around the planner target. It ignores distortion, epoch propagation, parallax and atmospheric effects. A small residual alone cannot verify a match. Do not use the virtual camera to measure real stellar motion.</p>
+<p>Auto-match refines an existing TAN header or manual fit using at least six isolated centroids. It replaces pairs on success. Field references are fixed Gaia DR3 positions. Only matched hosts with space velocities have a separate linear epoch prediction. These estimates omit distortion, parallax and atmospheric effects. A small residual alone cannot verify a match. Do not use the virtual camera to measure real stellar motion.</p>
 </details>
 <h2>Variable stars</h2><p>Use a measured time series or a CSV to inspect variable stars, eclipsing binaries and rotating asteroids. The period is your hypothesis.</p>
-<div class="actions"><label>Period (hours) <input id="period" type="number" min="0.001" max="100000" step="any" value="2.5"></label><label class="button">Load series<input type="file" id="varCsv" hidden></label><button id="scanPeriod">Find period</button><button id="pulsate">Try variable star</button></div>
+<div class="actions"><label>Period (hours) <input id="period" type="number" min="0.001" max="100000" step="any" value="2.5"></label><label class="button">Load series<input type="file" id="varCsv" hidden></label><button id="scanPeriod">Find period</button><button id="halfPeriod">Half period</button><button id="twicePeriod">Double period</button><button id="pulsate">Try variable star</button></div>
 <p id="varStatus"></p>
 <canvas id="phase" class="graph" role="img" aria-label="Phase folded relative brightness"></canvas>
 <details><summary>Time series format</summary><p>Use minutes,flux with elapsed minutes and positive brightness. Optional comparison and check columns follow. For the FITS series, use two or more apertures in Frames, then return here. Phase zero is the first sample. Find period fits sinusoids covering at least two cycles, up to 100 cycles or one per four samples. It uses up to 1,500 evenly indexed samples.</p></details>
@@ -177,5 +189,5 @@
 <div class="grid" id="params"></div><p>Use measured noise at magnitude 10 for a 50 mm aperture and 20 s exposure, or leave the illustrative default. Coordinates and settings stay in this browser.</p>
 <button class="go" type="submit">Apply to planner</button></form>
 </dialog>
-<script src="../astro.js"></script><script src="science.js"></script><script src="fits.js"></script><script src="camera.js?v=25"></script><script src="transits.js"></script><script src="../../orbits.js"></script><script src="../../sightlines.js"></script><script src="../../geometry.js"></script><script src="../../sight.js"></script><script src="../../photometry.js"></script><script src="astrometry.js?v=25"></script><script src="workbench.js?v=25"></script><script src="../inspector.js"></script><script src="research.js?v=25"></script>
+<script src="../astro.js"></script><script src="science.js"></script><script src="fits.js"></script><script src="camera.js?v=26"></script><script src="transits.js"></script><script src="../../orbits.js"></script><script src="../../sightlines.js"></script><script src="../../geometry.js"></script><script src="../../sight.js"></script><script src="../../photometry.js"></script><script src="astrometry.js?v=26"></script><script src="workbench.js?v=26"></script><script src="../inspector.js?v=26"></script><script src="research.js?v=26"></script>
 </body></html>

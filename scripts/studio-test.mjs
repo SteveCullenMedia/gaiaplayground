@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createContext,runInContext} from 'node:vm'
 import assert from 'node:assert/strict'
 const read = f => readFileSync(new URL('../dist/'+f,import.meta.url),'utf8')
+const explorer=process.argv.includes('--explorer'),prefix=explorer?'explorer/':''
 const noop=()=>{},nodes=new Map()
 const canvas=new Proxy({createRadialGradient:()=>({addColorStop:noop}),createLinearGradient:()=>({addColorStop:noop})},{get:(o,k)=>o[k]??noop})
 function element(){
@@ -15,7 +16,7 @@ function element(){
   focus:noop,pause:noop,load:noop,click(){return this.onclick?.()}}
 }
 const el=id=>{assert.ok(nodes.has(id),'Missing element '+id);return nodes.get(id)}
-for(const [,id] of read('index.html').matchAll(/\bid="([^"]+)"/g)){
+for(const [,id] of read(prefix+'index.html').matchAll(/\bid="([^"]+)"/g)){
  assert.ok(!nodes.has(id),'Duplicate element '+id)
  nodes.set(id,element())
 }
@@ -44,7 +45,7 @@ const ctx=createContext({assert,document,window:{addEventListener:noop,VideoEnco
 const run=(s,f)=>runInContext(s,ctx,{filename:f,displayErrors:false})
 const app=read('app.js')
 run(app.slice(0,app.lastIndexOf('requestAnimationFrame(frame);init();')),'app.js')
-for(const s of ['cinema.js','studio.js'])run(read(s),s)
+for(const s of ['cinema.js',prefix+'studio.js'])run(read(s),s)
 run(`
 mode=1;hostData=hostsFixture;loadStarter();previewStars=false;starCount=loaded=150000;
 const tr=hostData.find(h=>h.name==='TRAPPIST-1');
@@ -99,6 +100,18 @@ assert.ok(!el('csResult').hidden)
 assert.equal(frames.length,144)
 for(const [i,f] of frames.entries()){
  assert.equal(f.t,Math.round(i*1e6/24));assert.equal(f.w,1080);assert.equal(f.h,1920)
+}
+if(explorer){
+ for(const [format,scale,width,height] of [['Square',1.5,1080,1080],['Square',1,720,720],['Wide',1,1280,720]]){
+  el('csClose').click();frames.length=0
+  el('cs'+format).click();el('csPixels').value=scale
+  el('csOutput').click();await new Promise(setImmediate);await el('csRender').click()
+  assert.equal(frames.length,144)
+  for(const [i,f] of frames.entries()){
+   assert.equal(f.t,Math.round(i*1e6/24));assert.equal(f.w,width);assert.equal(f.h,height)
+  }
+ }
+ console.log('Explorer fixed-time exports passed with mock encoder at 1080 square, 720 square and 720 landscape.')
 }
 el('csClose').click();el('csExit').click()
 console.log('Studio passed all tier paths, playback, persistence, undo, cancellation and fixed-time portrait export.')

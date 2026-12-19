@@ -4,8 +4,8 @@
    const a=Documentary.scene(name);
    if(!a)throw Error('Choose a planet with a modeled transit.');
    if(!state.active||rendering)return;
-   pause();commit();snapshot();choose(Documentary.sequence(a,tiers[tier].radius,portrait));
-   write('FilmStatus','Sky flight, orbital view and transit · '+name);seek(.75)
+   pause();commit();snapshot();choose(Documentary.sequence(a,tiers[tier].radius,portrait,square));
+   write('FilmStatus','Sky flight, orbital view and transit · '+name);seek(.795)
   }catch(err){write('FilmStatus',err.message)}
  }
  bind('Details',()=>{pause();TargetInspector.open(film.documentary)});

@@ -19,8 +19,11 @@ async function main([w,h],route){
  };
  el('settings').showModal=function(){this.open=true};el('settings').close=function(){this.open=false};
  const noop=()=>{},store=new Map(),location=new URL('https://localhost/explorer/research/'+route);
- const ctx=createContext({document,Math,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame:noop,addEventListener:noop,MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync((f.startsWith("/")?"dist":"dist/explorer/research/")+String(f).split('?')[0]))});
+ const ctx=createContext({document,Math,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout:(fn,ms)=>ms===30000?0:setTimeout(fn,ms),clearTimeout,setInterval,clearInterval,requestAnimationFrame:noop,addEventListener:noop,MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync((f.startsWith("/")?"dist":"dist/explorer/research/")+String(f).split('?')[0]))});
  ctx.window=ctx;ctx.self=ctx;
+ const downloads=[]
+ ctx.URL=class extends URL{static createObjectURL(blob){downloads.push(blob);return 'blob:test'}}
+ cv.toDataURL=function(){return this.buf.toDataURL('image/png')}
  const run=(s,f='test')=>runInContext(s,ctx,{filename:f,displayErrors:false});
  for(let a of document.querySelectorAll('script[src]')){const f=a.getAttribute('src').split('?')[0];run(read("explorer/research/"+f),f)}
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -34,8 +37,14 @@ async function main([w,h],route){
   assert.ok(el('makeFilm').href.includes('film=HD'))
   assert.match(val('power'),/Trial exposure/)
   assert.equal(el('nights').children.length,7)
+  assert.match(el('navExplore').href,/cycle=2621/)
+  el('lostPct').value='35';click('applyNight')
+  assert.equal(JSON.parse(store.get('gx.research.assumptions')).lost,35)
+  click('paper');const report=await downloads.at(-1).text()
+  assert.match(report,/TIC 256364928/);assert.match(report,/Reference check/);assert.match(report,/data:image/)
   click('tab-series');await wait(100)
   assert.match(val('seriesStatus'),/11 of 11/,val('seriesStatus'))
+  click('timingCSV');assert.match(await downloads.at(-1).text(),/used_in_trend/)
   assert.equal(el('ocGraph').hidden,false)
   click('tab-light')
   assert.match(val('dataLabel'),/TESS · Sector 54/)
@@ -70,7 +79,15 @@ async function main([w,h],route){
  assert.match(val('counter'),/Ready/)
  assert.match(val('fieldSource'),practice?/Training field/:/Gaia DR3/)
  if(!practice){el('rotation').value='4';el('rotation').onchange();assert.match(val('counter'),/Ready/)}
- click('startSim');click('startSim');await click('finishSim')
+ assert.ok(el('startSim').disabled)
+ click('connectSim');click('startSim');click('connectSim')
+ assert.match(val('connection'),/retained/);assert.ok(el('finishSim').disabled)
+ click('connectSim');click('startSim');click('startSim')
+ const early=click('finishSim');click('connectSim');await early
+ assert.match(val('connection'),/retained/);const frozen=val('counter')
+ await wait(25);assert.equal(val('counter'),frozen)
+ click('connectSim');await click('finishSim')
+ assert.match(val('connection'),/complete/)
  assert.match(val('counter'),/frames/)
  assert.ok(!el('inspectSim').disabled)
  click('inspectSim')
@@ -78,8 +95,14 @@ async function main([w,h],route){
  console.log(val('values'))
  click('tab-other');click('pulsate');assert.match(val('varStatus'),/variable star/)
  click('scanPeriod');assert.ok(Math.abs(+el('period').value-2.5)<.02)
+ click('twicePeriod');assert.ok(Math.abs(+el('period').value-5)<.04);click('halfPeriod')
  if(!practice){
   await click('labDemo');assert.match(val('plateInfo'),/TAN header/)
+  if(route.includes('HD%20')){
+   click('autoPlate');assert.match(val('plateResult'),/RMS/)
+   assert.ok(el('navExplore').href.includes('HD%20189733%20b'))
+   assert.ok(el('navStudio').href.includes('film='))
+  }
   el('plate').getBoundingClientRect=()=>({left:0,top:0,width:240,height:176})
   el('plate').onclick({clientX:119,clientY:88});click('addPoint');await wait(30)
   el('plate').onclick({clientX:119,clientY:88});click('addPoint');assert.match(val('track'),/2 positions/)

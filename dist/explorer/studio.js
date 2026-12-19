@@ -15,7 +15,7 @@ cinema=(()=>{
   return null
  };
  let activeLook={},lastKey=null,entrySignature='',resume=null;
- let saved=storage(),prev,film,films,origin,point,retiming=-1,free=false,changed=false,nowAt=0,last=0,sec=20,repeat=false,portrait=false,titles=true,watch=false;
+ let saved=storage(),prev,film,films,origin,point,retiming=-1,free=false,changed=false,nowAt=0,last=0,sec=20,repeat=false,portrait=false,square=false,titles=true,watch=false;
  let rendering=false,job=0,probe=0,outputUrl,shareFile,recipe,shownTier=-1,drawerTab=0;
  const clone=v=>JSON.parse(JSON.stringify(v));
  const radFov=2*Math.atan(.5/.92)/rad;
@@ -27,7 +27,7 @@ cinema=(()=>{
  const atKey=()=>film.keys.findIndex(k=>Math.abs(k.t-nowAt)<.0001);
  function storeCut(){
   if(film.id!==-1)return;
-  film.duration=sec;film.portrait=portrait;film.playhead=nowAt;saved=clone(film);
+  film.duration=sec;film.portrait=portrait;film.square=square;film.titles=titles;film.playhead=nowAt;saved=clone(film);
   try{localStorage.setItem(slot,JSON.stringify(saved))}catch{note('This browser can only keep your flight in this tab.')}
   getEl('Mine').disabled=false
  }
@@ -103,7 +103,7 @@ cinema=(()=>{
    Documentary.catalog().then(()=>{dirty=true;if(!Documentary.scene(f.documentary))note('Transit unavailable for this planet.')}).catch(()=>note('Reconnect to open this film.'))
   }
   if(film.id===-1||film.id===-3){
-   portrait=!!film.portrait;titles=film.titles!==false;
+   square=!!film.square;portrait=!square&&!!film.portrait;titles=film.titles!==false;
    getEl('Duration').value=film.duration||20;sec=+getEl('Duration').value||20
   }
   lastKey=null;highlight();pins();seek(0);resize();drawer(false)
@@ -130,7 +130,7 @@ cinema=(()=>{
   if(type===3)b.distance=Math.max(.15,a.distance*.07);
   const target=fromExplore||type===2?origin:'My flight';
   const original=originalLook();
-  const cut={...(fromExplore?original:activeLook),id:-1,name:target,caption:'',keys:[a,b],duration:sec,portrait,titles};
+  const cut={...(fromExplore?original:activeLook),id:-1,name:target,caption:'',keys:[a,b],duration:sec,portrait,square,titles};
   choose(cut);storeCut();tab(1);note('New sequence · '+target)
  }
  function enter(index=null){
@@ -162,7 +162,7 @@ cinema=(()=>{
  }
  function exit(){
   if(!state.active)return;
-  commit();storeCut();resume={film:clone(film),t:nowAt};cancelExport();pause();watching(false);pointers.clear();
+  commit();storeCut();resume={film:clone({...film,square,portrait,titles,duration:sec}),t:nowAt};cancelExport();pause();watching(false);pointers.clear();
   root.hidden=true;state.active=false;ui.before(buffer,cv);ui.hidden=false;
   bank=0;lens=1;stillShot=false;perfLast=0;gestureUntil=0;size();
   if(!prev.mode)change(0);
@@ -174,13 +174,13 @@ cinema=(()=>{
  }
  function resize(){
   if(!state.active)return;
-  const w=portrait?720:1280,h=portrait?1280:720;
+  const w=portrait||square?720:1280,h=portrait?1280:720;
   const r=Math.min(viewport.clientWidth/w,viewport.clientHeight/h);
   stage.style.width=w*r+'px';stage.style.height=h*r+'px';
   if(rendering)return;
   W=w;H=h;dpr=clamp(r*devicePixelRatio,.55,1.5);
   cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
-  press('Wide',!portrait);press('Tall',portrait);dirty=true
+  press('Square',square);press('Wide',!portrait&&!square);press('Tall',portrait);dirty=true
  }
  function drawer(show){root.classList.toggle('drawer',show);resize()}
  function tab(i){
@@ -245,8 +245,8 @@ cinema=(()=>{
    const a=Documentary.scene(name);
    if(!a)throw Error('Choose a planet with a modeled transit.');
    if(!state.active||rendering)return;
-   pause();commit();snapshot();choose(Documentary.sequence(a,tiers[tier].radius,portrait));
-   write('FilmStatus','Sky flight, orbital view and transit · '+name);seek(.75)
+   pause();commit();snapshot();choose(Documentary.sequence(a,tiers[tier].radius,portrait,square));
+   write('FilmStatus','Sky flight, orbital view and transit · '+name);seek(.795)
   }catch(err){write('FilmStatus',err.message)}
  }
  bind('Details',()=>{pause();TargetInspector.open(film.documentary)});
@@ -452,7 +452,10 @@ cinema=(()=>{
  bind('Watch',()=>{pause();if(nowAt>=1)seek(0);play();if(state.playing)watching(true)});
  bind('Return',()=>{watching(false);pause()});bind('Play',play);
  bind('Loop',()=>{repeat=!repeat;press('Loop',repeat)});
- bind('Wide',()=>{portrait=false;resize();storeCut()});bind('Tall',()=>{portrait=true;resize();storeCut()});
+ for(const format of ['Wide','Tall','Square'])bind(format,()=>{
+  if(rendering)return;
+  portrait=format==='Tall';square=format==='Square';resize();storeCut()
+ });
  bind('Orbit',()=>setFree(false));bind('Free',()=>setFree(true));
  bind('Back',()=>travel(-.24));bind('Fwd',()=>travel(.24));
  bind('From',()=>build(0,true));bind('Build',()=>build(getEl('Move').selectedIndex));
@@ -596,7 +599,7 @@ cinema=(()=>{
  bind('Close',cancelExport);bind('Abort',cancelExport);bind('Render',()=>render());bind('Png',()=>render(true));
  bind('Share',async()=>{try{await navigator.share({files:[shareFile]})}catch(e){if(e.name!=='AbortError')write('Error','Sharing unavailable. Use Download.')}});
  if(deep.has('studio'))requestAnimationFrame(()=>enter(clamp(parseInt(deep.get('studio'))-1||0,0,4)));
- state.project=()=>{commit();return clone({...film,playhead:nowAt,duration:sec,portrait,titles})};
+ state.project=()=>{commit();return clone({...film,playhead:nowAt,duration:sec,portrait,square,titles})};
  state.openProject=f=>{if(!state.active)enter();snapshot();choose({...f,id:-3});seek(f.playhead||0)};
  return state
 })();

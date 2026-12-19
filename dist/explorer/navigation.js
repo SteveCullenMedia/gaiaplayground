@@ -127,7 +127,15 @@ const Explorer=(()=>{
    if(a)await restore(a,t);
    else if(k==='earth')await O.earth();
    else if(k==='systems')await O.system(action?.host||center?.host?.name||'TRAPPIST-1',action?.link);
-   else if(k==='studio')$('launchStudio').click();
+   else if(k==='studio'){
+    $('launchStudio').click();
+    // Offer the selected target without replacing the current cut.
+    const source=last.get('systems');
+    if(source&&source.body!==source.host){
+     $('csSubject').value=source.body;
+     put('csFilmStatus','Selected in Systems · '+source.body+'. Build a film if a transit model is available.')
+    }
+   }
    else{
     const v=Number(k!=='sky');if(mode!==v)change(v);
     if(k==='discover'){panel(3);$('discMode').onchange({target:{value:action?.layer??(population||6)}})}
@@ -184,7 +192,12 @@ const Explorer=(()=>{
  const prevDetails=details;
  details=o=>{
   prevDetails(o);const h=o.kind===1&&hostData.find(h=>h.name===o.p[0]);
-  const source=o.host||(o.index!=null&&!previewStars?starInfo(o.index):null);
+  const source=o.host||o.star||h||(o.index!=null&&!previewStars?starInfo(o.index):null);
+  if(source||o.kind===1){
+   const name=source?.name||h?.name||o.p?.[0]||'Gaia '+source.id;
+   const inspect=btn('Star details',()=>TargetInspector.open(name,source||{name,temp:o.p[5],d:o.p[4]*3.26156,id:o.p[6]}));
+   inspect.className='visitSystem';$('idata').append(inspect)
+  }
   if(source?.temp>0){
    const figure=document.createElement('figure'),cap=document.createElement('figcaption');
    figure.className='starStudy';cap.textContent='Surface illustration · '+fmtN(Math.round(source.temp))+' K';
@@ -202,7 +215,16 @@ const Explorer=(()=>{
  if(start)go('earth',null,{locate:start});
  const link=new URLSearchParams(location.search),requestedSystem=link.get('system');
  if(requestedSystem)ready().then(list=>{if(list.some(h=>h.name===requestedSystem||h.planets.includes(requestedSystem)))go('systems',null,{host:requestedSystem,link})}).catch(()=>note('Unable to load system.'));
- $('researchLink').onclick=()=>location.assign('/explorer/research/');
+ $('researchLink').onclick=async()=>{
+  const a=snapshot(),system=a.kind==='systems'?a:last.get('systems');
+  const host=a.kind==='earth'?a.pointing:a.kind==='systems'?a.host:
+   (picked?.host?.name||(picked?.kind===1?picked.p[0]:null)||(mode?center?.host?.name:null)||system?.host);
+  const list=host?(await ready().catch(()=>[])).find(h=>h.name===host)?.planets:[];
+  const target=a.project?.documentary||(list?.includes(system?.body)?system.body:list?.[0]);
+  const visit=$('toVisit');
+  if(a.kind==='systems'&&a.view===3&&!$('tessBox').hidden&&!visit.hidden&&visit.href)return location.assign(visit.href);
+  location.assign('/explorer/research/'+(target?'?target='+encodeURIComponent(target):''))
+ };
  $('practiceLink').onclick=async()=>{
   const {host,body}=O.snapshot(),a=(await ready()).find(h=>h.name===host);
   if(a)location.assign('/explorer/research/?target='+encodeURIComponent(a.planets.includes(body)?body:a.planets[0])+'&tab=simulator')

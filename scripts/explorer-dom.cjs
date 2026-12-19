@@ -33,6 +33,10 @@ async function main([w,h]){
  await go('earth');tick();assert.equal(snap().kind,'earth');
  run("observatory.solar('Moon')");tick();assert.ok(el('solarInfo').textContent.includes('Moon'));
  await go('systems');tick();assert.equal(snap().host,'TRAPPIST-1');
+ const dialog=el('targetInspector');dialog.showModal=function(){this.open=true};dialog.close=function(){this.open=false}
+ el('sysBodies').firstElementChild.click();await el('sysDetails').onclick()
+ assert.match(dialog.textContent,/Catalog planets/);assert.match(dialog.textContent,/TRAPPIST-1 b/);dialog.close()
+ el('sysBodies').children[1].click()
  el('closeOrbit').click();tick();assert.equal(snap().view,1);
  await go('earth');tick();assert.equal(snap().track,'Moon');
  await go('studio');const cut=snap();assert.equal(cut.kind,'studio');
@@ -42,9 +46,16 @@ async function main([w,h]){
  el('csAnnotation').value='A planetary shadow';el('csAnnotation').onchange()
  assert.equal(snap().project.annotation,'A planetary shadow')
  el('csTall').click();run('cinema.tick(performance.now())')
+ assert.equal(run('W+"/"+H'),'720/1280')
+ el('csSquare').click();run('cinema.tick(performance.now())')
+ assert.equal(run('W+"/"+H'),'720/720')
+ assert.ok(JSON.parse(store.get('gaia.explorer.cut.1')).square)
  const story=snap()
  await go('sky');await run('Explorer.go("studio",'+JSON.stringify(story)+')')
  assert.equal(snap().project.annotation,'A planetary shadow')
+ assert.ok(snap().project.square);assert.equal(run('W+"/"+H'),'720/720')
+ el('csWide').click();assert.equal(run('W+"/"+H'),'1280/720')
+ el('csSquare').click()
  assert.equal(snap().project.documentary,'HD 189733 b')
  run('cinema.tick(performance.now())')
  el('xStudio').click();el('xSave').click();assert.ok(store.has('gaia.explorer.shelf.1'),el('xStatus').textContent);
@@ -62,6 +73,13 @@ async function main([w,h]){
  const planet=name=>run('Explorer.go("systems",null,{host:'+JSON.stringify(name)+'})')
  const click=k=>{el(k).click();tick()}
  const seek=n=>{el('sysSeek').value=n;el('sysSeek').oninput({target:el('sysSeek')});tick()}
+ if(w===1366){
+  await run("Explorer.go('systems',null,{host:'HD 189733 b',link:new URLSearchParams('system=HD+189733+b&transit=1&tess=1&cycle=2622')})")
+  await wait(50);click('jumpMiddle');assert.equal(snap().visit,1)
+  assert.match(el('sampleRead').textContent,/97.4314%.*residual/)
+  assert.match(el('toVisit').href,/cycle=2622/)
+  await go('studio');assert.equal(el('csSubject').value,'HD 189733 b')
+ }
  await run("Explorer.go('systems',null,{host:'WASP-12 b',link:new URLSearchParams('system=WASP-12+b&transit=1')})");tick()
  assert.equal(snap().view,3);click('sysOrbit')
  assert.equal(snap().host,'WASP-12')
@@ -70,6 +88,14 @@ async function main([w,h]){
  assert.ok(parseFloat(el('sightDepth').textContent)>1.37);click('limb');assert.equal(el('sightDepth').textContent,'1.37%');click('limb');click('jumpFirst');assert.ok(snap().phase<.25);click('jumpMiddle')
  await wait(30);assert.equal(el('tessBox').hidden,false);el('systemVisit').value='0';el('systemVisit').onchange();tick();assert.match(el('visitStatus').textContent,/TESS/)
  assert.match(el('obScale').textContent,/In transit/)
+ assert.match(el('sampleRead').textContent,/residual|No sample/)
+ el('linearU').value='.35';el('linearU').oninput();tick();assert.equal(snap().linearU,.35)
+ el('planetPpm').value='180';el('planetPpm').onchange();tick();assert.equal(snap().planetPpm,180)
+ el('linearU').value='.54';el('linearU').oninput()
+ el('planetPpm').value='100';el('planetPpm').onchange()
+ el('sysRate').value='1';click('jumpFirst');click('stepContact')
+ run('for(let i=1,now=performance.now();i<120;i++){observatory.tick(now+120*i);if(document.getElementById("contactRead").textContent==="End of ingress")break}')
+ assert.match(el('contactRead').textContent,/End of ingress/);click('jumpMiddle')
  const graph=el('obCanvas'),pointer={pointerId:2,clientX:w/2,clientY:h-65}
  graph.setPointerCapture=()=>{}
  graph.getBoundingClientRect=()=>({left:0,top:0})

@@ -141,3 +141,10 @@ body[data-scene=discover] #hostQuick{display:none}
 #studio #csSubject,#studio #csAnnotation{width:100%;border:1px solid #92eada40;padding:10px 12px;background:#081320;color:#edf6ff;border-radius:10px;font-size:16px;margin:6px 0}
 #studio #csAnnotationBox{font-size:14px;color:#bbccde}#studio #csStory{background:#174340;color:#aef9e6}
 #studio #csFilmStatus{margin:8px 0 16px;line-height:1.45;font-size:14px}
+
+#obPanel #stepContact{color:#9ff4dd;background:#10413e;margin:8px 0}#sampleRead,#contactRead{display:block;white-space:normal;font:14px/1.5 Inter,system-ui;font-variant-numeric:tabular-nums;color:#b2eadf}
+#sampleRead{color:#d9c7ff}#transitSettings label{display:block;margin:10px 0;line-height:1.6}
+#transitSettings input{display:block;width:100%;padding:8px;background:#070f1e;color:white;border:1px solid #b2cada50;border-radius:10px}
+#transitSettings summary{cursor:pointer;padding:10px 0}#contactBar .active{outline:1px solid #b3ffe9}
+
+@media(pointer:coarse){#studio .cs-tabs button,#sysDetails,#stepContact,#contactBar button{min-height:44px}}
