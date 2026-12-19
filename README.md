@@ -1,5 +1,7 @@
 # Gaia Playground
 
+[Open Gaia Playground](https://gaia-playground.thecullenstudios.com/) · [Explore nearby exoplanet hosts](https://gaia-playground.thecullenstudios.com/?view=local&hosts=100#local-3d)
+
 Explore the Milky Way in a browser. Switch between the sky as seen from the Solar System and a three-dimensional view of the stars around the Sun.
 
 ## Explore
@@ -30,7 +32,7 @@ npx wrangler@4 pages deploy dist --project-name=gaia-playground --branch=main
 
 For a dashboard upload, use **Workers & Pages → gaia-playground → Create deployment → Production**. Select `dist` as the site folder. When using a ZIP, put `index.html` at the archive root. Exclude the Git repository metadata and local configuration files. A push to GitHub alone does not update Direct Upload projects.
 
-After deployment, check [the project hostname](https://gaia-playground.pages.dev/) and confirm that Local 3D loads real stars. In the Pages project's **Custom domains** tab, associate `gaia-playground.thecullenstudios.com` with this project. Check for an existing DNS record before letting Cloudflare create the subdomain record. Leave the apex and other records unchanged. Verify HTTPS on the custom hostname and test the **Hosts only** switch.
+After each release, check [the public site](https://gaia-playground.thecullenstudios.com/) and [the Pages hostname](https://gaia-playground.pages.dev/). Confirm that Local 3D loads the star sample, that **Hosts only** hides the background, and that switching it off restores the stars. The custom domain is already associated with the project. Normal releases require no DNS edits.
 
 ## Data and interpretation
 
