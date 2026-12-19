@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><base href="/"><script>if(location.pathname==="/explorer/"&&!location.search&&!location.hash&&typeof location.replace==="function")location.replace("/explorer/research/")</script><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=3"></head>
+<html lang="en"><head><base href="/"><script>if(location.pathname==="/explorer/"&&!location.search&&!location.hash&&typeof location.replace==="function")location.replace("/explorer/research/")</script><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=18"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=25"><link rel="stylesheet" href="explorer/inspector.css"></head>
 <body data-scene="sky">
 <div id="deck">
  <div id="signature"></div>
@@ -265,14 +265,14 @@
     <p id="ringNote"></p><p id="ringSize"></p>
     <a href="#" target="_blank" rel="noopener" id="ringCitation"></a><button id="sysRings">Show proposed rings</button>
    </div>
-   <button id="closeOrbit">Close approach</button><div id="sysCard"></div><button class="earthWide" id="practiceLink">Virtual telescope</button>
+   <button id="closeOrbit">Close approach</button><div id="sysCard"></div><button class="earthWide" id="sysDetails">Planet details</button><button class="earthWide" id="practiceLink">Virtual telescope</button>
    <div class="ob-row"><button id="sysFollow">Follow</button><button id="sysLocal">Local 3D</button></div>
    <p id="sysInfo"></p>
    <details><summary>How to read this view</summary>
     <p>Drag to tilt and rotate. Pinch to zoom. Select a body, then Follow to move with it. Orbits enlarges the bodies while keeping orbital distances proportional. True scale uses one physical scale for distances and known radii. Labels and selection marks remain visible.</p>
     <p>Sizes compares radii with Earth. Colors and surface patterns are artistic. The shaded region receives approximately 0.35 to 1.1 times Earth’s stellar flux, estimated from stellar radius and temperature. It does not establish habitability.</p>
-    <p>From Earth shows an individual transit or a full circular projection. Choose a planet to bring its foreground conjunction to the center. The playback time is relative. It does not give today’s planet positions. At 1×, the displayed window takes 18 seconds. The teal outline is a locator. Turn Labels off for a clean silhouette.</p>
-    <p>The crossing uses the archive radius ratio and center offset where available, with physical radii and inclination as fallbacks. The close-up uses published duration when possible. Eccentricity, limb darkening, surface spots and other planets are excluded from light loss. Full orbit uses the period and an aligned horizontal axis. Measurements can come from different studies. Archive depth can differ from this simple geometric calculation.</p>
+    <p>From Earth shows an individual transit or a full orbital projection. Choose a planet to bring its foreground conjunction to the center. The playback time is relative. It does not give today’s planet positions. At 1×, the displayed window takes 18 seconds. The teal outline is a locator. Turn Labels off for a clean silhouette.</p>
+    <p>The crossing uses the archive radius ratio and center offset where available, with physical radii and inclination as fallbacks. The close-up uses published duration when possible. The model can use eccentricity and periastron angles, linear limb darkening and a second planet on an aligned orbit. Secondary eclipse depth is illustrative. No surface spots are modeled. Full orbit uses the period and an aligned horizontal axis. Measurements can come from different studies. Archive depth can differ from this simple geometric calculation.</p>
     <p>In Orbits and True scale, planets share an illustrative orbital plane. Starting phases and apsidal orientations are illustrative. Missing eccentricities use circular paths. A missing period or orbital size may be estimated using Kepler’s law and stellar mass. Binary dynamics and mutual perturbations are omitted.</p>
     <p>Source · <a href="https://exoplanetarchive.ipac.caltech.edu/docs/pscp_about.html">NASA Exoplanet Archive</a>, composite parameters, December 2026. Estimates can combine different publications.</p>
    </details>
@@ -303,8 +303,13 @@
    <div class="cs-tabs"><button id="csFlights">Flights</button><button id="csCamera">Camera</button><button id="csLook">Look</button></div>
    <div id="csScroll">
     <div id="csLibrary">
-     <div class="cs-label">Guided films</div>
-     <div id="csFilms"></div>
+     
+     <div class="cs-label">Transit documentary</div>
+<input id="csSubject" list="csSubjects" aria-label="Transit planet" value="HD 189733 b" autocomplete="off"><datalist id="csSubjects"></datalist>
+<button id="csStory" class="cs-wide">Build planet film</button>
+<p id="csFilmStatus">Fly to a star, follow its orbits and watch the planet cross.</p>
+<label id="csAnnotationBox" hidden>Transit caption<input id="csAnnotation" maxlength="62" placeholder="From Earth" autocomplete="off"></label>
+<button id="csDetails" class="cs-wide" hidden>Planet details</button><div class="cs-label">Guided films</div><div id="csFilms"></div>
      <div class="cs-label">Your sequence</div>
      <button id="csMine" class="cs-wide" data-icon="film">My flight</button>
      <button id="csFrom" class="cs-wide" data-icon="focus">Start from Explore</button>
@@ -398,4 +403,4 @@
   </div>
  </div>
 </div>
-<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="explorer/studio.js?v=2"></script><script src="orbits.js?v=18"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=24"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=2"></script><script src="explorer/navigation.js?v=23"></script><script src="explorer/library.js?v=24"></script><script src="explorer/survey.js?v=2"></script></body></html>
+<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=18"></script><script src="cinema.js?v=18"></script><script src="explorer/inspector.js"></script><script src="explorer/documentary.js"></script><script src="explorer/studio.js?v=25"></script><script src="orbits.js?v=18"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=25"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=2"></script><script src="explorer/navigation.js?v=23"></script><script src="explorer/library.js?v=25"></script><script src="explorer/survey.js?v=2"></script></body></html>

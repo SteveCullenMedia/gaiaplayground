@@ -14,6 +14,8 @@ const Journeys=(()=>{
   const flags=(o,keys)=>keys.split(' ').forEach(k=>check(typeof o[k]==='boolean'));
   if(a.kind==='studio'){
    const p=a.project;
+   if(p.documentary!=null)check(word(p.documentary));
+   if(p.annotation!=null)check(word(p.annotation)&&p.annotation.length<=62);
    check(word(p.name)&&Array.isArray(p.keys)&&range(p.keys.length,2,60)&&[6,10,15,20,30,45,60].includes(p.duration));
    check(int(a.tier,10)&&range(p.playhead,0,1));
    const validLook=l=>{

@@ -19,7 +19,7 @@ async function main([w,h],route){
  };
  el('settings').showModal=function(){this.open=true};el('settings').close=function(){this.open=false};
  const noop=()=>{},store=new Map(),location=new URL('https://localhost/explorer/research/'+route);
- const ctx=createContext({document,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame:noop,addEventListener:noop,MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync((f.startsWith("/")?"dist":"dist/explorer/research/")+String(f).split('?')[0]))});
+ const ctx=createContext({document,Math,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout,clearTimeout,setInterval,clearInterval,requestAnimationFrame:noop,addEventListener:noop,MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync((f.startsWith("/")?"dist":"dist/explorer/research/")+String(f).split('?')[0]))});
  ctx.window=ctx;ctx.self=ctx;
  const run=(s,f='test')=>runInContext(s,ctx,{filename:f,displayErrors:false});
  for(let a of document.querySelectorAll('script[src]')){const f=a.getAttribute('src').split('?')[0];run(read("explorer/research/"+f),f)}
@@ -29,6 +29,15 @@ async function main([w,h],route){
  assert.equal(el('workspace').hidden,false,val('total'))
  if(route.includes('archive=1')){
   el('archive').showModal=function(){this.open=true};el('archive').close=function(){this.open=false};
+  el('targetInspector').showModal=function(){this.open=true};await click('planetDetails')
+  assert.match(val('targetInspector'),/11 visits/)
+  assert.ok(el('makeFilm').href.includes('film=HD'))
+  assert.match(val('power'),/Trial exposure/)
+  assert.equal(el('nights').children.length,7)
+  click('tab-series');await wait(100)
+  assert.match(val('seriesStatus'),/11 of 11/,val('seriesStatus'))
+  assert.equal(el('ocGraph').hidden,false)
+  click('tab-light')
   assert.match(val('dataLabel'),/TESS · Sector 54/)
   assert.match(val('fitStats'),/2.36/);assert.match(val('fitNote'),/Correlated/)
   click('saveCurve')
@@ -59,6 +68,8 @@ async function main([w,h],route){
  click('tab-simulator')
  }else assert.equal(el('tab-plan').hidden,true)
  assert.match(val('counter'),/Ready/)
+ assert.match(val('fieldSource'),practice?/Training field/:/Gaia DR3/)
+ if(!practice){el('rotation').value='4';el('rotation').onchange();assert.match(val('counter'),/Ready/)}
  click('startSim');click('startSim');await click('finishSim')
  assert.match(val('counter'),/frames/)
  assert.ok(!el('inspectSim').disabled)
@@ -66,6 +77,13 @@ async function main([w,h],route){
  assert.match(val('dataLabel'),/simulated/)
  console.log(val('values'))
  click('tab-other');click('pulsate');assert.match(val('varStatus'),/variable star/)
+ click('scanPeriod');assert.ok(Math.abs(+el('period').value-2.5)<.02)
+ if(!practice){
+  await click('labDemo');assert.match(val('plateInfo'),/TAN header/)
+  el('plate').getBoundingClientRect=()=>({left:0,top:0,width:240,height:176})
+  el('plate').onclick({clientX:119,clientY:88});click('addPoint');await wait(30)
+  el('plate').onclick({clientX:119,clientY:88});click('addPoint');assert.match(val('track'),/2 positions/)
+ }
  if(!practice){
  click('tab-frames');await click('testFrames');click('measure')
  for(let i=0;i<90&&!val('run').includes('measured');i++)await wait(50)

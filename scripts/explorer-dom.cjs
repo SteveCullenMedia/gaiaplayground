@@ -18,7 +18,7 @@ async function main([w,h]){
  };
  el('drawer').showModal=function(){this.open=true};el('drawer').close=function(){this.open=false};
  const noop=()=>{},store=new Map(),location=new URL('https://localhost/explorer/');
- const ctx=createContext({document,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout,clearTimeout,requestAnimationFrame:noop,addEventListener:noop,MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync('dist/'+String(f).split('?')[0]))});
+ const ctx=createContext({document,Math,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout,clearTimeout,requestAnimationFrame:noop,addEventListener:noop,MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync('dist/'+String(f).split('?')[0]))});
  ctx.window=ctx;ctx.self=ctx;
  const run=(s,f='test')=>runInContext(s,ctx,{filename:f,displayErrors:false});
  for(let a of document.querySelectorAll('script[src]')){const f=a.getAttribute('src').split('?')[0];run(read(f),f)}
@@ -36,6 +36,17 @@ async function main([w,h]){
  el('closeOrbit').click();tick();assert.equal(snap().view,1);
  await go('earth');tick();assert.equal(snap().track,'Moon');
  await go('studio');const cut=snap();assert.equal(cut.kind,'studio');
+ el('csSubject').value='HD 189733 b'
+ await el('csStory').onclick();assert.equal(snap().project.documentary,'HD 189733 b')
+ run('cinema.tick(performance.now())')
+ el('csAnnotation').value='A planetary shadow';el('csAnnotation').onchange()
+ assert.equal(snap().project.annotation,'A planetary shadow')
+ el('csTall').click();run('cinema.tick(performance.now())')
+ const story=snap()
+ await go('sky');await run('Explorer.go("studio",'+JSON.stringify(story)+')')
+ assert.equal(snap().project.annotation,'A planetary shadow')
+ assert.equal(snap().project.documentary,'HD 189733 b')
+ run('cinema.tick(performance.now())')
  el('xStudio').click();el('xSave').click();assert.ok(store.has('gaia.explorer.shelf.1'),el('xStatus').textContent);
  await go('sky');await run('Explorer.go("studio",'+JSON.stringify(cut)+')');assert.equal(snap().project.keys.length,cut.project.keys.length);
  await go('sky');el('xSearch').click();await wait(20);assert.ok(el('xHits').textContent.includes('TRAPPIST-1'));

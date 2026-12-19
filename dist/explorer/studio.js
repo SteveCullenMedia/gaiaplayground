@@ -37,7 +37,7 @@ cinema=(()=>{
  }
  function own(){
   if(film.id!==-1){
-   film=clone(film);film.id=-1;film.caption='';film.info='Personal sequence';film.name+=' · Cut';
+   film=clone(film);film.id=-1;film.caption=film.documentary?film.caption:'';film.info='Personal sequence';film.name+=' · Cut';
    highlight()
   }
  }
@@ -53,6 +53,9 @@ cinema=(()=>{
  function highlight(){
   all('#csFilms button').forEach((b,i)=>{b.classList.toggle('active',film.id===i);b.setAttribute('aria-pressed',String(film.id===i))});
   press('Mine',film.id===-1);getEl('Mine').disabled=!saved;
+  getEl('AnnotationBox').hidden=getEl('Details').hidden=!film.documentary;
+  getEl('Annotation').value=film.annotation||'';
+  if(film.documentary)getEl('Subject').value=film.documentary;
   getEl('Title').value=film.name;write('Name',film.name)
  }
  // Each key stores only the properties the director explicitly changed.
@@ -96,6 +99,9 @@ cinema=(()=>{
  }
  function choose(f){
   pause();film=clone(f);changed=false;
+  if(f.documentary&&!Documentary.scene(f.documentary)){
+   Documentary.catalog().then(()=>{dirty=true;if(!Documentary.scene(f.documentary))note('Transit unavailable for this planet.')}).catch(()=>note('Reconnect to open this film.'))
+  }
   if(film.id===-1||film.id===-3){
    portrait=!!film.portrait;titles=film.titles!==false;
    getEl('Duration').value=film.duration||20;sec=+getEl('Duration').value||20
@@ -233,6 +239,37 @@ cinema=(()=>{
    const v=knob.read(k);knob.input.value=v;fill(knob.input);knob.output.textContent=knob.format(v)
   }
  }
+ async function loadDocumentary(name){
+  try{
+   await Documentary.catalog();
+   const a=Documentary.scene(name);
+   if(!a)throw Error('Choose a planet with a modeled transit.');
+   if(!state.active||rendering)return;
+   pause();commit();snapshot();choose(Documentary.sequence(a,tiers[tier].radius,portrait));
+   write('FilmStatus','Sky flight, orbital view and transit · '+name);seek(.75)
+  }catch(err){write('FilmStatus',err.message)}
+ }
+ bind('Details',()=>{pause();TargetInspector.open(film.documentary)});
+ bind('Story',()=>loadDocumentary(getEl('Subject').value.trim()));
+ getEl('Annotation').onchange=()=>{
+  if(!film.documentary)return;
+  const value=getEl('Annotation').value.trim();snapshot();own();film.annotation=value;storeCut();dirty=true
+ };
+ getEl('Subject').oninput=async()=>{
+  const value=getEl('Subject').value.trim().toLowerCase();
+  try{
+   const list=await Documentary.catalog(),matches=[];
+   for(const name of list.keys()){
+    if(name.toLowerCase().includes(value)&&Documentary.scene(name)){
+     const o=document.createElement('option');o.value=name;matches.push(o)
+    }
+    if(matches.length===24)break
+   }
+   getEl('Subjects').replaceChildren(...matches)
+  }catch{write('FilmStatus','Planet catalog unavailable.')}
+ };
+ if(deep.has('film'))requestAnimationFrame(()=>{if(!state.active)enter(0);loadDocumentary(deep.get('film'))});
+
  function overlay(t){
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
   const x=46,anchor=H-(portrait?180:122);
@@ -252,7 +289,7 @@ cinema=(()=>{
     line(film.name,x,anchor+10,portrait?37:43,'#f9fbff',true);
     if(film.caption)line(film.caption,x,anchor+41,20,'#d5e1ee')
    }
-   ctx.globalAlpha=clamp((t-.32)*15,0,1);
+   ctx.globalAlpha=film.documentary?0:clamp((t-.32)*15,0,1);
    const y=anchor+26;
    if(film.id===1&&t>.65){
     ctx.globalAlpha=clamp((t-.65)*12,0,1);
@@ -268,6 +305,10 @@ cinema=(()=>{
    }else if(film.id===0||film.id===4){
     line((dist*3.26156).toLocaleString('en-US',{maximumFractionDigits:dist<4?2:0})+' light-years from the Sun',x,y,19,'#f5ebd1',true)
    }
+  }
+  if(film.documentary){
+   const scene=Documentary.scene(film.documentary);
+   if(scene)Documentary.render(ctx,W,H,scene,t,titles,film.annotation)
   }
   ctx.globalAlpha=1;credit(ctx,W,H);ctx.restore()
  }
@@ -545,6 +586,7 @@ cinema=(()=>{
   }
  }
  bind('Output',()=>{
+  if(film.documentary&&!Documentary.scene(film.documentary))return note('Transit unavailable. Check the planet catalog.');
   if(previewStars||requested!==tier)return note('Wait for the star sample to finish loading.');
   if(needsHosts()&&!hostData.length){fetchHosts();return note('Wait for the host catalog to load.')}
   pause();commit();drawer(false);section('Setup');write('Error','');

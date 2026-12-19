@@ -138,3 +138,6 @@ body[data-scene=discover] #hostQuick{display:none}
 @media(max-width:990px) and (min-width:751px){#deck h1{display:none}#deck{grid-template-columns:auto 1fr auto}#deck #destinations button{padding-inline:6px;font-size:13px}}
 @media(max-width:750px) and (min-height:531px){#deck #destinations{grid-template-columns:1.35fr repeat(6,1fr)}#deck #destinations button{font-size:clamp(10px,2.72vw,13px)}}
 @media(max-width:365px){#deck #destinations{display:flex;overflow:auto}#deck #destinations button{min-width:55px}}
+#studio #csSubject,#studio #csAnnotation{width:100%;border:1px solid #92eada40;padding:10px 12px;background:#081320;color:#edf6ff;border-radius:10px;font-size:16px;margin:6px 0}
+#studio #csAnnotationBox{font-size:14px;color:#bbccde}#studio #csStory{background:#174340;color:#aef9e6}
+#studio #csFilmStatus{margin:8px 0 16px;line-height:1.45;font-size:14px}

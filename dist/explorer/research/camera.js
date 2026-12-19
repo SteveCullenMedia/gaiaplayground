@@ -1,51 +1,89 @@
 'use strict';
 // Virtual camera. Each exposure is a primary FITS image that goes through the normal reader.
-// Field is an illustrative subframe; three isolated stars are placed for aperture training.
+// Gaia offsets use west and south. FITS images use x right, y up.
 const VirtualScope=(()=>{
  const L=typeof Lab==='undefined'?require('./science.js'):Lab;
- const w=240,h=176,marks=[[119,87],[49,51],[178,119]];
- function session(e,s,cadence,conditions,run=1){
+ const w=240,h=176;
+ function session(e,s,cadence,conditions,run=1,config={}){
+  const profile=s.scope==='Seestar S50'?{lens:250,read:3}:s.scope==='Seestar S30'?{lens:150,read:4}:{lens:null,read:6};
+  const marks=[[119,87],[49,51],[178,119]],scale=Math.min(w/s.width,h/s.height);
+  const stars=config.stars||[],actual=stars.length>0;
+  const theta=(config.angle||0)*Math.PI/180;
+  const offset=a=>[119+(a.x*Math.cos(theta)-a.y*Math.sin(theta))*scale,87-(a.y*Math.cos(theta)+a.x*Math.sin(theta))*scale];
+  const inside=([x,y])=>x>20&&x<w-20&&y>20&&y<h-20;
+  const selected=[];
+  if(actual){
+   const choices=Workbench.candidates(stars,s,e.p.mag,theta);
+   if(config.ref)choices.sort((a,b)=>(b.index===config.ref)-(a.index===config.ref));
+   for(const a of choices){
+    const xy=offset(a);
+    if(!inside(xy)||[marks[0],...selected.map(offset)].some(([x,y])=>Math.hypot(x-xy[0],y-xy[1])<23))continue;
+    if(stars.some(b=>b!==a&&b.mag<a.mag+2&&Math.hypot(b.x-a.x,b.y-a.y)*scale<8))continue;
+    selected.push(a);if(selected.length===2)break
+   }
+   if(selected.length===2){marks[1]=offset(selected[0]);marks[2]=offset(selected[1])}else selected.length=0
+  }
+  const fieldAngle=(config.rotation||0)*Math.PI/180;
+  const turn=(x,y,i)=>{
+   const a=fieldAngle*(i/Math.max(1,count-1)-.5),c=Math.cos(a),b=Math.sin(a);
+   return [119+c*(x-119)-b*(y-87),87+b*(x-119)+c*(y-87)]
+  };
+  const at=i=>marks.map(([x,y])=>turn(x,y,i));
   const step=Math.max(cadence*60,s.sec+2),span=e.half+s.pad+Math.min(60,Math.ceil(e.err));
-  const count=Math.min(900,Math.floor((span*120-s.sec)/step)+1);
+  const count=Math.max(1,Math.min(900,Math.floor((span*120-s.sec)/step)+1));
   let hash=(e.n+131*run)>>>0;for(const c of e.p.name)hash=(hash*31+c.charCodeAt(0))>>>0;
   const rng=start=>{let state=start>>>0;return ()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return (state+.5)/4294967296}};
   const field=rng(hash),background=[];
-  for(let i=0;i<85;i++){
+  const intensity=m=>L.cap(2e5*(s.ap/50)**2*(s.sec/20)*10**(-.4*(m-10)),300,580000);
+  if(actual)for(const a of stars){
+   const [x,y]=offset(a);
+   if(a.d<.002||selected.includes(a)||!selected.length&&marks.slice(1).some(([u,v])=>Math.hypot(x-u,y-v)<8))continue;
+   if(x>=-20&&x<w+20&&y>=-20&&y<h+20)background.push([x,y,intensity(a.mag)])
+  }
+  else for(let i=0;i<85;i++){
    const x=field()*w,y=field()*h;
    if(marks.every(([a,b])=>Math.hypot(x-a,y-b)>21))background.push([x,y,300+field()**4*28000])
   }
   function exposure(index){
    if(index<0||index>=count)throw Error('End of session');
    const random=rng(hash+Math.imul(index+7,2246822519)),gauss=()=>Math.sqrt(-2*Math.log(random()))*Math.cos(2*Math.PI*random());
-   const t=-span+(s.sec/2+index*step)/60,mid=e.mid+60000*t;
-   const dx=.22*gauss()+1.2*Math.sin(index*.074),dy=.18*gauss()+1.5*Math.sin(index*.047);
-   const seeing=(conditions==='haze'?1.98:1.46)+.06*gauss();
-   const amp=conditions==='clear'?1:1-.16*Math.exp(-(((t+e.half+s.pad*.48)/7)**2));
-   const sky=conditions==='haze'?1400:360;
+   const t=(index-(count-1)/2)*step/60,mid=e.mid+60000*t;
+   const tracking=config.tracking??1;
+   const dx=tracking*(.22*gauss()+1.2*Math.sin(index*.074)),dy=tracking*(.18*gauss()+1.5*Math.sin(index*.047));
+   const seeing=Math.max(.85,(config.seeing||1.46)+(conditions==='haze'?.52:0)+.06*gauss());
+   const altitude=config.extinction&&e.p.unit?L.horizon(e.p,mid,s).lat:90;
+   const air=1/Math.sin(Math.max(15,altitude)*Math.PI/180);
+   const amp=(conditions==='clear'?1:1-.16*Math.exp(-(((t+e.half+s.pad*.48)/7)**2)))*10**(-.4*(config.extinction||0)*(air-1));
+   const sky=((conditions==='haze'?1400:360)+(config.sky||0)+(config.moon||0))*Math.max(.1,s.sec/20);
    const pixels=new Float32Array(w*h),scatter=L.cap(L.scatter(e.p,s)/100,.001,.18);
    function star(x,y,flux){
     const z=flux*amp/(2*Math.PI*seeing**2);
-    x+=dx;y+=dy;
+    [x,y]=turn(x,y,index);x+=dx;y+=dy;
     for(let j=Math.max(0,Math.floor(y-9));j<Math.min(h,y+9);j++)
     for(let i=Math.max(0,Math.floor(x-9));i<Math.min(w,x+9);i++)
      pixels[j*w+i]+=z*Math.exp(-((x-i)**2+(y-j)**2)/(2*seeing**2))
    }
    for(const a of background)star(...a);
    const f=L.cap(2e5*(s.ap/50)**2*(s.sec/20)*10**(-.4*(e.p.mag-10)),26000,580000);
-   star(...marks[0],f*(1+scatter*gauss())*L.curve(t,e.half,e.p.depth)/100);
-   star(...marks[1],380000*(1+.003*gauss()));star(...marks[2],260000*(1+.004*gauss()));
-   const cards={SIMPLE:true,BITPIX:16,NAXIS:2,NAXIS1:w,NAXIS2:h,BZERO:32768,BSCALE:1,SIMULATE:true,OBJECT:e.p.name,INSTRUME:'GAIA VIRTUAL',TELESCOP:s.scope,'DATE-OBS':new Date(mid-500*s.sec).toISOString().slice(0,-1),TIMESYS:'UTC',EXPTIME:s.sec,APERTURE:s.ap,FRAMEID:index+1};
+   star(...marks[0],f*(1+scatter*gauss())*(config.curve||L.curve)(t,e.half,e.p.depth)/100);
+   star(...marks[1],(selected.length?intensity(selected[0].mag):380000)*(1+.003*gauss()));star(...marks[2],(selected.length?intensity(selected[1].mag):260000)*(1+.004*gauss()));
+   const cards={SIMPLE:true,BITPIX:16,NAXIS:2,NAXIS1:w,NAXIS2:h,BZERO:32768,BSCALE:1,SIMULATE:true,OBJECT:e.p.name,INSTRUME:'GAIA VIRTUAL',TELESCOP:s.scope,FOCALLEN:profile.lens||0,'DATE-OBS':new Date(mid-500*s.sec).toISOString().slice(0,-1),TIMESYS:'UTC',EXPTIME:s.sec,APERTURE:s.ap,FRAMEID:index+1};
+   if(actual){
+    const a=-theta+fieldAngle*(index/Math.max(1,count-1)-.5);
+    Object.assign(cards,{CTYPE1:'RA---TAN',CTYPE2:'DEC--TAN',CRVAL1:e.p.ra,CRVAL2:e.p.dec,CRPIX1:120+dx,CRPIX2:88+dy,CD1_1:-Math.cos(a)/scale,CD1_2:-Math.sin(a)/scale,CD2_1:-Math.sin(a)/scale,CD2_2:Math.cos(a)/scale})
+   }
    const header=Object.entries(cards).map(([k,v])=>(k.padEnd(8)+'= '+(typeof v==='string'?"'"+v.replace(/[^ -~]|'/g,' ')+"'":String(v===true?'T':v).padStart(20))).padEnd(80)).join('')+'END';
    const bytes=new Uint8Array(2880*Math.ceil(1+w*h*2/2880));
    bytes.set(new TextEncoder().encode(header.padEnd(2880)));
    const view=new DataView(bytes.buffer);
    for(let i=0;i<pixels.length;i++){
     const v=pixels[i]+sky;
-    view.setInt16(2880+i*2,Math.round(L.cap(v+gauss()*Math.sqrt(v+36),0,65535))-32768)
+    view.setInt16(2880+i*2,Math.round(L.cap(v+gauss()*Math.sqrt(v+(config.readNoise??profile.read)**2),0,65535))-32768)
    }
    return bytes.buffer
   }
-  return {count,step,marks,exposure}
+  const nearby=background.filter(([x,y])=>Math.hypot(x-119,y-87)<8).length;
+  return {count,step,marks:at(0),at,exposure,actual,selected,profile,config,nearby}
  }
  // Store FITS files without changing the data or loading a third party archive writer.
  const table=Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0});

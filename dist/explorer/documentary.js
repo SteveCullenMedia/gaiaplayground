@@ -1,0 +1,103 @@
+// A saved sequence carries a planet name. Rebuild its projection from the local catalog.
+const Documentary=(()=>{
+ let hosts,planets,pending;
+ const cache=new Map();
+ function catalog(){
+  if(!pending)pending=Promise.all([get('hosts7.json'),get('planets.json')]).then(([all,data])=>{
+   hosts=new Map();planets=data;
+   for(const h of all)for(const p of h.planets)hosts.set(p,h);
+   return hosts
+  }).catch(err=>{pending=null;throw err});
+  return pending
+ }
+ function scene(name){
+  if(cache.has(name))return cache.get(name);
+  const host=hosts?.get(name);if(!host)return null;
+  const system=Orbits.system(host,planets),planet=system.planets.find(p=>p.name===name);
+  const g=Photometry.configure(Sight.geometry(system.star,planet));
+  if(!g.valid||!g.through||!g.unit||!g.k||!planet.a)return null;
+  const curve=Array.from({length:361},(_,i)=>Photometry.forceModel(g,(i/360-.5)*g.span,false));
+  const a={name,host,system,planet,g,curve,peak:Math.max(...curve)};
+  cache.set(name,a);return a
+ }
+ function sequence(a,radius,portrait){
+  const {host,name}=a,p=host.p,k=Cinema.key;
+  const d=Math.max(5,host.d/3.26156),start=Math.max(d*1.8,radius/3.26156*1.2);
+  return {id:-3,name,caption:'A transit seen from Earth',documentary:name,duration:20,portrait,titles:true,color:0,light:1,size:1,hosts:false,trails:false,keys:[
+   k(0,-68,34,start,58,-6),k(.22,-26,14,d*.7,50,1,0,p),k(.4,18,6,.14,47,0,0,p),k(1,20,6,.14,47,0,0,p)]}
+ }
+ function render(c,w,h,a,t,titles,annotation){
+  if(t<.26)return;
+  const {name,host,planet,system,g,curve,peak}=a,wide=w>h;
+  const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+  const intro=ease((t-.26)/.1),cross=ease((t-.53)/.09);
+  const x0=w/2,y0=h*(wide?.45:.43),tau=Math.PI*2;
+  const dot=(x,y,r,col)=>{c.beginPath();c.arc(x,y,r,0,tau);c.fillStyle=col;c.fill()};
+  const text=(s,x,y,size,color='#ecf6ff',weight=400)=>{
+   c.fillStyle=color;c.font=weight+' '+size+'px Inter, sans-serif';c.fillText(s,x,y,w-92)
+  };
+  c.save();c.globalAlpha=intro;c.textAlign='left';c.textBaseline='alphabetic';c.shadowBlur=0;
+  const sky=c.createRadialGradient(x0,y0,0,x0,y0,h*.86);
+  sky.addColorStop(0,'#18273c');sky.addColorStop(1,'#020511');c.fillStyle=sky;c.fillRect(0,0,w,h);
+  for(let i=1;i<540;i++)dot((i*313.29)%w,(i*i*41.31)%h,.4+(i%13)*.055,'#d3e4ff63');
+  if(cross<1){
+   c.save();c.globalAlpha=intro*(1-cross);
+   const scale=Math.min(w*.415,h*.5)/system.extent*(.8+.45*ease((t-.26)/.34));
+   c.translate(x0,y0);c.rotate(-.26+.35*(t-.4));c.lineWidth=1.6;
+   const marks=[];
+   for(const p of system.plotted){
+    c.beginPath();c.strokeStyle=p===planet?'#88e9da':'#b8d3ff60';
+    for(let i=0;i<=180;i++){
+     const [x,y]=Orbits.ellipse(p,i/180*tau);
+     c.lineTo(x*scale,y*scale*.51)
+    }
+    c.stroke();
+    const [x,y]=Orbits.position(p,(t-.26)*planet.period*2.25);
+    marks.push({x:x*scale,y:y*scale*.51,p})
+   }
+   const draw=m=>{if(m.p===planet)dot(m.x,m.y,15,'#9dfbec45');dot(m.x,m.y,m.p===planet?8:5,m.p===planet?'#aefff1':'#e5daca')};
+   marks.filter(m=>m.y<0).forEach(draw);
+   const glow=c.createRadialGradient(0,0,2,0,0,100);
+   glow.addColorStop(0,'#fff6cc');glow.addColorStop(.22,'#ffac5a99');glow.addColorStop(1,'#ff642300');dot(0,0,100,glow);dot(0,0,15,'#fff3c9');
+   marks.filter(m=>m.y>=0).forEach(draw);c.restore();
+   if(titles){
+    c.globalAlpha=intro*(1-cross);
+    text(host.name,46,h-148,38,'#ffffff',700);
+    text(host.d.toFixed(1)+' light-years from the Sun   /   '+host.planets.length+' known planet'+(host.planets.length===1?'':'s'),46,h-110,21,'#bbd1e9');
+    text('Illustrative phases   ·   Bodies enlarged',46,h-72,16,'#93aecb')
+   }
+  }
+  if(cross>0){
+   c.globalAlpha=cross;
+   const u=Math.min(1,Math.max(0,(t-.59)/.41)),time=(u-.5)*g.span,q=Photometry.at(g,time,false);
+   const flux=Photometry.forceModel(g,time,false),R=wide?183:216,cy=wide?262:470;
+   const halo=c.createRadialGradient(x0,cy,R-1,x0,cy,R*1.56);
+   halo.addColorStop(0,'#f98f4066');halo.addColorStop(1,'#fb6a1d00');dot(x0,cy,R*1.56,halo);
+   const star=c.createRadialGradient(x0,cy,0,x0,cy,R);
+   for(let i=0;i<=32;i++){
+    const z=i/32,b=1-g.u*(1-Math.sqrt(1-z*z));
+    star.addColorStop(z,'rgb('+[255,202,128].map(v=>Math.round(v*b**.6)).join(',')+')')
+   }
+   dot(x0,cy,R,star);
+   if(q.front)dot(x0+q.x*R,cy+q.y*R,R*g.k,'#040613');
+   const left=wide?120:50,span=w-2*left,top=wide?532:880,height=wide?86:146;
+   c.strokeStyle='#9ec2d145';c.lineWidth=1.3;
+   for(let i=0;i<=2;i++){c.beginPath();c.moveTo(left,top+i*height/2);c.lineTo(w-left,top+i*height/2);c.stroke()}
+   for(const f of [1,u]){
+    c.beginPath();c.strokeStyle=f===1?'#98c6d367':'#95ffea';c.lineWidth=f===1?2:3.4;
+    for(let i=0;i<=360*f;i++)c.lineTo(left+i/360*span,top+height*curve[i]/peak);
+    c.stroke()
+   }
+   const px=left+span*u,py=top+height*flux/peak;
+   c.fillStyle='#ffe7a488';c.fillRect(px,top-6,1,height+12);dot(px,py,6,'#ffdf99');
+   if(titles){
+    text(name,46,62,31,'#f9fbff',700);
+    text((annotation||'From Earth   /   Modeled starlight'),46,98,19,'#a4efdd');
+    text('Light blocked    '+(100*flux).toFixed(3)+'%',left,top-21,21,'#99f0dd',700);
+    text((time>=0?'+':'')+(time*1440).toFixed(1)+' min from conjunction',left,top+height+37,18,'#c4d9f1')
+   }
+  }
+  c.globalAlpha=intro;text('NASA Exoplanet Archive   /   Modeled system',46,h-38,14,'#9cafc4');c.restore()
+ }
+ return {catalog,scene,sequence,render}
+})();

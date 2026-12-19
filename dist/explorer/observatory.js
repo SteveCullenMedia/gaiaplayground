@@ -234,6 +234,8 @@ observatory=(()=>{
   $("closeOrbit").disabled=!body.radius||(!p.star&&!p.a)||view===2;
   if(follow&&(!p.a||view>=2))reset();
   configureSight(p,changed);
+  $('sysDetails').hidden=!!p.star;
+  $('sysDetails').onclick=()=>TargetInspector.open(p.name);
   const card=$('sysCard');card.replaceChildren();
   const title=document.createElement('h2');title.textContent=p.star?hostName(host):p.name;card.append(title);
   const fact=(key,value)=>{

@@ -85,6 +85,18 @@ patch('<h3>Zoom into the map</h3>', """<h3>From your sky to a planetary system</
 <p>The bookmark icon saves views and shares links. In Studio, choose Projects to save named cuts. Shared links carry camera settings, titles and any observing site. Device and custom locations are rounded to whole degrees in links and exported files. Local saves keep your chosen coordinates. Larger catalogs stay opt-in.</p>
 <h3>Zoom into the map</h3>""")
 patch('<div id="destinations" role="group" aria-label="Views"></div>', '<div id="destinations" role="group" aria-label="Views"><button id="researchLink">Research</button></div>')
+patch('<div id="csFilms"></div>','<div class="cs-label">Transit documentary</div>\n<input id="csSubject" list="csSubjects" aria-label="Transit planet" value="HD 189733 b" autocomplete="off"><datalist id="csSubjects"></datalist>\n<button id="csStory" class="cs-wide">Build planet film</button>\n<p id="csFilmStatus">Fly to a star, follow its orbits and watch the planet cross.</p>\n<label id="csAnnotationBox" hidden>Transit caption<input id="csAnnotation" maxlength="62" placeholder="From Earth" autocomplete="off"></label>\n<div id="csFilms"></div>')
+patch('<script src="explorer/studio.js?v=2">','<script src="explorer/documentary.js"></script><script src="explorer/studio.js?v=25">')
+patch('</head>', '<link rel="stylesheet" href="explorer/inspector.css"></head>')
+patch('<script src="explorer/documentary.js">','<script src="explorer/inspector.js"></script><script src="explorer/documentary.js">')
+patch('<button class="earthWide" id="practiceLink">','<button class="earthWide" id="sysDetails">Planet details</button><button class="earthWide" id="practiceLink">')
+patch('explorer/observatory.js?v=24','explorer/observatory.js?v=25')
+patch('<div class="cs-label">Guided films</div>', '')
+patch('<div id="csFilms"></div>', '<button id="csDetails" class="cs-wide" hidden>Planet details</button><div class="cs-label">Guided films</div><div id="csFilms"></div>')
+patch('explorer/library.js?v=24','explorer/library.js?v=25')
+patch('explorer/design.css?v=3','explorer/design.css?v=25')
+patch('full circular projection','full orbital projection')
+patch('Eccentricity, limb darkening, surface spots and other planets are excluded from light loss.', 'The model can use eccentricity and periastron angles, linear limb darkening and a second planet on an aligned orbit. Secondary eclipse depth is illustrative. No surface spots are modeled.')
 emit('index.html',s.replace('Open Gaia Playground','Open Playground'))
 s=read('studio.js')
 patch('gaia.studio.cut.1','gaia.explorer.cut.1')
@@ -92,5 +104,23 @@ patch(' return state\n',''' state.project=()=>{commit();return clone({...film,pl
  state.openProject=f=>{if(!state.active)enter();snapshot();choose({...f,id:-3});seek(f.playhead||0)};
  return state
 ''')
+patch(' function overlay(t){',(root.parent/'scripts/studio-controls.js').read_text()+'\n function overlay(t){')
+patch('  ctx.globalAlpha=1;credit(ctx,W,H);', '''  if(film.documentary){
+   const scene=Documentary.scene(film.documentary);
+   if(scene)Documentary.render(ctx,W,H,scene,t,titles,film.annotation)
+  }
+  ctx.globalAlpha=1;credit(ctx,W,H);''')
+patch("  getEl('Title').value=film.name;",'''  getEl('AnnotationBox').hidden=getEl('Details').hidden=!film.documentary;
+  getEl('Annotation').value=film.annotation||'';
+  if(film.documentary)getEl('Subject').value=film.documentary;
+  getEl('Title').value=film.name;''')
+patch('  pause();film=clone(f);changed=false;', '''  pause();film=clone(f);changed=false;
+  if(f.documentary&&!Documentary.scene(f.documentary)){
+   Documentary.catalog().then(()=>{dirty=true;if(!Documentary.scene(f.documentary))note('Transit unavailable for this planet.')}).catch(()=>note('Reconnect to open this film.'))
+  }''')
+patch("  if(previewStars||requested!==tier)return note(", '''  if(film.documentary&&!Documentary.scene(film.documentary))return note('Transit unavailable. Check the planet catalog.');
+  if(previewStars||requested!==tier)return note(''')
+patch('   ctx.globalAlpha=clamp((t-.32)*15,0,1);','   ctx.globalAlpha=film.documentary?0:clamp((t-.32)*15,0,1);')
+patch("film.caption='';film.info=","film.caption=film.documentary?film.caption:'';film.info=")
 emit('studio.js',s.replace('if(film.id===-1){','if(film.id===-1||film.id===-3){'))
 

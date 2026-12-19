@@ -1,0 +1,14 @@
+dialog#targetInspector{width:min(94vw,480px);max-height:90dvh;overflow:auto;margin:auto;border:1px solid #435265;border-radius:20px;padding:0;background:linear-gradient(145deg,#13253a,#080f1d);color:#f2f6fc;font:16px Inter,system-ui;box-shadow:0 20px 90px #010714aa}
+#targetInspector::backdrop{background:#010715b8}
+#targetInspector section{padding:22px;display:block}
+#targetInspector section>header,#targetInspector section>div{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #afc8e426;gap:12px;width:auto;min-height:0;position:static}
+#targetInspector section>header{padding-top:0}
+#targetInspector h2{font-size:23px;margin:0;overflow-wrap:anywhere}
+#targetInspector span,#targetInspector p{color:#b4c8df;font-size:14px;line-height:1.5}
+#targetInspector p{margin:18px 0}
+#targetInspector strong{font-size:15px;text-align:right;font-variant-numeric:tabular-nums}
+#targetInspector nav{position:static;display:flex;flex-wrap:wrap;gap:8px;background:none;border:none;padding:0}
+#targetInspector button,#targetInspector a{display:inline-flex;min-height:42px;align-items:center;justify-content:center;padding:8px 12px;color:#b8fff4;background:#133439;border:1px solid #98ffe840;border-radius:12px;font:14px Inter,system-ui;white-space:nowrap;text-decoration:none}
+#targetInspector button:hover,#targetInspector a:hover{background:#215855}
+#targetInspector nav{transform:none;inset:auto;max-width:100%;height:auto}
+#targetInspector header button{pointer-events:auto}

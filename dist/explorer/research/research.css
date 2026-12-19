@@ -55,3 +55,19 @@ dialog{width:min(94vw,545px);max-height:91dvh;overflow:auto;padding:0;color:var(
 .measures span{font-size:12px;color:var(--muted)}.measures strong{font-size:17px;display:block;margin-top:6px;font-variant-numeric:tabular-nums}
 #fitNote{color:var(--sun)}#quality strong{font-size:15px}#light #refLegend{color:#85b3ff}
 @media(max-width:790px){#browse{grid-column:1/-1}}@media(max-height:610px){aside{position:static;max-height:none}#results{max-height:220px}}
+#shortcuts,#nights{grid-column:1/-1;display:flex;gap:6px;min-width:0;flex-shrink:0}
+#shortcuts button{flex:1;white-space:nowrap;padding:8px}
+#nights{overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+#nights button{padding:9px 6px;flex:1 0 48px;display:grid;gap:5px;color:var(--muted)}
+#nights b{color:var(--fg);font-size:18px}
+#nights button:enabled small:last-child,#timingRows p:first-child{color:var(--sea)}
+#nights button[aria-pressed=true]{background:#134244;border-color:var(--sea)}
+#timingRows{max-height:17rem;overflow:auto;font-variant-numeric:tabular-nums}
+#timingRows p{padding:9px 0;border-bottom:1px solid var(--edge)}
+#powerHint{flex:1 1 220px}#optics .grid{margin-block:14px}
+#optics input,#optics select,#refChoice{max-width:100%;min-width:0;width:100%}
+#tabs{flex-wrap:wrap}#tabs button{font-size:14px;flex:1 0 auto}
+aside{min-width:0;overflow-y:auto;scrollbar-width:thin}aside>*{flex-shrink:0}aside #results{flex-shrink:1}
+@media(max-width:790px){#tabs{grid-template-columns:repeat(3,1fr)}#tabs button,#tabs button:last-child{font-size:13px}aside{grid-template-columns:minmax(0,1fr) auto}#results{min-width:0}#nights button{padding:6px;gap:2px}#nights{gap:4px}}
+
+#plate,#reference{display:block;width:100%;height:auto;cursor:crosshair;touch-action:manipulation}#reference{max-width:640px;margin:auto}#coord,#plateResult{color:var(--sea);font-variant-numeric:tabular-nums}#match .actions{margin:12px 0}
