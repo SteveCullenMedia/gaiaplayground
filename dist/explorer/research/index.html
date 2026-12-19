@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en">
-<head>
+<head><script>if(!new URLSearchParams(location.search).has('embedded')&&window.top===window)location.replace('/explorer/?research='+encodeURIComponent(location.search))</script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#060b15"><title>Research · Gaia Explorer</title>
-<link rel="manifest" href="../app.webmanifest"><link rel="stylesheet" href="research.css?v=27">
+<link rel="manifest" href="../app.webmanifest"><link rel="stylesheet" href="research.css?v=30">
 <link rel="stylesheet" href="../inspector.css?v=27"></head>
 <body>
 <header><a class="brand" href="./"><svg width="36" height="36" viewBox="-22 -22 44 44" fill="none" stroke="currentColor"><circle r="14.5" stroke-width="1.6"/><ellipse rx="21" ry="6.4" transform="rotate(-36)" stroke-width="1.5"/><path d="M0 -8Q1 -1 8 0Q1 1 0 8Q-1 1 -8 0Q-1 -1 0 -8" fill="currentColor" stroke="none"/><circle cx="10" cy="-11" r="2.7" fill="currentColor"/></svg><strong>Gaia <span>Explorer</span></strong></a>
@@ -12,7 +12,7 @@
 <div id="alert" role="status" hidden></div>
 <main>
 <aside>
-<div class="cap">Transit planner</div>
+<div class="cap">Transit planner</div><div id="siteHint">Sample site and telescope</div>
 <h1 id="locationName">Columbus, OH</h1>
 <div class="line"><input id="date" type="date" min="2018-01-01" max="2035-12-31" aria-label="Starting night"><select id="days" aria-label="Nights"><option value="1">1 night</option><option value="3">3 nights</option><option value="7" selected>7 nights</option><option value="14">14 nights</option><option value="30">30 nights</option></select></div>
 <div id="shortcuts" class="line"><button id="tonight">Tonight</button><button id="fortnight">Next 14 nights</button></div>
@@ -25,24 +25,24 @@
 <label>Readout (s)<input id="overhead" type="number" value="2" min="0" max="60" step="any"></label>
 <label>Noise floor (%)<input id="noiseFloor" type="number" value="0.15" min="0" max="5" step="any"></label>
 </div><button id="applyNight">Update ranking</button></details>
-<div id="nights" aria-label="Full observing windows by night"></div>
+<details id="gloss"><summary>How are events ranked?</summary><p>Best fit favors stronger signals, higher altitude, darker skies away from the Moon and lower timing uncertainty. Signal-to-noise estimates how clearly the dip stands out above noise. Set your telescope and site to personalize the results.</p></details><div id="nights" aria-label="Full observing windows by night"></div>
 <button id="browse" hidden>Browse TESS transits ↗</button>
-<input type="search" id="query" placeholder="Find a planet or host" aria-label="Find a planet or host">
+<input type="search" id="query" placeholder="Filter events by star or planet" aria-label="Find a planet or host">
 <div class="line"><span id="total" class="sub" aria-live="polite"></span><select id="order" aria-label="Sort events"><option value="score">Best fit</option><option value="time">Earliest</option><option value="deep">Deepest</option></select></div>
 <div id="results"></div>
 <button id="reset">All opportunities</button>
 </aside>
 <article id="workspace" hidden>
-<section id="hero">
+<div id="comparison" hidden><span id="comparing"></span><button id="uncompare">Return to plan</button></div><section id="hero">
 <canvas id="eclipse" aria-hidden="true" width="980" height="470"></canvas>
 <div class="heroText"><div id="night" class="cap"></div>
 <h1 id="planet"></h1><div id="summary"></div>
 <div class="actions"><button id="planetDetails">Planet details</button><button class="go" id="save">Save session</button><a id="visit" class="button" hidden>Explore transit</a><a id="makeFilm" class="button" hidden>Make film</a></div></div>
 </section>
 <div id="stats"></div>
-<div id="tabs" aria-label="Research tools"></div>
+<section id="groups" aria-label="Research tasks"></section><div id="tabs" aria-label="Research tools"></div>
 <section id="plan" class="panel">
-<div class="line"><h2>Observing window</h2><button id="calendar">+ Calendar</button></div>
+<div class="line"><h2>Predicted transit</h2><button id="calendar">+ Calendar</button></div>
 <div id="timing"></div>
 <p id="bestReason"></p><div id="power" class="measures"></div><div class="line"><p id="powerHint"></p><button id="trySetup">Review exposure</button></div>
 <details><summary>How reliable is this estimate?</summary><p>This planning model assumes complete coverage and a known transit shape. It uses 85% of the expected depth, your noise settings, the selected systematic floor and a one-sided 3σ threshold. The noise estimate uses the lowest session altitude and assumes the reference sky contributes 12% of variance at magnitude 10. Lost frames are treated as evenly distributed. Cloud gaps, blending, saturation and timing errors can invalidate this estimate. Ranks favor signal, elevation, Moon separation and more precise predictions. The probability describes repeat trials under these assumptions. It cannot confirm a planet. The trial exposure is a starting point based on brightness, aperture and duration.</p></details>
@@ -67,7 +67,7 @@
 <p id="mission" hidden></p>
 <div id="dataLabel" class="cap"></div>
 <canvas id="flux" class="graph" role="img" aria-label="Flux versus minutes from predicted transit midpoint"></canvas>
-<div class="legend"><span>━ Model</span> · ● Samples · <b>━ Mean</b> · <em id="checkLegend">┄ Check</em> <i id="fitLegend">┄ Fit</i> <span id="refLegend" hidden></span></div>
+<button id="revealModel" aria-pressed="true">Hide model and fit</button><div class="legend"><span id="modelLegend">━ Model</span> · ● Samples · <b>━ Mean</b> · <em id="checkLegend">┄ Check</em> <i id="fitLegend">┄ Fit</i> <span id="refLegend" hidden></span></div>
 <div id="values"></div>
 <label class="check"><input type="checkbox" id="correct" checked>Correct with comparison stars</label>
 <div class="actions"><button id="demo">Simulate</button><label class="button">Import CSV<input type="file" id="csv" accept=".csv,.txt,text/csv" hidden></label><button id="download">Export CSV</button><button id="graphSave">Save PNG</button></div>
@@ -189,5 +189,5 @@
 <div class="grid" id="params"></div><p>Use measured noise at magnitude 10 for a 50 mm aperture and 20 s exposure, or leave the illustrative default. Coordinates and settings stay in this browser.</p>
 <button class="go" type="submit">Apply to planner</button></form>
 </dialog>
-<script src="../astro.js"></script><script src="science.js"></script><script src="fits.js"></script><script src="camera.js?v=26"></script><script src="transits.js"></script><script src="../../orbits.js"></script><script src="../../sightlines.js"></script><script src="../../geometry.js"></script><script src="../../sight.js"></script><script src="../../photometry.js"></script><script src="astrometry.js?v=26"></script><script src="workbench.js?v=26"></script><script src="../inspector.js?v=27"></script><script src="research.js?v=27"></script>
+<script src="../astro.js"></script><script src="science.js"></script><script src="fits.js"></script><script src="camera.js?v=26"></script><script src="transits.js"></script><script src="../../orbits.js"></script><script src="../../sightlines.js"></script><script src="../../geometry.js"></script><script src="../../sight.js"></script><script src="../../photometry.js"></script><script src="astrometry.js?v=26"></script><script src="workbench.js?v=26"></script><script src="../inspector.js?v=27"></script><script src="research.js?v=30"></script>
 </body></html>

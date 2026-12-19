@@ -51,6 +51,7 @@ cinema=(()=>{
  }
  function commit(){if(changed)saveKey()}
  function highlight(){
+  renderList();
   all('#csFilms button').forEach((b,i)=>{b.classList.toggle('active',film.id===i);b.setAttribute('aria-pressed',String(film.id===i))});
   press('Mine',film.id===-1);getEl('Mine').disabled=!saved;
   getEl('AnnotationBox').hidden=getEl('Details').hidden=!film.documentary;
@@ -109,6 +110,7 @@ cinema=(()=>{
   lastKey=null;highlight();pins();seek(0);resize();drawer(false)
  }
  function build(type,fromExplore=false){
+  if(!protect())return;
   pause();snapshot();
   const a=fromExplore?{...prev.pose,t:0}:capture(0);
   if(type===2){
@@ -146,7 +148,7 @@ cinema=(()=>{
   clearPick();center=null;wideOrbit=false;intro=0;anim=null;gestureUntil=0;perfLast=0;
   $('modeHint').hidden=true;ui.hidden=true;state.active=true;root.hidden=false;
   stage.append(buffer,cv);library();tab(0);setFree(false);
-  write('Origin','Orbit '+origin+' using your Local 3D view. A new cut replaces My flight. Undo is available in Camera.');
+  write('Origin','Orbit '+origin+' using your Local 3D view. Save named projects in the Library.');
   write('Target','Track uses '+origin+' as the pivot for 100,000 years.'+(!point?.v?' This pivot stays fixed in space.':''));
   getEl('Undo').disabled=!undo.length;
   const sig=JSON.stringify([prev.mode,prev.pose,originalLook()]);
@@ -180,7 +182,7 @@ cinema=(()=>{
   if(rendering)return;
   W=w;H=h;dpr=clamp(r*devicePixelRatio,.55,1.5);
   cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
-  press('Square',square);press('Wide',!portrait&&!square);press('Tall',portrait);dirty=true
+  put('spec',sec+' s  ·  '+(square?'1:1':portrait?'9:16':'16:9'));press('Square',square);press('Wide',!portrait&&!square);press('Tall',portrait);dirty=true
  }
  function drawer(show){root.classList.toggle('drawer',show);resize()}
  function tab(i){
@@ -207,12 +209,15 @@ cinema=(()=>{
   const row=getEl('Pins');row.replaceChildren();
   for(const [i,k] of film.keys.entries()){
    const b=document.createElement('button');b.style.left=k.t*100+'%';
-   b.classList.toggle('graded',!!k.look);b.title='Key '+(i+1)+' · '+(k.t*sec).toFixed(2)+' seconds';b.setAttribute('aria-label',b.title);
+   b.classList.toggle('graded',!!k.look);b.title=(film.route?(i===0?'Depart Sun':['Approach ','Orbit ','Depart '][(i-1)%3]+film.route[Math.floor((i-1)/3)]):'Key '+(i+1))+' · '+(k.t*sec).toFixed(2)+' seconds';b.setAttribute('aria-label',b.title);
    b.onclick=()=>{pause();commit();seek(k.t)};row.append(b)
   }
   getEl('Ticks').innerHTML=Array.from({length:5},(_,j)=>'<span>'+j*sec/4+'s</span>').join('')
  }
  function sync(){
+  put('spec',sec+' s  ·  '+(square?'1:1':portrait?'9:16':'16:9'));
+  if(film.route)all('#itinerary>div').forEach((b,i)=>b.classList.toggle('now',i===Math.min(film.route.length-1,Math.floor(nowAt*film.route.length))));
+
   write('Clock',(nowAt*sec).toFixed(2).padStart(5,'0')+' s');
   const input=getEl('Seek');input.value=Math.round(nowAt*10000);fill(input);
   getEl('Needle').style.left=nowAt*100+'%';
@@ -250,7 +255,7 @@ cinema=(()=>{
   }catch(err){write('FilmStatus',err.message)}
  }
  bind('Details',()=>{pause();TargetInspector.open(film.documentary)});
- bind('Story',()=>loadDocumentary(getEl('Subject').value.trim()));
+ bind('Story',()=>protect()&&loadDocumentary(getEl('Subject').value.trim()));
  getEl('Annotation').onchange=()=>{
   if(!film.documentary)return;
   const value=getEl('Annotation').value.trim();snapshot();own();film.annotation=value;storeCut();dirty=true
@@ -280,6 +285,9 @@ cinema=(()=>{
   const line=(s,px,py,size,color='#fff',bold=false)=>{
    ctx.font=(bold?'700 ':'')+size+'px Inter, sans-serif';ctx.fillStyle=color;ctx.fillText(s,px,py,W-2*x)
   };
+  if(film.route){
+   Tours.render(ctx,W,H,film,t,titles);ctx.globalAlpha=1;credit(ctx,W,H);ctx.restore();return
+  }
   if(titles){
    const fade=clamp((.31-t)*12,0,1);
    if(fade>0){
@@ -329,7 +337,7 @@ cinema=(()=>{
    const info=tiers[requested],loadingNow=previewStars||tier!==requested;
    write('Budget',loadingNow?(loading?'Loading '+Math.floor(loaded*100/info.n)+'%':'Starter preview · select a sample to retry'):'Within '+fmtN(info.radius)+' ly · ~'+info.mb+' MB');
    write('Status',loadingNow?'Loading stars…':sampleTitle(starCount)+(fastDraw&&(detailFraction<1||quality<1)?' · Adaptive preview':' · Full detail'));
-   getEl('Output').disabled=loadingNow
+   getEl('Output').disabled=loadingNow||!!(film.route&&!Tours.system(film.route[0]))
   }catch(e){console.warn(e);if(gl)graphicsFallback();else{exit();note('The camera was interrupted. Please reopen Studio.')}}
  }
  // Camera controls. Free-look rotates around the eye instead of the pivot.
@@ -443,13 +451,13 @@ cinema=(()=>{
  Cinema.films(326,[0,0,0]).forEach((f,i)=>{
   const b=document.createElement('button');
   b.innerHTML=cover(i)+'<span><b>'+f.name+'</b><em>'+f.info+'</em></span>';
-  b.onclick=()=>choose(films[i]);getEl('Films').append(b)
+  b.onclick=()=>protect()&&choose(films[i]);getEl('Films').append(b)
  });
  getEl('Tier').innerHTML=tiers.map((t,i)=>'<option value="'+i+'">'+sampleTitle(t.n)+' · '+t.mb+' MB</option>').join('');
  getEl('Tier').onchange=e=>{pause();requestTier(+e.target.value)};
  $('launchStudio').onclick=$('openStudio').onclick=()=>enter();
  bind('Exit',exit);bind('Drawer',()=>drawer(!root.classList.contains('drawer')));
- bind('Watch',()=>{pause();if(nowAt>=1)seek(0);play();if(state.playing)watching(true)});
+ bind('Watch',()=>{pause();if(film.route||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
  bind('Return',()=>{watching(false);pause()});bind('Play',play);
  bind('Loop',()=>{repeat=!repeat;press('Loop',repeat)});
  for(const format of ['Wide','Tall','Square'])bind(format,()=>{
@@ -599,7 +607,62 @@ cinema=(()=>{
  bind('Close',cancelExport);bind('Abort',cancelExport);bind('Render',()=>render());bind('Png',()=>render(true));
  bind('Share',async()=>{try{await navigator.share({files:[shareFile]})}catch(e){if(e.name!=='AbortError')write('Error','Sharing unavailable. Use Download.')}});
  if(deep.has('studio'))requestAnimationFrame(()=>enter(clamp(parseInt(deep.get('studio'))-1||0,0,4)));
- state.project=()=>{commit();return clone({...film,playhead:nowAt,duration:sec,portrait,square,titles})};
+ state.project=(save=true)=>{if(save)commit();return clone({...film,playhead:nowAt,duration:sec,portrait,square,titles})};
  state.openProject=f=>{if(!state.active)enter();snapshot();choose({...f,id:-3});seek(f.playhead||0)};
+ function protect(){
+  if(!film||film.id>=0||film.id===-2||!state.archive)return true;
+  const ok=state.archive({kind:'studio',project:state.project(),tier,title:film.name});
+  if(!ok)write('FilmStatus','Save or export this project before creating a new one.');return ok
+ }
+ function renderList(){
+  $('tourEditor').hidden=!film.route;
+  if(!film.route)return;
+  $('itinerary').replaceChildren();
+  for(const [j,name] of film.route.entries()){
+   const box=document.createElement('div');
+   function control(text,description,fn){
+    const b=document.createElement('button');b.textContent=text;b.title=description;b.setAttribute('aria-label',description);b.onclick=fn;box.append(b);return b
+   }
+   control(name,'Preview '+name,()=>{pause();seek((j+.56)/film.route.length);drawer(false)});
+   control('Up','Move '+name+' earlier',()=>{const r=film.route.slice();r.splice(j,1);r.splice(j-1,0,name);revise(r,j-1)}).disabled=!j;
+   control('×','Remove '+name,()=>revise(film.route.filter((_,k)=>k!==j),0)).disabled=film.route.length===1;
+   $('itinerary').append(box)
+  }
+  const gas=film.route.includes('GJ 436');$('gasSource').hidden=$('fxGas').hidden=!gas;
+  for(const k of ['Paths','Tracks','Text','Gas'])on('fx'+k,film.fx[k]);
+  put('tourNote','Tap a star to preview. Catalog periods drive motion. Sizes, spacing, orbital phases and colors are illustrative.'+(gas?' The UV tail is an illustration of detected gas.':''));
+  Tours.ready().then(map=>{dirty=true;
+   if(film?.route?.some(n=>!map.has(n)))put('routeMessage','A stop is missing from the current catalog.')
+  }).catch(()=>put('routeMessage','Reconnect to load planetary systems.'))
+ }
+ async function route(names,subject){
+  await Tours.ready();if(!state.active||rendering)return;
+  pause();commit();snapshot();choose(Tours.create(names,portrait,square,undefined,subject));tab(0);seek(.51/names.length)
+ }
+ function revise(names,j){
+  if(rendering||!protect())return;
+  const cut=Tours.create(names,portrait,square,film.fx,film.subject);
+  cut.name=film.name;cut.duration=sec;cut.titles=titles;
+  choose(cut);seek((j+.51)/names.length);put('routeMessage','');if(innerWidth<851)drawer(true)
+ }
+ $('nextSun').oninput=async e=>{
+  const map=await Tours.ready(),q=$('nextSun').value.toLowerCase().trim();$('allHosts').replaceChildren();
+  for(const name of map.keys())if(name.toLowerCase().includes(q)){
+   const o=document.createElement('option');o.value=name;$('allHosts').append(o);if($('allHosts').childElementCount>=24)break
+  }
+ };
+ $('appendSun').onclick=async()=>{
+  if(!film.route)return;
+  if(film.route.length>=6)return put('routeMessage','Six stops maximum. Remove a stop to add another.');
+  const q=$('nextSun').value.trim().toLowerCase(),h=[...(await Tours.ready()).keys()].find(n=>n.toLowerCase()===q);
+  if(!h||!Tours.system(h).plotted.length)return put('routeMessage','Choose a listed star with known planetary orbits.');
+  if(film.route.at(-1)===h)return put('routeMessage','This is already the last stop.');
+  $('nextSun').value='';revise([...film.route,h],film.route.length)
+ };
+ for(const k of ['Paths','Tracks','Text','Gas'])$('fx'+k).onclick=()=>{
+  if(!film.route||rendering)return;film.fx[k]=!film.fx[k];on('fx'+k,film.fx[k]);dirty=true;storeCut()
+ };
+ $('newTrip').onclick=()=>{if(protect())route(['GJ 436','TRAPPIST-1','55 Cnc'])};
+ state.pause=pause;state.documentary=loadDocumentary;state.route=route;
  return state
 })();

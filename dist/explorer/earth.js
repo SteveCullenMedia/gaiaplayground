@@ -446,7 +446,12 @@
    selected=found;pinned=false;
    if(data===catalog)el('Target').value=data.names[found]?found:-1
   }};
- O.point=async i=>{if(data!==catalog)await launch(false);if(data===catalog){el('Target').value=i;target(i)}};
+ O.point=async (i,local=false)=>{
+  if(!data||data!==(local?gaia:catalog))await launch(local);
+  if(O.active&&data&&data===(local?gaia:catalog)){
+   el('Target').value=data.names[i]?i:-1;target(i)
+  }
+ };
  O.earthState=()=>({kind:'earth',pointing:pointing?.name,city:list.value,lat,lon,date,offset,span,clock,rate,direction,az,alt,fov,lines,labels,grid,air,ghost,mag,localGaia:data===gaia,selected,pinned,track,moon,planets});
  O.earth=async a=>{
   await launch(a?!!a.localGaia:!!data&&data===gaia);

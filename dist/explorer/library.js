@@ -10,10 +10,16 @@ const Journeys=(()=>{
  const word=x=>typeof x==='string'&&x.length<=256;
  function validate(a){
   check(a&&word(a.title)&&['sky','space','earth','systems','discover','studio'].includes(a.kind));
+  if(a.target!=null){
+   const {catalog,key}=a.target;
+   check(catalog==='host'?word(key):catalog==='hyg'?int(key,25569):catalog==='gaia'&&int(key,29999999))
+  }
+  if(a.pivotHyg!=null)check(int(a.pivotHyg,25569));
   const nums=(o,keys)=>keys.split(' ').forEach(k=>check(range(o[k],-1e9,1e9)));
   const flags=(o,keys)=>keys.split(' ').forEach(k=>check(typeof o[k]==='boolean'));
   if(a.kind==='studio'){
    const p=a.project;
+   if(p.route){check(Array.isArray(p.route)&&p.route.length>0&&p.route.length<=6&&p.route.every(word));check(p.fx&&['Paths','Tracks','Text','Gas'].every(k=>typeof p.fx[k]==='boolean'))}
    if('square' in p){flags(p,'square');check(!(p.square&&p.portrait))}
    if('portrait' in p)flags(p,'portrait');
    if(p.documentary!=null)check(word(p.documentary));
@@ -87,14 +93,17 @@ const Journeys=(()=>{
   check(str.length<90000);
   return parse(new TextDecoder().decode(Uint8Array.from(atob(str.replaceAll('-','+').replaceAll('_','/')),s=>s.charCodeAt(0))))
  }
- try{items=JSON.parse(localStorage.getItem(S)||'[]').map(validate)}catch{items=[]}
+ let bad=[],blocked=false;
+ try{const list=JSON.parse(localStorage.getItem(S)||'[]');if(!Array.isArray(list))throw Error();for(const item of list){try{items.push(validate(item))}catch{bad.push(item)}}}catch{blocked=true}
  function persist(list){
-  try{localStorage.setItem(S,JSON.stringify(list));items=list;refresh();return true}
+  if(blocked){report("Existing library is unreadable. Use Export file to preserve your work.");return false}
+  try{localStorage.setItem(S,JSON.stringify([...list,...bad]));items=list;refresh();return true}
   catch{report('Device storage is unavailable. Use Export file.');return false}
  }
  function refresh(){
   const l=$('xShelf'),r=$('xRecent');l.replaceChildren();r.replaceChildren();
   if(!items.length)l.textContent='Saved views and Studio projects appear here.';
+  if(bad.length||blocked)report('Some saved items could not be opened. Originals preserved.');window.Desk?.sessions();
   items.forEach((a,i)=>{
    const box=document.createElement('div');l.append(box);
    X.row(box,a.title,a.kind,()=>X.go(a.kind,a));
@@ -179,5 +188,12 @@ const Journeys=(()=>{
   }catch{message('Download incomplete. Check available storage and connection, then retry.')}
   finally{offline.disabled=false}
  };
- return {validate,encode,decode,parse}
+ return {validate,encode,decode,parse,refresh,protect(a){
+  try{const key=p=>JSON.stringify({...p,playhead:0});
+   if(items.some(b=>b.project&&key(b.project)===key(a.project)))return true;
+   return items.length<80&&persist([validate({...a,title:'Draft · '+a.title}),...items])
+  }catch{return false}
+ }}
 })();
+
+cinema.archive=Journeys.protect;

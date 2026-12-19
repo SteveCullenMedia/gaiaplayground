@@ -1,10 +1,21 @@
 """Build the parallel Explorer shell against the unmodified Playground release."""
 from pathlib import Path
 from hashlib import sha256
+import subprocess
+from tempfile import TemporaryDirectory
 root=Path(__file__).resolve().parents[1]/'dist'
 out=root/'explorer'
 def read(n): return (root/n).read_text()
-def emit(n,s): (out/n).write_text(s.replace('Gaia Playground','Gaia Explorer'))
+def emit(n,s):
+ # Apply the workspace layer in memory so a mismatched Playground update
+ # fails before the corresponding public file is replaced.
+ base=s.replace('Gaia Playground','Gaia Explorer')
+ patchfile=root.parent/'scripts'/('workspace-'+n+'.patch')
+ with TemporaryDirectory() as tmp:
+  target=Path(tmp)/n
+  target.write_text(base)
+  subprocess.run(['patch','--batch','--fuzz=0','-s',str(target),'-i',str(patchfile)],check=True)
+  (out/n).write_bytes(target.read_bytes())
 def patch(a,b):
  global s
  assert s.count(a)==1,a[:75]

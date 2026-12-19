@@ -436,6 +436,7 @@ observatory=(()=>{
   }
   g.putImageData(image,0,0);if(disks.size>26)disks.clear();disks.set(id,tile);return tile
  }
+ api.filmDisk=(p,r,z)=>disk(p,r,z);api.suspend=()=>{running=false;approach=null;needsDraw=true};
  api.portrait=(name,temp)=>{
   const tile=document.createElement('canvas');tile.width=392;tile.height=192;
   const ctx=tile.getContext('2d'),g=ctx.createRadialGradient(196,96,62,196,96,168);

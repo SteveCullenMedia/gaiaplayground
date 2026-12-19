@@ -2,7 +2,7 @@
 // The canvas and GPU pages remain mounted while the other views are open.
 const Explorer=(()=>{
  const O=observatory,B=document.body,D=$('drawer'),deck=$('deck');
- const tabs=[['sky','Sky','star'],['space','Space','cube'],['earth','Earth','sky'],['systems','Systems','orbit'],['discover','Discover','wave'],['studio','Studio','film']];
+ const tabs=[['sky','Sky','star'],['space','Space','cube'],['earth','Earth','sky'],['systems','Systems','orbit'],['discover','Star groups','wave'],['studio','Studio','film']];
  const btn=(t,fn)=>{let b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=fn;return b};
  const copy=a=>JSON.parse(JSON.stringify(a));
  const places=[],last=new Map(),top=()=>cinema.active?'studio':O.active?O.kind():mode?section===3?'discover':'space':'sky';
@@ -12,7 +12,7 @@ const Explorer=(()=>{
  for(const [k,t,i] of tabs){
   const b=btn(t,()=>go(k));b.insertAdjacentHTML('afterbegin',icon(i));b.id='dest-'+k;group.append(b)
  }
- const labels=['Layers','Motion','Performance','Discover'];
+ const labels=['Layers','Motion','Advanced','Star groups'];
  labels.forEach((t,i)=>{
   const b=btn(t,()=>i===3?go('discover'):panel(i));b.id='section'+i;
   if(i<3)$('sections').append(b)
@@ -28,9 +28,9 @@ const Explorer=(()=>{
   mark()
  }
  function mark(){
-  const k=top();B.dataset.scene=k;if(!mode)$('tripVisit').hidden=true;deck.hidden=cinema.active||(!O.active&&ui.hidden);
+  const k=top();B.dataset.scene=k;if(!mode)$('tripVisit').hidden=true;deck.hidden=!cinema.active&&!O.active&&ui.hidden;window.Desk?.paint(k);
   for(const [key] of tabs)on('dest-'+key,key===k);
-  back.disabled=!places.length;
+  if(!window.Desk)back.disabled=!places.length;
   $('collapse').querySelector('span').textContent=mode?section===3?'Discovery':'Local space':'Sky map';
   if(priorView!==k){
    priorView=k;
@@ -41,16 +41,16 @@ const Explorer=(()=>{
   }
  }
  function standard(){
-  const common={kind:top(),tour,loop,closed:layers.classList.contains('closed')};
+  const common={kind:top(),target:StarLink.ref(picked),tour,loop,closed:layers.classList.contains('closed')};
   if(!mode)return {...common,lon,lat,fov,roll,exposure,den,conf,cand,min,method};
   const focus=center?.host?.name;
-  return {...common,section,tier,base:[...base],yaw,pitch,dist,year,timeLimit,wideOrbit,
-    pivot:focus||(center?.hyg?'free':null)||center?.id||(center?.free?'free':'sun'),index:center?.index,
+  return {...common,selected:$('inspector').hidden?null:picked?.host?.name||picked?.id||(picked?.index!=null?starInfo(picked.index).id:null),section,tier,base:[...base],yaw,pitch,dist,year,timeLimit,wideOrbit,
+    pivotHyg:center?.hyg?.h,pivot:focus||(center?.hyg?'free':null)||center?.id||(center?.free?'free':'sun'),index:center?.index,
     visibility:visibility.save(),population,hrBox:hrBox.slice(),starMode,starLight,starSize,trails,trailOpacity,trailYears,rings,ringWeight,
     hostMode,hostSolo,fieldLight,hostLabels,hostMin,hostRadius}
  }
- function snapshot(){
-  const a=cinema.active?{kind:'studio',project:cinema.project(),tier}:O.active?O.snapshot():standard();
+ function snapshot(save=true){
+  const a=cinema.active?{kind:'studio',project:cinema.project(save),tier}:O.active?O.snapshot():standard();
   a.title=a.kind==='studio'?a.project.name:O.active?$('obName').textContent:a.kind==='discover'?science.name(population):$('where').textContent;
   return copy(a)
  }
@@ -89,11 +89,16 @@ const Explorer=(()=>{
    if(t!==ticket)return;
    ({base,yaw,pitch,dist,year,population,hrBox,starLight,starSize,trails,trailOpacity,trailYears,rings,ringWeight,
     hostMode,hostSolo,fieldLight,hostLabels,hostMin,hostRadius,wideOrbit}=copy(a));
-   visibility.restore(a.visibility);
+   intro=0;anim=null;visibility.restore(a.visibility);
    center=null;orbitStart=null;
    if(a.pivot!=='sun')center={free:true};
    const h=hostData.find(h=>h.name===a.pivot);
    if(h)center={host:h};
+   if(a.pivotHyg!=null){
+    const tracked=await StarLink.resolve({catalog:'hyg',key:a.pivotHyg});
+    if(t!==ticket)return;
+    if(tracked)center=tracked
+   }
    if(a.index!=null&&a.index<starCount&&!previewStars&&starInfo(a.index).id===a.pivot)center={index:a.index,id:a.pivot};
    else if(a.index!=null)note('Camera restored. Load the original sample to track this star.');
    for(const [k,v] of Object.entries({starLight,starSize,trailOpacity,weight:ringWeight,fieldLight})){
@@ -101,19 +106,20 @@ const Explorer=(()=>{
    }
    on('orbitAll',wideOrbit);on('rings',rings);updateWeight();on('trails',trails);$('trailOptions').hidden=!trails;
    $('trailSpan').value=trailYears;setRange(a.timeLimit);setStyle(a.starMode);updateHosts();put('tourName',tourTitle());
-   panel(a.kind==='discover'?3:a.section,false);
+   panel(a.kind==='discover'?3:a.section,false);if(a.selected){const selected=hostData.find(o=>o.name===a.selected);if(selected)details({host:selected});else if(center?.index!=null&&center.id===a.selected)details({index:center.index})}
   }
   layers.classList.toggle('closed',a.closed);$('modeHint').hidden=true;dirty=true
  }
  async function go(k,a=null,action=null,save=true){
   if(record)return;
   if(D.open)D.close();
-  if(save&&!action&&!a&&k===top()){
-   if(O.active){O.panel(!$('observatory').classList.contains('expanded'));$('obPanel').scrollTop=0}
-   else layers.classList.toggle('closed');
+  if(save&&!action&&!a&&k===top()&&!window.Desk?.researching){
    return
   }
-  if(save)remember();
+  // A requested Library view wins. A new selection in Earth also travels
+  // through the Back button to the previous 3D view.
+  const carry=(!action&&!window.Desk?.researching&&(!a||(!save&&top()==='earth'&&k==='space')))?StarLink.source():null;
+  if(save){window.Desk?.before();remember()}
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
    const iris=$('iris');iris.hidden=false;
    const glow=iris.animate?.([{opacity:.78},{opacity:0}],{duration:530,easing:'ease-out'});
@@ -122,20 +128,22 @@ const Explorer=(()=>{
   const t=++ticket;silent=true;
   try{
    if(O.active)O.close();else O.begin();if(cinema.active)cinema.exit();stop();pauseMotion();pop();
-   history.replaceState(null,'',location.pathname);
    
-   if(!a&&!action&&['sky','space','earth','systems'].includes(k))a=last.get(k);
+   
+   if(!a&&!action&&['sky','space','earth','systems','studio','discover'].includes(k))a=last.get(k);
+   if(k==='systems'&&carry?.catalog==='host'&&carry.key!==a?.host){
+    const host=await StarLink.resolve(carry);
+    if(t!==ticket)return;
+    if(host){action={host:carry.key};a=null}
+   }
    if(a)await restore(a,t);
    else if(k==='earth')await O.earth();
    else if(k==='systems')await O.system(action?.host||center?.host?.name||'TRAPPIST-1',action?.link);
    else if(k==='studio'){
     $('launchStudio').click();
-    // Offer the selected target without replacing the current cut.
-    const source=last.get('systems');
-    if(source&&source.body!==source.host){
-     $('csSubject').value=source.body;
-     put('csFilmStatus','Selected in Systems · '+source.body+'. Build a film if a transit model is available.')
-    }
+    if(action?.film)await cinema.documentary(action.film);
+    if(action?.tour)await cinema.route(action.tour,action.subject);
+
    }
    else{
     const v=Number(k!=='sky');if(mode!==v)change(v);
@@ -143,6 +151,14 @@ const Explorer=(()=>{
     else{panel(0,!compact());if(compact())layers.classList.add('closed');if(population){population=0;dirty=true}}
    }
    if(t!==ticket)return;
+   const link=action?.target||carry||a?.target;
+   if(link&&['space','sky','earth','discover'].includes(k)){
+    const keep=StarLink.same(link,a?.target);
+    if(link.catalog==='gaia'&&k!=='earth'&&link.key<150000&&mode&&previewStars)
+     await waitFor(()=>!previewStars||!loading,t);
+    if(t!==ticket)return;
+    await StarLink.apply(k,link,keep,()=>t===ticket);
+   }
    if(action?.locate){
     const h=(await ready()).find(h=>h.name===action.locate);
     if(t===ticket&&h)O.aimHost(h,true)
@@ -173,9 +189,9 @@ const Explorer=(()=>{
    if(action?.sky){details(action.sky);$('focus').click()}
    if(a?.tier>tier&&isFinite(a.tier))note('View opened with the current sample. Original used '+sampleTitle(tiers[a.tier].n)+' stars.')
   }catch(e){console.warn(e);note('Unable to open this view. Check your connection and try again.')}
-  finally{if(t===ticket){silent=false;mark()}}
+  finally{if(t===ticket){silent=false;mark();window.Desk?.after(save)}}
  }
- const undo=()=>{if(places.length){const a=places.pop();last.set(top(),snapshot());go(a.kind,a,null,false)}};
+ const undo=()=>{if(window.Desk)return Desk.back();if(places.length){const a=places.pop();last.set(top(),snapshot());go(a.kind,a,null,false)}};
  back.onclick=undo;
  $('obClose').onclick=()=>places.length?undo():O.close();
  $('csExit').onclick=()=>{if(places.length)undo();else cinema.exit()};
@@ -186,7 +202,7 @@ const Explorer=(()=>{
  };
  const caption=cameraCaption;
  cameraCaption=()=>{
-  caption();
+  caption();StarLink.draw();
   $('tripVisit').hidden=!center?.host||!!anim||!$('inspector').hidden;
   if(center?.host)put('tripVisit','Explore '+hostName(center.host))
  };
@@ -240,7 +256,7 @@ const Explorer=(()=>{
  $('xCapture').onclick=()=>$(O.active?'obSnap':'capture').click();
  function open(which){
   pop();$('finder').hidden=which!=='finder';$('collection').hidden=which==='finder';
-  put('xTitle',which==='finder'?'Search Explorer':'Saved journeys');D.showModal();D.scrollTop=0
+  put('xTitle',which==='finder'?'Search Explorer':'Library');D.showModal();D.scrollTop=0
  }
  function row(list,title,sub,fn){
   const b=btn(title,fn),em=document.createElement('em');em.textContent=sub;b.append(em);list.append(b);return b
@@ -252,22 +268,37 @@ const Explorer=(()=>{
   function add(name,sub,fn){if(l.childElementCount<45)row(l,name,sub,fn)}
   if(!q||match('Sun'))add('Sun','Space · Reset',()=>go('space',null,{sun:true}).then(()=>sunOverview()));
   if(q)for(const name of O.bodies)if(match(name))add(name,'Earth · Track',()=>go('earth',null,{solar:name}));
-  for(const h of hostData){
-   const p=h.planets.find(p=>norm(p)===q);
-   if(q?!(match(hostName(h))||match(h.name)||h.id===q||h.planets.some(match)):!['TRAPPIST-1','Proxima Cen','55 Cnc'].includes(h.name))continue;
-   add(p||hostName(h),h.planets.length+' planets · Systems',()=>go('systems',null,{host:p||h.name}));
-   add(hostName(h),'Fly · '+h.d.toFixed(1)+' ly',()=>go('space',null,{host:h.name}));
-   add(hostName(h),'Earth · Locate',()=>go('earth',null,{locate:h.name}));
-   if(l.childElementCount>=18)break
+  const seen=new Set();
+  function entry(title,sub,actions){
+   if(seen.has(norm(title))||l.childElementCount>=45)return;
+   seen.add(norm(title));
+   const box=document.createElement('div'),buttons=document.createElement('div');
+   l.append(box);box.className='hit';buttons.hidden=true;
+   const main=row(box,title,sub,()=>{buttons.hidden=!buttons.hidden;main.setAttribute('aria-expanded',String(!buttons.hidden))});
+   main.setAttribute('aria-expanded','false');buttons.className='choices';box.append(buttons);
+   for(const [label,fn] of actions)buttons.append(btn(label,fn))
   }
-  for(const [i,n] of Object.entries(stars))if(q?match(n):n==='Sirius'||n==='Vega')add(n,'Earth · Point',()=>go('earth',null,{star:+i}));
-  if(q&&visibility.enabled)for(const h of visibility.extras.filter(h=>match(h.name)).slice(0,6))add(h.name,'Space · Visual V',()=>go('space',null,{hyg:h}));
+  const choices=hostData.filter(h=>q?match(hostName(h))||match(h.name)||h.id===q||h.planets.some(match):['TRAPPIST-1','GJ 436','55 Cnc'].includes(h.name));
+  choices.sort((a,b)=>+([b.name,...b.planets].some(x=>norm(x)===q))-+([a.name,...a.planets].some(x=>norm(x)===q)));
+  for(const h of choices){
+   if(l.childElementCount>=45)break;
+   const name=hostName(h);
+   if(!q||match(h.name)||match(name)||h.id===q)entry(name,'Star · '+h.d.toFixed(1)+' ly · '+h.planets.length+(h.planets.length===1?' planet':' planets'),[
+    ['System',()=>go('systems',null,{host:h.name})],['Fly there',()=>go('space',null,{host:h.name,depart:true})],['Locate',()=>go('earth',null,{locate:h.name})],['Film',()=>Desk.movie(h.name)]]);
+   if(q)for(const n of h.planets)if(match(n))entry(n,'Planet · '+h.d.toFixed(1)+' ly',[
+    ['System',()=>go('systems',null,{host:n})],['Research',()=>Desk.target(n)],['Film',()=>Desk.movie(h.name,n)]])
+  }
+  if(l.childElementCount>=45){put('searchTip','First 45 results · narrow your search.');return}
+  put('searchTip','Choose an object for actions · up to 45 results');
+  for(const [i,n] of Object.entries(stars))if(!seen.has(norm(n))&&(q?match(n):n==='Sirius'||n==='Vega'))entry(n,'Star · Bright sky',[
+   ['Earth',()=>go('earth',null,{star:+i})],['Space',()=>go('space',null,{target:{catalog:'hyg',key:+i}})] ]);
+  if(q&&visibility.enabled)for(const h of visibility.extras.filter(h=>match(h.name)&&!seen.has(norm(h.name))).slice(0,6))add(h.name,'Space · Visual V',()=>go('space',null,{hyg:h}));
   if(q&&!previewStars){
    const a=named.filter(o=>o.index<starCount&&match(o.name)).slice(0,6);
    if(/^[1-9]\d{4,18}$/.test(q))findIds(q,a);
-   for(const o of a)add(o.name,'Space · Fly',()=>go('space',null,{index:o.index}))
+   for(const o of a)if(!seen.has(norm(o.name)))add(o.name,'Space · Fly',()=>go('space',null,{index:o.index}))
   }
-  if(q)for(const p of hosts.filter(p=>match(p[0])).slice(0,5))add(p[0],'Sky · Confirmed',()=>go('sky',null,{sky:{p,kind:1}}));
+  if(q)for(const p of hosts.filter(p=>match(p[0])&&!seen.has(norm(p[0]))).slice(0,5))add(p[0],'Sky · Confirmed',()=>go('sky',null,{sky:{p,kind:1}}));
   if(q)for(const p of cands.filter(p=>match(p[0])||match(p[3])).slice(0,4))add(p[0],'Sky · Candidate',()=>go('sky',null,{sky:{p,kind:2}}));
   for(const [n,x,y,z] of presets)if(match(n))add(n,'Sky · Region',()=>go('sky',null,{region:[x,y,z,-.1]}));
   for(let i=1;i<=7;i++)if(match(science.name(i)))add(science.name(i),'Discover',()=>go('discover',null,{layer:i}));
@@ -292,5 +323,5 @@ const Explorer=(()=>{
  },true);
  panel(new URLSearchParams(location.search).has('discover')?3:0,false);
  ready().catch(()=>{});
- return {go,snapshot,places,btn,row,open,mark,remember}
+ return {go,snapshot,places,btn,row,open,mark,remember,ready,last,top,get busy(){return silent}}
 })();

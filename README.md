@@ -4,6 +4,8 @@
 
 Explore the Milky Way in a browser. Switch between the sky as seen from the Solar System and a three-dimensional view of the stars around the Sun.
 
+[Gaia Explorer](https://gaia-playground.thecullenstudios.com/explorer/) opens in Explore. Try [Alnitak in Space](https://gaia-playground.thecullenstudios.com/explorer/?star=Alnitak), then choose Earth, select a different star under Controls and return to Space. A dashed line connects the selected star to the Sun. Tap the name for details or **Fly there** to move the camera. The magnitude observer remains independent. Named bright stars use HYG distances and can sit outside the loaded Gaia sample. Objects without a usable distance cannot be placed in 3D.
+
 ## Local device checks for Gaia Explorer
 
 From the extracted development branch folder on a Mac with Python 3.9 or newer, run `python3 scripts/preview.py`. Open the printed Mac URL in Safari. The six checks use packaged examples, including archived TESS visits and simulated telescope data.

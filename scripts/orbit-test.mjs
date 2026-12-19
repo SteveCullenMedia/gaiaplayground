@@ -181,6 +181,31 @@ await run(`(async()=>{
  console.log('Magnitude slider, Sun, Gaia, HYG, hosts, epoch and saved observer verified')
 })()`)
 assert.ok(!read('explorer/index.html').includes('location.replace("/explorer/research/")'))
+run("cinema={active:false};observatory={active:true,snapshot:()=>({kind:'earth',localGaia:false,selected:32})}")
+run(read('explorer/selection.js'))
+await run(`(async()=>{
+ const target=StarLink.source(), observer=JSON.stringify(visibility.save());
+ assert.equal(target.catalog,'hyg');
+ observatory.active=false;
+ for(const [w,h] of [[390,844],[820,1080],[844,390],[1440,900]]){
+  W=w;H=h;
+  await StarLink.apply('space',target,false,()=>true);
+  assert.equal(picked.hyg.name,'Alnitak');
+  const p=centerAt(picked),project=proj3().project;
+  assert.ok(Math.abs(Math.hypot(...p)*3.26156-736.2)<.2);
+  for(const [x,y] of [project([0,0,0]),project(p)])assert.ok(x>0&&x<W&&y>0&&y<H);
+  assert.equal(JSON.stringify(visibility.save()),observer);
+  assert.ok(StarLink.same(StarLink.source(),target));
+ }
+ const before=dist=140;
+ await StarLink.apply('space',target,true,()=>true);assert.equal(dist,before);
+ await StarLink.apply('sky',target,false,()=>true);assert.ok(StarLink.same(StarLink.source(),target));
+ const local={catalog:'gaia',key:32};
+ await StarLink.apply('space',local,false,()=>true);assert.equal(picked.index,32);
+ await StarLink.apply('space',target,false,()=>false);assert.equal(picked.index,32);
+ console.log('Alnitak and Sun in frame at four sizes, observer, catalog identity and navigation cancellation verified')
+})()`)
+await import('./route-test.cjs')
 await import('./studio-test.mjs')
 await import('./systems-test.mjs')
 await import('./discovery-test.mjs')

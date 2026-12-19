@@ -49,7 +49,7 @@ $('config').onsubmit=a=>{
  for(const k in defaults)x[k]=typeof defaults[k]==='string'?$(k).value.trim():+$(k).value;
  try{Lab.noon('2026-12-19',x.zone)}catch{return put('fix','Use an IANA zone such as America/New_York.')}
  if(!canSwitch())return;
- s=x;if(!store('site',s))toast('Settings apply until you leave this page.');
+ s=x;$('siteHint').hidden=true;if(!store('site',s))toast('Settings apply until you leave this page.');
  $('settings').close();if(picked&&!picked.practice)picked=Lab.event(picked.p,picked.n,s);refresh(true)
 };
 function resetDate(){const t=Date.now();$('date').value=nights(t-(+time(t,{hour:'2-digit',hourCycle:'h23'})<8?day:0))}
@@ -124,11 +124,39 @@ function filter(first){if(!canSwitch())return;picked=null;refresh(false,first===
 for(const id of ['order','date','days'])$(id).onchange=filter;
 let searchTimer;$('query').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(filter,290)};
 $('reset').onclick=()=>{if(canSwitch()){$('query').value='';$('days').value=7;resetDate();filter()}};
-const pages={plan:'Plan',finder:'Finder',simulator:'Telescope',light:'Light curve',frames:'Frames',series:'Multi-night',other:'Astrometry',log:'Log',team:'Campaign'};
+const pages={plan:'Window',finder:'Finder',simulator:'Telescope',light:'Light curve',frames:'Frames',series:'Multi-night',other:'Astrometry',log:'Sessions',team:'Campaign'};
+const groups={Plan:['plan','finder'],Practice:['simulator'],Analyze:['light','frames','series','other'],Log:['log','team']};
+let comparison=null,showModel=true;
+$('revealModel').onclick=()=>{showModel=!showModel;put('revealModel',showModel?'Hide model and fit':'Reveal model and fit');$('revealModel').setAttribute('aria-pressed',String(showModel));light()};
+for(const [name,tools] of Object.entries(groups)){
+ const b=button(name,()=>goto(tools.find(id=>!e.practice||['simulator','light','other'].includes(id))));
+ b.id='group'+name;$('groups').append(b)
+}
+$('siteHint').after($('setup'));
+$('siteHint').hidden=!!read('site',null);
+function memo(){
+ if(!catalog.length)return;
+ if(e&&$('notes').value!==(logs.find(l=>l.name===e.p.name&&l.n===e.n)?.notes||''))store('draft.'+e.p.name+'.'+e.n,$('notes').value.slice(0,8000));
+ try{sessionStorage.setItem('gx.plan',JSON.stringify({date:$('date').value,days:$('days').value,query:$('query').value,order:$('order').value,tab,activeNight,planet:(comparison?.previous||e)?.p.name,cycle:(comparison?.previous||e)?.n,scroll:$('results').scrollTop,observation:comparison?.name,visit:comparison?.cycle,top:scrollY,ref:overlay?.cycle}))}catch{}
+}
+window.canReplace=()=>canSwitch()&&(!['csv','fits','watch','sim'].includes(kind)||confirm('Changing targets replaces the current measurements. Save this session first if you need them. Continue?'));
+window.savePlan=memo;addEventListener('pagehide',memo);setInterval(()=>{if(!document.hidden&&parent.Desk?.researching)memo()},1200);
+$('uncompare').onclick=()=>{
+ const prior=comparison;comparison=null;show('comparison',false);
+ if(prior?.previous){select(prior.previous);goto(prior.tab);if(prior.data){data=prior.data;kind=prior.kind;origin=prior.origin;sourceInfo=prior.sourceInfo;overlay=prior.overlay;draw()}}
+ else refresh()
+};
 for(const id in pages){let b=button(pages[id],()=>goto(id));b.id='tab-'+id;$('tabs').append(b)}
 function goto(id){
  if(id!=='other')stopBlink();if(id!=='simulator')pauseSim();tab=Object.hasOwn(pages,id)?id:'plan';
  for(const k in pages){show(k,k===tab);$('tab-'+k).classList.toggle('active',k===tab);$('tab-'+k).setAttribute('aria-pressed',String(k===tab))}
+ const group=Object.keys(groups).find(k=>groups[k].includes(tab));
+ for(const [k,tools] of Object.entries(groups)){
+  const b=$('group'+k);b.hidden=!!e?.practice&&['Plan','Log'].includes(k);
+  b.setAttribute('aria-pressed',String(k===group));
+  for(const id of tools)show('tab-'+id,k===group&&(!e?.practice||['light','other','simulator'].includes(id)))
+ }
+ $('tabs').hidden=group==='Practice';
  if(e)draw()
 }
 function draw(){
@@ -136,11 +164,12 @@ function draw(){
 }
 function pairs(id,rows){$(id).replaceChildren(...rows.map(([label,value])=>{const d=node('div','');d.append(node('span',label),node('strong',value));return d}))}
 function select(v,force=false){
+ if(comparison&&(comparison.name!==v.p.name||comparison.cycle!==v.n)){comparison=null;show('comparison',false)}
  if(e&&!same(e,v)&&$('notes').value!==(logs.find(l=>l.name===e.p.name&&l.n===e.n)?.notes||''))store('draft.'+e.p.name+'.'+e.n,$('notes').value.slice(0,8000));
  const changed=!same(e,v)||force;
  const keepCurve=force&&same(e,v)&&kind!=='demo';
  for(const id of ['plan','finder','frames','log','team','series'])show('tab-'+id,!v.practice);
- for(const id of ['save','csv'])show(id,!v.practice);
+ show('save',!v.practice);$('csv').hidden=true;
  $('csv').parentElement.hidden=!!v.practice;
  if(v.practice&&!['simulator','light','other'].includes(tab))tab='simulator';
  e=v;list();const p=e.p;if(!v.practice)predict();
@@ -247,8 +276,8 @@ function light(){
  $('correct').disabled=data.every(x=>x.ref===1);
  displayMission();
  const fit=diagnostic(d);
- plot('flux',[...(overlay?[{v:overlay.rows,color:'#85b3ff',dot:2}]:[]),{v:d.a.map(q=>[q.x,q.y]),color:'#d1dbeb73',dot:1.55},{v:d.averaged.map(q=>[q.x,q.check]),color:purple,dash:true,gap:width*2},{v:d.averaged.map(q=>[q.x,q.y]),color:gold,gap:width*2},{v:model,color:cyan,line:2.4},...(fit.ok?[{v:fit.curve,color:'#ff93a6',dash:true,line:2.6}]:[])],'Relative flux (%)','Minutes from midpoint',[-e.half,e.half]);
- put('dataLabel',origin+' · '+data.length+' samples');
+ plot('flux',[...(overlay?[{v:overlay.rows,color:'#85b3ff',dot:2}]:[]),{v:d.a.map(q=>[q.x,q.y]),color:'#d1dbeb73',dot:1.55},{v:d.averaged.map(q=>[q.x,q.check]),color:purple,dash:true,gap:width*2},{v:d.averaged.map(q=>[q.x,q.y]),color:gold,gap:width*2},...(showModel?[{v:model,color:cyan,line:2.4}]:[]),...(fit.ok&&showModel?[{v:fit.curve,color:'#ff93a6',dash:true,line:2.6}]:[])],'Relative flux (%)','Minutes from midpoint',[-e.half,e.half]);
+ show('modelLegend',showModel);show('fitLegend',showModel&&fit.ok);put('dataLabel',origin+' · '+data.length+' samples');
  show('checkLegend',data.some(x=>Number.isFinite(x.check)));
  $('correct').disabled=data.every(x=>x.ref===1);
  put('values','Expected '+fmt(e.p.depth,2)+'%    ·    Median dip '+fmt(d.dip,2)+'%    ·    Baseline RMS '+fmt(d.rms,2)+'%');
@@ -656,7 +685,8 @@ function displayMission(){
  $('tessFile').parentElement.hidden=!meta;
  put('openArchive',meta?.cycles?'TESS · '+meta.cycles.length+' visits':'Browse TESS');
  show('openArchive',Object.keys(missionIndex).length>0);
- show('clearRef',!!overlay);show('refLegend',!!overlay);
+ show('clearRef',!!overlay);put('clearRef',overlay?'Remove '+overlay.label:'Remove comparison');
+ $('visit').href='../?system='+encodeURIComponent(e.p.name)+'&transit=1'+(overlay?.cycle!=null||kind==='tess'?'&tess=1&cycle='+(overlay?.cycle??e.n):'');show('refLegend',!!overlay);
  put('refLegend',overlay?' ● '+overlay.label:'');
  const info=sourceInfo||overlay?.info;
  show('mission',!!info);
@@ -730,8 +760,10 @@ function useVisit(r){
  const info=missionDetails();
  if($('archive').open)$('archive').close();
  clearTimeout(searchTimer);
- picked=Lab.event(selectedPlanet,r.cycle,s);$('query').value=selectedPlanet.name;$('date').value=nights(picked.mid);
- refresh();overlay=null;
+ const event=Lab.event(selectedPlanet,r.cycle,s);
+ comparison={...(comparison||{previous:e,tab,data,kind,origin,sourceInfo,overlay}),name:selectedPlanet.name,cycle:r.cycle};
+ show('workspace',true);show('comparison',true);put('comparing','TESS · Sector '+info.sector+' · '+iso(event.mid).slice(0,10)+' · cycle '+r.cycle);
+ select(event);overlay=null;
  setData(r.rows.map(([x,y])=>({x,y,ref:1,check:NaN})),'tess','TESS · Sector '+info.sector,info);
  $('light').scrollIntoView?.({block:'start'})
 }
@@ -744,7 +776,7 @@ $('useEvent').onclick=()=>useVisit(archiveRow());
 $('overlay').onclick=()=>{
  if(e.p.name!==selectedPlanet.name)return;
  const r=archiveRow();
- overlay={rows:r.rows,label:'TESS · cycle '+r.cycle,info:missionDetails()};
+ overlay={rows:r.rows,cycle:r.cycle,label:'TESS · '+iso(Lab.event(selectedPlanet,r.cycle,s).mid).slice(0,10)+' · cycle '+r.cycle,info:missionDetails()};
  $('archive').close();goto('light');$('light').scrollIntoView?.()
 };
 $('clearRef').onclick=()=>{overlay=null;light()};
@@ -1005,6 +1037,8 @@ async function init(){
  catalog=archive.records.map(Lab.target);hosts=new Set(systemList.map(h=>h.name));
  put('credit','NASA Exoplanet Archive · '+catalog.length+' selected planets · '+archive.date+'   /   ESA Gaia DR3 · Astronomy Engine');
  resetDate();
+ let savedPlan;try{savedPlan=JSON.parse(sessionStorage.getItem('gx.plan'))}catch{}
+ if(savedPlan)for(const key of ['date','days','query','order'])$(key).value=savedPlan[key];
  allSystems=systemList;
  [allPlanets,fields]=await Promise.all([fetch('/planets.json').then(r=>r.json()).catch(()=>({})),Promise.all(['field-index.json','fields.bin'].map(async f=>{const r=await fetch(f);if(!r.ok)throw Error();return f.endsWith('bin')?r.arrayBuffer():r.json()})).catch(()=>null)]);
  const names=[...new Set([...catalog.map(a=>a.name),...Object.keys(allPlanets)])].sort();
@@ -1029,11 +1063,35 @@ async function init(){
  }
  if(p){
   const requested=Number(q.get('cycle')),cycle=q.has('cycle')&&Number.isSafeInteger(requested)&&Math.abs(p.epoch+requested*p.period-2461500)<9000?requested:Math.ceil((Lab.bjd(Date.now(),p,s)-p.epoch)/p.period);
-  picked=Lab.event(p,cycle,s);$('date').value=nights(picked.mid);$('query').value=p.name;
+  if(q.get('archive')!=='1'&&!q.has('saved')){
+   picked=Lab.event(p,cycle,s)
+  }
  }
  if(q.has('tab')&&Object.hasOwn(pages,q.get('tab')))tab=q.get('tab');
  refresh();
- if(p&&q.get('archive')==='1')await browse(p.name,true);
+ if(savedPlan&&!picked){
+  const v=events.find(v=>v.p.name===savedPlan.planet&&v.n===savedPlan.cycle);
+  if(v){activeNight=savedPlan.activeNight||'';select(v)}
+  if(!q.has('tab')&&Object.hasOwn(pages,savedPlan.tab))goto(savedPlan.tab);
+  $('results').scrollTop=savedPlan.scroll||0;
+ }
+ const openArchive=p&&q.get('archive')==='1';
+ const restoring=!p&&savedPlan&&(savedPlan.observation||savedPlan.ref!=null);
+ if(openArchive||restoring){
+  const name=openArchive?p.name:(savedPlan.observation||savedPlan.planet);
+  const cycle=openArchive?Number(q.get('cycle')):(savedPlan.visit??savedPlan.ref);
+  await browse(name);
+  const visit=visits.find(v=>v.cycle===cycle);
+  if(visit){$('visitDate').value=String(visits.indexOf(visit));if(!openArchive&&!savedPlan.observation&&e?.p.name===name)$('overlay').click();else useVisit(visit)}
+ }
+ if(q.has('saved')){const entry=logs.find(l=>l.name===p?.name&&l.n===Number(q.get('cycle')));if(entry)reopen(entry)}
+ if(savedPlan&&!q.has('target'))scrollTo(0,savedPlan.top||0);
+ if(innerWidth<791&&q.has('target'))$('workspace').scrollIntoView();
+ if(parent!==window&&parent.Desk){
+  $('visit').onclick=ev=>{ev.preventDefault();memo();const params=new URL($('visit').href).searchParams;parent.Desk.system(e.p.name,params)};
+  $('makeFilm').onclick=ev=>{ev.preventDefault();memo();parent.Desk.movie(e.p.host,e.p.name)};
+  window.addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='k'){ev.preventDefault();parent.document.getElementById('xSearch').click()}});
+ }
  if(!p&&q.has('target')&&!picked)toast('Planet unavailable. Showing the planner instead.');
  let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(()=>{if(e)draw()},110)});
  if('serviceWorker' in navigator)navigator.serviceWorker.register('/explorer/sw.js',{scope:'/explorer/'}).catch(()=>{});
