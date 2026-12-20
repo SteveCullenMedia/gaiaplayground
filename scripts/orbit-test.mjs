@@ -212,3 +212,11 @@ await import('./discovery-test.mjs')
 await import('./earth-test.mjs')
 await import('./explorer-test.mjs')
 await import('./research-test.mjs')
+// Run the Explorer-specific catalog, rendering and navigation checks against
+// the same published assets as the production pipeline.
+await import('./science-audit.mjs')
+await import('./cinematic-test.cjs')
+await import('./flight-story-test.cjs')
+await import('./earth-link-test.cjs')
+await import('./asterisms-test.cjs')
+await import('./resilience-test.cjs')

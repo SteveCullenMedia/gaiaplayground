@@ -285,6 +285,7 @@ cinema=(()=>{
   const line=(s,px,py,size,color='#fff',bold=false)=>{
    ctx.font=(bold?'700 ':'')+size+'px Inter, sans-serif';ctx.fillStyle=color;ctx.fillText(s,px,py,W-2*x)
   };
+  if(film.point)FlightStory.render(ctx,W,H,film.point,t,titles);
   if(film.route){
    Tours.render(ctx,W,H,film,t,titles);ctx.globalAlpha=1;credit(ctx,W,H);ctx.restore();return
   }
@@ -457,7 +458,7 @@ cinema=(()=>{
  getEl('Tier').onchange=e=>{pause();requestTier(+e.target.value)};
  $('launchStudio').onclick=$('openStudio').onclick=()=>enter();
  bind('Exit',exit);bind('Drawer',()=>drawer(!root.classList.contains('drawer')));
- bind('Watch',()=>{pause();if(film.route||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
+ bind('Watch',()=>{pause();if(film.route||film.point||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
  bind('Return',()=>{watching(false);pause()});bind('Play',play);
  bind('Loop',()=>{repeat=!repeat;press('Loop',repeat)});
  for(const format of ['Wide','Tall','Square'])bind(format,()=>{
@@ -615,6 +616,7 @@ cinema=(()=>{
   if(!ok)write('FilmStatus','Save or export this project before creating a new one.');return ok
  }
  function renderList(){
+  if($('filmInSpace'))$('filmInSpace').hidden=!(film.route||film.point||film.documentary);
   $('tourEditor').hidden=!film.route;
   if(!film.route)return;
   $('itinerary').replaceChildren();

@@ -140,6 +140,7 @@ function memo(){
  try{sessionStorage.setItem('gx.plan',JSON.stringify({date:$('date').value,days:$('days').value,query:$('query').value,order:$('order').value,tab,activeNight,planet:(comparison?.previous||e)?.p.name,cycle:(comparison?.previous||e)?.n,scroll:$('results').scrollTop,observation:comparison?.name,visit:comparison?.cycle,top:scrollY,ref:overlay?.cycle}))}catch{}
 }
 window.canReplace=()=>canSwitch()&&(!['csv','fits','watch','sim'].includes(kind)||confirm('Changing targets replaces the current measurements. Save this session first if you need them. Continue?'));
+window.activeTarget=()=>e?.p?{planet:e.p.name,host:e.p.host}:null;
 window.savePlan=memo;addEventListener('pagehide',memo);setInterval(()=>{if(!document.hidden&&parent.Desk?.researching)memo()},1200);
 $('uncompare').onclick=()=>{
  const prior=comparison;comparison=null;show('comparison',false);

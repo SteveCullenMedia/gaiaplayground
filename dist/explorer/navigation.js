@@ -44,14 +44,15 @@ const Explorer=(()=>{
   const common={kind:top(),target:StarLink.ref(picked),tour,loop,closed:layers.classList.contains('closed')};
   if(!mode)return {...common,lon,lat,fov,roll,exposure,den,conf,cand,min,method};
   const focus=center?.host?.name;
-  return {...common,selected:$('inspector').hidden?null:picked?.host?.name||picked?.id||(picked?.index!=null?starInfo(picked.index).id:null),section,tier,base:[...base],yaw,pitch,dist,year,timeLimit,wideOrbit,
-    pivotHyg:center?.hyg?.h,pivot:focus||(center?.hyg?'free':null)||center?.id||(center?.free?'free':'sun'),index:center?.index,
+  return {...common,measure:common.kind==='space'?Asterisms.save():null,pivotTarget:center?.gaia||center?.index!=null?StarLink.ref(center):null,selected:$('inspector').hidden?null:picked?.host?.name||picked?.id||(picked?.index!=null?starInfo(picked.index).id:null),section,tier,base:[...base],yaw,pitch,dist,year,timeLimit,wideOrbit,
+    pivotHyg:center?.hyg?.h,pivot:focus||(center?.hyg||center?.gaia?'free':null)||center?.id||(center?.free?'free':'sun'),index:center?.index,
     visibility:visibility.save(),population,hrBox:hrBox.slice(),starMode,starLight,starSize,trails,trailOpacity,trailYears,rings,ringWeight,
     hostMode,hostSolo,fieldLight,hostLabels,hostMin,hostRadius}
  }
  function snapshot(save=true){
   const a=cinema.active?{kind:'studio',project:cinema.project(save),tier}:O.active?O.snapshot():standard();
-  a.title=a.kind==='studio'?a.project.name:O.active?$('obName').textContent:a.kind==='discover'?science.name(population):$('where').textContent;
+  const pattern=a.measure?.pattern;
+  a.title=pattern?pattern+' · 3D':a.target&&picked&&a.kind==='space'?centerName(picked):a.kind==='studio'?a.project.name:O.active?$('obName').textContent:a.kind==='discover'?science.name(population):$('where').textContent;
   return copy(a)
  }
  function remember(){
@@ -99,7 +100,11 @@ const Explorer=(()=>{
     if(t!==ticket)return;
     if(tracked)center=tracked
    }
-   if(a.index!=null&&a.index<starCount&&!previewStars&&starInfo(a.index).id===a.pivot)center={index:a.index,id:a.pivot};
+   if(a.pivotTarget){
+    const pivot=await StarLink.resolve(a.pivotTarget);
+    if(t!==ticket)return;
+    center=pivot||{free:true}
+   }else if(a.index!=null&&a.index<starCount&&!previewStars&&starInfo(a.index).id===a.pivot)center={index:a.index,id:a.pivot};
    else if(a.index!=null)note('Camera restored. Load the original sample to track this star.');
    for(const [k,v] of Object.entries({starLight,starSize,trailOpacity,weight:ringWeight,fieldLight})){
     setSlider(k,v);if(!['fieldLight','weight'].includes(k))adjustStars(k,Math.round(v*100))
@@ -118,6 +123,8 @@ const Explorer=(()=>{
   }
   // A requested Library view wins. A new selection in Earth also travels
   // through the Back button to the previous 3D view.
+  const marks=k==='space'&&!a&&!action?.sun&&!action?.pattern?
+    (top()==='space'?Asterisms.save():last.get('space')?.measure):null;
   const carry=(!action&&!window.Desk?.researching&&(!a||(!save&&top()==='earth'&&k==='space')))?StarLink.source():null;
   if(save){window.Desk?.before();remember()}
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -125,7 +132,7 @@ const Explorer=(()=>{
    const glow=iris.animate?.([{opacity:.78},{opacity:0}],{duration:530,easing:'ease-out'});
    if(glow)glow.onfinish=()=>iris.hidden=true;else iris.hidden=true
   }
-  const t=++ticket;silent=true;
+  const t=++ticket;silent=true;Asterisms.clear();
   try{
    if(O.active)O.close();else O.begin();if(cinema.active)cinema.exit();stop();pauseMotion();pop();
    
@@ -154,11 +161,17 @@ const Explorer=(()=>{
    const link=action?.target||carry||a?.target;
    if(link&&['space','sky','earth','discover'].includes(k)){
     const keep=StarLink.same(link,a?.target);
-    if(link.catalog==='gaia'&&k!=='earth'&&link.key<150000&&mode&&previewStars)
+    if(link.catalog==='gaia'&&!link.point&&k!=='earth'&&link.key<150000&&mode&&previewStars)
      await waitFor(()=>!previewStars||!loading,t);
     if(t!==ticket)return;
     await StarLink.apply(k,link,keep,()=>t===ticket);
    }
+   if(t!==ticket)return;
+   if(k==='space'&&(a?.measure||marks)){
+    const saved=a?.measure||marks;
+    await Asterisms.restore((action?.target||carry&&!StarLink.same(carry,a?.target))?{...saved,fromSun:false}:saved)
+   }
+   if(t!==ticket)return;
    if(action?.locate){
     const h=(await ready()).find(h=>h.name===action.locate);
     if(t===ticket&&h)O.aimHost(h,true)
@@ -202,14 +215,35 @@ const Explorer=(()=>{
  };
  const caption=cameraCaption;
  cameraCaption=()=>{
-  caption();StarLink.draw();
+  caption();StarLink.draw();Asterisms.draw();
   $('tripVisit').hidden=!center?.host||!!anim||!$('inspector').hidden;
   if(center?.host)put('tripVisit','Explore '+hostName(center.host))
  };
  $('tripVisit').onclick=()=>{if(center?.host)go('systems',null,{host:center.host.name})};
+ const previousHome=$('home').onclick;
+ $('home').onclick=()=>{
+  if(mode){
+   remember();Asterisms.clear();lens=1;bank=0;
+   previousHome();yaw=.3;pitch=.18;dirty=true;
+  }else previousHome()
+ };
+ const originalHostDetails=hostDetails;
+ hostDetails=h=>{
+  const rows=originalHostDetails(h);
+  rows[1]='Archive distance · '+h.d.toLocaleString('en-US',{maximumFractionDigits:2})+' ly';
+  if(h.v)rows.splice(2,0,'Gaia 3D distance at J2017.5 · '+(Math.hypot(...h.p)*3.26156).toLocaleString('en-US',{maximumFractionDigits:2})+' ly');
+  return rows
+ };
  const prevDetails=details;
  details=o=>{
-  prevDetails(o);const h=o.kind===1&&hostData.find(h=>h.name===o.p[0]);
+  prevDetails(o);
+  const ref=StarLink.ref(o);
+  if(mode&&ref){
+   const make=btn('Make a flyby',()=>Desk.flyby(ref));
+   make.className='visitSystem';
+   $('idata').prepend(Asterisms.button(o),make)
+  }
+  const h=o.kind===1&&hostData.find(h=>h.name===o.p[0]);
   const source=o.host||o.star||h||(o.index!=null&&!previewStars?starInfo(o.index):null);
   if(source||o.kind===1){
    const name=source?.name||h?.name||o.p?.[0]||'Gaia '+source.id;
@@ -266,6 +300,8 @@ const Explorer=(()=>{
  function search(){
   const q=norm($('xTerm').value),match=n=>norm(n).includes(q),l=$('xHits');l.replaceChildren();
   function add(name,sub,fn){if(l.childElementCount<45)row(l,name,sub,fn)}
+  if(q&&match('Orion'))add('Orion','3D constellation',()=>Desk.constellation('Orion'));
+  if(q&&match("Orion's Belt"))add("Orion’s Belt",'3D star distances',()=>Desk.constellation('belt'));
   if(!q||match('Sun'))add('Sun','Space · Reset',()=>go('space',null,{sun:true}).then(()=>sunOverview()));
   if(q)for(const name of O.bodies)if(match(name))add(name,'Earth · Track',()=>go('earth',null,{solar:name}));
   const seen=new Set();
@@ -283,15 +319,15 @@ const Explorer=(()=>{
   for(const h of choices){
    if(l.childElementCount>=45)break;
    const name=hostName(h);
-   if(!q||match(h.name)||match(name)||h.id===q)entry(name,'Star · '+h.d.toFixed(1)+' ly · '+h.planets.length+(h.planets.length===1?' planet':' planets'),[
+   if(!q||match(h.name)||match(name)||h.id===q)entry(name,'Star · '+h.d.toFixed(1)+' ly (archive) · '+h.planets.length+(h.planets.length===1?' planet':' planets'),[
     ['System',()=>go('systems',null,{host:h.name})],['Fly there',()=>go('space',null,{host:h.name,depart:true})],['Locate',()=>go('earth',null,{locate:h.name})],['Film',()=>Desk.movie(h.name)]]);
-   if(q)for(const n of h.planets)if(match(n))entry(n,'Planet · '+h.d.toFixed(1)+' ly',[
+   if(q)for(const n of h.planets)if(match(n))entry(n,'Planet · '+h.d.toFixed(1)+' ly (archive)',[
     ['System',()=>go('systems',null,{host:n})],['Research',()=>Desk.target(n)],['Film',()=>Desk.movie(h.name,n)]])
   }
   if(l.childElementCount>=45){put('searchTip','First 45 results · narrow your search.');return}
   put('searchTip','Choose an object for actions · up to 45 results');
   for(const [i,n] of Object.entries(stars))if(!seen.has(norm(n))&&(q?match(n):n==='Sirius'||n==='Vega'))entry(n,'Star · Bright sky',[
-   ['Earth',()=>go('earth',null,{star:+i})],['Space',()=>go('space',null,{target:{catalog:'hyg',key:+i}})] ]);
+   ['Earth',()=>go('earth',null,{star:+i})],['Space',()=>go('space',null,{target:{catalog:'hyg',key:+i}})],['Film',()=>Desk.flyby({catalog:'hyg',key:+i})] ]);
   if(q&&visibility.enabled)for(const h of visibility.extras.filter(h=>match(h.name)&&!seen.has(norm(h.name))).slice(0,6))add(h.name,'Space · Visual V',()=>go('space',null,{hyg:h}));
   if(q&&!previewStars){
    const a=named.filter(o=>o.index<starCount&&match(o.name)).slice(0,6);

@@ -333,7 +333,7 @@ observatory=(()=>{
   const target=(p.period||1)/18;speed=speeds.reduce((a,b)=>Math.abs(Math.log(a/target))<Math.abs(Math.log(b/target))?a:b);
   $('sysSpeed').value=speed;
   running=!!model.cycle&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  put('obName',hostName(h));put('obMeta',fmt(h.d)+' ly from the Sun · '+h.planets.length+' confirmed planet'+(h.planets.length===1?'':'s'));
+  put('obName',hostName(h));put('obMeta',fmt(h.d)+' ly (archive) · '+h.planets.length+' confirmed planet'+(h.planets.length===1?'':'s'));
   $('sysQuery').value='';$('sysMatches').hidden=true;$('sysBodies').replaceChildren();
   for(const p of [model.star,...model.planets]){
    const b=document.createElement('button');b.textContent=p.star?'Star':p.name.split(' ').at(-1);

@@ -130,3 +130,12 @@ body #deck #destinations{grid-area:auto;place-self:auto}
 #sharedStar #sharedClear{font-size:22px}
 body:not([data-scene=space]) #sharedStar,#chrome:has(#layers:not(.closed)) #sharedStar{display:none!important}
 @media(min-width:960px),(max-height:560px){#sharedStar:not([hidden]){top:calc(var(--chrome) + 8px)}}
+#handoff{position:fixed;margin:auto;width:min(420px,92vw);background:#091829;color:#f1fbff;border:1px solid #9edbf650;border-radius:22px;padding:22px;box-shadow:0 16px 64px #0008}
+#handoff h2{font-weight:500;font-size:22px;margin:0 0 18px;letter-spacing:-.5px}
+#handoff button{min-height:48px;white-space:normal;overflow-wrap:anywhere;line-height:1.4;height:auto;width:100%;margin-top:7px;padding:12px 14px;border:0;background:#142d43;color:white;text-align:left;justify-content:flex-start}
+#handoffActions button:first-child{background:var(--sea);color:#061c21;font-weight:700}
+#handoff button#handoffCancel{color:#c1d5e9;justify-content:center;background:transparent}
+#handoff::backdrop{background:#010411ba}
+#filmInSpace{color:var(--sea);margin-bottom:15px}
+#starts{flex-wrap:wrap;max-width:calc(100vw - 150px)}
+@media(max-width:810px){#starts{max-width:100%}#begin #starts button{flex:1 1 42%;justify-content:center}}

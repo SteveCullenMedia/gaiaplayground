@@ -6,6 +6,20 @@ Explore the Milky Way in a browser. Switch between the sky as seen from the Sola
 
 [Gaia Explorer](https://gaia-playground.thecullenstudios.com/explorer/) opens in Explore. Try [Alnitak in Space](https://gaia-playground.thecullenstudios.com/explorer/?star=Alnitak), then choose Earth, select a different star under Controls and return to Space. A dashed line connects the selected star to the Sun. Tap the name for details or **Fly there** to move the camera. The magnitude observer remains independent. Named bright stars use HYG distances and can sit outside the loaded Gaia sample. Objects without a usable distance cannot be placed in 3D.
 
+### Explore the depth of the sky
+
+Try [Orion](https://gaia-playground.thecullenstudios.com/explorer/?constellation=Orion), [Orion’s Belt](https://gaia-playground.thecullenstudios.com/explorer/?constellation=belt) or the [three-system film](https://gaia-playground.thecullenstudios.com/explorer/?tour=worlds).
+
+- In Space, choose **Measure** or open **Controls → Constellations & measure**. Choose one of 13 familiar patterns. **From Sun** changes the camera and field of view without changing the magnitude observer. **Frame in 3D** reveals the depth. Tap a row in the table to measure from that star.
+- For a custom set, select a star, choose **Mark & measure**, and repeat for up to 16 stars. Save the view in the Library. Distances use 3D vectors at the selected epoch. Figure lines show traditional sky patterns and do not imply physical associations.
+- A Gaia star selected outside Earth's local 150,000-row sample travels as a position marker. Its source ID, coordinates and velocity are saved. The extra marker is excluded from visibility counts. No distance is invented for the 846 HYG entries with unavailable distances.
+- When exploring a star with a 3D position, choose **Studio** or **Make a flyby**. Use **Show this star in Space** to return. A new film can be made alongside an existing draft. Save named projects and export copies for use on other devices.
+- When you select a planet or known host, **Research** offers a matching planet where possible. Planets lacking reliable transit timing open a clearly marked practice simulation. A different open session is kept until you choose to switch.
+- The host archive distance and the 3D Gaia distance can differ. In this snapshot the maximum difference among matched hosts is about 9%. The HYG overlap test uses angular proximity and distance tolerance. Multiple stars can have ambiguous matches. Stellar surfaces, atmosphere, spin and orbit compression in Studio are illustrative. The GJ 436 b tail represents observed UV absorption in false color.
+- After a graphics reset, Explorer starts from the small sample. Larger samples are available again under Advanced after graphics recovery.
+
+Run `node scripts/orbit-test.mjs` for the Explorer and shared rendering tests, `node scripts/studio-test.mjs --explorer` for full-frame mock encoding, and `node scripts/lab-test.mjs` for research checks. The full production sample verification is `node scripts/check.mjs`. Regenerate shared shells with `python3 scripts/explorer.py` using the system patch utility.
+
 ## Local device checks for Gaia Explorer
 
 From the extracted development branch folder on a Mac with Python 3.9 or newer, run `python3 scripts/preview.py`. Open the printed Mac URL in Safari. The six checks use packaged examples, including archived TESS visits and simulated telescope data.

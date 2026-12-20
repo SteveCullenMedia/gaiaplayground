@@ -3,7 +3,7 @@
 @@ -1,3 +1,3 @@
  <!doctype html>
 -<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=28"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=27"><link rel="stylesheet" href="explorer/inspector.css?v=27"></head>
-+<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=28"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=27"><link rel="stylesheet" href="explorer/inspector.css?v=27"><link rel="stylesheet" href="explorer/workspace.css?v=30"></head>
++<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=28"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=27"><link rel="stylesheet" href="explorer/inspector.css?v=27"><link rel="stylesheet" href="explorer/workspace.css?v=31"><link rel="stylesheet" href="explorer/asterisms.css?v=31"></head>
  <body data-scene="sky">
 @@ -5,4 +5,5 @@
   <div id="signature"></div>
@@ -13,14 +13,17 @@
 + <div id="destinations" role="group" aria-label="Views"></div>
 + <div id="actions"><button id="deskHelp" aria-label="Help" data-icon="info" title="Help"></button>
   <button title="Previous view" id="xBack" disabled data-icon="chev"></button>
-@@ -13,5 +14,13 @@
+@@ -13,5 +14,16 @@
  </div>
 +<section id="begin" hidden>
 + <button id="skip" title="Dismiss" aria-label="Dismiss suggestions" data-icon="close"></button>
 + <div class="eyebrow">GAIA &nbsp; / &nbsp; THE MILKY WAY</div><h2>Where to first?</h2>
-+ <div id="starts"><button id="goStar" data-icon="cube">Fly to a star</button><button id="goDip" data-icon="orbit">Watch a transit</button><button id="goMovie" data-icon="film">Make a film</button></div>
++ <div id="starts"><button id="goOrion" data-icon="star">Orion in 3D</button><button id="goStar" data-icon="cube">Fly to a star</button><button id="goDip" data-icon="orbit">Watch a transit</button><button id="goMovie" data-icon="film">Make a film</button></div>
 +</section>
 +<div id="bench" hidden></div>
++<dialog id="handoff" class="glass" aria-labelledby="handoffTitle">
++ <h2 id="handoffTitle"></h2><div id="handoffActions"></div><button id="handoffCancel">Cancel</button>
++</dialog>
 +<dialog id="quick" class="glass"><div class="title"><span id="helpName"></span><button id="helpClose" aria-label="Close help" data-icon="close"></button></div><p id="tips"></p><button id="moreHelp">Reference guide</button><button id="repeatIntro">Show starting choices</button></dialog>
 +<div id="changing" hidden role="status"></div>
  <dialog id="drawer">
@@ -28,29 +31,29 @@
 - <section id="finder"><input type="search" id="xTerm" placeholder="Star, planet, region or Gaia ID" autocomplete="off" aria-label="Search Explorer"><div id="xHits"></div></section>
 + <section id="finder"><input type="search" id="xTerm" placeholder="Star, planet, region or Gaia ID" autocomplete="off" aria-label="Search Explorer"><small id="searchTip">Select a result to see available actions.</small><div id="xHits"></div></section>
   <section id="collection" hidden>
-@@ -23,3 +32,3 @@
+@@ -23,3 +35,3 @@
    <p id="xStatus" role="status"></p>
 -  <div class="over">On this device</div><div id="xShelf"></div>
 +  <div class="over">On this device</div><div id="xSessions"></div><div id="xShelf"></div>
    <div class="over">Recent stops</div><div id="xRecent"></div>
-@@ -34,2 +43,6 @@
+@@ -34,2 +46,6 @@
  <div id="chrome">
 + <div id="sharedStar" hidden>
 +  <button id="sharedInfo" title="Star details"><span id="sharedName"></span><span id="sharedDistance"></span></button>
 +  <button id="sharedFly">Fly there</button><button id="sharedClear" aria-label="Clear selected star">×</button>
 + </div>
  <header>
-@@ -73,3 +86,3 @@
+@@ -73,3 +89,3 @@
  </div><div id="looks"><div id="visibility">
 -<button id="magSwitch" class="switch" aria-pressed="false" aria-controls="magBox"><b></b>Apparent magnitude<i></i></button>
 +<button id="sirius">Observe from Sirius</button><button id="magSwitch" class="switch" aria-pressed="false" aria-controls="magBox"><b></b>Apparent magnitude<i></i></button>
  <section id="magBox" hidden aria-label="Apparent magnitude">
-@@ -84,3 +97,3 @@
+@@ -84,3 +100,3 @@
   <div id="magSolar" hidden></div>
 - <div id="magHelp">Tap a star to change the observer. Fainter stars stay gray.</div>
 + <p id="vNote">The observer sets brightness. Flying only moves the camera. Compare Sirius with the Sun at the same limit.</p><div id="magHelp">Tap a star to change the observer. Fainter stars stay gray.</div>
  </section>
-@@ -259,6 +272,6 @@
+@@ -259,6 +275,6 @@
     <div id="sysMatches" hidden></div>
 -   <div id="sysPicks"></div>
 +   <div class="ob-row"><button id="researchObject">Research planet</button><button id="filmObject">Make film</button></div><div id="sysPicks"></div>
@@ -59,22 +62,23 @@
 -   <button id="sysEye">From Earth · Light curve</button>
 +   <button id="sysEye">Watch a transit from Earth</button>
     <div id="sightBox" hidden>
-@@ -293,3 +306,3 @@
+@@ -293,3 +309,3 @@
     <button id="closeOrbit">Close approach</button><div id="sysCard"></div><button class="earthWide" id="sysDetails">Planet details</button><button class="earthWide" id="practiceLink">Virtual telescope</button>
 -   <div class="ob-row"><button id="sysFollow">Follow</button><button id="sysLocal">Local 3D</button></div>
 +   <div class="ob-row"><button id="sysFollow">Follow</button><button id="sysLocal">Space</button></div>
     <p id="sysInfo"></p>
-@@ -321,3 +334,3 @@
+@@ -321,3 +337,3 @@
    <div class="cs-brand" data-icon="film"><span>Cinematic </span>Studio</div>
 -  <div class="cs-grow"></div><button id="xStudio">Projects</button>
 +  <div class="cs-grow"></div><span id="spec"></span><button id="xStudio">Save project</button>
    <button id="csWatch" title="Play full preview" data-icon="full"><span>Preview</span></button>
-@@ -327,5 +340,15 @@
+@@ -327,5 +343,16 @@
    <div id="csSide">
 -   <div class="cs-tabs"><button id="csFlights">Flights</button><button id="csCamera">Camera</button><button id="csLook">Look</button></div>
 +   <div class="cs-tabs"><button id="csFlights">Films</button><button id="csCamera">Camera</button><button id="csLook">Look</button></div>
     <div id="csScroll">
      <div id="csLibrary">
++<button id="filmInSpace" class="cs-wide" hidden>Show this star in Space</button>
 +<section id="director">
 +<div class="cs-label">Multi-star flythrough</div>
 +<button id="newTrip" class="cs-wide">Tour three planetary systems</button>
@@ -86,7 +90,7 @@
 +<p id="tourNote"></p><a id="gasSource" href="https://science.nasa.gov/missions/hubble/hubble-sees-a-behemoth-bleeding-atmosphere-around-a-warm-neptune-sized-exoplanet/" target="_blank" rel="noopener">Hubble · Hydrogen around GJ 436 b</a>
 +</div></section>
       
-@@ -430,2 +453,2 @@
+@@ -430,2 +457,2 @@
  </div>
 -<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=28"></script><script src="cinema.js?v=18"></script><script src="explorer/inspector.js?v=27"></script><script src="explorer/documentary.js?v=27"></script><script src="explorer/studio.js?v=27"></script><script src="orbits.js?v=18"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=27"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=2"></script><script src="explorer/navigation.js?v=28"></script><script src="explorer/library.js?v=28"></script><script src="explorer/survey.js?v=2"></script></body></html>
-+<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=28"></script><script src="cinema.js?v=18"></script><script src="explorer/inspector.js?v=27"></script><script src="explorer/documentary.js?v=27"></script><script src="explorer/tours.js?v=30"></script><script src="explorer/studio.js?v=30"></script><script src="orbits.js?v=18"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=30"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=30"></script><script src="explorer/selection.js?v=30"></script><script src="explorer/navigation.js?v=30"></script><script src="explorer/library.js?v=30"></script><script src="explorer/survey.js?v=2"></script><script src="explorer/workspace.js?v=30"></script></body></html>
++<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=28"></script><script src="cinema.js?v=18"></script><script src="explorer/inspector.js?v=27"></script><script src="explorer/documentary.js?v=27"></script><script src="explorer/tours.js?v=31"></script><script src="explorer/flight-story.js?v=31"></script><script src="explorer/studio.js?v=31"></script><script src="orbits.js?v=18"></script><script src="explorer/orbit-correction.js?v=31"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=31"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=31"></script><script src="explorer/selection.js?v=31"></script><script src="explorer/asterisms.js?v=31"></script><script src="explorer/navigation.js?v=31"></script><script src="explorer/library.js?v=31"></script><script src="explorer/survey.js?v=2"></script><script src="explorer/workspace.js?v=31"></script><script src="explorer/resilience.js?v=31"></script></body></html>

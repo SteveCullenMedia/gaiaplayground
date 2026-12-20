@@ -125,21 +125,90 @@ window.Desk=(()=>{
   if(researching&&X.top()!=='studio'){capture();leave();after();return}
   if(researching||cinema.active)X.go(explore)
  };
+ // A tab resumes its draft. Explicit creation actions first preserve the
+ // old project in the library. Offer both when a new target is available.
+ function offer(title,actions){
+  const dialog=$('handoff');put('handoffTitle',title);
+  $('handoffActions').replaceChildren(...actions.map(([label,fn])=>X.btn(label,()=>{dialog.close();fn()})));
+  dialog.showModal()
+ }
+ $('handoffCancel').onclick=()=>$('handoff').close();
+ async function flyby(ref){
+  if(ref.catalog==='host')return movie(ref.key);
+  if($('drawer').open)$('drawer').close();
+  const cut=await FlightStory.create(ref).catch(()=>null);
+  if(!cut){note('A 3D flyby needs a star with a catalog distance.');return}
+  const draft=cinema.active?X.snapshot():X.last.get('studio');
+  if(draft&&!Journeys.protect(draft)){note('Save or export the current film first.');return}
+  await X.go('studio',{kind:'studio',tier,project:cut,title:cut.name})
+ }
+ function projectStar(p){
+  if(!p)return null;
+  if(p.point)return p.point.ref;
+  let key=p.route?.[Math.min(p.route.length-1,Math.floor((p.playhead||0)*p.route.length))];
+  if(!key&&p.documentary)key=hostData.find(h=>h.planets.includes(p.documentary))?.name;
+  return key?{catalog:'host',key}:null
+ }
+ function active(){
+  if(researching){
+   const a=frame?.contentWindow?.activeTarget?.();
+   return a?.host?{ref:{catalog:'host',key:a.host},planet:a.planet}:{}
+  }
+  if(cinema.active){
+   const p=cinema.project(false),ref=projectStar(p);
+   return {ref,planet:p.documentary||p.subject}
+  }
+  const ref=StarLink.source(),a=observatory.active?observatory.snapshot():{};
+  return {ref,planet:a.kind==='systems'&&a.body!==a.host?a.body:null}
+ }
+ $('filmInSpace').onclick=async()=>{
+  await X.ready();
+  if(!cinema.active)return;
+  const ref=projectStar(cinema.project(false));
+  if(ref)X.go('space',null,{target:ref});else note('No star position available for this film.')
+ };
+ async function constellation(name){
+  await X.go('space',null,{pattern:true});
+  if(!X.busy&&X.top()==='space'){
+   await Asterisms.show(name);capture()
+  }
+ }
+ $('goOrion').onclick=()=>constellation('Orion');
  $('studioTab').onclick=async()=>{
   if(researching&&cinema.active){capture();leave();after();return}
-  if(!cinema.active){
-   const saved=X.last.get('studio');
-   if(saved)await X.go('studio',saved);
-   else{
-    const target=StarLink.source();
-    if(target?.catalog==='host'){
-     const a=observatory.active?observatory.snapshot():{};
-     await movie(target.key,a.body!==target.key?a.body:null)
-    }else await movie()
-   }
-  }
+  if(cinema.active)return;
+  const saved=X.last.get('studio'),{ref,planet}=active(),resume=()=>X.go('studio',saved);
+  if(!ref)return saved?resume():movie();
+  const create=()=>ref.catalog==='host'?movie(ref.key,planet):flyby(ref);
+  if(!saved)return create();
+  if(StarLink.same(ref,projectStar(saved.project))&&(!planet||planet===saved.project.documentary||planet===saved.project.subject))return resume();
+  const o=await StarLink.resolve(ref);
+  if(!o)return resume();
+  offer('Open Studio',[
+   ['Resume '+saved.project.name,resume],
+   ['Make a film about '+(planet||centerName(o)),create]
+  ])
  };
- $('researchLink').onclick=()=>research();
+ $('researchLink').onclick=async()=>{
+  if(researching||record)return;
+  await X.ready().catch(()=>{});
+  const {ref,planet}=active();
+  const h=ref?.catalog==='host'?hostData.find(h=>h.name===ref.key):ref?.catalog==='gaia'?hostLookup.get(ref.key):null;
+  if(!h)return research();
+  const current=frame?.contentWindow?.activeTarget?.();
+  if(current?.host===h.name&&(!planet||current.planet===planet))return research();
+  // Prefer planets with timed observations. Other catalog planets open
+  // the existing practice simulator with its estimated-depth notice.
+  const targets=await get('explorer/research/targets.json').catch(()=>null);
+  const n=h.planets.includes(planet)?planet:targets?.records.find(r=>r[1]===h.name&&h.planets.includes(r[0]))?.[0]||h.planets[0];
+  if(!n||researching)return research();
+  if(current&&current.planet!==n){
+   offer('Open Research',[
+    ['Continue '+current.planet,()=>research()],
+    ['Research '+n,()=>target(n)]
+   ])
+  }else target(n)
+ };
  $('xBack').onclick=back;$('obClose').onclick=back;$('csExit').onclick=back;
  $('filmObject').onclick=()=>{const a=X.snapshot();movie(a.host,a.host===a.body?null:a.body)};
  function planetName(){const a=X.snapshot();return a.host!==a.body?a.body:hostData.find(h=>h.name===a.host)?.planets[0]}
@@ -149,7 +218,7 @@ window.Desk=(()=>{
  $('openStudio').onclick=$('studioTab').onclick;
  $('deskHelp').onclick=()=>{
   put('helpName',researching?'Research':cinema.active?'Studio':'Explore');
-  put('tips',researching?'Plan a night with your telescope and site. Practice runs a simulation. Analyze compares measured light with a model. Log keeps sessions and campaigns on this device.':cinema.active?'Choose a film or add stars to a route. Tap a stop to see its planets. Orbits, motion trails, names and illustrated gas are independent. Use Preview for playback, Save project to keep an editable copy and Export to render.':'Drag the sky, pinch to zoom or search by name. Space shows nearby stars in 3D. Earth simulates a local sky. Systems shows orbits and transits. Switching workspaces keeps your place.');
+  put('tips',researching?'Plan a night with your telescope and site. Practice runs a simulation. Analyze compares measured light with a model. Log keeps sessions and campaigns on this device.':cinema.active?'Choose a film or add stars to a route. Tap a stop to see its planets. Orbits, motion trails, names and illustrated gas are independent. Use Preview for playback, Save project to keep an editable copy and Export to render.':'Drag the sky, pinch to zoom or search by name. Space shows nearby stars in 3D. Earth simulates a local sky. Systems shows orbits and transits. In Space, choose a constellation to see its depth or mark stars to measure their separation. Tap a star to create a flyby. Switching workspaces keeps your place.');
   $('moreHelp').hidden=researching||cinema.active||observatory.active;help.showModal()
  };
  $('helpClose').onclick=()=>help.close();$('moreHelp').onclick=()=>{help.close();dismiss();$('xGuide').click()};
@@ -168,9 +237,17 @@ window.Desk=(()=>{
  if(!history.state?.gx)history.replaceState({gx:0},'',location.href);
  const restart=history.state?.gx>=0&&performance.getEntriesByType('navigation')[0]?.type==='reload';
  const saved=read('h'+index,null);
- const api={paint,before,after,research,back,movie,target,sessions,system,get researching(){return researching}};
+ const api={paint,before,after,research,back,movie,flyby,constellation,target,sessions,system,get researching(){return researching}};
  queueMicrotask(()=>{
-  if(q.has('star')&&!location.hash){
+  if(q.get('tour')==='worlds'&&!location.hash){
+   movie().catch(()=>note('Unable to load the film catalog.'))
+  }else if(q.has('constellation')&&!location.hash){
+   const start=async()=>{
+    await X.go('space',null,{pattern:true},false);
+    if(!X.busy&&X.top()==='space'){await Asterisms.show(q.get('constellation'));capture()}
+   };
+   start().catch(()=>note('Choose a pattern under Constellations.'))
+  }else if(q.has('star')&&!location.hash){
    const name=q.get('star').trim().toLowerCase();
    const openTarget=async()=>{
     await visibility.loadBright();

@@ -21,9 +21,21 @@
  ];
  // Apparent, topocentric coordinates at the modern observing time.
  const solar=['Moon','Mercury','Venus','Mars','Jupiter','Saturn','Uranus','Neptune'];
- let pointing=null;
+ let pointing=null,external=null;
+ // The background catalog and tracked position are independent. Rotate a
+ // Gaia position in Galactic axes, never with the HYG equatorial transform.
+ function externalLocation(s){
+  const {p,v}=external.point,t=s.years+offset-17.5;
+  return altaz(mul(s.local,p.map((x,i)=>x+t*v[i])))
+ }
+ O.pointGaia=r=>{
+  if(!O.active||O.kind()!=='earth'||!StarLink.valid(r)||!r.point)return;
+  clearPoint();track='';markSolar();selected=-1;pinned=true;el('Target').value=-1;
+  external=r;fov=Math.min(75,fov);O.panel(false);O.invalidate();
+  if(externalLocation(observer(date,lat,lon))[1]<0)note('Below this horizon. Change the time or location.')
+ };
  function clearPoint(){
-  pointing=null;$('hostTrip').hidden=$('tripLaunch').hidden=true;
+  external=null;pointing=null;$('hostTrip').hidden=$('tripLaunch').hidden=true;
   put('hostHorizon','Use Search to locate any cataloged host.');put('observeHost','Locate TRAPPIST-1')
  }
  function aim(h,at){
@@ -225,7 +237,17 @@
    points[l+6]=s[j+10]*.001;points[l+7]=s[j+11]*.00065;
    if(names[i])titles[i]=names[i]
   }
-  gaia={points,names:titles,paths:[],id:i=>titles[i]||'Gaia '+ids[i]};return gaia
+  // The initial 150K page can belong to Earth alone. Preserve its exact
+  // identifier and unrounded motion for Sky, Space and Studio handoffs.
+  function ref(i){
+   if(!Number.isInteger(i)||i<0||i>=150000)return null;
+   const k=i*7,j=i*14,z=s[j+13]*.01;
+   const point={id:ids[i].toString(),p:[v[k],v[k+1],v[k+2]],
+    v:[s[j+6],s[j+7],s[j+8]].map(q=>q*z*1.022712e-6),
+    mag:s[j+10]*.001,bp:s[j+11]*.001,rv:s[j+9]*z,temp:s[j+12]&65535};
+   return {catalog:'gaia',key:i,point}
+  }
+  gaia={points,names:titles,paths:[],ref,id:i=>titles[i]||'Gaia '+ids[i]};return gaia
  }
  async function launch(localGaia=false){
   const token=++job,view=O.begin();
@@ -248,12 +270,17 @@
    const g=b.getContext('2d');g.drawImage(img,0,0,900,450);map=g.getImageData(0,0,900,450).data;O.invalidate()
   }catch{}
  }
- list.onchange=e=>{locationAt(e.target.value);reset()};
- el('Lat').onchange=el('Lon').onchange=()=>{locationAt('custom');reset()};
+ function relocate(value){
+  locationAt(value);
+  if(selected>=0||external)pinned=true;
+  else if(!pointing&&!track)reset()
+ }
+ list.onchange=e=>relocate(e.target.value);
+ el('Lat').onchange=el('Lon').onchange=()=>relocate('custom');
  bind('Here',()=>{
   if(!navigator.geolocation)return note('Use coordinates to set your position.');
   navigator.geolocation.getCurrentPosition(p=>{
-   el('Lat').value=p.coords.latitude.toFixed(4);el('Lon').value=p.coords.longitude.toFixed(4);locationAt('device');reset()
+   el('Lat').value=p.coords.latitude.toFixed(4);el('Lon').value=p.coords.longitude.toFixed(4);relocate('device')
   },()=>note('Location unavailable. Enter coordinates or choose a city.'),{timeout:10000})
  });
  el('When').onchange=e=>{paused();jumpTime(instant(e.target.value))};
@@ -316,17 +343,19 @@
  function draw(w,h,dt){
   updateTime(dt);
   const {s,axes,years}=currentState(),sunAlt=altaz(s.sun)[1];
-  let info='';
+  let info='',marker;
   const body=bodies().find(p=>p.name===track),luna=bodies()[0];
   if(body){
    az=body.az;alt=Math.max(0,body.alt);
    info=body.name+' · '+body.alt.toFixed(1)+'° alt · '+body.az.toFixed(1)+'° az'+(body.alt<0?' · Below horizon':'')
   }
   put('solarInfo',(info?info+' · ':'')+'Moon '+Math.round(100*luna.light)+'% lit · '+luna.alt.toFixed(1)+'° alt. '+(offset?'Solar System stays at the observing date.':'Disks enlarged.'))
-  if(selected>=0){
-   const [a,b]=altaz(mul(axes,star(selected,years)));
+  if(selected>=0||external){
+   const [a,b]=external?externalLocation(s):altaz(mul(axes,star(selected,years)));
    if(pinned){az=a;alt=clamp(b,0,90)}
-   info=data.id(selected)+' · '+b.toFixed(1)+'° alt · '+a.toFixed(1)+'° az'+(b<0?' · Below horizon':'')
+   const title=external?'Gaia '+external.point.id:data.id(selected);
+   info=title+' · '+b.toFixed(1)+'° alt · '+a.toFixed(1)+'° az'+(b<0?' · Below horizon':'');
+   if(b>=0)marker={a,b,title}
   }
   if(pointing&&offset)clearPoint();
   if(pointing){
@@ -402,7 +431,8 @@
     if(r<2.5){c.fillStyle=color>1.1?'#ffd0ac':'#cee3ff';c.fillRect(X,Y,1,1)}
     else c.drawImage(dots[color<.3?9:color>1.1?11:10],X-r,Y-r,r*2,r*2);
     if(lines&&data===catalog&&i<3000)patternPoints.set(i,[X,Y]);
-    if(i===selected||labels&&data.names[i]&&m<(data===catalog?3.6:10))labelsHere.push({i,x:X,y:Y,m});
+    if(i===selected){if(marker)marker.lit=true}
+    else if(labels&&data.names[i]&&m<(data===catalog?3.6:10))labelsHere.push({i,x:X,y:Y,m});
     hits.push({i,x:X,y:Y,m})
    }
    c.globalCompositeOperation='source-over';c.globalAlpha=1
@@ -416,12 +446,24 @@
     if(a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1])<Math.min(w,h)*.7){c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()}
    }
   }
+  // Draw the selected position even in daylight or beyond the magnitude
+  // cutoff. A hollow reticle is a direction, not a detection or a star count.
   const used=[];
-  for(const p of labelsHere.sort((a,b)=>a.i===selected?-1:b.i===selected?1:a.m-b.m)){
+  if(marker){
+   const [x,y]=hor(marker.a,marker.b);
+   if(!marker.lit)info+=' · Position only';
+   if(x>=0&&x<w&&y>=0&&y<h){
+    c.save();c.strokeStyle='#8df2e3';c.lineWidth=1.7;c.shadowColor='#06111e';c.shadowBlur=5;
+    c.beginPath();c.arc(x,y,13,0,Math.PI*2);c.stroke();c.restore();
+    const label=marker.title+(marker.lit?'':' · position');
+    const tx=clamp(x,Math.min(w*.5,4*label.length),Math.max(w*.5,w-4*label.length)),ty=y<104?y+33:y-22;
+    caption(label,tx,ty,'#b2ffed',13);used.push([tx,ty])
+   }
+  }
+  for(const p of labelsHere.sort((a,b)=>a.m-b.m)){
    const title=data.id(p.i),tx=clamp(p.x+9,4,w-title.length*7-12),ty=p.y-8;
-   if(p.i===selected){c.beginPath();c.arc(p.x,p.y,12,0,2*Math.PI);c.strokeStyle='#8df2e3';c.stroke()}
    if(ty<88||ty>h-53||used.some(([x,y])=>Math.abs(tx-x)<97&&Math.abs(ty-y)<21))continue;
-   caption(title,tx,ty,p.i===selected?'#a6f7e3':'#d0e1f8',13,'left');used.push([tx,ty]);if(used.length>12)break
+   caption(title,tx,ty,'#d0e1f8',13,'left');used.push([tx,ty]);if(used.length>12)break
   }
   drawSolar(project,cam,s,w,h,sunAlt);
   if(pointing&&aim(pointing,date)[1]>=0){
@@ -452,7 +494,8 @@
    el('Target').value=data.names[i]?i:-1;target(i)
   }
  };
- O.earthState=()=>({kind:'earth',pointing:pointing?.name,city:list.value,lat,lon,date,offset,span,clock,rate,direction,az,alt,fov,lines,labels,grid,air,ghost,mag,localGaia:data===gaia,selected,pinned,track,moon,planets});
+ O.earthGaiaRef=()=>data&&data===gaia?gaia.ref(selected):null;
+ O.earthState=()=>({kind:'earth',target:external,pointing:pointing?.name,city:list.value,lat,lon,date,offset,span,clock,rate,direction,az,alt,fov,lines,labels,grid,air,ghost,mag,localGaia:data===gaia,selected,pinned,track,moon,planets});
  O.earth=async a=>{
   await launch(a?!!a.localGaia:!!data&&data===gaia);
   if(!a||!O.active||O.kind()!=='earth')return;
@@ -466,6 +509,7 @@
    if(el(id).classList.contains('active')!==v)el(id).onclick()
   }
   ({date,offset,az,alt,fov,direction,rate,track,moon,planets,selected,pinned}=a);
+  if(a.target?.catalog==='gaia'&&a.target.point&&StarLink.valid(a.target)&&selected===-1&&!track&&!pointing)external=a.target;
   el('Speed').value=rate;el('Mag').value=a.mag;el('Mag').oninput({target:el('Mag')});fill(el('Mag'));
   el('Target').value=data.names[selected]?selected:-1;
   write('Direction',direction===1?'→':'←');markSolar();displayed=-1;O.invalidate()

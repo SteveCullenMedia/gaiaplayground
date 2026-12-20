@@ -34,28 +34,29 @@
 - bind('Story',()=>loadDocumentary(getEl('Subject').value.trim()));
 + bind('Story',()=>protect()&&loadDocumentary(getEl('Subject').value.trim()));
   getEl('Annotation').onchange=()=>{
-@@ -282,2 +287,5 @@
+@@ -282,2 +287,6 @@
    };
++  if(film.point)FlightStory.render(ctx,W,H,film.point,t,titles);
 +  if(film.route){
 +   Tours.render(ctx,W,H,film,t,titles);ctx.globalAlpha=1;credit(ctx,W,H);ctx.restore();return
 +  }
    if(titles){
-@@ -331,3 +339,3 @@
+@@ -331,3 +340,3 @@
     write('Status',loadingNow?'Loading stars…':sampleTitle(starCount)+(fastDraw&&(detailFraction<1||quality<1)?' · Adaptive preview':' · Full detail'));
 -   getEl('Output').disabled=loadingNow
 +   getEl('Output').disabled=loadingNow||!!(film.route&&!Tours.system(film.route[0]))
    }catch(e){console.warn(e);if(gl)graphicsFallback();else{exit();note('The camera was interrupted. Please reopen Studio.')}}
-@@ -445,3 +453,3 @@
+@@ -445,3 +454,3 @@
    b.innerHTML=cover(i)+'<span><b>'+f.name+'</b><em>'+f.info+'</em></span>';
 -  b.onclick=()=>choose(films[i]);getEl('Films').append(b)
 +  b.onclick=()=>protect()&&choose(films[i]);getEl('Films').append(b)
   });
-@@ -451,3 +459,3 @@
+@@ -451,3 +460,3 @@
   bind('Exit',exit);bind('Drawer',()=>drawer(!root.classList.contains('drawer')));
 - bind('Watch',()=>{pause();if(nowAt>=1)seek(0);play();if(state.playing)watching(true)});
-+ bind('Watch',()=>{pause();if(film.route||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
++ bind('Watch',()=>{pause();if(film.route||film.point||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
   bind('Return',()=>{watching(false);pause()});bind('Play',play);
-@@ -601,4 +609,59 @@
+@@ -601,4 +610,60 @@
   if(deep.has('studio'))requestAnimationFrame(()=>enter(clamp(parseInt(deep.get('studio'))-1||0,0,4)));
 - state.project=()=>{commit();return clone({...film,playhead:nowAt,duration:sec,portrait,square,titles})};
 + state.project=(save=true)=>{if(save)commit();return clone({...film,playhead:nowAt,duration:sec,portrait,square,titles})};
@@ -66,6 +67,7 @@
 +  if(!ok)write('FilmStatus','Save or export this project before creating a new one.');return ok
 + }
 + function renderList(){
++  if($('filmInSpace'))$('filmInSpace').hidden=!(film.route||film.point||film.documentary);
 +  $('tourEditor').hidden=!film.route;
 +  if(!film.route)return;
 +  $('itinerary').replaceChildren();

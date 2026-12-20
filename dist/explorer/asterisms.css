@@ -1,0 +1,40 @@
+/* The reducer collapses to two small controls, leaving the canvas draggable. */
+#chrome #measureLaunch{width:100%;margin:7px 0 10px;color:var(--sea);border:1px solid #8df3d844;background:#94f9dc0b}
+#measureQuick,#measureAngle{position:fixed;top:calc(var(--chrome) + 72px);background:#0b192bf5;border:1px solid #9cebd549;color:var(--sea);min-height:44px;font-size:14px;border-radius:14px;box-shadow:0 6px 22px #0004}
+#measureQuick{left:var(--pad)}
+#measureQuick::before{content:"";width:18px;height:13px;background:radial-gradient(circle at 3px 9px,currentColor 2px,transparent 2.6px),radial-gradient(circle at 15px 3px,currentColor 2px,transparent 2.6px),linear-gradient(153deg,transparent 42%,currentColor 45% 50%,transparent 53%)}
+#measureAngle{right:var(--pad)}
+body:not([data-scene=space]) :is(#measureQuick,#measureAngle),#chrome:has(#layers:not(.closed)) :is(#measureQuick,#measureAngle){display:none}
+@media(max-width:959px) and (min-height:561px){
+ #chrome:has(#sharedStar:not([hidden])) :is(#measureQuick,#measureAngle){top:calc(var(--chrome) + 128px)}
+}
+@media(max-height:560px){
+ #measureQuick,#measureAngle{top:calc(var(--chrome) + 66px)}
+ #measureAngle{right:calc(var(--pad) + 60px)}
+}
+#measureDialog{padding:0;width:min(426px,calc(100vw - 22px));max-height:calc(100dvh - 36px - env(safe-area-inset-bottom) - env(safe-area-inset-top));border-radius:22px;border:1px solid #87bcdf4d;background:#091522;color:#f4f8ff;box-shadow:0 30px 100px #0009}
+#measureDialog[open]{display:flex;flex-direction:column}
+#measureDialog::backdrop{background:#010815aa}
+#measureDialog .msHead,#measureDialog #msViews{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;gap:8px;background:#101f30}
+#measureDialog h2{font-size:18px;font-weight:700;letter-spacing:-.5px;margin:0}
+#measureDialog .msBody{padding:18px;overflow:auto;overscroll-behavior:contain}
+#measureDialog .msPair{display:flex;gap:8px}
+#measureDialog .msPair>:first-child,#measureDialog #msFrame{min-width:0;flex:1}
+#measureDialog label{display:block;color:#c2d5e7;font-size:14px;margin:0 0 7px}
+#measureDialog :is(button,select){min-height:44px;min-width:44px;font-size:14px;border-radius:12px;border:1px solid #a4c9e629;background:#132338;color:#f1f8ff}
+#measureDialog button:hover{background:#1e3b55}
+#measureDialog button[aria-pressed=true]{color:#b4f3dc;border-color:#a1f7de7a;background:#164040}
+#measureDialog button:disabled{opacity:.55;cursor:default}
+#measureDialog #msAdd{display:block;text-align:left;text-overflow:ellipsis;overflow:hidden}
+#measureDialog :is(#msShow,#msFrame){background:var(--sea);color:#06251f;font-weight:700}
+#measureDialog :is(#msClose,#msRows button:last-child){background:transparent;border:0;font-size:22px;color:#afc9e0}
+#measureDialog p{font-size:14px;line-height:1.45;color:#b7cce2;margin:10px 0 16px}
+#measureDialog #msCredit{font-size:12px;margin-bottom:0}
+#measureDialog #msStatus{color:#a1f7de}
+#measureDialog .msColumns,#msRows button:first-child{display:flex;justify-content:space-between;gap:8px;min-width:0;flex:1;text-align:left;padding:8px 10px}
+#measureDialog .msColumns{padding-right:54px;font-size:12px;color:#bdd4e6}
+#measureDialog .msColumns span{max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#msRows>div{display:flex;align-items:center;margin:4px 0}
+#msRows button:first-child span:first-child{min-width:0;text-overflow:ellipsis;overflow:hidden}
+#msRows button:first-child span:last-child{font-variant-numeric:tabular-nums}
+#measureDialog #msRows small{display:block;margin:3px 0 0;padding:0;border:none;color:#b7cce2;font-size:12px;letter-spacing:0;font-weight:400}

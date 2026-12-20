@@ -11,14 +11,18 @@ const Journeys=(()=>{
  function validate(a){
   check(a&&word(a.title)&&['sky','space','earth','systems','discover','studio'].includes(a.kind));
   if(a.target!=null){
+   check(StarLink.valid(a.target));
    const {catalog,key}=a.target;
    check(catalog==='host'?word(key):catalog==='hyg'?int(key,25569):catalog==='gaia'&&int(key,29999999))
   }
+  if(a.pivotTarget!=null)check(StarLink.valid(a.pivotTarget));
+  if(a.measure!=null)check(a.kind==='space'&&Asterisms.valid(a.measure));
   if(a.pivotHyg!=null)check(int(a.pivotHyg,25569));
   const nums=(o,keys)=>keys.split(' ').forEach(k=>check(range(o[k],-1e9,1e9)));
   const flags=(o,keys)=>keys.split(' ').forEach(k=>check(typeof o[k]==='boolean'));
   if(a.kind==='studio'){
    const p=a.project;
+   if(p.point!=null)check(!p.route&&!p.documentary&&FlightStory.valid(p.point));
    if(p.route){check(Array.isArray(p.route)&&p.route.length>0&&p.route.length<=6&&p.route.every(word));check(p.fx&&['Paths','Tracks','Text','Gas'].every(k=>typeof p.fx[k]==='boolean'))}
    if('square' in p){flags(p,'square');check(!(p.square&&p.portrait))}
    if('portrait' in p)flags(p,'portrait');
