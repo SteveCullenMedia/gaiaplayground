@@ -37,9 +37,9 @@ Object.assign(run('Tours'),{world:body,sun:body});
 const dock=run('SpaceHUD'),flight=env.SpaceFlight,show=dock.show,hide=dock.hide;
 dock.show=state=>{hud=state;show(state)};
 dock.hide=()=>{hud=null;hide()};
-function tick(n=1){
+function tick(n=1,ms=80){
  for(let i=0;i<n;i++){
-  now+=80;for(const fn of frames.splice(0))fn(now);
+  now+=ms;for(const fn of frames.splice(0))fn(now);
   drawn.clear();run('draw3()');
   if(hud)assert(hud.distance>0&&[hud.distance,hud.days].every(Number.isFinite))
  }
@@ -88,6 +88,14 @@ async function check(){
  // The archive has no usable orbital distance for Ross 458 c.
  flight.enter(run('hostData.find(h=>h.name==="Ross 458")'));tick();
  assert(!hud);assert.equal(flight.save(),null);
+ // At 2.5 fps the approach must still finish in about two seconds.
+ flight.enter(host);tick(6,400);
+ assert(!hud.motion&&hud.distance<.3);
+ const epoch=hud.days;
+ tick(5,400);assert(Math.abs(hud.days-epoch-hud.planet.period/20)<1e-8);
+ document.hidden=true;tick(2,400);document.hidden=false;const previous=hud.days;
+ tick(1,9000);assert.equal(hud.days,previous);
+ flight.leave();
  env.matchMedia=()=>({matches:true});
  flight.enter(host);tick(2);assert(hud&&!hud.playing);
  run('zoomAt(3)');tick(2);assert(!hud);

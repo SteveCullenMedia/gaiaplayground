@@ -82,8 +82,11 @@ window.SpaceFlight=(()=>{
   let last;
   function update(now){
    if(state!==s)return;
-   const dt=Math.min(.08,(now-(last??now))*.001);last=now;
-   if(enabled()&&!document.hidden&&!ui.inert&&!document.querySelector('dialog[open]')&&(s.motion||s.touring||s.playing))tick(dt);
+   // Advance by elapsed foreground time even on software-rendered frames.
+   // Ignore background gaps and never catch up through a dialog or Research.
+   const live=enabled()&&!document.hidden&&!ui.inert&&!document.querySelector('dialog[open]');
+   const elapsed=(now-(last??now))*.001;last=live?now:null;
+   if(live&&(s.motion||s.touring||s.playing))tick(elapsed>2?0:Math.min(.75,elapsed));
    if(state===s)requestAnimationFrame(update)
   }
   requestAnimationFrame(update)
@@ -153,18 +156,26 @@ window.SpaceFlight=(()=>{
   const {f,r,u,scale}=proj3(),target=aim(),eye=add(target,f,-s.distance);
   // Keep the existing WebGL backdrop between orbital frames when our
   // direction is stationary. The CPU canvas and captures need a fresh field.
-  const key=[yaw,pitch,W,H,dpr,starCount,tier,year,starMode,starSize,starLight,fastDraw,ui.hidden].join('|');
+  const flying=!!(s.motion||s.arc||fingers.size);
+  if(flying)gestureUntil=performance.now()+120;
+  const key=[yaw,pitch,W,H,dpr,starCount,tier,year,starMode,starSize,starLight,flying,ui.hidden].join('|');
   if(!gl||record||stillShot||key!==s.field){
    const before={base,dist,center,hostMode,trails,rings,cameraCaption};
    ctx.save();
    try{
     base=add(hostAt(s.host),target,1/AU);dist=Math.min(.049,s.distance/AU);
     center={free:true};hostMode=trails=rings=false;cameraCaption=()=>{};
+    // Feed guided moves to the same adaptive renderer used by manual flights.
+    // Force a final full-sample frame once the camera settles.
+    if(!flying){gestureUntil=0;perfLast=0}
     field();s.field=gl&&!stillShot&&!record?key:null
    }finally{
     ({base,dist,center,hostMode,trails,rings,cameraCaption}=before);ctx.restore()
    }
   }
+  // Reduce glare from the distant stars as the system resolves.
+  ctx.save();ctx.fillStyle='rgba(2,6,16,'+(.44*Math.min(1,home()/s.distance))+')';
+  ctx.fillRect(0,0,W,H);ctx.restore();
   hits=SpaceOrbits.draw(ctx,s.model,{w:W,h:H,eye,f,r,u,scale,days:s.days,selected:s.planet.name,
     labels:s.labels&&!ui.hidden&&!stillShot&&!record,effects:s.effects,trueSize:s.trueSize});
   SpaceHUD.show({...s,distance:Math.hypot(...add(eye,pivot(),-1))})
