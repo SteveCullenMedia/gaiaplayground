@@ -84,7 +84,7 @@ observatory=(()=>{
   else if(e.key===' '&&!e.target.matches('button,select,input')){e.preventDefault();scene.play();needsDraw=true}
  });
  const fmt=x=>Number(x.toPrecision(4)).toLocaleString('en-US',{maximumSignificantDigits:4});
- let effects=true,catalog,local,host,model,body,running=false,days=0,speed=1,rotation=0,tilt=0,zoom=1,view=0,labels=true,band=false,follow=false,hits=[];
+ let starSeconds=0,effects=true,catalog,local,host,model,body,running=false,days=0,speed=1,rotation=0,tilt=0,zoom=1,view=0,labels=true,band=false,follow=false,hits=[];
  const tau=Orbits.tau,speeds=[.001,.01,.1,.25,1,3,10,30,100,365.25,3652.5,36525,365250,3652500];
   let sight,phase=.5,wide=false,assume=false,ringsOn=false,scrub=null,plotArea=null;
  const ringModel=p=>ringsOn&&body===p?Sight.ringFor(p):null;
@@ -497,7 +497,7 @@ observatory=(()=>{
  function bodyAt(p,x,y,r,angle=0,phase=.6,local=null){
   if(x+r*4<0||x-r*4>w||y+r*4<0||y-r*4>h)return;
   const detailed=local&&r>0&&r<2*Math.max(w,h);
-  if(detailed&&p.star)Tours.sun(c,p,x,y,r,Math.floor(days*8)/160);
+  if(detailed&&p.star)Tours.sun(c,p,x,y,r,starSeconds);
   else if(p.star&&r>0){
    const size=Math.max(.01,4*r),glow=c.createRadialGradient(x,y,0,x,y,size);
    const tint=p.temp>7000?'#76bdff':p.temp>4600?'#ffc164':'#ff632c';
@@ -549,7 +549,7 @@ observatory=(()=>{
   w=width;h=height;hits=[];backdrop();
   if(view===3){earthPaint(dt);return}
   if(view===2){compare();return}
-  if(running)days+=speed*dt;
+  if(running){days+=speed*dt;starSeconds+=dt}
   // Ease the target's offset in screen space before magnifying it. Interpolating
   // the center in AU would throw a small world off screen at high zoom.
   let drift=0;

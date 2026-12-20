@@ -71,7 +71,7 @@ const Documentary=(()=>{
    marks.filter(m=>m.y<0).forEach(draw);
    // Fade out the small central disk before the close-up disk appears.
    c.save();c.globalAlpha*=1-ease((t-.47)/.055);
-   Tours.sun(c,system.star,0,0,16,t);c.restore();
+   Tours.sun(c,system.star,0,0,16,t*20);c.restore();
    marks.filter(m=>m.y>=0).forEach(draw);c.restore();
    if(info.mode){
     c.globalAlpha=intro*(1-ease((t-.46)/.12));

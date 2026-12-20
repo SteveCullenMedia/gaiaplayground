@@ -1,7 +1,29 @@
 // The dock belongs to the Space canvas. Keep selects and focus stable as the
 // camera and orbital clock advance, including when a fly-through changes stops.
 const SpaceHUD=(()=>{
+ const eph=SpaceEphemeris;
  let root,controls={},last={},act,expanded=false;
+ function chart(p,days){
+  const c=eph.curve(p,days);if(!c)return;
+  const g=controls.graph.getContext('2d'),points=c.points;
+  const x=t=>12+616*t,y=f=>10+82*(1-f)/Math.max(1e-10,c.depth);
+  g.clearRect(0,0,640,112);
+  g.beginPath();g.moveTo(12,10);g.lineTo(628,10);g.strokeStyle='#57748b';g.lineWidth=1.8;g.stroke();
+  g.beginPath();
+  points.forEach((f,i)=>g.lineTo(x(i/(points.length-1)),y(f)));
+  g.strokeStyle='#92f5d7';g.lineWidth=3.2;g.stroke();
+  if(c.cursor!=null){
+   const t=x(c.cursor);
+   g.beginPath();g.moveTo(t,0);g.lineTo(t,110);g.strokeStyle='#ffcc7f';g.stroke();
+   g.fillStyle='#ffdd99';g.beginPath();g.arc(t,y(c.flux),7,0,2*Math.PI);g.fill();
+   controls.scrub.value=Math.round(c.cursor*10000)
+  }
+  const offset=Math.round(c.offset*1440);
+  text('loss',((1-c.flux)*100).toFixed(c.depth<.001?4:2)+'% blocked');
+  text('clock',(offset>0?'+':'')+offset+' min from center');
+  text('window',units(24*c.span,'h')+' window');
+  text('error',c.minutesError!=null?'Timing fit uncertainty ≈ '+units(c.minutesError,'min')+'. Excludes timing variations.':'')
+ }
  const text=(id,value)=>{if(controls[id].textContent!==value)controls[id].textContent=value};
  const attr=(id,key,value)=>controls[id].setAttribute(key,String(value));
  const number=v=>Number(v.toPrecision(3));
@@ -17,7 +39,23 @@ const SpaceHUD=(()=>{
     <button type="button" data-sh="exit" title="Pull back to the surrounding stars">${icon('chev')}Star field</button>
     <div class="sh-place"><b data-sh="host"></b><span data-sh="camera"></span></div>
    </div>
-   <section class="sh-dock" aria-label="Planetary system">
+   <div class="sh-nav">
+    <button type="button" data-sh="star" title="Fly to the host star">Star</button>
+    <button type="button" data-sh="earth" title="Align the orbits to our line of sight">From Earth</button>
+    <button type="button" data-sh="transit" title="Watch the transit and modeled light curve">Transit</button>
+    <button type="button" data-sh="free" title="Steer and move independently">Free flight</button>
+   </div>
+   <div data-sh="pilot" hidden>
+    <button type="button" data-sh="ahead">Ahead</button>
+    <button type="button" data-sh="reverse">Back</button>
+   </div>
+   <section class="sh-dock"  aria-label="Planetary system">
+    <div data-sh="light" hidden>
+     <div><strong>Model light curve</strong><span data-sh="loss"></span></div>
+     <canvas data-sh="graph" width="640" height="112" aria-label="Relative starlight across the selected transit"></canvas>
+     <input data-sh="scrub" type="range" min="0" max="10000" aria-label="Position along transit">
+     <div><span data-sh="clock"></span><span data-sh="window"></span></div>
+    </div>
     <div class="sh-bar">
      <select data-sh="select" aria-label="Selected planet"></select>
      <button type="button" data-sh="focus"></button>
@@ -37,8 +75,19 @@ const SpaceHUD=(()=>{
       <button type="button" data-sh="labels">Labels</button>
       <button type="button" data-sh="effects">Gas &amp; dust</button>
      </div>
+     <div data-sh="scenario" hidden>
+      <button data-sh="rings" type="button">Hypothetical rings</button>
+      <p>Alternative smaller body with rings. <a data-sh="study" rel="noopener" target="_blank"></a></p>
+     </div>
+     <p data-sh="geometry"></p><p data-sh="error"></p>
+     <div data-sh="dated" hidden>
+      <label>Model date · BJD (TDB)<input type="datetime-local" data-sh="date" min="1000-01-01T00:00" max="2999-12-31T23:59"></label>
+      <div class="sh-switches"><button type="button" data-sh="apply">Set date</button><button type="button" data-sh="now">Today</button></div>
+      <p>Linear projection. Timing can drift, especially in interacting systems. Use Research to plan observations.</p>
+     </div>
      <p data-sh="motion"></p>
-     <p>Orbit sizes follow the catalog or are calculated from mass and period. The shared plane, phases, surfaces and colored plumes are illustrations.</p>
+     <p>Unknown sky orientation is assumed. Surfaces, starspots, flares and colored plumes are illustrative. Stellar activity runs on an accelerated visual clock and does not alter the transit model.</p>
+     <a data-sh="ref" href="https://science.nasa.gov/image-article/apod-2024-june-15-prominences-and-filaments-on-the-active-sun/" rel="noopener" target="_blank">Solar prominences · NASA</a>
     </div>
    </section>`;
   for(const node of root.querySelectorAll('[data-sh]'))controls[node.dataset.sh]=node;
@@ -48,10 +97,20 @@ const SpaceHUD=(()=>{
   controls.select.onchange=()=>act('select',controls.select.value);
   controls.rate.onchange=()=>act('rate',Number(controls.rate.value));
   controls.more.onclick=()=>options(!expanded);
+  controls.scrub.oninput=()=>act('scrub',Number(controls.scrub.value)/10000);
+  controls.apply.onclick=()=>{if(controls.date.value){act('date',controls.date.value);options(false)}};
+  controls.now.onclick=()=>{act('date','today');options(false)};
+  for(const key of ['ahead','reverse']){
+   const b=controls[key];
+   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);act('thrust',key==='ahead'?1:-1)};
+   b.onlostpointercapture=b.onpointerup=b.onpointercancel=()=>act?.('thrust',0);
+   b.onkeydown=e=>{if(e.key===' '||e.key==='Enter')act('thrust',key==='ahead'?1:-1)};
+   b.onkeyup=b.onblur=()=>act?.('thrust',0)
+  }
   controls.close.onclick=()=>{options(false);controls.more.focus()};
-  for(const key of ['size','effects','labels','play','exit','tour','focus','science']){
+  for(const key of ['size','effects','labels','play','exit','tour','focus','science','transit','star','free','earth','rings']){
    controls[key].onclick=()=>{
-    if(expanded&&!['size','effects','labels'].includes(key))options(false);
+    if(expanded&&!['size','effects','labels','rings'].includes(key))options(false);
     act(key==='focus'&&last.focused?'overview':key)
    }
   }
@@ -75,12 +134,25 @@ const SpaceHUD=(()=>{
   controls.select.disabled=model.planets.length<2;
   const total=model.planets.length,shown=model.plotted.length;
   text('host',model.star.name+'  ·  '+(shown===total?total+' planet'+(total===1?'':'s'):shown+' of '+total+' plotted'));
-  controls.rate.disabled=controls.play.disabled=!model.cycle;
+  controls.rate.disabled=!model.cycle;
+  controls.star.disabled=!model.star.radius;
+  const trappist=model.star.name==='TRAPPIST-1';
+  controls.ref.href=trappist?'https://science.nasa.gov/astrophysics/programs/cosmic-origins/community/ir-stig-seminar-nov-06-2023/':'https://science.nasa.gov/image-article/apod-2024-june-15-prominences-and-filaments-on-the-active-sun/';
+  text('ref',trappist?'Flares on TRAPPIST-1 · NASA':'Solar prominences · NASA')
   controls.effects.disabled=!model.plotted.some(p=>PlanetPhysics.profile(p).mode)
  }
  function facts(p,model){
   const m=PlanetPhysics.profile(p),study=typeof Evidence!=='undefined'&&Evidence[p.name];
-  const period=p.period>0?(p.periodDerived?'Est. ':'')+units(p.period<1?p.period*24:p.period,p.period<1?'h':'d')+' orbit':'Period unknown';
+  const info=eph.info(p),periodDays=info.period||p.period,ring=Sight.ringFor(p);
+  controls.dated.hidden=info.epoch==null;
+  controls.scenario.hidden=!ring;
+  if(ring){controls.study.href=ring.url;text('study',(ring.demo?'Illustrative · ':'Proposed · ')+ring.author)}
+  controls.transit.disabled=!info.transit;
+  controls.transit.title=info.transit?'Watch the modeled light curve':'Transit geometry unavailable';
+  controls.earth.disabled=info.inclination==null;
+  controls.earth.title=info.inclination==null?'No measured inclination':'Align system to our line of sight';
+  text('geometry',[(info.inclination==null?'Assumed inclination':units(info.inclination,'°')+' inclination'),info.omega==null?'':units(info.omega,'°')+' periapsis',info.source,info.note].filter(Boolean).join(' · '));
+  const period=periodDays>0?(p.periodDerived?'Est. ':'')+units(periodDays<1?periodDays*24:periodDays,periodDays<1?'h':'d')+' orbit':'Period unknown';
   const radius=p.r>0?(p.estimated?'Est. ':'')+units(p.r,'R⊕'):'Radius unknown';
   const status=m.status||m.heat||(m.ratio?number(m.ratio)+'× flux swing':'');
   text('name',p.name);
@@ -100,10 +172,35 @@ const SpaceHUD=(()=>{
  function show(state){
   if(!root)build();
   if(root.hidden){ui.classList.add('inSystem');root.hidden=false}
-  const {model,planet,days,distance,playing,rate,touring,trueSize,effects,labels,focused}=state;
+  const {model,planet,days,distance,playing,rate,touring,trueSize,effects,labels,focused,star,earth,aligned,free,rings}=state;
   act=state.act;
   if(last.model!==model){populate(model);options(false)}
-  if(last.model!==model||last.planet!==planet)facts(planet,model);
+  const change=last.model!==model||last.planet!==planet||last.star!==star||last.earth!==earth||last.rings!==rings||last.aligned!==aligned||last.free!==free||last.trueSize!==trueSize;
+  const info=eph.info(planet);
+  if(change){
+   facts(planet,model);text('error','');
+   for(const [key,value] of Object.entries({star,earth:aligned,free,transit:earth,rings}))attr(key,'aria-pressed',!!value);
+   controls.light.hidden=!earth;controls.pilot.hidden=!free;
+   controls.free.disabled=earth;
+   controls.scenario.hidden=earth||star||!Sight.ringFor(planet);
+   controls.size.disabled=earth||star;controls.labels.disabled=controls.effects.disabled=earth||star;
+   controls.effects.disabled||=!model.plotted.some(p=>PlanetPhysics.profile(p).mode);
+   if(star){
+    const b=model.star;
+    text('fact',[b.name,b.temp?Math.round(b.temp)+' K':'',b.rs?units(b.rs,'R☉'):''].filter(Boolean).join('  ·  '));
+    text('scale','Simulated chromosphere and magnetic activity')
+   }else if(earth){
+    text('fact',planet.name+' · Transit from Earth');text('scale','Modeled disk ratio · quiet-star flux');
+    text('motion','At 1× the transit window takes 20 seconds. Drag the slider to inspect a moment. Only the selected planet contributes to the dip.');
+    attr('rate','aria-label','Transit speed');controls.rate.title='1× plays one transit window in 20 seconds'
+   }else{
+    const label=rings?'Hypothetical rings':free?'Drag to steer · Hold to fly':aligned?'Earth sightline':trueSize?'True size where known':'Enlarged bodies';
+    text('scale',label+' · '+(info.epoch==null?'Illustrative phase':'Projected phase'))
+   }
+   if(rings)text('fact',planet.name+' · Ring scenario · '+units(Sight.ringFor(planet).radius,'R⊕')+' body')
+  }
+  if(earth)chart(planet,days);
+  if(!expanded&&info.epoch!=null&&controls.date.value!==eph.date(days))controls.date.value=eph.date(days);
   if(last.focused!==focused){
    text('focus',focused?'Overview':'Fly closer');
    controls.focus.title=focused?'Frame the full system':'Follow the selected planet'
@@ -118,17 +215,10 @@ const SpaceHUD=(()=>{
   if(last.rate!==rate)controls.rate.value=String(rate);
   if(last.effects!==effects)attr('effects','aria-pressed',!!effects);
   if(last.labels!==labels)attr('labels','aria-pressed',!!labels);
-  if(last.trueSize!==trueSize){
-   attr('size','aria-pressed',!!trueSize);
-   text('scale',(trueSize?'True size where known':'Enlarged bodies')+'  ·  Illustrative motion')
-  }
-  // Round the clock for readability. Camera distance is to the active pivot.
-  const time=Math.floor(days*10)/10;
-  if(last.time!==time||last.distance!==distance||last.focused!==focused){
-   const range=distance<.001?units(distance*149597870.7,'km'):units(distance,'AU');
-   text('camera',range+' to '+(focused?'planet':'star')+'  ·  Day '+time.toFixed(1))
-  }
-  last={model,planet,time,distance,playing,rate,touring,trueSize,effects,labels,focused}
+  const range=distance<.001?units(distance*149597870.7,'km'):units(distance,'AU');
+  const clock=info.epoch==null?'Illustrative phase':eph.date(days).replace('T',' ')+' BJD';
+  text('camera',earth?clock:range+' to '+(focused?'planet':'star')+(star?' · Simulated':(' · '+clock)));
+  last={model,planet,distance,playing,rate,touring,trueSize,effects,labels,focused,star,earth,aligned,free,rings}
  }
  function hide(){
   if(!root||root.hidden)return;

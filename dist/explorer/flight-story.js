@@ -78,7 +78,7 @@ const FlightStory=(()=>{
    }
    if(resolved>0){
     c.globalAlpha=resolved;
-    Tours.sun(c,{star:true,name:point.name,temp},x,y,r,t)
+    Tours.sun(c,{star:true,name:point.name,temp},x,y,r,t*15)
    }
    if(titles&&t<.25){
     const alpha=1-ease((t-.13)/.12),sol=project([0,0,0]);

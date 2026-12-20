@@ -1,6 +1,7 @@
 // The same camera basis as Space, translated to the host before projection.
 // Coordinates in AU retain small displacements even thousands of ly from home.
-// The unknown orbital nodes and phases use the Systems illustration convention.
+// Ephemeris provides the same orbital basis for the planet, path and trail.
+// Older standalone builds retain the undated common-plane illustration.
 const SpaceOrbits=(()=>{
  const {hypot,min,max,sqrt,abs,atan2}=Math, tau=2*Math.PI;
  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -8,14 +9,110 @@ const SpaceOrbits=(()=>{
  const ramp=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
  function position(p,days){
   if(p.star||!(p.a>0))return [0,0,0];
+  if(typeof SpaceEphemeris!=='undefined')return SpaceEphemeris.position(p,days);
   const [x,z]=Orbits.position(p,p.period>0?(days%p.period+p.period)%p.period:0);
   return [x,0,z]
  }
  function range(model){return 3.5*(model.extent>0?model.extent:1)}
- function draw(c,model,{w,h,eye,f,r,u,scale,days=0,selected,labels=true,effects=true,trueSize=false,alpha=1}){
+ const period=p=>typeof SpaceEphemeris!=='undefined'?SpaceEphemeris.info(p).period:p.period;
+ function ellipse(p,E){
+  if(typeof SpaceEphemeris!=='undefined')return SpaceEphemeris.ellipse(p,E);
+  const [x,z]=Orbits.ellipse(p,E);
+  return [x,0,z]
+ }
+ // At interstellar distance the Earth projection is orthographic. Use the
+ // exact center separation and size ratio of the selected light-curve model.
+ // No marker enlargement or unmodeled rings, gas, labels or companion shadows.
+ function transit(c,model,p,days,seconds,w,h,alpha){
+  const pt=SpaceEphemeris.sky(p,days);
+  if(!pt||pt.flux==null||!(pt.k>0))return null;
+  const radius=min(w,h)*.22,x=w*.5,y=h*.5;
+  const star={p:model.star,x,y,r:radius};
+  const planet={p,x:x+pt.x*radius,y:y-pt.y*radius,r:radius*pt.k};
+  c.save();c.globalCompositeOperation='source-over';c.globalAlpha=min(1,alpha);
+  Tours.sun(c,star.p,x,y,radius,seconds);
+  const hits=[star];
+  if(pt.front&&planet.x+planet.r>=0&&planet.x-planet.r<=w&&planet.y+planet.r>=0&&planet.y-planet.r<=h){
+   c.beginPath();c.arc(planet.x,planet.y,planet.r,0,tau);
+   c.fillStyle='#030613';c.fill();
+   hits.unshift(planet)
+  }
+  c.restore();
+  return hits
+ }
+ // Project a physical ring plane, including foreshortening and the body's
+ // cast shadow. Only the optional Sight hypotheses supply dimensions and
+ // sky orientation. The bands, opacity and near side are artistic choices.
+ function ringLayer(c,o,rad,study,cam,scale,front){
+  if(rad<.35||rad*study.outer>=scale*.99)return;
+  const {cos,sin,PI,acos}=Math,angle=study.angle*PI/180,tilt=study.tilt*PI/180;
+  const a=[cos(angle),-sin(angle),0],b=[-sin(angle)*cos(tilt),-cos(angle)*cos(tilt),-sin(tilt)];
+  const A=cam(a),B=cam(b),q=o.q;
+  // Start on the line where the ring crosses the plane perpendicular to
+  // the observer's ray. Near half overlaps the disk, far half goes behind.
+  const view=atan2(dot(B,q),dot(A,q));
+  const start=view+(front ? .5 : -.5)*PI,end=start+PI;
+  const light=atan2(dot(b,o.xyz),dot(a,o.xyz));
+  const inPlane=min(1,hypot(dot(a,o.xyz),dot(b,o.xyz))/hypot(...o.xyz));
+  const ratio=rad/scale,xs=q[0]/q[2],ys=q[1]/q[2];
+  // Keep one set of unit vectors per half, shared by the concentric bands.
+  const n=min(144,max(20,Math.ceil(PI*sqrt(rad*study.outer))));
+  function unit(t){
+   const ct=cos(t),st=sin(t),dz=ct*A[2]+st*B[2];
+   return [ct*A[0]+st*B[0]-xs*dz,ct*A[1]+st*B[1]-ys*dz,dz]
+  }
+  const points=Array.from({length:n+1},(_,i)=>unit(start+PI*i/n));
+  const xy=(v,r,move)=>{
+   const k=rad*r/(1+ratio*r*v[2]);
+   const x=o.x+k*v[0],y=o.y+k*v[1];
+   if(move)c.moveTo(x,y);else c.lineTo(x,y)
+  };
+  const size=f=>study.inner+(study.outer-study.inner)*f;
+  function band(inner,outer,color){
+   c.beginPath();
+   for(let i=0;i<=n;i++)xy(points[i],size(inner),i===0);
+   for(let i=n;i>=0;i--)xy(points[i],size(outer),false);
+   c.closePath();c.fillStyle=color;c.fill()
+  }
+  c.save();
+  c.globalAlpha*=.56+.44*sqrt(1-inPlane*inPlane);
+  band(0,.65,'#c7ac84d9');band(.69,.99,'#ad977fd9');
+  band(.025,.105,'#2c263599');band(.13,.32,'#ffe9c2b5');
+  band(.45,.62,'#f5e5c480');band(.7,.74,'#ffe1b6cb');
+  band(.785,.808,'#241f34ab');band(.95,1,'#dbc19a96');
+  if(rad>5)for(let j=0;j<32;j++){
+   const f=(j+.26*sin(j*2.7))/32;
+   if(f<.65||f>.7)band(f,f+.003+.009*(.5+.5*cos(j*11.3)),j%3?'#37283877':'#fff7dc8a')
+  }
+  // At distance r (in body radii) the shadow's angular half-width follows
+  // from the perpendicular distance of the ray to the planet's center.
+  if(inPlane>0&&inPlane*inPlane>1-1/study.inner**2){
+   const mid=view+(front?PI:0);
+   const dir=mid+atan2(sin(light-mid),cos(light-mid));
+   const shadow=[];
+   for(let j=0;j<=28;j++){
+    const r=size(j/28),width=acos(min(1,sqrt(1-1/(r*r))/inPlane));
+    const lo=max(start,dir-width),hi=min(end,dir+width);
+    if(lo<=hi)shadow.push({r,lo,hi})
+   }
+   if(shadow.length>1){
+    c.beginPath();
+    shadow.forEach(({r,lo},i)=>xy(unit(lo),r,i===0));
+    shadow.reverse().forEach(({r,hi})=>xy(unit(hi),r,false));
+    c.closePath();c.fillStyle='#040922bc';c.fill()
+   }
+  }
+  c.restore()
+ }
+ function draw(c,model,{w,h,eye,f,r,u,scale,days=0,seconds=days/24,selected,earth=false,rings=false,guides=true,labels=true,effects=true,trueSize=false,alpha=1}){
   if(!model||!(w>0&&h>0&&scale>0&&alpha>0))return [];
   const extent=model.extent||1,near=extent*1e-9,short=min(w,h),cx=w/2,cy=h/2;
   const focus=model.plotted.find(p=>p.name===selected);
+  if(earth&&focus&&typeof SpaceEphemeris!=='undefined'){
+   const hits=transit(c,model,focus,days,seconds,w,h,alpha);
+   if(hits)return hits
+  }
+  const ring=!earth&&rings&&focus&&typeof Sight!=='undefined'&&Sight.ringFor(focus);
   const cam=v=>[dot(v,r),-dot(v,u),dot(v,f)],sun=cam(eye.map(x=>-x));
   const distance=hypot(...eye),span=scale*extent/max(distance,near);
   const detail=ramp((span-1)/max(16,short*.07));
@@ -58,7 +155,7 @@ const SpaceOrbits=(()=>{
    const rad=max(2,o.r);
    return o.x+rad>=0&&o.x-rad<=w&&o.y+rad>=0&&o.y-rad<=h
   });
-  const pathOpacity=detail*(1-.83*ramp(((objects.find(o=>o.p===focus)?.r||0)/short-.05)/.15));
+  const pathOpacity=guides&&detail*(1-.83*ramp(((objects.find(o=>o.p===focus)?.r||0)/short-.05)/.15));
   c.save();c.globalCompositeOperation='source-over';c.globalAlpha=min(1,alpha);
   c.lineJoin='round';c.lineCap='round';c.shadowBlur=0;
   // Split strokes at each visible disk's depth. This also handles edge-on
@@ -109,8 +206,8 @@ const SpaceOrbits=(()=>{
    owner=visible.findIndex(o=>o.p===p)+1;
    const style=p===focus?1:0;
    const point=E=>{
-    const [x,z]=Orbits.ellipse(p,E);
-    return [sun[0]+r[0]*x+r[2]*z,sun[1]-u[0]*x-u[2]*z,sun[2]+f[0]*x+f[2]*z]
+    const [x,y,z]=cam(ellipse(p,E));
+    return [sun[0]+x,sun[1]+y,sun[2]+z]
    };
    // Bound perspective error near a low pass without oversampling the far side.
    function arc(t,a,s,b,level){
@@ -126,11 +223,12 @@ const SpaceOrbits=(()=>{
    for(let j=1;j<=96;j++){
     const next=point(tau*j/96);arc(tau*(j-1)/96,prev,tau*j/96,next,0);prev=next
    }
-   if(p.period>0){
+   const cycle=period(p);
+   if(cycle>0){
     prev=cam(sub(position(p,days),eye));
     for(let j=1;j<=24;j++){
      const frac=j/24;
-     const next=cam(sub(position(p,days-.045*p.period*frac*frac),eye));
+     const next=cam(sub(position(p,days-.045*cycle*frac*frac),eye));
      line(prev,next,style+2);prev=next
     }
    }
@@ -150,20 +248,24 @@ const SpaceOrbits=(()=>{
   }
   function circle(x,y,rad){c.beginPath();c.arc(x,y,rad,0,tau)}
   function body(o){
-   const {p,xyz,q,x,y,r:rad}=o;
+   const {p,xyz,q,x,y}=o;
+   const study=ring&&p===focus&&p.r>0?ring:null;
+   const rad=study?o.r*study.radius/p.r:o.r;
    if(!p.radius&&trueSize)return;
    if(rad<.12||rad>8*max(w,h))return;
    if(x+rad*5<0||x-rad*5>w||y+rad*5<0||y-rad*5>h)return;
-   if(p.star){Tours.sun(c,p,x,y,rad,days/24);return}
+   if(p.star){Tours.sun(c,p,x,y,rad,seconds);return}
    const phase=max(-1,min(1,dot(xyz,sub(xyz,eye))/(o.depth*hypot(...xyz))));
-   const light=angle(q,cam(xyz)),t=p.period>0?days/p.period:0;
+   const light=angle(q,cam(xyz)),cycle=period(p),t=cycle>0?days/cycle:0;
    const local=PlanetPhysics.local(p,xyz);
    if(effects&&p===focus&&rad>=2&&PlanetPhysics.profile(p).mode){
-    const prior=position(p,days-(p.period||0)*.00005);
+    const prior=position(p,days-(cycle||0)*.00005);
     const back=angle(q,cam(sub(prior,xyz)));
     PlanetPhysics.trace(c,p,x,y,rad,light,back,t,local.ratio)
    }
+   if(study)ringLayer(c,o,rad,study,cam,scale,false);
    Tours.world(c,p,x,y,rad,t,phase,light,local.temp);
+   if(study)ringLayer(c,o,rad,study,cam,scale,true);
    if(rad<14){
     c.save();c.globalAlpha*=.43*(1-ramp((rad-4)/10));
     circle(x,y,rad);c.strokeStyle='#bddeff';c.lineWidth=1;c.stroke();c.restore()

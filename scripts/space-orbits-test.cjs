@@ -79,3 +79,63 @@ clear();
 assert.deepEqual(S.draw(c,m,{...pose,alpha:0}),[]);
 assert.equal(depths.length,0);
 console.log('Space orbits verified across 4,510 records, including clipped paths, close passes, stellar occlusion and physical scale.');
+
+// Exercise the deployed catalog frame as well as the standalone fallback above.
+const scientific=['orbits.js','sightlines.js','geometry.js','photometry.js','sight.js',
+ 'explorer/planet-physics.js','explorer/space-ephemeris.js','explorer/space-orbits.js'].map(read).join('\n');
+let clock=null,bodyRadius=null,fills=0,drawnBodyAt=0,shadow;
+c.fill=()=>{fills++};c.closePath=()=>{};c.arc=(...a)=>{finite(...a);shadow=a};
+const {E,R,Sight}=Function('Tours',scientific+';return {E:SpaceEphemeris,R:SpaceOrbits,Sight}')({
+ sun(ctx,p,x,y,r,t){clock=t;world(ctx,p,x,y,r,t)},
+ world(ctx,p,x,y,r,...rest){bodyRadius=r;drawnBodyAt=fills;world(ctx,p,x,y,r,...rest)}
+});
+const close=(x,y)=>assert(Math.abs(x-y)<1e-7,`${x} expected ${y}`);
+let transits=0;
+for(const h of hosts){
+ const system=E.prepare(Orbits.system(h,catalog));
+ for(const b of system.plotted){
+  const day=9384.564;
+  const actual=R.position(b,day),expected=E.position(b,day);
+  assert.deepEqual(actual,expected);
+  const info=E.info(b);
+  if(!info.transit)continue;
+  const mid=E.mid(b,day),pt=E.sky(b,mid);
+  const options={...view(system,0,0),days:mid,earth:true,selected:b.name,seconds:17.25,rings:true};
+  // Orthographic center and radius must match the light-curve coordinates.
+  // Guides, enlarged markers, ring scenarios and visual effects are omitted.
+  clear();fills=0;shadow=null;
+  const [foreground,starHit]=R.draw(c,system,options);
+  assert.equal(foreground.p,b);assert.equal(starHit.p,system.star);
+  close(foreground.r/starHit.r,pt.k);
+  close((foreground.x-starHit.x)/starHit.r,pt.x);
+  close((starHit.y-foreground.y)/starHit.r,pt.y);
+  close(shadow[0],foreground.x);close(shadow[1],foreground.y);close(shadow[2],foreground.r);
+  assert.equal(fills,1);assert.equal(clock,17.25);
+  assert.equal(segments.length,0);assert.equal(saves,0);
+  transits++
+ }
+}
+assert(transits>3000);
+for(const name of ['TRAPPIST-1 b','HIP 41378 f','TOI-1420 b','WASP-107 b','HD 80606 b']){
+ const system=E.prepare(get(name.slice(0,-2))),planet=system.plotted.find(o=>o.name===name);
+ const ring=Sight.ringFor(planet),days=9230.3,center=R.position(planet,days);
+ const camera=view(system,Math.atan2(center[0],center[2])+.7,.32,planet.radius*5,center);
+ const options={...camera,days,selected:planet.name,trueSize:true,labels:false,guides:false,seconds:17};
+ clear();fills=0;bodyRadius=null;
+ R.draw(c,system,options);
+ close(bodyRadius,140);assert.equal(fills,0);assert.equal(segments.length,0);
+ bodyRadius=null;
+ R.draw(c,system,{...options,rings:true});
+ close(bodyRadius,ring?140*ring.radius/planet.r:140);
+ if(ring)assert(drawnBodyAt>0&&drawnBodyAt<fills);
+ else assert.equal(fills,0);
+ assert.equal(saves,0);
+ // Dated positions, path projection, and clipping share an inclined basis.
+ clear();
+ const overview=view(system,.4,.79);
+ const hits=R.draw(c,system,{...overview,days,selected:planet.name,seconds:25});
+ assert(hits.length&&segments.length);
+ assert(segments.every(s=>s.every((v,i)=>v>=-3.01&&v<=(i%2?overview.h:overview.w)+3.01)));
+ assert.equal(clock,25);assert.equal(saves,0)
+}
+console.log('Measured-frame positions, '+transits+' physical transit shadows, independent stellar clock and opt-in rings checked.');

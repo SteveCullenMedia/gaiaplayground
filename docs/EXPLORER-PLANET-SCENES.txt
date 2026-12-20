@@ -145,3 +145,30 @@ estimates from measurements and the renderings are interpretations.
 
 Run node scripts/space-flight-test.cjs and node scripts/space-orbits-test.cjs
 for deterministic camera and rendering checks, also in orbit-test.mjs.
+
+STELLAR ACTIVITY AND ORBITAL TIMING
+Open /explorer/?space=TRAPPIST-1&view=star for stellar activity or
+/explorer/?space=HD%20189733%20b&view=transit for the Earth projection.
+Star, From Earth, Transit and Free flight stay on the Space canvas.
+Select a date under display options when a reference epoch is available.
+
+The stellar close-up combines a photosphere, enhanced chromospheric limb
+and visible magnetic loops. Spots, granulation, speeds, prominence geometry,
+flares and rotation are accelerated illustrations. They are not measured
+activity maps. See https://doi.org/10.3847/1538-3881/ae28cb for TRAPPIST-1
+and https://science.nasa.gov/sun/facts/ for the solar reference.
+Planet colors, frost, hot fissures and weather are artistic scenarios.
+Three optional ring scenarios use Sight.ringFor and an alternative body
+radius. No moons are placed without evidence. No ring or flare contribution
+is added to the one-planet limb-darkened light curve.
+
+The local Earth sightline follows the galactic host vector. Position angles
+on the sky are assumed. 3,209 catalog inclinations are used and 459 are
+inferred from the transit chord. Unknown tilts and phases remain illustrative.
+Periastron conventions can differ by 180 degrees. 1,083 phases use a matched
+BJD-TDB epoch and period, rejecting seven discrepant pairs. A requested date
+sets the planetary simulation only. Timing is linear and can drift. 3,081
+crossings have projected curves and 1,067 of those have timing anchors.
+Scrubbing the chart moves the projected silhouette using the same geometry.
+Use Research for observational planning. Offline pack v20 adds the ephemeris
+and surface modules. Check touch gestures and export on physical iPad Safari.

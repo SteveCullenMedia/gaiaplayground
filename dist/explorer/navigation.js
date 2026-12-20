@@ -187,7 +187,7 @@ const Explorer=(()=>{
      showHost(h);
      if(action.inside){
       await Tours.ready();if(t!==ticket)return;
-      arrive();SpaceFlight.enter(h,action.planet,action.pass)
+      arrive();SpaceFlight.enter(h,action.planet,action.pass,null,action.view)
      }else if(action.depart){
       year=0;hostSolo=false;updateHosts();intro=0;
       const [x,y,z]=h.p,d=Math.hypot(x,y,z);

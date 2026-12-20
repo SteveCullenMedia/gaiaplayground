@@ -22,9 +22,12 @@ const Journeys=(()=>{
   const flags=(o,keys)=>keys.split(' ').forEach(k=>check(typeof o[k]==='boolean'));
   if(a.localSystem!=null){
    const l=a.localSystem;
-   check(a.kind==='space'&&word(l.planet)&&range(l.days,0,1e14)&&range(l.distance,1e-10,1e7)&&
+   check(a.kind==='space'&&word(l.planet)&&range(l.days,-365250,1e14)&&range(l.distance,1e-10,1e7)&&
     [.1,.5,1,5,20].includes(l.rate)&&vector(l.offset,3));
-   flags(l,'focused playing effects labels trueSize')
+   flags(l,'focused playing effects labels trueSize');
+   if(l.eye!=null)check(vector(l.eye,3));
+   if(l.seconds!=null)check(range(l.seconds,0,1e10));
+   for(const name of ['star','earth','aligned','rings'])if(name in l)flags(l,name)
   }
   if(a.kind==='studio'){
    const p=a.project;

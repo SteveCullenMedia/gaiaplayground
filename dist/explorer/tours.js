@@ -88,12 +88,82 @@ const Tours=(()=>{
   const result={group,gas,small,temp,fluff,heat,white,tint,hot};
   cache.set(p,result);return result
  }
+ // A time-lapse composite of the photosphere and normally faint layers.
+ // TRAPPIST-1 has measured H-alpha flares (doi:10.3847/1538-3881/ae28cb).
+ // Temperature guides the palette and contrast. The magnetic geometry,
+ // rotation rate, event times and spot sizes are illustrative throughout.
+ function stellarMap(body,field,width,height,seed,noise){
+  const hot=body.temp?ramp((body.temp-5800)/2050):0;
+  const active=body.name==='TRAPPIST-1'||body.name==='Proxima Cen';
+  const strength=active?1:body.temp?(.5+.25*noise())*(1-.97*hot):.31;
+  const spin=(.006+.003*noise())*(active?1.25:1);
+  const tilt=(noise()-.5)*1.12;
+  const regions=[];
+  // Paired magnetic footpoints on a sphere. The same positions drive the
+  // baked umbrae, bright plage, three-dimensional arcs and flare kernels.
+  for(let i=0;i<18;i++){
+   const anchor=i<2,band=i>=3&&i<=6,sign=i?1:-1;
+   let lon=anchor?sign*(1.49+.12*noise()):i===2?.61*sin(seed):tau*noise();
+   if(band)lon=[1,5,7,11][i-3]*Math.PI/6+.094*cos(seed+i);
+   if(i===1&&!active)lon+=.39*sin(seed);
+   let lat=anchor?sign*(.24+.45*noise()):i===2?.51*cos(seed):1.75*(noise()-.5);
+   if(i===1&&cos(seed)>0&&!active)lat=-lat*.7;
+   const angle=anchor?1.09+.91*noise():band?1.36+.42*cos(seed*i):tau*noise();
+   const spread=anchor?.15+.065*noise():i===2?.087:band?.13+.033*noise():.028+.092*noise();
+   const high=(anchor?1.24+.51*noise():band?1.32+.42*noise():.68+.72*noise())*spread*(.52+.48*strength);
+   const radius=(anchor?.048:i===2?.054:.017+.028*noise())*(.53+.5*strength);
+   const region={lon,lat,angle,spread,high,radius,phase:noise()*tau,age:noise(),skew:noise()-.5};
+   regions.push(region);
+   // Longitude wraps at the map seam. Use the stellar latitude to preserve
+   // angular size at higher latitudes, and break round edges with local noise.
+   for(const side of [-1,1]){
+    const q=cos(spread),b=side*sin(spread);
+    const latitude=Math.asin(q*sin(lat)+b*cos(lat)*sin(angle));
+    const longitude=lon+Math.atan2(b*cos(angle),q*cos(lat)-b*sin(lat)*sin(angle));
+    const centerX=(longitude/tau+.5)*width,centerY=(latitude/Math.PI+.5)*(height-1);
+    const size=radius*(.62+.55*noise())*width/tau,stretch=1/cos(latitude);
+    const X=3.3*size*stretch,Y=3.3*size;
+    for(let j=max(0,floor(centerY-Y));j<min(height,centerY+Y);j++)
+     for(let k=floor(centerX-X);k<centerX+X;k++){
+      const n=j*width+(k+width)%width;
+      const dx=(k-centerX)/stretch,dy=j-centerY,mottle=field[n];
+      const d=sqrt(dx*dx+dy*dy)/size*(1+.8*mottle)+mottle*.78;
+      const patch=ramp(1.47-.54*d)*(.29+1.52*max(0,mottle))+.29*ramp(1-2*Math.abs(d-1.18));
+      field[n]+=strength*(patch-.64*ramp((1.35-d)*3)-.62*ramp((.78-d)*6))
+     }
+   }
+  }
+  // Weighted Voronoi granules, with cool intergranular lanes. Each cell
+  // has a pair of phase coefficients so convection remains seekable.
+  const near=new Float32Array(field.length).fill(200),far=near.slice();
+  const a=new Float32Array(field.length),b=new Float32Array(field.length);
+  for(let i=0;i<field.length/12;i++){
+   const x=noise()*width,y=noise()*height,f=.72+.57*noise(),phase=noise()*tau;
+   const C=cos(phase),S=sin(phase);
+   for(let j=max(0,floor(y-6));j<min(height,y+6);j++){
+    const dy=(j-y)**2;
+    for(let k=floor(x-6);k<x+6;k++){
+     const d=f*(dy+(k-x)**2),n=j*width+(k+width)%width;
+     if(d<near[n]){far[n]=near[n];near[n]=d;a[n]=C;b[n]=S}
+     else if(d<far[n])far[n]=d
+    }
+   }
+  }
+  for(let i=0;i<field.length;i++){
+   const cell=ramp((sqrt(far[i])-sqrt(near[i]))*.91);
+   const weight=(.02+.118*cell)*ramp((field[i]+.79)*2);
+   a[i]*=weight;b[i]*=weight;
+   field[i]+=.35*(cell-.44)+.09*(noise()-.5)
+  }
+  return {strength,spin,tilt,regions,a,b,hot,active}
+ }
  function surface(body,stellar){
   const style=stellar?null:look(body),gas=style?.gas;
-  const id=(stellar?'sun/':style.group+'/')+body.name;
+  const id=(stellar?'sun/':style.group+'/')+body.name+(stellar?'/'+(body.temp||0):'');
   if(maps.has(id))return maps.get(id);
   const seed=Array.from(id).reduce((s,ch)=>Math.imul(s+ch.charCodeAt(0),1009),41);
-  const width=stellar?576:448,height=width/2,field=new Float32Array(width*height);
+  let photosphere;
+  const width=stellar?768:448,height=width/2,field=new Float32Array(width*height);
   const bands=gas?(style.group==='giant'?57+18*rand(seed):32+14*rand(seed)):0;
   // Integer noise for reproducible fine detail without a transcendental
   // function call at every texel. Each body gets an independent sequence.
@@ -124,35 +194,17 @@ const Tours=(()=>{
   }
   layer(10,5,.15);layer(27,13,.095);
   if(stellar){
-   // Active regions arise from a common large-scale field. A brighter
-   // penumbra, darker central spot and finer convection travel together.
-   layer(56,31,.064);
+   layer(56,31,.083);layer(141,73,.079);layer(331,172,.093);
    for(let i=0;i<field.length;i++){
-    const q=field[i];
-    field[i]=q*.55-.21*ramp((-q-.125)*23)-.32*ramp((-q-.17)*31)
-      +.17*ramp((q-.085)*15)+.09*ramp((.038-Math.abs(q+.113))*29)
+    const q=field[i];field[i]=q*.51+.115*ramp((q-.052)*9)
    }
-   layer(110,57,.068);layer(225,111,.074);layer(446,223,.093);
-   // Granulation at enlarged scale. Deposit bright cell interiors with
-   // cooler intergranular lanes. Bake the pattern once, wrapping longitude.
-   const cells=new Float32Array(field.length);
-   for(let i=0;i<field.length/17;i++){
-    const x=noise()*width,y=noise()*height;
-    const size=2.8+noise()*2.7;
-    for(let j=max(0,floor(y-size));j<min(height,y+size);j++){
-     const dy=(j-y)/size;
-     for(let k=floor(x-size);k<x+size;k++){
-      const dx=(k-x)/size,n=j*width+(k+width)%width;
-      cells[n]=max(cells[n],1-dx*dx-dy*dy)
-     }
-    }
-   }
-   for(let i=0;i<field.length;i++)field[i]+=.27*(ramp(cells[i])-.69)
+   photosphere=stellarMap(body,field,width,height,seed,noise);
   }else if(gas){
    // Disturb the jet streams around a pair of seeded vortices. Smooth
    // periodic warping avoids popping when a cloud crosses the map seam.
    layer(47,38,.064);layer(94,61,.042);layer(188,119,.021);
-   const vortices=Array.from({length:8},(_,k)=>[rand(seed+2*k+1),.5+(k%2?1:-1)*(.045+.21*rand(seed+k+4)),k<2?.046+.025*rand(seed-k):.014+.02*rand(seed-k)]);
+   const weather=Math.imul(seed,1000003);
+   const vortices=Array.from({length:8},(_,k)=>[rand(weather+2*k+1),.5+(k%2?1:-1)*(.045+.21*rand(weather+k+4)),k<2?.046+.025*rand(weather-k):.014+.02*rand(weather-k)]);
    for(let i=0;i<field.length;i++){
     const lat=floor(i/width)/height,lon=(i%width)/width,u=tau*lon;
     let jet=lat+.047*field[i]+.008*sin(3*u+lat*16+field[i]*7),storm=0;
@@ -178,10 +230,11 @@ const Tours=(()=>{
    layer(64,34,.116);layer(143,74,.083);layer(292,143,.059);layer(417,202,.035);
    // Irregular relief at two scales. Bake small rim and basin features
    // into the height field, then use the lighting vector for shading.
-   const preserve=1-.96*ramp(style.heat*2);
+   const preserve=(1-.96*ramp(style.heat*2))*(.26+.74*rand(seed*53));
+   const geology=Math.imul(seed,1000003);
    for(let i=0;i<260;i++){
-    const cx=rand(seed+i)*width,cy=(.14+.72*rand(seed-i))*height;
-    const radius=1.5+rand(seed+i+300)**4*8;
+    const cx=rand(geology+i)*width,cy=(.14+.72*rand(geology-i))*height;
+    const radius=1.5+rand(geology+i+300)**4*8;
     const stretch=1/sin(cy*Math.PI/height);
     for(let y=max(0,floor(cy-radius*1.4));y<min(height,cy+radius*1.4);y++)
      for(let x=floor(cx-radius*1.4*stretch);x<cx+radius*1.4*stretch;x++){
@@ -195,10 +248,21 @@ const Tours=(()=>{
   for(let j=0;j<height*.065;j++){
    const blend=ramp(j/(height*.065));
    for(let i=j*width;i<(j+1)*width;i++){
-    field[i]*=blend;field[field.length-1-i]*=blend
+    field[i]*=blend;field[field.length-1-i]*=blend;
+    if(stellar){
+     photosphere.a[i]*=blend;photosphere.b[i]*=blend;
+     photosphere.a[field.length-1-i]*=blend;photosphere.b[field.length-1-i]*=blend
+    }
    }
   }
-  const map={field,width,height,bands,offset:seed%11};
+  const map={field,width,height,bands,offset:seed%11,photosphere};
+  if(!stellar&&typeof PlanetArt!=='undefined')PlanetArt.bake(map,body,style,seed);
+  // Bound stellar textures separately to avoid retaining three large
+  // floating-point maps for every host encountered while browsing.
+  if(stellar){
+   const keys=[...maps.keys()].filter(k=>k.startsWith('sun/'));
+   if(keys.length>=8)maps.delete(keys[0])
+  }
   if(maps.size>=24)maps.delete(maps.keys().next().value);
   maps.set(id,map);return map
  }
@@ -221,19 +285,20 @@ const Tours=(()=>{
   requestIdleCallback(next)
  }
  function disk(p,r,t,stellar,phase=0,light=0,kelvin){
-  const n=stellar?(r<28?96:384):r>55?256:r>29?144:r>12?72:32;
+  const n=stellar?(r<58?96:384):r>55?256:r>29?144:r>12?72:32;
   const mesh=sphere(n),{image,normal,c,tile}=mesh,out=image.data;
   if(mesh.last===p&&mesh.time===t&&mesh.phase===phase&&mesh.light===light&&mesh.kelvin===kelvin)return tile;
   mesh.last=p;mesh.time=t;mesh.phase=phase;mesh.light=light;mesh.kelvin=kelvin;
-  const {field,width,height,bands,offset}=surface(p,stellar);
+  const map=surface(p,stellar),{field,width,height,bands,offset}=map;
   const style=stellar?null:look(p,kelvin),gas=style?.gas;
+  if(map.art)return PlanetArt.paint(mesh,map,style,t,phase,light);
   // Artistic differential rotation. Bounded shear keeps adjacent cloud
   // belts coherent even after long simulations or a reverse seek.
   const {flow,invCos}=mesh;
-  const spin=(stellar?.12:gas?.39:.23)*t,az=sqrt(max(0,1-phase*phase));
+  const spin=(stellar?map.photosphere.spin:gas?.39:.23)*t,az=sqrt(max(0,1-phase*phase));
   for(let row=0;row<n;row++){
    const k=row*n*5+floor(n/2)*5,lat=normal[k+4],y=normal[k+1];
-   const shear=stellar?-.026*y*y*sin(t*.9):gas?.006*sin(lat*bands+offset)*sin(t*3.6+lat*4):0;
+   const shear=gas?.006*sin(lat*bands+offset)*sin(t*3.6+lat*4):0;
    flow[row]=((spin+shear)%1+1)%1
   }
   const lx=-az*cos(light),ly=-az*sin(light);
@@ -245,7 +310,9 @@ const Tours=(()=>{
   const rimPower=gas?(94+style.fluff*68)*(1+.7*max(0,-phase)):0;
   const reflection=gas?1-.52*heat:1-.24*heat;
   const convection=stellar?1-.57*ramp((T-57)/30):1;
-  const darken=stellar?.59-.21*ramp((T-45)/55):0;
+  const darken=stellar?.68-.23*ramp((T-45)/55):0;
+  const ca=cos(t*2.45),cb=sin(t*2.45);
+  const A=map.photosphere?.a,B=map.photosphere?.b;
   for(let row=0,i=0,k=0;row<n;row++){
    const turn=flow[row],sec=invCos[row],end=(row+1)*n*4;
    for(;i<end;i+=4,k+=5){
@@ -256,12 +323,16 @@ const Tours=(()=>{
     const a=field[j],b=field[q],d=field[j+width],e=field[q+width];
     const g=a+(b-a)*(u-ix),grain=g+(d+(e-d)*(u-ix)-g)*(v-iy);
     if(stellar){
-     // Cool the limb, preserving bright convection cells and dark spots.
-     const limb=1-z,l=(1-darken*limb)*max(.09,1+grain*convection);
-     const intensity=l-.62*max(0,l-.78),facula=max(0,l-.88)*63;
+     const fx=u-ix,fy=v-iy;
+     const aa=A[j]+(A[q]-A[j])*fx,ab=A[j+width]+(A[q+width]-A[j+width])*fx;
+     const ba=B[j]+(B[q]-B[j])*fx,bb=B[j+width]+(B[q+width]-B[j+width])*fx;
+     const cycle=(aa+(ab-aa)*fy)*ca+(ba+(bb-ba)*fy)*cb;
+     const limb=1-z,l=(1-darken*limb)*max(.07,1+(grain+cycle)*convection);
+     const intensity=l-.69*max(0,l-.79),facula=max(0,l-.98)*104;
+     const warmth=1-ramp((T-38)/40);
      out[i]=red*intensity+facula;
-     out[i+1]=green*intensity*(1-.14*limb)+facula;
-     out[i+2]=max(22,blue)*intensity*(1-.31*limb)+facula
+     out[i+1]=green*intensity*(1-(.13*limb+.10)*warmth)+facula;
+     out[i+2]=max(13,blue)*intensity*(1-(.29*limb+.22)*warmth)+facula
     }else{
      const incidence=x*lx+y*ly+z*phase,lit=max(0,incidence);
      const limb=1-z;
@@ -318,32 +389,140 @@ const Tours=(()=>{
   }
   c.drawImage(disk(p,r,t,false,phase,light,kelvin),-r,-r,2*r,2*r);c.restore()
  }
- function sun(c,p,x,y,r,t=0){
-  if(!(r>0))return;
-  const color=!p.temp?'255,222,181':p.temp>7200?'150,201,255':p.temp>4600?'255,186,91':'255,97,44';
-  c.save();c.translate(x,y);c.globalCompositeOperation='lighter';c.shadowBlur=0;
-  halo(c,0,0,r*5,color,[[0,.60],[.18,.33],[.26,.16],[.55,.044],[1,0]]);
-  halo(c,0,0,r*1.6,color,[[0,.95],[.6,.69],[.64,.4],[.72,.12],[1,0]]);
-  c.lineCap='round';
-  // Less visible granulation and fewer loop-like features in the hot
-  // stellar palette. Vary the feature placement from system to system.
-  const activity=p.temp?1-.85*ramp((p.temp-5600)/2300):1;
-  const orientation=rand(Array.from(p.name||'').reduce((s,ch)=>Math.imul(s+ch.charCodeAt(0),1009),41))*tau;
-  for(let i=0;i<(r>20?82:15);i++){
-   const a=orientation+i*2.4+t*.06,len=r*(1+rand(i)**4*(.43+.11*sin(t*8+i))*activity),b=a+.06+.15*rand(i+84);
-   c.beginPath();c.moveTo(.94*r*cos(a),.94*r*sin(a));c.quadraticCurveTo(len*cos(a),len*sin(a),r*.98*cos(b),r*.98*sin(b));c.lineWidth=.5+rand(4*i)*1.4;c.strokeStyle='rgba('+color+','+(.036+.14*rand(i+8))+')';c.stroke()
-  }
-  for(let group=0;r>20&&group<5;group++){
-   const a=orientation+rand(group*9+37)*tau+t*.16;
-   for(let j=0;j<9;j++){
-    const sweep=.12+.13*rand(group+7)+.02*j/9,rise=r*(1.17+.12*rand(group)+.09*j/9+.03*sin(t*13+group));
-    c.beginPath();c.moveTo(.96*r*cos(a),.96*r*sin(a));c.bezierCurveTo(rise*cos(a-.08),rise*sin(a-.08),rise*cos(a+sweep+.09),rise*sin(a+sweep+.09),.97*r*cos(a+sweep),.97*r*sin(a+sweep));
-    c.strokeStyle='rgba('+color+','+((.021+.081*rand(j+group))*activity)+')';c.lineWidth=.45+.6*rand(j);c.stroke()
+ // Project an arcade of expanding magnetic arches from each bipolar region.
+ // The same spin drives both the emitting strands and their surface anchors.
+ // Each strand passes through the near or far hemisphere, so we draw the far
+ // segments before the opaque photosphere and the near segments after it.
+ function arcades(c,star,r,t,side){
+  const {spin,regions,strength,active}=star;
+  if(r<16||strength<.04)return;
+  const quality=r<44?0:r<100?1:2;
+  const steps=12+quality*8;
+  const wave=new Float32Array((steps+1)*3);
+  for(const [i,g] of regions.entries()){
+   const lon=g.lon-spin*t*tau,sl=sin(lon),cl=cos(lon),sa=sin(g.lat),ca=cos(g.lat);
+   const u=cos(g.angle),v=sin(g.angle);
+   const x=sl*ca,y=sa,z=cl*ca;
+   // Rotate the local east and south vectors into the footpoint baseline.
+   const bx=u*cl-v*sl*sa,by=v*ca,bz=-u*sl-v*sa*cl;
+   const nx=-v*cl-u*sl*sa,ny=u*ca,nz=v*sl-u*sa*cl;
+   const far=z*side;
+   if(far<-(g.spread+.12)||z<-.8)continue;
+   const edge=ramp((.62-Math.abs(z))*2);
+   if(!edge&&(quality<2||z<0))continue;
+   const intensity=strength*(.17+.83*edge);
+   const sec=t+(i===2?0:g.age*17),period=(active?12:26)+g.age*9;
+   // A fast rise and a slower cooling tail at the flare kernel.
+   const age=((sec+period-1.1)%period+period)%period;
+   const flare=ramp(age/.34)*Math.exp(-max(0,age-.34)*1.38)*strength;
+   const threads=2+floor(edge*(2+4*quality));
+   const size=max(.45,r*.0034);
+   const height=g.high*(.94+.10*sin(t*1.36+g.phase)+.31*flare);
+   // Broad, softly emitting bases sit just above the line joining the spots.
+   if(z*side>0&&(edge||flare>.005)){
+    const f=cos(g.spread),p=sin(g.spread);
+    for(const k of [-1,1]){
+     const X=(x*f+k*bx*p)*r,Y=(y*f+k*by*p)*r;
+     const burn=intensity*(.85+.15*cos(g.phase+k*t*4));
+     const pulse=flare*(k===1?1:.5);
+     halo(c,X,Y,(g.radius*2+.045+.075*pulse)*r,'255,83,24',[[0,.66*burn+.29*pulse],[.38,.28*burn+.22*pulse],[1,0]]);
+     if(quality>0)halo(c,X,Y,(g.radius+.018)*r,'255,207,123',[[0,.58*burn],[.47,.19*burn],[1,0]]);
+     if(pulse>.005){
+      halo(c,X,Y,r*(.185+.085*pulse),'255,204,140',[[0,.95*pulse],[.19,.51*pulse],[.4,.14*pulse],[1,0]]);
+      halo(c,X,Y,r*.074,'255,245,241',[[0,pulse],[.22,.93*pulse],[1,0]])
+     }
+    }
+   }
+   for(let j=0;j<threads;j++){
+    const f=j/threads,phase=g.phase+j*2.39;
+    const rise=height*(.57+.55*f+.11*cos(phase)+.045*sin(t*2+phase));
+    const spread=g.spread*(.71+.31*f+.13*cos(phase*3.4));
+    const twist=(.24*sin(phase+.78*t)+.33*g.skew)*g.spread;
+    const pulse=((sec*(.4+.16*sin(phase))+j*.132)%1+1)%1;
+    const front=(j%3===0?1-pulse:pulse)*steps;
+
+    // The magnetic arc rises out of the sphere and twists slightly in
+    // its local tangent plane. Trace brighter knots along the field lines.
+    for(let k=0;k<=steps;k++){
+     const a=k*Math.PI/steps,h=sin(a),q=cos(a);
+     const w=h*(.012*sin(9*a+phase+t*1.3)+.023*cos(5*a+phase-t*.84));
+     const b=(-q+h*g.skew*.42+w)*spread;
+     const d=h*twist+g.radius*(w*2+.14*sin(phase)+h*.24*sin(3*a+phase+t));
+     const l=sqrt(max(0,1-b*b-d*d))+h*rise*(1+q*g.skew+w);
+     const depth=z*l+bz*b+nz*d;
+     wave[k*3]=(x*l+bx*b+nx*d)*r;wave[k*3+1]=(y*l+by*b+ny*d)*r;wave[k*3+2]=side*depth
+    }
+    // Split at every depth crossing. A twisted strand can cross the rim
+    // multiple times. Never connect occluded portions with a chord.
+    function path(lo,hi){
+     let visible=false;
+     c.beginPath();
+     for(let k=lo*3;k<hi*3;k+=3){
+      const d=wave[k+2],e=wave[k+5];
+      if(d<0&&e<0)continue;
+      const x=wave[k],y=wave[k+1],u=wave[k+3],v=wave[k+4];
+      if(!visible||d<0){
+       const a=d<0?d/(d-e):0;
+       c.moveTo(x+(u-x)*a,y+(v-y)*a)
+      }
+      const b=e<0?d/(d-e):1;
+      c.lineTo(x+(u-x)*b,y+(v-y)*b);visible=true
+     }
+     return visible
+    }
+    function line(width,alpha,color){
+     c.lineWidth=width*size;c.strokeStyle='rgba('+color+','+alpha+')';c.stroke()
+    }
+    if(!path(0,steps))continue;
+    const bright=intensity*(.69+.19*sin(phase+t*1.76)+.31*flare);
+    if(j%3===0&&edge){
+     line(13,.061*bright,'255,54,12');
+     line(4,.093*bright,'255,88,22')
+    }
+    line(.93+.51*sin(phase),.43*bright,'255,114,35');
+    if(path(max(0,floor(front-steps*.134)),min(steps,floor(front+steps*.13)))){
+     line(2.5,.22*bright,'255,86,22');
+     line(1.05,.62*bright,'255,189,78')
+    }
    }
   }
+ }
+ function atmosphere(c,star,r,t,color){
+  const strength=star.strength;
+  halo(c,0,0,r*4.2,color,[[0,.49],[.24,.21],[.34,.067],[.57,.018],[1,0]]);
+  halo(c,0,0,r*1.6,color,[[0,.78],[.6,.50],[.64,.27],[.72,.066],[1,0]]);
+  if(r<7||strength<.04)return;
+  // Enhanced red chromospheric fringe and rapidly changing limb jets.
+  halo(c,0,0,r*1.19,'255,30,20',[[0,.45],[.835,.56*strength],[.858,.29*strength],[.91,.064*strength],[1,0]]);
+  const count=min(400,floor(r*2.3));
+  for(let j=0;j<3;j++){
+   c.beginPath();
+   for(let i=0;i<count;i++){
+    const id=3*i+j,a=id*tau/(3*count)-t*star.spin;
+    const x=cos(a)*r,y=sin(a)*r;
+    const d=sin(id*47.3),k=1.018+.012*sin(id*3.7+4*t)+.032*d**6;
+    const tilt=.017*sin(4*a+1.1*t)+.008*cos(i*1.78);
+    c.moveTo(.989*x,.989*y);c.lineTo(k*x-y*tilt,k*y+x*tilt)
+   }
+   c.lineWidth=max(.48,r*(.002+.0025*j));
+   c.strokeStyle='rgba(255,91,26,'+strength*(.27-.077*j)+')';c.stroke()
+  }
+ }
+ function sun(c,p,x,y,r,t=0){
+  if(!(r>0))return;
+  const color=!p.temp?'255,222,181':p.temp>7200?'150,201,255':p.temp>4600?'255,182,85':'255,75,34';
+  const star=surface(p,true).photosphere;
+  c.save();c.translate(x,y);c.rotate(star.tilt);c.globalCompositeOperation='lighter';c.shadowBlur=0;
+  c.lineCap='round';c.lineJoin='round';
+  atmosphere(c,star,r,t,color);
+  arcades(c,star,r,t,-1);
   c.globalCompositeOperation='source-over';
   c.drawImage(disk(p,r,t,true),-r,-r,r*2,r*2);
-  c.beginPath();c.arc(0,0,r,0,tau);c.strokeStyle='rgba('+color+',.81)';c.lineWidth=max(.65,r*.006);c.stroke();
+  c.globalCompositeOperation='lighter';
+  arcades(c,star,r,t,1);
+  if(r>=7){
+   c.beginPath();c.arc(0,0,r,0,tau);c.strokeStyle='rgba('+color+',.74)';c.lineWidth=max(.65,r*.006);c.stroke()
+  }
   c.restore()
  }
  const extremes=['WASP-121','K2-22','55 Cnc','HD 80606'];
@@ -463,7 +642,7 @@ const Tours=(()=>{
    };
    planetsOnScreen.sort((a,b)=>a.pt[2]-b.pt[2]);
    planetsOnScreen.filter(o=>o.pt[2]<0).forEach(drawOrb);
-   c.globalAlpha=a;sun(c,model.star,x,y,rStar,u);
+   c.globalAlpha=a;sun(c,model.star,x,y,rStar,u*(f.duration||15)/n);
    planetsOnScreen.filter(o=>o.pt[2]>=0).forEach(drawOrb)
   }
   c.globalAlpha=(i===0?1:fade(u/.135))*(i===n-1?1:fade((1-u)/.135));c.textAlign='left';
