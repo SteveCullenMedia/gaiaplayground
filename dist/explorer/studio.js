@@ -622,6 +622,8 @@ cinema=(()=>{
   const i=stopIndex(),m=Tours.system(film.route[i]),p=Tours.featured(film,i);
   const select=$('featureWorld'),link=$('gasSource');
   select.replaceChildren();link.hidden=true;$('featureLabel').hidden=!p;
+  $('featureScience').hidden=!p;
+  if(p)put('featureScience','The science · '+p.name);
   if(!p){put('featureFact','');return}
   for(const body of m.plotted){
    const option=document.createElement('option');option.value=option.textContent=body.name;
@@ -629,12 +631,20 @@ cinema=(()=>{
   }
   const info=PlanetPhysics.profile(p);
   put('featureFact',PlanetPhysics.caption(p,film.fx.Gas));
-  if(info.source){link.href=info.source;put('gasSource','Observations · '+p.name+' ↗');link.hidden=false}
+  if(info.story||info.source){link.href=info.story?.source||info.source;put('gasSource','Observations · '+p.name+' ↗');link.hidden=false}
   $('fxGas').disabled=!film.route.some((_,j)=>{
    const world=Tours.featured(film,j);return world&&PlanetPhysics.profile(world).mode
   });
   $('fxGas').title=$('fxGas').disabled?'No featured planet in this film has a gas or dust effect.':'Show gas and dust for eligible featured planets.'
  }
+ function explainStop(){
+  if(rendering||!film?.route)return;
+  pause();
+  const world=Tours.featured(film,stopIndex());
+  if(world)TargetInspector.open(world.name)
+ }
+ $('featureScience').onclick=explainStop;
+ $('stopScience').onclick=()=>{$('stops').close();explainStop()};
  $('featureWorld').onchange=()=>{
   if(!film?.route||rendering)return;
   const i=stopIndex(),id=$('featureWorld').value;
@@ -667,6 +677,9 @@ cinema=(()=>{
    if(j===stopIndex())b.setAttribute('aria-current','step');
    b.onclick=()=>{$('stops').close();jumpToStop(j)};list.append(b)
   });
+  const focus=Tours.featured(film,stopIndex());
+  $('stopScience').hidden=!focus;
+  if(focus)put('stopScience','The science · '+focus.name);
   put('stopLocate','Show '+film.route[stopIndex()]+' in Space');
   $('stops').showModal()
  };

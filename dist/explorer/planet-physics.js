@@ -13,7 +13,7 @@ const PlanetPhysics=(()=>{
   'KELT-9 b':['halo','An extended hydrogen envelope',paper+'1807.00869'],
   'HAT-P-32 b':['twin','Leading and trailing helium detected', 'https://pure.psu.edu/en/publications/giant-tidal-tails-of-helium-escaping-the-hot-jupiter-hatp-32-b/'],
   'WASP-121 b':['twin','Helium flows ahead of and behind the planet',paper+'2510.09809'],
-  'WASP-12 b':['stream','Gas spilling toward the host star',nasa+'asset/hubble/artists-view-of-extrasolar-planet-wasp-12b/'],
+  'WASP-12 b':['stream','Extended gas detected in ultraviolet light',nasa+'asset/hubble/artists-view-of-extrasolar-planet-wasp-12b/'],
   'K2-22 b':['dustPair','Inferred dust ahead of and behind the planet','https://www.cfa.harvard.edu/news/disintegrating-exoplanet-k2-22b'],
   'Kepler-1520 b':['dust','Inferred trail of dusty debris',paper+'2104.13684']
  }));
@@ -24,7 +24,9 @@ const PlanetPhysics=(()=>{
   const flux=p.flux>0?p.flux:null,temp=p.temp>0?p.temp:flux?278.3*flux**.25:null;
   const group=!(p.r>0)?'unknown':p.r>=8?'giant':p.r>=2.1?'neptune':'small';
   const label={giant:'Giant',neptune:'Intermediate size',small:'Small world',unknown:'Radius unknown'}[group];
-  const [kind,finding,source]=evidence.get(p.name)||[];
+  const [kind,finding,original]=evidence.get(p.name)||[];
+  const story=typeof Evidence!=='undefined'&&Evidence[p.name];
+  const source=kind?(story?.source||original):null;
   const dust=!!kind?.startsWith('dust');
   // A screening rule for artwork. Bolometric flux is NOT XUV and this
   // ratio cannot estimate a loss rate. Use only measured, non-minimum masses.
@@ -37,7 +39,7 @@ const PlanetPhysics=(()=>{
   const note=finding||(possible?'Intense irradiation may drive an outflow. The plume is hypothetical.':null);
   const eccentric=p.ecc>=.25,ratio=eccentric?((1+p.ecc)/(1-p.ecc))**2:null;
   const heat=temp>=1500?(group==='small'?'Possible molten dayside':'Intense thermal glow'):temp>=850?'Hot dayside':temp&&temp<180?'Cold orbit':null;
-  const info={flux,temp,group,label,mode,note,source,status,severity,ratio,heat,binding,
+  const info={flux,temp,group,label,mode,note,source,story,status,severity,ratio,heat,binding,
    title:status||(ratio?nice(ratio)+'× flux swing':heat||label),
    summary:[temp?nice(temp)+' K '+(p.temp>0?'equilibrium':'est. equilibrium'):null,flux?nice(flux)+'× Earth flux'+(p.fluxDerived?' (derived)':''):null].filter(Boolean).join(' · ')};
   profiles.set(p,info);return info
@@ -51,7 +53,7 @@ const PlanetPhysics=(()=>{
  }
  function focus(system,name){
   const all=system.plotted;
-  return all.find(p=>p.name===name)||all.find(p=>profile(p).source)||all.find(p=>profile(p).mode)||all[0]
+  return all.find(p=>p.name===name)||all.find(p=>evidence.has(p.name))||all.find(p=>profile(p).mode)||all[0]
  }
  function caption(p,effects=true){
   const m=profile(p);
@@ -65,7 +67,7 @@ const PlanetPhysics=(()=>{
    m.heat==='Possible molten dayside'?'The heat suggests possible surface melting.':null,
    p.estimated?'The radius is estimated.':null,
    !p.temp&&m.temp?'The estimate assumes zero reflectivity and uniform heat distribution.':null,
-   m.mode==='possible'?'Screened by orbital distance, irradiation, size and temperature, with mass when reliable. Stellar ultraviolet output and wind are unknown.':null,
+   m.mode==='possible'?'Screened by orbital distance, irradiation, size and temperature, with mass when reliable. The effect does not model stellar ultraviolet output or wind.':null,
    m.mode?'Shape, reach and color are illustrative.':null].filter(Boolean).join(' ')
  }
  // A projected flow follows the star-planet vector and the local tangent.

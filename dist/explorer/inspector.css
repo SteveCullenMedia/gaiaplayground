@@ -26,3 +26,16 @@ dialog#targetInspector{width:min(94vw,480px);max-height:90dvh;overflow:auto;marg
 #targetInspector nav>*{flex:1 1 42%}
 #targetInspector nav{overflow:visible;margin-top:12px}
 #targetInspector{overscroll-behavior:contain}
+
+/* Planet evidence is shared by the embedded workbench and the main viewer. */
+#targetInspector .signal{padding:4px 0 12px;display:block;text-align:left}
+#targetInspector .signal h3{color:#a0f5df;font:600 19px/1.3 Inter,system-ui;margin:14px 0}
+#targetInspector .signal p{font:400 14px/1.48 Inter,system-ui;color:#c2d2e6;margin:10px 0;white-space:normal}
+#targetInspector .signal b{color:#f3f7ff;font:600 14px/1.48 Inter,system-ui}
+#targetInspector .signal a{color:#98ecd9;white-space:normal;min-height:44px;text-align:left;justify-content:flex-start;background:transparent;border:0;text-decoration:underline;text-underline-offset:3px;padding:0}
+#targetInspector .signal figure{margin:12px -5px 0;padding:14px 10px;background:#06101e;border:1px solid #85bad536;border-radius:15px;box-sizing:border-box}
+#targetInspector .signal figcaption{font:600 14px Inter,system-ui;color:#cfdff5}
+#targetInspector .signal canvas{display:block;position:static;width:100%;height:auto;aspect-ratio:880/316;touch-action:none;cursor:crosshair;margin-top:8px;pointer-events:auto}
+#targetInspector .signal input[type=range]{display:block;box-sizing:border-box;width:100%;min-height:40px;margin:0;accent-color:#ffdb85;touch-action:pan-y;cursor:pointer}
+#targetInspector .signal output{display:block;float:none;text-align:center;white-space:normal;font:500 13px/1.5 Inter,system-ui;color:#ffdb85;font-variant-numeric:tabular-nums}
+#targetInspector .signal figure button{width:100%}

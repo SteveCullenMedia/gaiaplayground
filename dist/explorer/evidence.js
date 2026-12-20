@@ -1,0 +1,139 @@
+// Reading notes keyed to the archive's exact planet names. These explain
+// observations at particular wavelengths. They never supply model parameters,
+// change an escape classification, or alter the transit light curve.
+const Evidence=(()=>{
+ const paper=id=>'https://arxiv.org/abs/'+id;
+ const stories={
+  'WASP-121 b':{
+   title:'Two rivers of helium',
+   observation:'Webb followed a full orbit and detected helium absorbing infrared light for nearly 60% of it.',
+   interpretation:'Shifts in the helium signal suggest two flows. Gas ahead of the planet moves toward the star, while gas behind it moves away.',
+   art:'The ribbons illustrate those flows. Their color and width do not measure how much gas escapes.',
+   source:paper('2510.09809'),credit:'Allart et al. (2025)',
+   short:'Webb traced helium through nearly 60% of an orbit'
+  },
+  'K2-22 b':{
+   title:'Dust that races ahead',
+   observation:'About every nine hours, the star dimmed by a different amount. K2 also saw a slight brightening just after transit and a weaker hint before it.',
+   interpretation:'Dust can scatter starlight toward us. The timing of the brightening suggests a prominent dust trail ahead of the planet and a second one behind.',
+   art:'The two plumes show one explanation. The observations leave the size of the solid planet uncertain.',
+   source:paper('1504.04379'),credit:'Sanchis-Ojeda et al. (2015)',
+   short:'Scattered starlight hints at dust ahead of the planet'
+  },
+  '55 Cnc e':{
+   title:'A possible atmosphere over magma',
+   observation:'Webb measured the infrared light that disappeared when this rocky planet slipped behind its star. The dayside was cooler than a bare rock model predicted.',
+   interpretation:'An atmosphere could carry heat to the nightside. The spectrum suggests carbon dioxide or carbon monoxide, possibly released by molten rock.',
+   art:'The glowing terrain imagines a possible surface. Webb measured the combined light from the dayside.',
+   source:'https://science.nasa.gov/missions/webb/nasas-webb-hints-at-possible-atmosphere-surrounding-rocky-exoplanet/',
+   credit:'NASA Webb (2024)',
+   short:'Webb found hints of an atmosphere above a possible magma ocean'
+  },
+  'HD 80606 b':{
+   title:'A heat wave in six hours',
+   observation:'Near closest approach, Spitzer saw the planet brighten at 8 microns. In six hours its brightness temperature rose from about 800 to 1,500 K.',
+   interpretation:'Its stretched orbit brings it briefly into intense starlight. Brightness temperature describes the heat inferred from light at one wavelength.',
+   art:'The colors suggest warming. Spitzer measured the light of the planet as a whole.',
+   source:'https://pubmed.ncbi.nlm.nih.gov/19177124/',credit:'Laughlin et al. (2009)',
+   short:'Spitzer saw a six-hour surge in infrared light'
+  },
+  'WASP-76 b':{
+   title:'Magnesium high above the planet',
+   observation:'Astronomers measured extra absorption in two ultraviolet lines of ionized magnesium during a Hubble transit.',
+   interpretation:'The signal suggests gas extends beyond the region the planet can hold by gravity. Atmospheric escape could explain it.',
+   art:'The plume is hypothetical. The spectrum alone cannot tell us its shape or direction.',
+   source:paper('2610.09128'),credit:'Ramos Rosado et al. (2026)',
+   short:'Ultraviolet magnesium absorption hints at escaping gas'
+  },
+  'GJ 436 b':{
+   title:'A transit that starts early',
+   observation:'Hubble saw ultraviolet light dim about two hours before the visible transit. In part of a hydrogen line, the dip reached 56%, compared with 0.69% in visible light.',
+   interpretation:'A cloud of escaping hydrogen extending far beyond the planet can block that much ultraviolet light.',
+   art:'The colored tail makes the invisible gas visible. The ordinary transit model shows the planet crossing the star.',
+   source:paper('1506.07541'),credit:'Ehrenreich et al. (2015)',
+   short:'Hydrogen dimmed ultraviolet light two hours early'
+  },
+  'HD 189733 b':{
+   title:'A changing hydrogen signal',
+   observation:'Hubble saw fast-moving hydrogen absorb ultraviolet light on one visit. An earlier transit showed no such signal.',
+   interpretation:'Changes in the stellar wind or radiation could alter how much escaping hydrogen astronomers see.',
+   art:'The pulse suggests variability. Its rhythm is artistic, and the TESS light curve measures a different band of light.',
+   source:paper('1206.6274'),credit:'Lecavelier des Etangs et al. (2012)',
+   short:'Two Hubble visits revealed a changing hydrogen signal'
+  },
+  'WASP-69 b':{
+   title:'A shadow that lingers',
+   observation:'Keck detected helium absorbing infrared light more than an hour after the planet had cleared the star.',
+   interpretation:'The timing implies a tail at least seven planetary radii long. Wind from the star could sweep the escaping gas backward.',
+   art:'The tail is drawn for visibility. Its apparent length changes with the framing.',
+   source:paper('2312.02381'),credit:'Tyler et al. (2023 preprint)',
+   short:'Helium lingered for over an hour after transit'
+  },
+  'HD 209458 b':{
+   title:'Hydrogen slips away',
+   observation:'Across three transits, astronomers measured a dip of about 15% in the star’s ultraviolet Lyman-alpha line, a signature of hydrogen.',
+   interpretation:'Models place some absorbing hydrogen beyond the region where the planet can hold onto it.',
+   art:'The tail illustrates escaping gas. The ultraviolet measurements leave its exact outline uncertain.',
+   source:'https://pubmed.ncbi.nlm.nih.gov/12634780/',credit:'Vidal-Madjar et al. (2003)',
+   short:'Three transits revealed an extended cloud of hydrogen'
+  },
+  'WASP-107 b':{
+   title:'A fingerprint of helium',
+   observation:'During transit, astronomers found a narrow dip in near-infrared light at 1.0833 microns, where excited helium absorbs light.',
+   interpretation:'The strength of the dip suggests helium high in an atmosphere that is gradually escaping.',
+   art:'The halo marks the presence of gas. The observation leaves its exact boundaries uncertain.',
+   source:paper('1805.01298'),credit:'Spake et al. (2018)',
+   short:'A narrow infrared dip revealed helium high above the planet'
+  },
+  'GJ 3470 b':{
+   title:'Hydrogen on the move',
+   observation:'In three transits, Hubble saw repeatable absorption on both sides of the star’s ultraviolet hydrogen line.',
+   interpretation:'The shorter-wavelength signal fits hydrogen moving toward us as starlight pushes escaping atoms away from the star.',
+   art:'The plume illustrates one part of a more complex cloud. Its color does not encode velocity.',
+   source:paper('1812.05119'),credit:'Bourrier et al. (2018)',
+   short:'Three Hubble visits traced hydrogen in motion'
+  },
+  'AU Mic b':{
+   title:'A cloud ahead of a young planet',
+   observation:'On its second visit, Hubble detected hydrogen absorbing ultraviolet light 2½ hours before the visible transit. The first visit showed no clear signal.',
+   interpretation:'Gas may escape ahead of the planet. Radiation from the young star can strip electrons from hydrogen and make it harder to detect.',
+   art:'The changing glow suggests variability. The pulse timing and plume direction are illustrative.',
+   source:paper('2307.15024'),credit:'Rockcliffe et al. (2023)',
+   short:'Hubble detected hydrogen before the planet crossed the star'
+  },
+  'KELT-9 b':{
+   title:'A planet that looks larger in red light',
+   observation:'At the center of H-alpha, a red hydrogen line, the transit implied a radius about 1.6 times the planet’s usual radius.',
+   interpretation:'Hot hydrogen extends far above the planet, close to the limit where gas can escape its gravity.',
+   art:'The halo highlights the extended gas. Its thickness and color are chosen for clarity.',
+   source:paper('1807.00869'),credit:'Yan & Henning (2018)',
+   short:'Hydrogen makes this world look larger at one red wavelength'
+  },
+  'HAT-P-32 b':{
+   title:'Helium on both sides',
+   observation:'The Hobby-Eberly Telescope tracked helium absorption before and after the planet crossed the star.',
+   interpretation:'The inferred gas trails span more than 53 planetary radii across the sky. Tidal forces could stretch escaping gas along the orbit.',
+   art:'The two ribbons compress this vast structure to keep both flows in view.',
+   source:paper('2306.03913'),credit:'Zhang et al. (2023)',
+   short:'Helium absorption suggests tails spanning over 53 planet radii'
+  },
+  'WASP-12 b':{
+   title:'A giant wrapped in gas',
+   observation:'Hubble measured deeper transits at some near-ultraviolet wavelengths, including where ionized magnesium absorbs light.',
+   interpretation:'The absorption suggests a cloud so large that some gas can slip beyond the planet’s gravitational hold.',
+   art:'The stream toward the star is one possible path. These measurements do not trace that path directly.',
+   source:paper('1005.3656'),credit:'Fossati et al. (2010)',
+   short:'Ultraviolet light revealed a cloud larger than the planet'
+  },
+  'Kepler-1520 b':{
+   title:'A glint before the shadow',
+   observation:'Kepler recorded a slight brightening just before the star dimmed. The dips varied in depth and had an uneven shape.',
+   interpretation:'Dust grains could briefly scatter light toward us before blocking it. A changing trail of dust fits the pattern.',
+   art:'The amber particles illustrate a possible trail. Its color and grain sizes are artistic choices.',
+   source:paper('1208.2988'),credit:'Brogi et al. (2012)',
+   short:'A glint before transit hints at a trail of dust'
+  }
+ };
+ Object.values(stories).forEach(Object.freeze);
+ return Object.freeze(stories)
+})();

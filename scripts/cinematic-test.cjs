@@ -10,7 +10,7 @@ const document={createElement(){
  });
  return tile
 }};
-const script=['cinema.js','orbits.js','explorer/planet-physics.js','explorer/tours.js'].map(read).join('\n');
+const script=['cinema.js','orbits.js','explorer/evidence.js','explorer/planet-physics.js','explorer/tours.js'].map(read).join('\n');
 const get=async name=>JSON.parse(read(name));
 const render=vm.runInThisContext('(function(document,get,clamp){'+script+';return {...Tours,physics:PlanetPhysics}})')(document,get,(v,a,b)=>Math.min(b,Math.max(a,v)));
 let depth=0,frames=[],texts=[],ox=0,oy=0,stack=[];
@@ -52,12 +52,12 @@ const mean=({data,width},lo=0,hi=1)=>{
   return frames.filter(frame=>![96,384].includes(frame.width)).sort((a,b)=>b.r-a.r)[0]
  }
  const full=paint(0,.32,1280,720);
- assert(texts.some(t=>t.includes('Escaping hydrogen')));
+ assert(texts.some(t=>t.includes('Hydrogen dimmed ultraviolet')));
  const thin=paint(0,.8,1280,720);
  assert(mean(full)>2*mean(thin));
  film.fx.Gas=false;
  paint(0,.52,720,720);
- assert(!texts.some(t=>t.includes('Escaping hydrogen')));
+ assert(!texts.some(t=>t.includes('Hydrogen dimmed ultraviolet')));
  assert.equal(film.fx.Closeup,true);
  const starDisk=()=>frames.find(f=>[96,384].includes(f.width));
  const inside=({x,y,r},w,h)=>x>=r&&y>=r&&x+r<=w&&y+r<=h;
@@ -133,6 +133,8 @@ const mean=({data,width},lo=0,hi=1)=>{
    frames=[];texts=[];render.render(c,w,h,cut,(i+.59)/4,true);
    const disk=frames.find(f=>f.width===256);
    assert(disk&&inside(disk,w,h),body);assert(texts.some(t=>t.includes(body)));
+   assert(texts.includes(P.profile(byName[body]).story.short),'Missing study caption for '+body);
+   assert(texts.some(s=>s.includes(P.profile(byName[body]).story.credit)),'Missing study credit');
    assert.equal(depth,0);
   }
  }

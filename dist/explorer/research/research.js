@@ -880,7 +880,7 @@ function settings(){
  const val=(id,def=0)=>{const x=$(id);return x.value!==''&&x.checkValidity()?Number(x.value):def};
  return {overhead:scenario.overhead,stars:$('fieldMode').value==='training'||e.practice?[]:Workbench.field(fields,e.p.host),ref:referenceKey,angle:val('angle'),seeing:val('seeing',1.5),tracking:val('tracking',1),rotation:val('rotation'),extinction:val('extinction'),sky:val('skyNoise'),moon:val('moonNoise'),readNoise:val('readNoise',undefined) || ($('readNoise').value==='0'?0:undefined),curve:e.practice?null:Workbench.template(e.p,allPlanets[e.p.name])}
 }
-$('planetDetails').onclick=()=>TargetInspector.open(e.p.name);
+$('planetDetails').onclick=()=>TargetInspector.open(e.p.name,null,e.n);
 $('editScope').onclick=()=>$('setup').onclick();
 function screenRef(){
  const a=stars.find(x=>x.index===referenceKey),target=stars.find(x=>x.d<.002);

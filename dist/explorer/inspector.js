@@ -7,7 +7,7 @@ const TargetInspector=(()=>{
  const load=()=>pending??=Promise.all(['planets.json','explorer/research/targets.json','explorer/research/tess.json','hosts7.json'].map(async path=>{
   const r=await fetch('/'+path);if(!r.ok)throw Error();return r.json()
  })).catch(error=>{pending=null;throw error});
- async function open(name,source){
+ async function open(name,source,cycle){
   if(!name)return;
   const job=++token,close=make('button','Close'),section=make('section'),header=make('header'),heading=make('h2',name);
   close.onclick=()=>dialog.close();header.append(heading,close);section.append(header);
@@ -44,6 +44,15 @@ const TargetInspector=(()=>{
     return
    }
    const parent=hosts.find(h=>h.planets.includes(name));
+   const desk=window.Desk||window.parent?.Desk;
+   const act=fn=>{dialog.close();fn()};
+   if(parent&&p&&typeof Signals!=='undefined'){
+    const system=Orbits.system(parent,planets),planet=system.planets.find(o=>o.name===name);
+    Signals.show(section,planet,system,tess[name],cycle,n=>{
+     const extra='&cycle='+n+'&tab=light&archive=1';
+     act(()=>desk?desk.target(name,extra):location.assign('/explorer/research/?target='+encodeURIComponent(name)+extra))
+    })
+   }
    if(parent)section.append(button('Host star · '+parent.name,()=>open(parent.name)));
    else if(record)pair('Host',record[1]);
    pair('Orbital period',value(record?.[6]??p?.period,'days',6));
@@ -62,11 +71,25 @@ const TargetInspector=(()=>{
    const note=make('p','NASA Exoplanet Archive · '+targets.date+(record?.[13]?' · '+record[13]:'')+'. Measurements may combine multiple studies. Film and telescope scenes are simulations.');
    const links=make('nav'),q=encodeURIComponent(name),research='/explorer/research/?target='+q;
    links.setAttribute('aria-label','Open this target');
-   function link(text,url){const a=make('a',text);a.href=url;links.append(a)}
+   function link(text,url){
+    const a=make('a',text);a.href=url;links.append(a);
+    if(!url.startsWith('/')){a.target='_blank';a.rel='noopener noreferrer';return}
+    if(!desk)return;
+    a.onclick=ev=>{
+     if(ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey)return;
+     ev.preventDefault();
+     const query=new URL(a.href).searchParams;
+     act(()=>{
+      if(query.has('system'))return desk.system(name,query);
+      if(query.has('film')||query.has('flyby'))return desk.movie(parent?.name,name,query.has('flyby')?'flyby':'auto');
+      desk.research(url)
+     })
+    }
+   }
    if(record)link('Plan',research);
    if(visits)link('Multi-night',research+'&tab=series');
    if(p){
-    link('System','/explorer/?system='+q+'&transit=1');
+    link('System','/explorer/?system='+q);
     const sys=Orbits.system({planets:[name]},planets);
     const g=Photometry.configure(Sight.geometry(sys.star,sys.planets[0]));
     if(sys.plotted.length)link('Flyby','/explorer/?flyby='+q);

@@ -212,3 +212,9 @@ body:not([data-scene=space]) #arrival,#chrome:has(#inspector:not([hidden])) #arr
  #arrival:not([hidden]){bottom:69px}
  #arrival #arrivalView{display:none}
 }
+#observatory .ob-head #storyOpen,#studio #featureScience,#stops #stopScience{color:var(--sea);background:#102c36f5;border:1px solid #96fbe445;min-height:44px;padding:8px 14px;white-space:normal}
+#stops #stopScience,#studio #featureScience{width:100%;margin:10px 0 0;border-radius:12px}
+#observatory #storyOpen[hidden],#stops #stopScience[hidden],#studio #featureScience[hidden]{display:none}
+@media(max-width:540px){#observatory .ob-head #storyOpen{font-size:13px;padding:6px 10px}}
+#observatory .ob-head{grid-column:1}
+@media(max-height:530px){#obScene #obStamp:has(#worldCue:not([hidden])){max-width:calc(100% - 238px)}}

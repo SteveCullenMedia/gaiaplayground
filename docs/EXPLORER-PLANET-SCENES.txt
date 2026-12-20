@@ -90,3 +90,37 @@ before starting new edits. Physical Safari testing and real device MP4
 performance remain open. Prioritize an iPad playback/encoding check, then
 additional source-linked examples or a separately validated catalog refresh
 if requested. Do not silently replace existing planet IDs during refresh.
+
+Cinematic surfaces and observation stories  /  20 December 2026
+
+This update supersedes the earlier rendering and test notes above. The catalog
+snapshot, planet identifiers, transit model and Playground are unchanged.
+
+Try /explorer/?tour=extreme and tap the current system name, then The science.
+Direct links include /explorer/?system=WASP-121%20b&close=1 and
+/explorer/?system=HD%2080606%20b&science=1. The science also appears on
+relevant planets in Systems and inside planet details in Research.
+
+evidence.js contains 16 short accounts with study links. Each distinguishes
+the measurement, its interpretation and the illustration. The possible
+escape rule continues to describe the illustration. In particular the
+WASP-76 b magnesium study is separate from that rule. The tour now credits
+the featured planet's study during the close shot when titles are enabled.
+Turning off Gas & dust also suppresses captions about those effects.
+
+signals.js compares normalized TESS samples with the default transit model
+for 33 targets. It uses the selected bundled cycle when available, otherwise
+the first archived visit. The Research action carries that exact cycle.
+The comparison does not incorporate gases, dust or an edited model. The
+eccentric-orbit chart plots modeled irradiance relative to apastron using
+Keplerian elapsed time. Neither plot is a temperature measurement.
+
+tours.js uses seeded rotating textures, differential cloud motion, terrain
+lighting, thermal emission, atmospheric limb effects and stellar convection.
+All remain illustrative. The camera eases into close approaches in Systems.
+Worker cache v16 adds the shared evidence and chart assets. Download the
+offline pack again after an update to use them offline.
+
+The main orbit suite now includes disk-test.cjs and signals-test.cjs.
+Also run node scripts/studio-test.mjs --explorer. Physical iPad playback
+and encoding remain separate checks. The full usability review is on hold.
