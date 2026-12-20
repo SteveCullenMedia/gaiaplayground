@@ -139,3 +139,36 @@ body:not([data-scene=space]) #sharedStar,#chrome:has(#layers:not(.closed)) #shar
 #filmInSpace{color:var(--sea);margin-bottom:15px}
 #starts{flex-wrap:wrap;max-width:calc(100vw - 150px)}
 @media(max-width:810px){#starts{max-width:100%}#begin #starts button{flex:1 1 42%;justify-content:center}}
+
+/* View history and destination search */
+#actions #xNext{order:-2}
+#xNext svg,#stopNext svg{transform:rotate(180deg)}
+@media(max-width:440px){#deck:has(#xNext:not([hidden])) #signature h1{display:none}}
+@media(max-width:370px){#deck #signature h1{display:none}}
+#recentViews{margin:18px 0}
+#recentViews h3{color:var(--dim);font-size:13px;font-weight:500;margin:0 0 6px}
+#recentList button{width:100%;justify-content:space-between;min-height:44px;border-radius:8px;border-bottom:1px solid #a2f5df18;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#recentList em{flex-shrink:0;color:var(--sea)}
+#xHits .hit>button[aria-expanded=true]{color:var(--sea);background:#a2f5df0d}
+#xHits .choices{flex-wrap:wrap;gap:5px;padding:4px}
+#xHits .choices button{width:auto;min-height:44px;justify-content:center;flex:1 0 auto}
+/* The itinerary stays outside the preview canvas and exported film. */
+#studio #stopNav{flex:1;min-width:0;display:flex;align-items:center;gap:2px}
+#studio #stopNav button{min-width:44px;min-height:44px;padding:0 8px}
+#studio #stopNav #stopNow{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sea);background:#a2f5df10}
+#stopNow:after{content:' ▾'}
+#stops{position:fixed;margin:auto;width:min(400px,94vw);max-height:90dvh;overflow:auto;background:#091829;border:1px solid #9edbf650;border-radius:20px;padding:18px;color:#eefaff}
+#stops::backdrop{background:#010411ba}
+#stops .title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+#stops h2{font-size:20px;letter-spacing:-.4px;font-weight:500;margin:0}
+#stops button{min-height:46px;min-width:44px}
+#stopList button,#stopLocate{width:100%;justify-content:space-between;text-align:left;white-space:normal;height:auto;gap:8px;padding:12px 14px;background:#162b42;margin:3px 0}
+#stopList small{white-space:nowrap;color:var(--dim)}
+#stopList button[aria-current]{color:var(--sea);background:#a2f5df20;box-shadow:inset 3px 0 var(--sea)}
+#stopList button:hover{background:#1b4059}
+#stops #stopLocate{justify-content:center;margin-top:16px;background:var(--sea);color:#052222;font-weight:650}
+#studio #fxCloseup{margin-bottom:6px}
+@media(max-width:580px){
+ #studio #stopNav #stopPrev,#studio #stopNav #stopNext{display:none}
+ #studio #stopNav #stopNow{width:100%;padding-inline:5px;font-size:12px}
+}

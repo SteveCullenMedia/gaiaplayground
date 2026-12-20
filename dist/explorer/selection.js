@@ -186,6 +186,8 @@ const StarLink=(()=>{
   const p=centerAt(picked),{project}=proj3(),[u,v]=project([0,0,0]),[x,y]=project(p);
   const distance=(Math.hypot(...p)*3.26156).toLocaleString('en-US',{maximumFractionDigits:1});
   const label=centerName(picked);
+  const action=anim?.target?'Arrive':same(ref(center),ref(picked))?'Show distance':'Fly there';
+  if($('sharedFly').textContent!==action)put('sharedFly',action);
   if($('sharedName').textContent!==label)put('sharedName',label);
   const subtitle=distance+' ly from Sun';
   if($('sharedDistance').textContent!==subtitle)put('sharedDistance',subtitle);
@@ -204,7 +206,14 @@ const StarLink=(()=>{
   ctx.restore()
  }
  $('sharedInfo').onclick=()=>{if(picked?.linked)details(picked)};
- $('sharedFly').onclick=()=>{if(picked?.linked)flyTo(picked)};
+ $('sharedFly').onclick=()=>{
+  if(!picked?.linked)return;
+  if(anim?.target){arrive();dirty=true;return}
+  Desk.move(()=>{
+   if(same(ref(center),ref(picked)))frame(picked);
+   else{flyTo(picked);if(matchMedia('(prefers-reduced-motion: reduce)').matches)arrive()}
+  })
+ };
  $('sharedClear').onclick=()=>{clearPick();bar.hidden=true};
  return {source,ref,same,resolve,apply,draw,valid}
 })();

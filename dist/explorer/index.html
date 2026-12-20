@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=28"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=27"><link rel="stylesheet" href="explorer/inspector.css?v=27"><link rel="stylesheet" href="explorer/workspace.css?v=31"><link rel="stylesheet" href="explorer/asterisms.css?v=31"></head>
+<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=28"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=27"><link rel="stylesheet" href="explorer/inspector.css?v=27"><link rel="stylesheet" href="explorer/workspace.css?v=32"><link rel="stylesheet" href="explorer/asterisms.css?v=32"></head>
 <body data-scene="sky">
 <div id="deck">
  <div id="signature"></div>
@@ -7,6 +7,7 @@
  <div id="destinations" role="group" aria-label="Views"></div>
  <div id="actions"><button id="deskHelp" aria-label="Help" data-icon="info" title="Help"></button>
  <button title="Previous view" id="xBack" disabled data-icon="chev"></button>
+ <button id="xNext" title="Forward" hidden data-icon="chev"></button>
  <button title="Search all views" id="xSearch" data-icon="search"></button>
  <button id="xLibrary" title="Saved views, projects and sharing"><svg width="19" height="21" viewBox="0 0 20 22" stroke="currentColor" fill="none" stroke-width="1.65"><path d="M4 3Q4 2 6 2H14Q16 2 16 3V19L10 15L4 19Z"/></svg></button>
  <button title="Save image or film" id="xCapture" data-icon="camera"></button>
@@ -18,6 +19,10 @@
  <div id="starts"><button id="goOrion" data-icon="star">Orion in 3D</button><button id="goStar" data-icon="cube">Fly to a star</button><button id="goDip" data-icon="orbit">Watch a transit</button><button id="goMovie" data-icon="film">Make a film</button></div>
 </section>
 <div id="bench" hidden></div>
+<dialog id="stops" class="glass" aria-labelledby="stopsTitle">
+ <div class="title"><h2 id="stopsTitle">Jump to a system</h2><button id="exitStops" aria-label="Close" data-icon="close"></button></div>
+ <div id="stopList"></div><button id="stopLocate">Show this star in Space</button>
+</dialog>
 <dialog id="handoff" class="glass" aria-labelledby="handoffTitle">
  <h2 id="handoffTitle"></h2><div id="handoffActions"></div><button id="handoffCancel">Cancel</button>
 </dialog>
@@ -25,7 +30,7 @@
 <div id="changing" hidden role="status"></div>
 <dialog id="drawer">
  <div class="title"><span id="xTitle"></span><button title="Close" id="xClose" data-icon="close"></button></div>
- <section id="finder"><input type="search" id="xTerm" placeholder="Star, planet, region or Gaia ID" autocomplete="off" aria-label="Search Explorer"><small id="searchTip">Select a result to see available actions.</small><div id="xHits"></div></section>
+ <section id="finder"><input type="search" id="xTerm" placeholder="Star, planet, constellation or Gaia ID" autocomplete="off" aria-label="Search Explorer"><section id="recentViews" hidden><h3>Recent views</h3><div id="recentList"></div></section><small id="searchTip" role="status">Select a result to see available actions.</small><div id="xHits"></div></section>
  <section id="collection" hidden>
   <div class="over" id="xKind">Current view</div>
   <input id="xName" maxlength="65" aria-label="Saved name">
@@ -352,7 +357,7 @@
 <div id="itinerary"></div>
 <div class="cs-row"><input id="nextSun" list="allHosts" placeholder="Add a host star" aria-label="Add a host star" autocomplete="off"><datalist id="allHosts"></datalist><button id="appendSun">Add</button></div>
 <div id="routeMessage" role="status"></div>
-<div id="fx"><button id="fxPaths">Orbits</button><button id="fxTracks">Trails</button><button id="fxText">Labels</button><button id="fxGas">Gas tail</button></div>
+<button id="fxCloseup" class="cs-wide">Planet close-up</button><div id="fx"><button id="fxPaths">Orbits</button><button id="fxTracks">Trails</button><button id="fxText">Labels</button><button id="fxGas">Gas tail</button></div>
 <p id="tourNote"></p><a id="gasSource" href="https://science.nasa.gov/missions/hubble/hubble-sees-a-behemoth-bleeding-atmosphere-around-a-warm-neptune-sized-exoplanet/" target="_blank" rel="noopener">Hubble · Hydrogen around GJ 436 b</a>
 </div></section>
      
@@ -409,6 +414,11 @@
    <div class="cs-row cs-meta">
     <button id="csDrawer" data-icon="layers">Edit</button>
     <div id="csName" class="cs-grow"></div>
+    <div id="stopNav" hidden>
+     <button id="stopPrev" aria-label="Previous system" data-icon="chev"></button>
+     <button id="stopNow" aria-haspopup="dialog" title="Jump to a system"></button>
+     <button id="stopNext" aria-label="Next system" data-icon="chev"></button>
+    </div>
     <div class="cs-tabs"><button id="csWide" title="Landscape">16:9</button><button id="csTall" title="Portrait">9:16</button><button id="csSquare" title="Square">1:1</button></div>
    </div>
    <div id="csViewport"><div id="csStage" aria-label="Drag to rotate, pinch to zoom. Two fingers to pan."></div></div>
@@ -455,4 +465,4 @@
   </div>
  </div>
 </div>
-<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=28"></script><script src="cinema.js?v=18"></script><script src="explorer/inspector.js?v=27"></script><script src="explorer/documentary.js?v=27"></script><script src="explorer/tours.js?v=31"></script><script src="explorer/flight-story.js?v=31"></script><script src="explorer/studio.js?v=31"></script><script src="orbits.js?v=18"></script><script src="explorer/orbit-correction.js?v=31"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=31"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=31"></script><script src="explorer/selection.js?v=31"></script><script src="explorer/asterisms.js?v=31"></script><script src="explorer/navigation.js?v=31"></script><script src="explorer/library.js?v=31"></script><script src="explorer/survey.js?v=2"></script><script src="explorer/workspace.js?v=31"></script><script src="explorer/resilience.js?v=31"></script></body></html>
+<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=28"></script><script src="cinema.js?v=18"></script><script src="explorer/inspector.js?v=27"></script><script src="explorer/documentary.js?v=27"></script><script src="explorer/tours.js?v=32"></script><script src="explorer/flight-story.js?v=32"></script><script src="explorer/studio.js?v=32"></script><script src="orbits.js?v=18"></script><script src="explorer/orbit-correction.js?v=32"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=32"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=32"></script><script src="explorer/selection.js?v=32"></script><script src="explorer/asterisms.js?v=32"></script><script src="explorer/navigation.js?v=32"></script><script src="explorer/library.js?v=32"></script><script src="explorer/survey.js?v=2"></script><script src="explorer/workspace.js?v=32"></script><script src="explorer/resilience.js?v=32"></script></body></html>

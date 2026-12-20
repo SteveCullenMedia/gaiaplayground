@@ -23,7 +23,7 @@ const Journeys=(()=>{
   if(a.kind==='studio'){
    const p=a.project;
    if(p.point!=null)check(!p.route&&!p.documentary&&FlightStory.valid(p.point));
-   if(p.route){check(Array.isArray(p.route)&&p.route.length>0&&p.route.length<=6&&p.route.every(word));check(p.fx&&['Paths','Tracks','Text','Gas'].every(k=>typeof p.fx[k]==='boolean'))}
+   if(p.route){if(p.fx?.Closeup!=null)check(typeof p.fx.Closeup==='boolean');check(Array.isArray(p.route)&&p.route.length>0&&p.route.length<=6&&p.route.every(word));check(p.fx&&['Paths','Tracks','Text','Gas'].every(k=>typeof p.fx[k]==='boolean'))}
    if('square' in p){flags(p,'square');check(!(p.square&&p.portrait))}
    if('portrait' in p)flags(p,'portrait');
    if(p.documentary!=null)check(word(p.documentary));

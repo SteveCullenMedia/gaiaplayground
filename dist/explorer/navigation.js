@@ -52,7 +52,9 @@ const Explorer=(()=>{
  function snapshot(save=true){
   const a=cinema.active?{kind:'studio',project:cinema.project(save),tier}:O.active?O.snapshot():standard();
   const pattern=a.measure?.pattern;
-  a.title=pattern?pattern+' · 3D':a.target&&picked&&a.kind==='space'?centerName(picked):a.kind==='studio'?a.project.name:O.active?$('obName').textContent:a.kind==='discover'?science.name(population):$('where').textContent;
+  const activeStar=a.target&&picked&&a.kind==='space'?centerName(picked):null;
+  const atStar=activeStar&&StarLink.same(StarLink.ref(center),a.target);
+  a.title=activeStar?activeStar+(atStar?' · Orbit':' · Distance from Sun'):pattern?pattern+(a.measure.fromSun?' · From Sun':' · 3D'):a.kind==='studio'?a.project.name:O.active?$('obName').textContent:a.kind==='discover'?science.name(population):$('where').textContent;
   return copy(a)
  }
  function remember(){
@@ -199,7 +201,7 @@ const Explorer=(()=>{
     details({index:action.index});flyTo({index:action.index})
    }
    if(action?.hyg){details({hyg:action.hyg});flyTo({hyg:action.hyg})}
-   if(action?.sky){details(action.sky);$('focus').click()}
+   if(action?.sky){details(action.sky);focus()}
    if(a?.tier>tier&&isFinite(a.tier))note('View opened with the current sample. Original used '+sampleTitle(tiers[a.tier].n)+' stars.')
   }catch(e){console.warn(e);note('Unable to open this view. Check your connection and try again.')}
   finally{if(t===ticket){silent=false;mark();window.Desk?.after(save)}}
@@ -222,10 +224,12 @@ const Explorer=(()=>{
  $('tripVisit').onclick=()=>{if(center?.host)go('systems',null,{host:center.host.name})};
  const previousHome=$('home').onclick;
  $('home').onclick=()=>{
-  if(mode){
-   remember();Asterisms.clear();lens=1;bank=0;
-   previousHome();yaw=.3;pitch=.18;dirty=true;
-  }else previousHome()
+  Desk.move(()=>{
+   if(mode){
+    Asterisms.clear();lens=1;bank=0;
+    previousHome();yaw=.3;pitch=.18;dirty=true;
+   }else previousHome()
+  })
  };
  const originalHostDetails=hostDetails;
  hostDetails=h=>{
@@ -260,7 +264,13 @@ const Explorer=(()=>{
  const show=showHost;
  showHost=h=>{if(!silent)remember();show(h);panel(0,false);mark()};
  const focus=$('focus').onclick;
- $('focus').onclick=()=>{remember();focus()};
+ $('focus').onclick=()=>Desk.move(()=>{
+  focus();
+  if(mode&&picked&&StarLink.ref(picked)){
+   picked.linked=true;$('inspector').hidden=true;
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches)arrive()
+  }
+ });
  const showSystem=O.system;
  O.system=async (n,link)=>{if(!silent&&!O.active)remember();await showSystem(n,link);mark()};
  const start=new URLSearchParams(location.search).get('journey');
@@ -296,12 +306,15 @@ const Explorer=(()=>{
   const b=btn(title,fn),em=document.createElement('em');em.textContent=sub;b.append(em);list.append(b);return b
  }
  let stars={};
- const norm=s=>String(s||'').toLowerCase().replace(/[\s-]/g,'');
+ const norm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[\s\u0300-\u036f’'‐‑–-]/g,'');
  function search(){
   const q=norm($('xTerm').value),match=n=>norm(n).includes(q),l=$('xHits');l.replaceChildren();
   function add(name,sub,fn){if(l.childElementCount<45)row(l,name,sub,fn)}
-  if(q&&match('Orion'))add('Orion','3D constellation',()=>Desk.constellation('Orion'));
-  if(q&&match("Orion's Belt"))add("Orion’s Belt",'3D star distances',()=>Desk.constellation('belt'));
+  const recent=!q?window.Desk?.recent()||[]:[];
+  $('recentViews').hidden=!recent.length;$('recentList').replaceChildren();
+  for(const item of recent)row($('recentList'),item.title,item.area,item.open);
+  const patterns=Asterisms.names.filter(n=>q?match(n):n==='Orion');
+  for(const n of patterns)add(n,'3D pattern',()=>Desk.constellation(n));
   if(!q||match('Sun'))add('Sun','Space · Reset',()=>go('space',null,{sun:true}).then(()=>sunOverview()));
   if(q)for(const name of O.bodies)if(match(name))add(name,'Earth · Track',()=>go('earth',null,{solar:name}));
   const seen=new Set();
@@ -310,12 +323,26 @@ const Explorer=(()=>{
    seen.add(norm(title));
    const box=document.createElement('div'),buttons=document.createElement('div');
    l.append(box);box.className='hit';buttons.hidden=true;
-   const main=row(box,title,sub,()=>{buttons.hidden=!buttons.hidden;main.setAttribute('aria-expanded',String(!buttons.hidden))});
+   const main=row(box,title,sub,()=>{
+    const show=buttons.hidden;
+    for(const other of l.querySelectorAll('.choices')){other.hidden=true;other.previousElementSibling.setAttribute('aria-expanded','false')}
+    buttons.hidden=!show;main.setAttribute('aria-expanded',String(show));
+    if(show)box.scrollIntoView({block:'nearest'})
+   });
    main.setAttribute('aria-expanded','false');buttons.className='choices';box.append(buttons);
-   for(const [label,fn] of actions)buttons.append(btn(label,fn))
+   for(const [label,fn] of actions){
+    const choice=btn(label,fn);choice.setAttribute('aria-label',label+' · '+title);buttons.append(choice)
+   }
+   if(q&&norm(title)===q){buttons.hidden=false;main.setAttribute('aria-expanded','true')}
   }
+  const bright=(i,n)=>entry(n,'Star · Bright sky',[
+   ['Space',()=>go('space',null,{target:{catalog:'hyg',key:+i}})],['Earth',()=>go('earth',null,{star:+i})],['Film',()=>Desk.flyby({catalog:'hyg',key:+i})]
+  ]);
   const choices=hostData.filter(h=>q?match(hostName(h))||match(h.name)||h.id===q||h.planets.some(match):['TRAPPIST-1','GJ 436','55 Cnc'].includes(h.name));
   choices.sort((a,b)=>+([b.name,...b.planets].some(x=>norm(x)===q))-+([a.name,...a.planets].some(x=>norm(x)===q)));
+  if(q&&!choices.some(h=>[hostName(h),h.name].some(n=>norm(n)===q))){
+   for(const [i,n] of Object.entries(stars))if(norm(n)===q)bright(i,n)
+  }
   for(const h of choices){
    if(l.childElementCount>=45)break;
    const name=hostName(h);
@@ -326,8 +353,7 @@ const Explorer=(()=>{
   }
   if(l.childElementCount>=45){put('searchTip','First 45 results · narrow your search.');return}
   put('searchTip','Choose an object for actions · up to 45 results');
-  for(const [i,n] of Object.entries(stars))if(!seen.has(norm(n))&&(q?match(n):n==='Sirius'||n==='Vega'))entry(n,'Star · Bright sky',[
-   ['Earth',()=>go('earth',null,{star:+i})],['Space',()=>go('space',null,{target:{catalog:'hyg',key:+i}})],['Film',()=>Desk.flyby({catalog:'hyg',key:+i})] ]);
+  for(const [i,n] of Object.entries(stars))if(!seen.has(norm(n))&&(q?match(n):n==='Sirius'||n==='Vega'))bright(i,n);
   if(q&&visibility.enabled)for(const h of visibility.extras.filter(h=>match(h.name)&&!seen.has(norm(h.name))).slice(0,6))add(h.name,'Space · Visual V',()=>go('space',null,{hyg:h}));
   if(q&&!previewStars){
    const a=named.filter(o=>o.index<starCount&&match(o.name)).slice(0,6);
@@ -338,13 +364,20 @@ const Explorer=(()=>{
   if(q)for(const p of cands.filter(p=>match(p[0])||match(p[3])).slice(0,4))add(p[0],'Sky · Candidate',()=>go('sky',null,{sky:{p,kind:2}}));
   for(const [n,x,y,z] of presets)if(match(n))add(n,'Sky · Region',()=>go('sky',null,{region:[x,y,z,-.1]}));
   for(let i=1;i<=7;i++)if(match(science.name(i)))add(science.name(i),'Discover',()=>go('discover',null,{layer:i}));
-  if(!l.children.length)l.textContent='No match in the loaded catalogs.'
+  if(!l.children.length)put('searchTip','No match. Try a star name, constellation or Gaia ID.');
+  else if(!q)put('searchTip',recent.length?'Popular destinations':'Try a destination or search by name.');
+  else put('searchTip','Select a result to see its actions.')
  }
  $('xSearch').onclick=$('targets').onclick=$('search').onclick=()=>{
   open('finder');$('xTerm').value='';$('xTerm').focus();search();
   Promise.all([ready(),get('hyg.json').then(m=>stars=m.names),hosts.length?null:get('atlas.json').then(a=>{[hosts,cands]=a})]).then(search).catch(()=>{})
  };
- $('xTerm').oninput=search;
+ $('xTerm').oninput=()=>{search();D.scrollTop=0};
+ $('xTerm').onkeydown=e=>{
+  if(e.key!=='Enter'&&e.key!=='ArrowDown')return;
+  const target=$('xHits').querySelector('.choices:not([hidden]) button')||$('xHits').querySelector('button');
+  if(target){e.preventDefault();target.focus()}
+ };
  $('xClose').onclick=()=>D.close();
  D.addEventListener('click',e=>{if(e.target===D&&e.clientX<D.getBoundingClientRect().left)D.close()});
  window.addEventListener('keydown',e=>{

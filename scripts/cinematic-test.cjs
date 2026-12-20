@@ -13,12 +13,14 @@ const document={createElement(){
 const script=['cinema.js','orbits.js','explorer/tours.js'].map(read).join('\n');
 const get=async name=>JSON.parse(read(name));
 const render=vm.runInThisContext('(function(document,get,clamp){'+script+';return Tours})')(document,get,(v,a,b)=>Math.min(b,Math.max(a,v)));
-let depth=0,frames=[],texts=[];
+let depth=0,frames=[],texts=[],ox=0,oy=0,stack=[];
 const c=new Proxy({
- save(){depth++},restore(){depth--},
+ save(){stack.push([ox,oy,this.globalAlpha]);depth++},
+ restore(){[ox,oy,this.globalAlpha]=stack.pop();depth--},
+ translate(x,y){ox+=x;oy+=y},globalAlpha:1,
  drawImage(tile,x,y,w,h){
   assert([x,y,w,h].every(Number.isFinite)&&w>0&&h>0);
-  frames.push({data:tile.pixels.slice(),width:tile.width})
+  frames.push({data:tile.pixels.slice(),width:tile.width,x:ox+x+w/2,y:oy+y+h/2,r:w/2,alpha:this.globalAlpha})
  },
  fillText(s){texts.push(s)}
 },{get(o,k){return o[k]??((...args)=>{
@@ -47,7 +49,7 @@ const mean=({data,width},lo=0,hi=1)=>{
   frames=[];texts=[];
   render.render(c,w,h,film,(i+t)/3,true);
   assert.equal(depth,0);assert(frames.length>=2);
-  return frames.find(frame=>frame.width!==384)
+  return frames.filter(frame=>frame.width!==384).sort((a,b)=>b.r-a.r)[0]
  }
  const full=paint(0,.32,1280,720);
  assert(texts.some(t=>t.includes('Escaping hydrogen')));
@@ -56,6 +58,43 @@ const mean=({data,width},lo=0,hi=1)=>{
  film.fx.Gas=false;
  paint(0,.52,720,720);
  assert(!texts.some(t=>t.includes('Escaping hydrogen')));
- paint(1,.52,720,1280);paint(2,.75,1280,720);
- console.log('Studio passes limb darkening, rotation, repeatable scrubbing, crescent phases, UV disclosure and three film aspect ratios.')
+ assert.equal(film.fx.Closeup,true);
+ const starDisk=()=>frames.find(f=>f.width===384);
+ const inside=({x,y,r},w,h)=>x>=r&&y>=r&&x+r<=w&&y+r<=h;
+ for(const [w,h] of [[720,1280],[720,720],[1280,720]]){
+  for(let i=0;i<3;i++){
+   for(const time of [.48,.58,.66,.76,.81]){
+    const target=paint(i,time,w,h),sun=starDisk();
+    assert(inside(target,w,h)&&inside(sun,w,h),'Subject or star clipped');
+    assert(Math.hypot(target.x-sun.x,target.y-sun.y)>target.r+sun.r,'Subject eclipsed');
+    assert(target.r>.09*Math.min(w,h),'Subject too small')
+   }
+   const target=paint(i,.66,w,h);
+   film.fx.Closeup=false;
+   const wide=paint(i,.66,w,h);
+   assert(target.r>wide.r*1.7);
+   delete film.fx.Closeup; // Older films have no toggle.
+   assert.deepEqual(paint(i,.66,w,h),target)
+  }
+ }
+ // The same camera follows a specified outer world and the film's
+ // label switch applies to that focus too.
+ film.subject='TRAPPIST-1 h';
+ const outer=paint(1,.6,720,1280);
+ assert(texts.includes(film.subject));
+ assert(texts.some(t=>t.includes('40.7 LIGHT-YEARS FROM THE SUN')),'Match Space at the catalog epoch');
+ film.fx.Text=false;
+ assert.deepEqual(paint(1,.6,720,1280),outer);
+ assert(!texts.includes(film.subject));
+ delete film.subject;
+ // Authored keys survive the pullback and the sky is visible on both
+ // sides of a change of system.
+ film.keys[1].x=42;
+ paint(0,.87,1280,720);const departure=starDisk();
+ paint(0,.97,1280,720);
+ assert(starDisk().r<departure.r&&starDisk().alpha<.03);
+ paint(1,.03,1280,720);
+ assert(starDisk().alpha<.03);
+ assert.equal(film.keys[1].x,42);
+ console.log('Studio passes limb darkening, rotation, repeatable scrubbing, crescent phases, UV disclosure, closeups, transitions and three film aspect ratios.')
 })().catch(e=>{console.error(e);process.exitCode=1});

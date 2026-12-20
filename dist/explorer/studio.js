@@ -215,6 +215,7 @@ cinema=(()=>{
   getEl('Ticks').innerHTML=Array.from({length:5},(_,j)=>'<span>'+j*sec/4+'s</span>').join('')
  }
  function sync(){
+  if(film.route)syncStops();
   put('spec',sec+' s  ·  '+(square?'1:1':portrait?'9:16':'16:9'));
   if(film.route)all('#itinerary>div').forEach((b,i)=>b.classList.toggle('now',i===Math.min(film.route.length-1,Math.floor(nowAt*film.route.length))));
 
@@ -298,7 +299,7 @@ cinema=(()=>{
     line(film.name,x,anchor+10,portrait?37:43,'#f9fbff',true);
     if(film.caption)line(film.caption,x,anchor+41,20,'#d5e1ee')
    }
-   ctx.globalAlpha=film.documentary?0:clamp((t-.32)*15,0,1);
+   ctx.globalAlpha=film.documentary||film.point?0:clamp((t-.32)*15,0,1);
    const y=anchor+26;
    if(film.id===1&&t>.65){
     ctx.globalAlpha=clamp((t-.65)*12,0,1);
@@ -383,7 +384,7 @@ cinema=(()=>{
  stage.onpointerup=stage.onlostpointercapture=stage.onpointercancel=e=>pointers.delete(e.pointerId);
  stage.addEventListener('wheel',e=>{e.preventDefault();if(!watch&&!rendering)travel(-clamp(e.deltaY,-130,130)*.0025)},{passive:false});
  window.addEventListener('keydown',e=>{
-  if(!state.active||$('targetInspector')?.open)return;
+  if(!state.active||$('targetInspector')?.open||$('stops').open)return;
   if(e.key==='Escape'){
    if(!getEl('Shade').hidden)cancelExport();else if(watch){watching(false);pause()}
    else if(root.classList.contains('drawer'))drawer(false);else exit();return
@@ -615,7 +616,38 @@ cinema=(()=>{
   const ok=state.archive({kind:'studio',project:state.project(),tier,title:film.name});
   if(!ok)write('FilmStatus','Save or export this project before creating a new one.');return ok
  }
+ function stopIndex(){return Math.min(film.route.length-1,Math.floor(nowAt*film.route.length))}
+ function syncStops(){
+  const j=stopIndex(),n=film.route.length,name=film.route[j],label=(j+1)+' / '+n+' · '+name;
+  if($('stopNow').textContent!==label){
+   put('stopNow',label);$('stopNow').setAttribute('aria-label','Jump to a system. Current stop '+label);
+   $('stopPrev').disabled=!j;$('stopNext').disabled=j===n-1
+  }
+ }
+ function jumpToStop(j){
+  if(rendering||!film.route||j<0||j>=film.route.length)return;
+  pause();commit();seek((j+.56)/film.route.length);drawer(false)
+ }
+ $('stopPrev').onclick=()=>jumpToStop(stopIndex()-1);
+ $('stopNext').onclick=()=>jumpToStop(stopIndex()+1);
+ $('stopNow').onclick=()=>{
+  if(rendering||!film.route)return;
+  pause();const list=$('stopList');list.replaceChildren();
+  film.route.forEach((name,j)=>{
+   const b=document.createElement('button'),time=document.createElement('small');
+   b.textContent=(j+1)+'  ·  '+name;
+   time.textContent=(j*sec/film.route.length).toFixed(1)+' – '+((j+1)*sec/film.route.length).toFixed(1)+' s';
+   b.append(time);
+   if(j===stopIndex())b.setAttribute('aria-current','step');
+   b.onclick=()=>{$('stops').close();jumpToStop(j)};list.append(b)
+  });
+  put('stopLocate','Show '+film.route[stopIndex()]+' in Space');
+  $('stops').showModal()
+ };
+ $('exitStops').onclick=()=>$('stops').close();
+ $('stopLocate').onclick=()=>{$('stops').close();$('filmInSpace').click()};
  function renderList(){
+  $('stopNav').hidden=!film.route;$('csName').hidden=!!film.route;
   if($('filmInSpace'))$('filmInSpace').hidden=!(film.route||film.point||film.documentary);
   $('tourEditor').hidden=!film.route;
   if(!film.route)return;
@@ -625,14 +657,15 @@ cinema=(()=>{
    function control(text,description,fn){
     const b=document.createElement('button');b.textContent=text;b.title=description;b.setAttribute('aria-label',description);b.onclick=fn;box.append(b);return b
    }
-   control(name,'Preview '+name,()=>{pause();seek((j+.56)/film.route.length);drawer(false)});
+   control(name,'Preview '+name,()=>jumpToStop(j));
    control('Up','Move '+name+' earlier',()=>{const r=film.route.slice();r.splice(j,1);r.splice(j-1,0,name);revise(r,j-1)}).disabled=!j;
    control('×','Remove '+name,()=>revise(film.route.filter((_,k)=>k!==j),0)).disabled=film.route.length===1;
    $('itinerary').append(box)
   }
   const gas=film.route.includes('GJ 436');$('gasSource').hidden=$('fxGas').hidden=!gas;
-  for(const k of ['Paths','Tracks','Text','Gas'])on('fx'+k,film.fx[k]);
-  put('tourNote','Tap a star to preview. Catalog periods drive motion. Sizes, spacing, orbital phases and colors are illustrative.'+(gas?' The UV tail is an illustration of detected gas.':''));
+  if(film.fx.Closeup==null)film.fx.Closeup=true;
+  for(const k of ['Paths','Tracks','Text','Gas','Closeup'])on('fx'+k,film.fx[k]);
+  put('tourNote','Catalog periods drive motion. Sizes and spacing are compressed. Surface details, colors and orbital phases are illustrative.'+(gas?' The UV tail is an illustration of detected gas.':''));
   Tours.ready().then(map=>{dirty=true;
    if(film?.route?.some(n=>!map.has(n)))put('routeMessage','A stop is missing from the current catalog.')
   }).catch(()=>put('routeMessage','Reconnect to load planetary systems.'))
@@ -661,7 +694,7 @@ cinema=(()=>{
   if(film.route.at(-1)===h)return put('routeMessage','This is already the last stop.');
   $('nextSun').value='';revise([...film.route,h],film.route.length)
  };
- for(const k of ['Paths','Tracks','Text','Gas'])$('fx'+k).onclick=()=>{
+ for(const k of ['Paths','Tracks','Text','Gas','Closeup'])$('fx'+k).onclick=()=>{
   if(!film.route||rendering)return;film.fx[k]=!film.fx[k];on('fx'+k,film.fx[k]);dirty=true;storeCut()
  };
  $('newTrip').onclick=()=>{if(protect())route(['GJ 436','TRAPPIST-1','55 Cnc'])};

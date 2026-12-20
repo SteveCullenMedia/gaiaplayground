@@ -49,7 +49,7 @@ window.Asterisms=(()=>{
  document.body.append(panel);
  const launch=btn('Constellations & measure',open,'measureLaunch');
  $('looks').prepend(launch);
- const quick=btn('',open,'measureQuick'),angle=btn('From Sun',()=>frame(!fromSun),'measureAngle');
+ const quick=btn('',open,'measureQuick'),angle=btn('From Sun',()=>changeView(!fromSun),'measureAngle');
  quick.title='Constellations and distances';$('chrome').append(quick,angle);
  for(const name of figures.keys())$('msFigure').append(make('option',name));
  let stars=[],pattern='',anchor=0,labels=true,version=0,hits=[],fromSun=false,framing=null;
@@ -145,6 +145,9 @@ window.Asterisms=(()=>{
    if(score>best){best=score;yaw=a;pitch=b;dist=d}
   }
  }
+ function changeView(solar){
+  if(window.Desk)window.Desk.move(()=>frame(solar));else frame(solar)
+ }
  function frame(solar){
   if(!stars.length)return;
   stop();pauseMotion();resetFlight();clearPick();changeCenter({free:true});
@@ -228,7 +231,7 @@ window.Asterisms=(()=>{
  $('msAdd').onclick=()=>mark(picked);
  $('msShow').onclick=()=>show($('msFigure').value);
  $('msClear').onclick=clear;$('msClose').onclick=()=>panel.close();
- $('msFrame').onclick=()=>frame(false);$('msSun').onclick=()=>frame(true);
+ $('msFrame').onclick=()=>changeView(false);$('msSun').onclick=()=>changeView(true);
  $('msLabels').onclick=()=>{labels=!labels;open();dirty=true};
  panel.addEventListener('keydown',e=>e.stopPropagation());
  panel.addEventListener('close',()=>version++);
@@ -309,5 +312,5 @@ window.Asterisms=(()=>{
   priorZoom(factor,...args);dist=next
  };
  refresh();
- return {show,open,save,restore,clear,valid,draw,button}
+ return {show,open,save,restore,clear,valid,draw,button,names:[...figures.keys()]}
 })();

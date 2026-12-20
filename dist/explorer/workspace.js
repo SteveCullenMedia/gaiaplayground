@@ -7,6 +7,55 @@ window.Desk=(()=>{
  let researching=false,frame,explore=read('explore','sky'),restoring=false,index=history.state?.gx||0,help=$('quick');
  let lastURL=read('bench',''),hiddenForResearch=false;
  for(const [k,a] of read('views',[]))X.last.set(k,a);
+ // Browser history owns direction. Keep small, named copies of camera
+ // stops in this tab so Back and Forward work even with storage disabled.
+ const views=new Map(), forward=$('xNext');
+ const visit=history.state?.visit||Date.now().toString(36);
+ const at=i=>'visit.'+visit+'.'+i;
+ let furthest=Math.max(index,read(at('last'),index));
+ const entry=i=>views.get(i)||read(at(i),null);
+ const viewNames={sky:'Sky',space:'Space',earth:'Earth',systems:'Systems',discover:'Star groups',research:'Research',studio:'Studio'};
+ function titleOf(a){
+  if(!a)return '';
+  const name=a.kind==='studio'?a.project.name:
+   a.kind==='systems'?(a.body||a.host):
+   a.kind==='research'?a.title:
+   a.kind==='earth'?(a.pointing||a.track||a.title):a.title;
+  return name||viewNames[a.kind]
+ }
+ function arrows(){
+  const label=(id,dir,to)=>{
+   const name=titleOf(entry(to)),tip=dir+(name?' · '+name:'');
+   $(id).title=tip;$(id).setAttribute('aria-label',tip)
+  };
+  $('xBack').disabled=!index;
+  forward.hidden=index>=furthest;
+  label('xBack','Back',index-1);
+  label('xNext','Forward',index+1)
+ }
+ forward.onclick=()=>{if(!record&&!restoring&&!X.busy&&index<furthest)history.forward()};
+ function recent(){
+  const out=[],seen=new Set();
+  for(let j=index-1;j>=Math.max(0,index-30)&&out.length<4;j--){
+   const a=entry(j);if(!a)continue;
+   const title=titleOf(a),key=a.kind+'|'+title;
+   if(!title||seen.has(key))continue;
+   seen.add(key);
+   out.push({title,area:viewNames[a.kind],open:()=>{
+    $('drawer').close();
+    if(a.kind==='research')return research(a.url);
+    const draft=cinema.active?X.snapshot():X.last.get('studio');
+    if(a.kind==='studio'&&draft&&!Journeys.protect(draft)){note('Save the current film before switching projects.');return}
+    X.go(a.kind,a)
+   }})
+  }
+  return out
+ }
+ function move(action){
+  if(record||restoring||X.busy||researching||cinema.active||observatory.active)return;
+  if(anim?.target)arrive();
+  dismiss();capture();X.remember();action();after()
+ }
  function paint(k=X.top()){
   const work=researching?'research':k==='studio'?'studio':'explore';
   body.dataset.desk=work;
@@ -14,7 +63,7 @@ window.Desk=(()=>{
    $(id).setAttribute('aria-current',name===work?'page':'false')
   }
   $('deck').hidden=work==='explore'&&ui.hidden&&!observatory.active;
-  $('xBack').disabled=!index;
+  arrows();
   if(k!=='sky'||researching)$('begin').hidden=true;
   $('dest-discover').setAttribute('aria-label','Star groups');
  }
@@ -27,7 +76,9 @@ window.Desk=(()=>{
    if(a.kind!=='studio'){explore=a.kind;write('explore',explore)}
   }
   write('views',[...X.last]);write('current',researching?'research':a.kind);
-  write('h'+index,researching?{kind:'research',url:lastURL}:a);
+  const state=researching?{kind:'research',url:lastURL,title:frame?.contentWindow?.activeTarget?.()?.planet}:a;
+  views.set(index,state);write(at(index),state);
+  if(views.size>40)views.delete(views.keys().next().value);
  }
  function inertScenes(value){
   for(const el of [ui,$('observatory'),$('studio'),$('space')])el.inert=value;
@@ -45,7 +96,8 @@ window.Desk=(()=>{
  }
  function after(save=true){
   if(save&&!restoring){
-   index++;history.pushState({gx:index},'',location.pathname+'?scene='+(researching?'research':X.top()))
+   index++;furthest=index;write(at('last'),index);
+   history.pushState({gx:index,visit},'',location.pathname+'?scene='+(researching?'research':X.top()))
   }
   paint();capture();$('changing').hidden=true
  }
@@ -66,7 +118,7 @@ window.Desk=(()=>{
   after(log)
  }
  function target(n,extra=''){research('/explorer/research/?target='+encodeURIComponent(n)+extra)}
- function back(){if(index)history.back();else if(researching||cinema.active||observatory.active)X.go('sky')}
+ function back(){if(record||restoring||X.busy)return;if(index)history.back();else if(researching||cinema.active||observatory.active)X.go('sky')}
  function leave(){
   if(!researching)return;
   hideBench();paint();$('changing').hidden=true;dismiss()
@@ -218,7 +270,7 @@ window.Desk=(()=>{
  $('openStudio').onclick=$('studioTab').onclick;
  $('deskHelp').onclick=()=>{
   put('helpName',researching?'Research':cinema.active?'Studio':'Explore');
-  put('tips',researching?'Plan a night with your telescope and site. Practice runs a simulation. Analyze compares measured light with a model. Log keeps sessions and campaigns on this device.':cinema.active?'Choose a film or add stars to a route. Tap a stop to see its planets. Orbits, motion trails, names and illustrated gas are independent. Use Preview for playback, Save project to keep an editable copy and Export to render.':'Drag the sky, pinch to zoom or search by name. Space shows nearby stars in 3D. Earth simulates a local sky. Systems shows orbits and transits. In Space, choose a constellation to see its depth or mark stars to measure their separation. Tap a star to create a flyby. Switching workspaces keeps your place.');
+  put('tips',researching?'Plan a night with your telescope and site. Practice runs a simulation. Analyze compares measured light with a model. Log keeps sessions and campaigns on this device.':cinema.active?'Tap the system name above a tour to jump between stops or show that star in Space. Use Edit to add stops, switch off planet close-ups or change orbits, trails and labels. Use Preview for playback, Save project to keep an editable copy and Export to render.':'Search by name or reopen a recent view. Back and Forward retrace flights and returns to the Sun. Space shows nearby stars in 3D. Earth simulates a local sky. Systems shows orbits and transits. In Space, choose a constellation to see its depth or mark stars to measure their separation. Tap a star to create a flyby. Switching workspaces keeps your place.');
   $('moreHelp').hidden=researching||cinema.active||observatory.active;help.showModal()
  };
  $('helpClose').onclick=()=>help.close();$('moreHelp').onclick=()=>{help.close();dismiss();$('xGuide').click()};
@@ -232,14 +284,17 @@ window.Desk=(()=>{
  addEventListener('pagehide',capture);setInterval(()=>{if(!document.hidden)capture()},1200);
  addEventListener('popstate',ev=>{
   if(ev.state?.gx==null)return;
-  capture();index=ev.state.gx;restore(read('h'+index,null))
+  capture();index=ev.state.gx;arrows();
+  const prior=entry(index);
+  if(prior)restore(prior);else note('This earlier view is no longer available.')
  });
- if(!history.state?.gx)history.replaceState({gx:0},'',location.href);
+ if(!history.state?.visit)history.replaceState({gx:index,visit},'',location.href);
  const restart=history.state?.gx>=0&&performance.getEntriesByType('navigation')[0]?.type==='reload';
- const saved=read('h'+index,null);
- const api={paint,before,after,research,back,movie,flyby,constellation,target,sessions,system,get researching(){return researching}};
+ const saved=entry(index);
+ const api={paint,before,after,research,back,move,recent,movie,flyby,constellation,target,sessions,system,get researching(){return researching}};
  queueMicrotask(()=>{
-  if(q.get('tour')==='worlds'&&!location.hash){
+  if(restart&&saved&&!q.has('system')&&!q.has('film')&&!location.hash)restore(saved);
+  else if(q.get('tour')==='worlds'&&!location.hash){
    movie().catch(()=>note('Unable to load the film catalog.'))
   }else if(q.has('constellation')&&!location.hash){
    const start=async()=>{
@@ -256,7 +311,7 @@ window.Desk=(()=>{
     if(index===0&&!X.busy&&!researching)await X.go('space',null,{target:{catalog:'hyg',key:h.h}},false)
    };
    openTarget().catch(()=>note('Unable to load the bright-star catalog.'))
-  }else if(restart&&saved&&!q.has('system')&&!q.has('film')&&!location.hash)restore(saved);
+  }
   else if(q.has('research'))research('/explorer/research/'+q.get('research'),false);
   else if(q.has('scene')){
    const k=q.get('scene');
