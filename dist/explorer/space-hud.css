@@ -1,0 +1,104 @@
+/* Leave the scene fully interactive between the breadcrumb and the dock. */
+#chrome #spaceHUD{
+ --sx:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));--sy:max(12px,env(safe-area-inset-bottom));
+ position:absolute;inset:0;pointer-events:none;z-index:4;color:#eff6ff;line-height:1.25;
+}
+#spaceHUD .sh-location,#spaceHUD .sh-dock,#spaceHudOptions{
+ position:absolute;pointer-events:auto;
+ background:linear-gradient(120deg,#102339fa,#07111df5 80%);
+ border:1px solid #b6dfff35;box-shadow:0 10px 44px #0006,inset 0 1px 0 #ffffff09;
+}
+#spaceHUD button,#spaceHUD select{
+ min-height:44px;min-width:0;touch-action:manipulation;gap:6px;
+ background-color:#cee5ff0b;border:1px solid #c1dfff23;border-radius:12px;
+ padding:0 12px;font-size:14px;white-space:nowrap;line-height:1.15;
+}
+#spaceHUD select{cursor:pointer;text-overflow:ellipsis;overflow:hidden;padding-right:32px}
+#spaceHUD option{background:#102339;color:#f2f7ff}
+#spaceHUD :is(button,select):hover:not(:disabled){background-color:#b6f7ff20}
+#spaceHUD :is(button,select):focus-visible{outline:2px solid var(--sea);outline-offset:-2px}
+#spaceHUD :is(button,select):disabled{cursor:default;opacity:.45}
+#spaceHUD button[aria-pressed=true]{background-color:#1d4347;border-color:#93f5d95c;color:#adffe9}
+#spaceHUD .sh-location{
+ top:calc(var(--chrome) + 10px);left:max(var(--sx),var(--pad));
+ display:flex;align-items:center;gap:12px;padding:5px 15px 5px 5px;
+ border-radius:17px;max-width:calc(100% - 2 * var(--sx));font-variant-numeric:tabular-nums;
+}
+#spaceHUD [data-sh=exit]{background:#15343f;color:var(--sea);padding:0 11px 0 4px;gap:1px;flex:none}
+#spaceHUD .sh-place{display:grid;gap:2px;min-width:0}
+#spaceHUD .sh-place>*{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#spaceHUD [data-sh=host]{font-size:15px;letter-spacing:-.3px}
+#spaceHUD [data-sh=camera]{font-size:12px;color:#bdd2e8}
+#spaceHUD .sh-dock{
+ bottom:var(--sy);left:50%;transform:translateX(-50%);border-radius:19px;
+ padding:8px 9px 10px;width:min(800px,calc(100% - 2 * var(--sx)));
+}
+#spaceHUD .sh-bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto 44px 84px 44px;gap:6px;align-items:center}
+#spaceHUD .sh-bar [data-sh=select]{font-size:16px;font-weight:700;background-color:#213349;letter-spacing:-.3px;opacity:1;color:#fff;-webkit-text-fill-color:#fff}
+#spaceHUD [data-sh=select]:disabled{background-image:none;padding-right:8px}
+#spaceHUD .sh-bar [data-sh=tour]{font-weight:700}
+#spaceHUD .sh-bar [data-sh=tour][aria-pressed=false]{background:#a2f5df;color:#06232a;border-color:#a2f5df}
+#spaceHUD .sh-bar [data-sh=tour]:hover{filter:brightness(1.12)}
+#spaceHUD [data-sh=play],#spaceHUD [data-sh=more]{padding:0}
+#spaceHUD [data-sh=play]{border-radius:50%;color:#9eeeda;margin-left:2px}
+#spaceHUD [data-sh=science]{color:var(--sea)}
+#spaceHUD [data-sh=rate]{font-size:16px;padding-left:10px}
+#spaceHUD [data-sh=more][aria-expanded=true]{color:var(--sea);background:#24494a}
+#spaceHUD .sh-facts{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:9px 6px 0;pointer-events:none;font-variant-numeric:tabular-nums}
+#spaceHUD [data-sh=fact]{color:#dbe9fa;font-size:13px}
+#spaceHUD [data-sh=scale]{color:#a7bad2;font-size:12px;white-space:nowrap}
+#spaceHudOptions{
+ bottom:calc(100% + 8px);right:0;padding:8px 16px 15px;border-radius:17px;
+ width:min(350px,100%);max-height:calc(100dvh - var(--chrome) - var(--sy) - 110px);
+ overflow-y:auto;overscroll-behavior:contain;
+}
+#spaceHUD .sh-title{display:flex;justify-content:space-between;align-items:center;font-size:18px;letter-spacing:-.4px}
+#spaceHUD [data-sh=close]{background:none;border:0;padding:0;min-width:44px;margin-right:-10px}
+#spaceHUD .sh-switches{display:flex;gap:5px;margin:12px 0}
+#spaceHUD .sh-switches button{flex:1;padding:0 4px;font-size:13px}
+#spaceHUD .sh-switches button[aria-pressed=true]:before{content:'✓'}
+#spaceHudOptions p{font-size:13px;line-height:1.5;color:#b5c9dc;margin:5px 0 0}
+#spaceHudOptions [data-sh=finding]{color:var(--sea)}
+#spaceHudOptions [data-sh=details]{color:#eff4ff;font-variant-numeric:tabular-nums}
+
+@media(max-width:760px){
+ #spaceHUD .sh-dock{width:min(550px,calc(100% - 2 * var(--sx)));padding:6px}
+ #spaceHUD .sh-bar{gap:5px}
+ /* The upper and lower controls have different widths, sharing a 12-column baseline. */
+ #spaceHUD .sh-bar{grid-template-columns:repeat(12,minmax(0,1fr))}
+ #spaceHUD .sh-bar [data-sh=select]{grid-column:span 5}
+ #spaceHUD .sh-bar [data-sh=focus]{grid-column:span 3}
+ #spaceHUD .sh-bar [data-sh=tour]{grid-column:span 4}
+ #spaceHUD .sh-bar [data-sh=science]{grid-column:span 5}
+ #spaceHUD .sh-bar [data-sh=play]{grid-column:span 2;width:44px;justify-self:center}
+ #spaceHUD .sh-bar [data-sh=rate]{grid-column:span 3}
+ #spaceHUD .sh-bar [data-sh=more]{grid-column:span 2}
+ #spaceHUD .sh-bar button{padding:0 4px;font-size:13px}
+ #spaceHUD .sh-facts{margin:6px 2px 2px;gap:2px;flex-direction:column}
+ #spaceHUD [data-sh=fact],#spaceHUD [data-sh=scale]{font-size:12px;text-align:center}
+ #spaceHudOptions{max-height:calc(100dvh - var(--chrome) - var(--sy) - 174px)}
+ #spaceHUD .sh-location{left:var(--sx);padding-right:10px;gap:9px}
+ #spaceHUD [data-sh=host]{font-size:14px}
+}
+@media(max-width:400px){
+ #spaceHUD .sh-bar button{font-size:12px}
+ #spaceHUD .sh-bar [data-sh=science] svg{display:none}
+ #spaceHUD .sh-bar [data-sh=rate]{padding:0 16px 0 6px;background-position:right 5px center;background-size:12px}
+ #spaceHUD .sh-bar [data-sh=select]{font-size:14px;padding-left:7px;padding-right:22px;background-position:right 5px center;background-size:12px}
+ #spaceHUD .sh-switches button{font-size:12px;gap:2px}
+ #spaceHUD [data-sh=exit]{font-size:13px}
+ #spaceHUD [data-sh=camera]{font-size:11px}
+}
+@media(max-height:560px) and (min-width:560px){
+ #chrome #spaceHUD{--sy:max(4px,env(safe-area-inset-bottom))}
+ #spaceHUD .sh-dock{padding:5px 6px;width:min(740px,calc(100% - 2 * var(--sx)))}
+ #spaceHUD .sh-location{top:calc(var(--chrome) + 2px);padding:2px 9px 2px 2px}
+ #spaceHUD .sh-bar{grid-template-columns:minmax(0,1fr) auto auto auto 44px 74px 44px;gap:4px}
+ #spaceHUD .sh-bar>[data-sh]{grid-column:auto;font-size:13px}
+ #spaceHUD .sh-bar button{padding:0 7px}
+ #spaceHUD .sh-bar [data-sh=science] svg{display:none}
+ #spaceHUD .sh-facts{margin:4px 5px 0;flex-direction:row}
+ #spaceHUD [data-sh=fact],#spaceHUD [data-sh=scale]{font-size:11px}
+ #spaceHudOptions{max-height:calc(100dvh - var(--chrome) - var(--sy) - 90px)}
+}
+body[data-scene=space] #chrome.inSystem :is(#foot,#sharedStar,#layers,#hostQuick,#modeHint,#resolveStatus,#inspector,#measureQuick,#measureAngle,#arrival,#tripVisit){display:none!important}

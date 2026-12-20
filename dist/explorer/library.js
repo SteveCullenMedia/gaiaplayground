@@ -20,6 +20,12 @@ const Journeys=(()=>{
   if(a.pivotHyg!=null)check(int(a.pivotHyg,25569));
   const nums=(o,keys)=>keys.split(' ').forEach(k=>check(range(o[k],-1e9,1e9)));
   const flags=(o,keys)=>keys.split(' ').forEach(k=>check(typeof o[k]==='boolean'));
+  if(a.localSystem!=null){
+   const l=a.localSystem;
+   check(a.kind==='space'&&word(l.planet)&&range(l.days,0,1e14)&&range(l.distance,1e-10,1e7)&&
+    [.1,.5,1,5,20].includes(l.rate)&&vector(l.offset,3));
+   flags(l,'focused playing effects labels trueSize')
+  }
   if(a.kind==='studio'){
    const p=a.project;
    if(p.point!=null)check(!p.route&&!p.documentary&&FlightStory.valid(p.point));

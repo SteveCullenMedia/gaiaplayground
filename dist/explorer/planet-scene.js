@@ -19,7 +19,7 @@ const PlanetScene=(()=>{
   panel.hidden=button.hidden=!host||dismissed===host;
   if(panel.hidden)return;
   canvas.hidden=true;$('arrivalFilm').hidden=true;
-  put('arrivalName','Explore '+hostName(host));put('arrivalFact',host.planets.length+' known planet'+(host.planets.length===1?'':'s'));
+  put('arrivalName','Zoom into '+hostName(host));put('arrivalFact',host.planets.length+' known planet'+(host.planets.length===1?'':'s'));
   Tours.ready().then(()=>{
    if(ticket!==token||panel.hidden)return;
    const m=Tours.system(host.name),p=m&&PlanetPhysics.focus(m);if(!p)return;

@@ -214,7 +214,7 @@ window.Desk=(()=>{
    return {ref,planet:p.documentary||(p.route?Tours.featured(p,Math.min(p.route.length-1,Math.floor(p.playhead*p.route.length)))?.name:p.subject)}
   }
   const ref=StarLink.source(),a=observatory.active?observatory.snapshot():{};
-  return {ref,planet:a.kind==='systems'&&a.body!==a.host?a.body:null}
+  return {ref,planet:a.kind==='systems'&&a.body!==a.host?a.body:window.SpaceFlight?.planet?.name||null}
  }
  $('filmInSpace').onclick=async()=>{
   await X.ready();
@@ -234,7 +234,7 @@ window.Desk=(()=>{
   if(cinema.active)return;
   const saved=X.last.get('studio'),{ref,planet}=active(),resume=()=>X.go('studio',saved);
   if(!ref)return saved?resume():movie();
-  const create=()=>ref.catalog==='host'?movie(ref.key,planet):flyby(ref);
+  const create=()=>ref.catalog==='host'?movie(ref.key,planet,window.SpaceFlight?.planet&&!researching?'flyby':'auto'):flyby(ref);
   if(!saved)return create();
   if(StarLink.same(ref,projectStar(saved.project))&&(!planet||planet===saved.project.documentary||planet===saved.project.subject))return resume();
   const o=await StarLink.resolve(ref);
@@ -273,7 +273,7 @@ window.Desk=(()=>{
  $('openStudio').onclick=$('studioTab').onclick;
  $('deskHelp').onclick=()=>{
   put('helpName',researching?'Research':cinema.active?'Studio':'Explore');
-  put('tips',researching?'Plan a night with your telescope and site. Practice runs a simulation. Analyze compares measured light with a model. Log keeps sessions and campaigns on this device.':cinema.active?'Tap the system name above a tour to jump between stops or show that star in Space. Use Edit to add stops, switch off planet close-ups or change orbits, trails and labels. Use Preview for playback, Save project to keep an editable copy and Export to render.':'Search by name or reopen a recent view. Back and Forward retrace flights and returns to the Sun. Space shows nearby stars in 3D. Earth simulates a local sky. Systems shows orbits and transits. In Space, choose a constellation to see its depth or mark stars to measure their separation. Tap a star to create a flyby. Switching workspaces keeps your place.');
+  put('tips',researching?'Plan a night with your telescope and site. Practice runs a simulation. Analyze compares measured light with a model. Log keeps sessions and campaigns on this device.':cinema.active?'Tap the system name above a tour to jump between stops or show that star in Space. Use Edit to add stops, switch off planet close-ups or change orbits, trails and labels. Use Preview for playback, Save project to keep an editable copy and Export to render.':'Search by name or reopen a recent view. Back and Forward retrace flights and returns to the Sun. Space shows nearby stars in 3D. Earth simulates a local sky. Systems shows orbits and transits. In Space, choose a constellation to see its depth or mark stars to measure their separation. Zoom in on a planet host to enter its system. Tap a planet to follow it, or choose Fly through to visit each world. Switching workspaces keeps your place.');
   $('moreHelp').hidden=researching||cinema.active||observatory.active;help.showModal()
  };
  $('helpClose').onclick=()=>help.close();$('moreHelp').onclick=()=>{help.close();dismiss();$('xGuide').click()};
@@ -296,7 +296,7 @@ window.Desk=(()=>{
  const saved=entry(index);
  const api={paint,before,after,research,back,move,recent,movie,flyby,constellation,target,sessions,system,get researching(){return researching}};
  queueMicrotask(()=>{
-  if(restart&&saved&&!q.has('system')&&!q.has('film')&&!location.hash)restore(saved);
+  if(restart&&saved&&!q.has('system')&&!q.has('film')&&!q.has('space')&&!location.hash)restore(saved);
   else if((q.get('tour')==='extreme'||q.has('flyby'))&&!location.hash){
    const start=async()=>{
     const map=await Tours.ready();

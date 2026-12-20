@@ -44,7 +44,7 @@ const Explorer=(()=>{
   const common={kind:top(),target:StarLink.ref(picked),tour,loop,closed:layers.classList.contains('closed')};
   if(!mode)return {...common,lon,lat,fov,roll,exposure,den,conf,cand,min,method};
   const focus=center?.host?.name;
-  return {...common,measure:common.kind==='space'?Asterisms.save():null,pivotTarget:center?.gaia||center?.index!=null?StarLink.ref(center):null,selected:$('inspector').hidden?null:picked?.host?.name||picked?.id||(picked?.index!=null?starInfo(picked.index).id:null),section,tier,base:[...base],yaw,pitch,dist,year,timeLimit,wideOrbit,
+  return {...common,localSystem:window.SpaceFlight?.save()||null,measure:common.kind==='space'?Asterisms.save():null,pivotTarget:center?.gaia||center?.index!=null?StarLink.ref(center):null,selected:$('inspector').hidden?null:picked?.host?.name||picked?.id||(picked?.index!=null?starInfo(picked.index).id:null),section,tier,base:[...base],yaw,pitch,dist,year,timeLimit,wideOrbit,
     pivotHyg:center?.hyg?.h,pivot:focus||(center?.hyg||center?.gaia?'free':null)||center?.id||(center?.free?'free':'sun'),index:center?.index,
     visibility:visibility.save(),population,hrBox:hrBox.slice(),starMode,starLight,starSize,trails,trailOpacity,trailYears,rings,ringWeight,
     hostMode,hostSolo,fieldLight,hostLabels,hostMin,hostRadius}
@@ -54,7 +54,7 @@ const Explorer=(()=>{
   const pattern=a.measure?.pattern;
   const activeStar=a.target&&picked&&a.kind==='space'?centerName(picked):null;
   const atStar=activeStar&&StarLink.same(StarLink.ref(center),a.target);
-  a.title=activeStar?activeStar+(atStar?' · Orbit':' · Distance from Sun'):pattern?pattern+(a.measure.fromSun?' · From Sun':' · 3D'):a.kind==='studio'?a.project.name:O.active?$('obName').textContent:a.kind==='discover'?science.name(population):$('where').textContent;
+  a.title=a.localSystem?(a.localSystem.focused?a.localSystem.planet:a.pivot)+' · Space':activeStar?activeStar+(atStar?' · Orbit':' · Distance from Sun'):pattern?pattern+(a.measure.fromSun?' · From Sun':' · 3D'):a.kind==='studio'?a.project.name:O.active?$('obName').textContent:a.kind==='discover'?science.name(population):$('where').textContent;
   return copy(a)
  }
  function remember(){
@@ -134,6 +134,7 @@ const Explorer=(()=>{
    const glow=iris.animate?.([{opacity:.78},{opacity:0}],{duration:530,easing:'ease-out'});
    if(glow)glow.onfinish=()=>iris.hidden=true;else iris.hidden=true
   }
+  window.SpaceFlight?.leave();
   const t=++ticket;silent=true;Asterisms.clear();
   try{
    if(O.active)O.close();else O.begin();if(cinema.active)cinema.exit();stop();pauseMotion();pop();
@@ -184,7 +185,10 @@ const Explorer=(()=>{
    if(action?.host&&k==='space'){
     const h=(await ready()).find(h=>h.name===action.host);if(t===ticket&&h){
      showHost(h);
-     if(action.depart){
+     if(action.inside){
+      await Tours.ready();if(t!==ticket)return;
+      arrive();SpaceFlight.enter(h,action.planet,action.pass)
+     }else if(action.depart){
       year=0;hostSolo=false;updateHosts();intro=0;
       const [x,y,z]=h.p,d=Math.hypot(x,y,z);
       yaw=Math.atan2(x,z);pitch=Math.asin(clamp(y/d,-1,1));
@@ -202,6 +206,10 @@ const Explorer=(()=>{
    }
    if(action?.hyg){details({hyg:action.hyg});flyTo({hyg:action.hyg})}
    if(action?.sky){details(action.sky);focus()}
+   if(k==='space'&&a?.localSystem&&center?.host?.name===a.pivot&&(!link||link.catalog==='host'&&link.key===a.pivot)){
+    await Tours.ready();
+    if(t===ticket)SpaceFlight.enter(center.host,a.localSystem.planet,false,a.localSystem)
+   }
    if(a?.tier>tier&&isFinite(a.tier))note('View opened with the current sample. Original used '+sampleTitle(tiers[a.tier].n)+' stars.')
   }catch(e){console.warn(e);note('Unable to open this view. Check your connection and try again.')}
   finally{if(t===ticket){silent=false;mark();window.Desk?.after(save)}}
@@ -220,7 +228,7 @@ const Explorer=(()=>{
   caption();StarLink.draw();Asterisms.draw();
   if(typeof PlanetScene!=='undefined')PlanetScene.arrival(!anim&&$('inspector').hidden&&!record&&!stillShot&&mode&&!ui.hidden?center?.host:null)
  };
- $('tripVisit').onclick=()=>{if(center?.host)go('systems',null,{host:center.host.name})};
+ $('tripVisit').onclick=()=>{if(center?.host)go('space',null,{host:center.host.name,inside:true})};
  const previousHome=$('home').onclick;
  $('home').onclick=()=>{
   Desk.move(()=>{
@@ -252,6 +260,11 @@ const Explorer=(()=>{
    const name=source?.name||h?.name||o.p?.[0]||'Gaia '+source.id;
    const inspect=btn('Star details',()=>TargetInspector.open(name,source||{name,temp:o.p[5],d:o.p[4]*3.26156,id:o.p[6]}));
    inspect.className='visitSystem';$('idata').append(inspect)
+  }
+  const local=o.host||h||(o.index!=null&&!previewStars&&hostLookup.get(o.index));
+  if(local){
+   const zoom=btn('Zoom to planets',()=>go('space',null,{host:local.name,inside:true}));
+   zoom.className='visitSystem';$('idata').prepend(zoom)
   }
   if(source?.temp>0){
    const figure=document.createElement('figure'),cap=document.createElement('figcaption');
@@ -348,9 +361,9 @@ const Explorer=(()=>{
    if(l.childElementCount>=45)break;
    const name=hostName(h);
    if(!q||match(h.name)||match(name)||h.id===q)entry(name,'Star · '+h.d.toFixed(1)+' ly (archive) · '+h.planets.length+(h.planets.length===1?' planet':' planets'),[
-    ['System',()=>go('systems',null,{host:h.name})],['Fly there',()=>go('space',null,{host:h.name,depart:true})],['Locate',()=>go('earth',null,{locate:h.name})],['Film',()=>Desk.movie(h.name)]]);
+    ['Zoom in',()=>go('space',null,{host:h.name,inside:true})],['System',()=>go('systems',null,{host:h.name})],['Fly there',()=>go('space',null,{host:h.name,depart:true})],['Locate',()=>go('earth',null,{locate:h.name})],['Film',()=>Desk.movie(h.name)]]);
    if(q)for(const n of h.planets)if(match(n))entry(n,'Planet · '+h.d.toFixed(1)+' ly (archive)',[
-    ['System',()=>go('systems',null,{host:n})],['Research',()=>Desk.target(n)],['Film',()=>Desk.movie(h.name,n)]])
+    ['Zoom in',()=>go('space',null,{host:h.name,inside:true,planet:n})],['System',()=>go('systems',null,{host:n})],['Research',()=>Desk.target(n)],['Film',()=>Desk.movie(h.name,n)]])
   }
   if(l.childElementCount>=45){put('searchTip','First 45 results · narrow your search.');return}
   put('searchTip','Choose an object for actions · up to 45 results');

@@ -124,3 +124,24 @@ offline pack again after an update to use them offline.
 The main orbit suite now includes disk-test.cjs and signals-test.cjs.
 Also run node scripts/studio-test.mjs --explorer. Physical iPad playback
 and encoding remain separate checks. The full usability review is on hold.
+
+PLANETARY SYSTEMS IN SPACE
+Open /explorer/?space=TRAPPIST-1 for an overview. Add &pass=1 for a
+guided flight, or use ?space=55%20Cnc%20e to follow a particular world.
+Search offers Zoom in, and a pinch or scroll at a host passes through the
+old parsec-scale limit. Tap a planet to follow it, orbit by dragging, and
+use two fingers to pan. Star field pulls back. Saved views retain the
+camera, selected planet, clock and display choices. A tour restores as a
+still camera with the saved playback setting.
+
+space-flight.js bridges a host-centered camera in AU and the Gaia field.
+space-orbits.js projects uncompressed orbits and clips them at depth.
+space-hud.js controls the simulated clock. At 1x the selected planet takes
+40 seconds per orbit between camera moves. Without a period the marker
+stays fixed. Without an orbital distance it is omitted. Orbit phases and
+the common plane are illustrative. Body symbols are enlarged by default.
+True size uses known or catalog-estimated radii. Planet details distinguish
+estimates from measurements and the renderings are interpretations.
+
+Run node scripts/space-flight-test.cjs and node scripts/space-orbits-test.cjs
+for deterministic camera and rendering checks, also in orbit-test.mjs.
