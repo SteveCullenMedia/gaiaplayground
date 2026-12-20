@@ -1,0 +1,92 @@
+Gaia Explorer  /  Planet scenes  /  20 December 2026
+
+Start here for the next development session
+
+Repository    SteveCullenMedia/gaiaplayground
+Branch        main
+Previous      8482e9ec6911eec2a8fe8ec26d12adb79bf67642
+Explorer      https://gaia-playground.thecullenstudios.com/explorer/
+Playground    https://gaia-playground.thecullenstudios.com/
+
+Use the latest main and its Actions result to establish what is live. The
+planet-scenes commit includes this note. The publish workflow validates the
+app and star samples, deploys to Cloudflare Pages, then verifies production.
+The review ZIP predates this release. Keep Explorer changes in dist/explorer/
+and leave the Playground release intact. Steve approved publishing major
+Explorer updates. The end-to-end usability review remains on hold.
+
+What to open
+
+  /explorer/?tour=extreme
+  /explorer/?system=WASP-121%20b&close=1
+  /explorer/?system=HD%2080606%20b
+  /explorer/?flyby=55%20Cnc%20e
+  /explorer/?system=WASP-76%20b
+  /explorer/?tour=worlds
+  /explorer/?star=Alnitak
+
+Selecting or reaching a catalog host in Space gives an illustrative inset.
+Systems shows the actual set of catalog planets. Open Explore a phenomenon
+for example targets. Tap a planet caption for a close approach. Gas & dust
+applies to the selected planet. Closest approach moves an eccentric orbit
+to periastron and pauses. Film flyby uses the current planet. The transit
+view still offers the transit movie. Studio saves a featured planet per stop.
+Back and Forward restore views. The active film opens its star in Space.
+
+Data and limits
+
+The bundled NASA composite snapshot covers 3,333 hosts within 2,283 light
+years. There are 4,520 planets, 4,510 plotted orbits in 3,326 systems and
+4,504 timed orbits. No new orbit was assigned to a missing record. Ten
+planets remain list-only, and six markers have no period. The broader Sky
+host list has no equivalent complete orbital table. Gaia positions and
+NASA archive distances may differ. Space at the catalog epoch and movie
+distances use the 3D vectors. Archive distances remain in object details.
+
+planet-physics.js holds per-object study URLs, evidence and heuristic rules.
+11 gas detections, two dust inferences and 511 hypothetical escape effects
+are separate categories. The last count is a rendering heuristic, never an
+escape measurement or a scientific population estimate. Bolometric flux
+cannot replace XUV observations. 4,490 orbits have a temperature or a flux
+estimate to guide art. Heating uses the instantaneous distance, with no
+lag. Sizes, thermal glow, surfaces, rotation, tails, shared orbital plane
+and phases are illustrations. No effect changes the transit photometry.
+Use the explicitly labeled simulations and preserve missing data.
+NASA definitions https://exoplanetarchive.ipac.caltech.edu/docs/API_PS_columns.html
+
+Code map under dist/explorer/
+
+  planet-scene.js       Space portraits and arrival card
+  observatory.js        Orbital camera, planet controls and PNG legend
+  tours.js              Shared textures, stellar and planetary rendering
+  studio.js             Featured planets, stops and per-project switches
+  documentary.js        Artistic orbit introduction, then transit model
+  workspace.js          Cross-view actions, history and deep links
+  library.js            Saved and imported view validation
+  sw.js                 Offline assets, cache generation v15
+
+Rebuild and test
+
+  python3 scripts/explorer.py
+  node scripts/orbit-test.mjs
+  node scripts/studio-test.mjs --explorer
+  node scripts/check.mjs
+
+The generator applies scripts/workspace-index.html.patch and
+scripts/workspace-studio.js.patch to shells built from Playground. To change
+a generated file, first reverse the matching patch on a copy of the current
+file, then regenerate a unified diff against that clean base after editing.
+Check a rebuild reproduces the intended outputs byte for byte. Update asset
+versions and the worker cache when needed. check.mjs requires all binary
+pages, available to the deployment job. The new cinematic suite validates
+the local snapshot counts, multiple aspect ratios and the evidence labels.
+
+Focused checks and follow-up
+
+Local checks covered the extreme tour, the feature selector across stops,
+Space to Film, effects on/off, the HD 80606 b periastron jump, and phone
+and tablet dimensions in Chrome. Verify the deployment and current main
+before starting new edits. Physical Safari testing and real device MP4
+performance remain open. Prioritize an iPad playback/encoding check, then
+additional source-linked examples or a separately validated catalog refresh
+if requested. Do not silently replace existing planet IDs during refresh.

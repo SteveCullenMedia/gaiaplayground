@@ -23,7 +23,7 @@ const Tours=(()=>{
    keys.push(Cinema.key((i+1)/n,74+i*75,9,Math.min(32,Math.max(5,h.d*.09)),56,3,0,h.p))
   });
   prepare(names);
-  return {id:-3,name:n===1?names[0]+' · Flyby':'Worlds around other suns',caption:'',keys,route:names.slice(),subject,fx:{Paths:true,Tracks:true,Gas:true,Text:true,Closeup:true,...fx},duration:n===1?15:n<4?30:n<6?45:60,portrait,square,titles:true,color:0,light:.9,size:1,hosts:false,trails:false}
+  return {id:-3,name:n===1?names[0]+' · Flyby':names.join('|')===extremes.join('|')?'Extreme worlds':'Worlds around other suns',caption:'',keys,route:names.slice(),subject,fx:{Paths:true,Tracks:true,Gas:true,Text:true,Closeup:true,...fx},duration:n===1?15:n<4?30:n<6?45:60,portrait,square,titles:true,color:0,light:.9,size:1,hosts:false,trails:false}
  }
  const ramp=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
  const fade=x=>{x=clamp(x,0,1);return x*x*x*(10+x*(6*x-15))};
@@ -57,12 +57,39 @@ const Tours=(()=>{
  }
  // Periodic value noise on a rotating equirectangular map. Surface features
  // are illustrative. Spot locations, spin and palette are not observations.
+ // Derive illustration parameters once per immutable catalog body. Keep an
+ // unclassified world neutral. The palette does not identify a composition.
+ const looks=new WeakMap(),varying=new WeakMap();
+ function look(p,kelvin){
+  const local=Number.isFinite(kelvin)&&kelvin>0;
+  const cache=local?varying:looks,cached=cache.get(p);
+  if(cached&&(!local||cached.temp===kelvin))return cached;
+  const profile=typeof PlanetPhysics!=='undefined'?PlanetPhysics.profile(p):null;
+  const group=profile?.mode?.startsWith('dust')?'small':profile?.group||(p.r>=6?'giant':p.r>2?'neptune':p.r>0?'small':'unknown');
+  const gas=group==='neptune'||group==='giant',small=group==='small';
+  const temp=local?kelvin:profile?.temp||p.temp||(p.flux>0?278.3*p.flux**.25:0);
+  const hot=temp?ramp((temp-900)/1350):0,white=temp?ramp((temp-2100)/1800):0;
+  const frost=temp?ramp((310-temp)/175):0;
+  // Favor a deep scattering limb for low gravity when both actual mass
+  // and radius are supplied. No inference from a minimum or M-R mass.
+  const massKnown=p.via==='Mass'&&!p.estimated&&p.mass>0&&p.r>0;
+  const fluff=massKnown?ramp((1.7-p.mass/(p.r*p.r))/1.5):.35;
+  const mix=(a,b,k)=>a.map((n,j)=>n+k*(b[j]-n));
+  const base=gas?(group==='giant'?[223,180,142]:[112,192,223]):small?[196,161,134]:[163,173,191];
+  const cold=gas?[126,184,215]:[169,197,219];
+  const tint=mix(mix(base,cold,frost),gas?[229,132,82]:[166,100,72],hot);
+  // Emission is enhanced for visibility. Equilibrium temperature scales
+  // the effect, not an assertion about local temperature, lava or weather.
+  const heat=(gas||small)?ramp((temp-1050)/1350):0;
+  const result={group,gas,small,temp,fluff,heat,white,tint,hot};
+  cache.set(p,result);return result
+ }
  function surface(body,stellar){
-  const id=(stellar?'sun/':'world/')+body.name;
+  const style=stellar?null:look(body),gas=style?.gas;
+  const id=(stellar?'sun/':style.group+'/')+body.name;
   if(maps.has(id))return maps.get(id);
   const seed=Array.from(id).reduce((s,ch)=>Math.imul(s+ch.charCodeAt(0),1009),41);
   const width=stellar?576:320,height=width/2,field=new Float32Array(width*height);
-  const gas=body.r>2;
   function layer(nx,ny,weight){
    const grid=new Float32Array(nx*(ny+1));
    for(let i=0;i<grid.length;i++)grid[i]=rand(seed%10000+i+nx)*2-1;
@@ -95,16 +122,29 @@ const Tours=(()=>{
    }
    layer(110,57,.052);layer(225,111,.066);layer(446,223,.072)
   }else if(gas){
-   // Turbulence displaces the zonal flow. Longitude wraps at the seam.
+   // Disturb the jet streams around a pair of seeded vortices. Smooth
+   // periodic warping avoids popping when a cloud crosses the map seam.
    layer(47,38,.056);
+   const bands=style.group==='giant'?57+18*rand(seed):32+14*rand(seed);
+   const vortices=[0,1].map(k=>[rand(seed+2*k+1),.5+(k?1:-1)*(.045+.14*rand(seed+k+4)),.036+.029*rand(seed-k)]);
    for(let i=0;i<field.length;i++){
-    const lat=floor(i/width)/height,u=tau*(i%width)/width;
-    const jet=lat+.021*field[i]+.006*sin(3*u+lat*16+field[i]*5);
-    field[i]=field[i]*.79+.108*sin(jet*62+seed%11)+.075*cos(jet*126)
-     +.042*sin(jet*230+sin(u*5))+.036*cos(jet*301+field[i]*3)
+    const lat=floor(i/width)/height,lon=(i%width)/width,u=tau*lon;
+    let jet=lat+.018*field[i]+.006*sin(3*u+lat*16+field[i]*5),storm=0;
+    for(let j=0;j<2;j++){
+     const [cx,cy,size]=vortices[j];
+     let dx=lon-cx;dx-=Math.round(dx);dx=dx*1.18/size;
+     const dy=(lat-cy)/size,d=dx*dx+dy*dy;
+     if(d>=2.25)continue;
+     const w=ramp(1-d/2.25),turn=(j?1:-1)*w*2.7;
+     jet+=size*(dx*sin(turn)+dy*(cos(turn)-1));
+     storm+=w*(.17*sin(d*10+dx*4+field[i]*15)-.065)
+    }
+    const zone=jet*bands+seed%11;
+    field[i]=field[i]*.87+storm+.114*sin(zone)+.076*cos(zone*2.13)
+     +.044*sin(zone*3.75+sin(u*5))+.035*cos(zone*5.16+field[i]*3)
    }
-   layer(48,129,.042)
-  }else{
+   layer(48,129,.042);layer(121,127,.036);layer(247,151,.016)
+  }else if(style.small){
    layer(64,34,.126);layer(143,74,.091);layer(292,143,.050);
    // Irregular relief at two scales. Bake small rim and basin features
    // into the height field, then use the lighting vector for shading.
@@ -141,18 +181,24 @@ const Tours=(()=>{
   }
   requestIdleCallback(next)
  }
- function disk(p,r,t,stellar,phase=0,light=0){
-  const n=stellar?384:r>55?256:r>29?144:r>12?72:32;
+ function disk(p,r,t,stellar,phase=0,light=0,kelvin){
+  const n=stellar?(r<28?96:384):r>55?256:r>29?144:r>12?72:32;
   const mesh=sphere(n),{image,normal,c,tile}=mesh,out=image.data;
-  if(mesh.last===p&&mesh.time===t&&mesh.phase===phase&&mesh.light===light)return tile;
-  mesh.last=p;mesh.time=t;mesh.phase=phase;mesh.light=light;
+  if(mesh.last===p&&mesh.time===t&&mesh.phase===phase&&mesh.light===light&&mesh.kelvin===kelvin)return tile;
+  mesh.last=p;mesh.time=t;mesh.phase=phase;mesh.light=light;mesh.kelvin=kelvin;
   const {field,width,height}=surface(p,stellar);
-  const spin=(stellar?.12:.39)*clamp(t,0,1),az=sqrt(max(0,1-phase*phase));
-  const lx=-az*cos(light),ly=-az*sin(light),gas=p.r>2,hot=p.temp>=1400;
+  const style=stellar?null:look(p,kelvin),gas=style?.gas;
+  // Spin is an artistic drift, continuous across zero and backward seeks.
+  const spin=((stellar?.12:gas?.39:.23)*t%1+1)%1,az=sqrt(max(0,1-phase*phase));
+  const lx=-az*cos(light),ly=-az*sin(light);
   const T=clamp((p.temp||5600)/100,18,300);
   const [red,green,blue]=stellar?
    [T<=66?255:329.7*(T-60)**(-.133),T<=66?99.47*Math.log(T)-161.12:288.1*(T-60)**(-.0755),T>=66?255:138.52*Math.log(T-10)-305]:
-   gas?(p.r>6?[239,190,139]:[115,193,237]):hot?[244,138,74]:p.flux<.5?[165,198,221]:[204,164,137];
+   style.tint;
+  const hot=style?.hot,heat=style?.heat,white=style?.white;
+  const rimPower=gas?122+style.fluff*110:0;
+  const reflection=gas?1-.43*heat:1;
+  const convection=stellar?1-.57*ramp((T-57)/30):1;
   for(let i=0,k=0;i<out.length;i+=4,k+=5){
    if(!out[i+3])continue;
    const x=normal[k],y=normal[k+1],z=normal[k+2];
@@ -162,7 +208,7 @@ const Tours=(()=>{
    const g=a+(b-a)*(u-ix),grain=g+(d+(e-d)*(u-ix)-g)*(v-iy);
    if(stellar){
     // Preserve structure in the highlights with a gentle shoulder.
-    const l=(.48+.53*z)*(1+grain),intensity=l-.66*max(0,l-.87);
+    const l=(.48+.53*z)*(1+grain*convection),intensity=l-.66*max(0,l-.87);
     const white=max(0,l-.95)*54;
     out[i]=red*intensity+white;out[i+1]=green*intensity+white;
     out[i+2]=max(22,blue)*intensity+white
@@ -171,16 +217,42 @@ const Tours=(()=>{
     // continuous through the terminator, even for silhouettes.
     const incidence=x*lx+y*ly+z*phase,lit=max(0,incidence);
     const slope=((b-a)*(1-v+iy)+(e-d)*(v-iy))*lx+((d-a)*(1-u+ix)+(e-b)*(u-ix))*ly;
-    const amount=.021+sqrt(lit)*max(.12,.92+grain+(gas?0:slope*1.45));
-    const limb=1-z,rim=gas?limb*limb*limb*ramp((incidence+.24)*3.6)*172:0;
-    const ember=hot&&!gas?ramp((grain-.065)*5)*(.35+.65*lit):0;
-    out[i]=red*amount+.49*rim+165*ember;
-    out[i+1]=green*amount+.78*rim+50*ember;
-    out[i+2]=blue*amount+rim+6*ember
+    const amount=.022+reflection*sqrt(lit)*max(.12,.92+grain+(gas?0:slope*1.38));
+    const limb=1-z,rim=rimPower*limb*limb*limb*ramp((incidence+.24)*3.6);
+    // Let swirling, high cloud belts wash toward cream. At high heat, a
+    // warm broad dayside and a faint nightside replace the cold crescent.
+    const cloud=gas?ramp((grain-.035)*4)*amount:0;
+    let glow=0;
+    if(heat>0){
+     const day=ramp((incidence+.24)*.92);
+     const cracks=gas?.35+grain*.28:.26+.93*ramp((.043-Math.abs(grain+.037))*26);
+     glow=heat*(.12+white*.14+.67*day)*(.62+cracks)*(.74+.26*z)
+    }
+    out[i]=red*amount+cloud*28+(.48+.52*hot)*rim+205*glow;
+    out[i+1]=green*amount+cloud*38+(.78-.12*hot)*rim+(66+112*white)*glow;
+    out[i+2]=blue*amount+cloud*53+(1-.62*hot)*rim+(14+111*white)*glow
    }
   }
   c.putImageData(image,0,0);
   return tile
+ }
+ function world(c,p,x,y,r,t=0,phase=0,light=0,kelvin){
+  if(!(r>0))return;
+  const style=look(p,kelvin);
+  c.save();c.translate(x,y);
+  if(r>7&&(style.gas||style.heat>.03)){
+   c.save();c.rotate(light);c.globalCompositeOperation='lighter';
+   // Scale and tint the illustrative scattering rim. Offset it toward
+   // the star and weaken it when we mainly see the planet's dark side.
+   const shift=-r*.055*sqrt(max(0,1-phase*phase));
+   const extent=1+(style.gas?.022+.065*style.fluff:.012)+.075*style.heat;
+   const haze=c.createRadialGradient(shift,0,r*.90,shift,0,r*extent);
+   const rgb=style.heat>.65?'255,144,72':style.hot>.20?'255,192,133':'122,198,255';
+   const opacity=(style.gas?.55:.13+.24*style.heat)*(.77+.23*phase);
+   haze.addColorStop(0,'rgba('+rgb+','+opacity+')');haze.addColorStop(.45,'rgba('+rgb+','+opacity*.45+')');haze.addColorStop(1,'rgba('+rgb+',0)');
+   c.fillStyle=haze;c.fillRect(-r*1.24,-r*1.24,r*2.48,r*2.48);c.restore()
+  }
+  c.drawImage(disk(p,r,t,false,phase,light,kelvin),-r,-r,2*r,2*r);c.restore()
  }
  function sun(c,p,x,y,r,t=0){
   if(!(r>0))return;
@@ -189,16 +261,20 @@ const Tours=(()=>{
   halo(c,0,0,r*5,color,[[0,.60],[.18,.33],[.26,.16],[.55,.044],[1,0]]);
   halo(c,0,0,r*1.6,color,[[0,.95],[.6,.69],[.64,.4],[.72,.12],[1,0]]);
   c.lineCap='round';
-  for(let i=0;i<82;i++){
-   const a=i*2.4+t*.06,len=r*(1+rand(i)**4*(.43+.11*sin(t*8+i))),b=a+.06+.15*rand(i+84);
+  // Less visible granulation and fewer loop-like features in the hot
+  // stellar palette. Vary the feature placement from system to system.
+  const activity=p.temp?1-.85*ramp((p.temp-5600)/2300):1;
+  const orientation=rand(Array.from(p.name||'').reduce((s,ch)=>Math.imul(s+ch.charCodeAt(0),1009),41))*tau;
+  for(let i=0;i<(r>20?82:15);i++){
+   const a=orientation+i*2.4+t*.06,len=r*(1+rand(i)**4*(.43+.11*sin(t*8+i))),b=a+.06+.15*rand(i+84);
    c.beginPath();c.moveTo(.94*r*cos(a),.94*r*sin(a));c.quadraticCurveTo(len*cos(a),len*sin(a),r*.98*cos(b),r*.98*sin(b));c.lineWidth=.5+rand(4*i)*1.4;c.strokeStyle='rgba('+color+','+(.036+.14*rand(i+8))+')';c.stroke()
   }
-  for(let group=0;group<5;group++){
-   const a=rand(group*9+37)*tau+t*.16;
+  for(let group=0;r>20&&group<5;group++){
+   const a=orientation+rand(group*9+37)*tau+t*.16;
    for(let j=0;j<9;j++){
     const sweep=.12+.13*rand(group+7)+.02*j/9,rise=r*(1.17+.12*rand(group)+.09*j/9+.03*sin(t*13+group));
     c.beginPath();c.moveTo(.96*r*cos(a),.96*r*sin(a));c.bezierCurveTo(rise*cos(a-.08),rise*sin(a-.08),rise*cos(a+sweep+.09),rise*sin(a+sweep+.09),.97*r*cos(a+sweep),.97*r*sin(a+sweep));
-    c.strokeStyle='rgba('+color+','+(.021+.081*rand(j+group))+')';c.lineWidth=.45+.6*rand(j);c.stroke()
+    c.strokeStyle='rgba('+color+','+((.021+.081*rand(j+group))*activity)+')';c.lineWidth=.45+.6*rand(j);c.stroke()
    }
   }
   c.globalCompositeOperation='source-over';
@@ -206,23 +282,17 @@ const Tours=(()=>{
   c.beginPath();c.arc(0,0,r,0,tau);c.strokeStyle='rgba('+color+',.81)';c.lineWidth=max(.65,r*.006);c.stroke();
   c.restore()
  }
- // Illustrative UV tracer for the observed escaping H envelope of GJ 436 b.
- function plume(c,x,y,r,point,t){
-  c.save();c.translate(x,y);c.rotate(point);c.globalCompositeOperation='lighter';
-  halo(c,0,0,r*2.4,'45,188,255',[[0,.66],[.4,.37],[1,0]]);
-  for(let i=0;i<66;i++){
-   const a=(2*rand(i+4)-1),wave=sin(t*9+i)*.4,l=(3+rand(i+6)*9)*r;
-   const g=c.createLinearGradient(0,0,l,0);
-   g.addColorStop(0,'rgba(62,195,255,.035)');g.addColorStop(.25,'rgba(49,151,246,.017)');g.addColorStop(1,'rgba(110,125,255,0)');
-   c.strokeStyle=g;c.lineWidth=r*(.09+.32*rand(i+56));c.beginPath();c.moveTo(-.55*r,a*r*.82);c.bezierCurveTo(2*r,a*r*1.6,.65*l,(wave+a*1.4)*r,l,r*(a*3.5+wave+2));c.stroke()
-  }
-  c.restore()
+ const extremes=['WASP-121','K2-22','55 Cnc','HD 80606'];
+ function featured(f,i){
+  const model=system(f.route[i]);
+  return model&&PlanetPhysics.focus(model,f.featured?.[i]||f.subject)
  }
  function fact(model,lead,gas){
-  if(gas)return 'Escaping hydrogen detected by Hubble  ·  UV illustration';
+  if(gas)return lead.name+'  ·  '+PlanetPhysics.caption(lead);
   if(!lead)return model.planets.length+' catalog planets  ·  orbital distances unavailable';
-  if(model.star.name==='55 Cnc'&&lead.name==='55 Cnc e')return '55 Cnc e  ·  a year lasts '+(lead.period*24).toFixed(1)+' hours';
-  if(model.star.name==='TRAPPIST-1')return 'Seven worlds  ·  inner orbit '+model.plotted[0].period.toFixed(2)+' days';
+  const info=PlanetPhysics.profile(lead);
+  if(info.ratio||info.heat)return lead.name+'  ·  '+PlanetPhysics.caption(lead,false);
+  if(model.star.name==='TRAPPIST-1')return 'Seven worlds  ·  '+lead.name+' orbits in '+lead.period.toFixed(2)+' days';
   const period=lead.period>0?(lead.period<1?(lead.period*24).toFixed(1)+' h':lead.period.toFixed(2)+' days'):'period unknown';
   return lead.name+'   /   '+(lead.periodDerived?'est. ':'')+period+'   /   '+(lead.derived?'est. ':'')+Number(lead.a.toPrecision(3))+' AU'+(lead.temp?'   /   '+Math.round(lead.temp)+' K equilibrium':'')
  }
@@ -230,11 +300,15 @@ const Tours=(()=>{
   const n=f.route.length,i=Math.min(n-1,Math.floor(t*n)),u=t*n-i,name=f.route[i],model=system(name);
   if(!model)return;
   const a=fade(u/.275)*fade((1-u)/.24),fx=f.fx,short=Math.min(w,h),m=model.plotted;
-  const focus=m.find(p=>p.name===f.subject)||m[0],gas=!!(fx.Gas&&name==='GJ 436'),single=m.length===1;
+  const focus=featured(f,i),meta=focus&&PlanetPhysics.profile(focus),gas=fx.Gas&&meta?.mode,single=m.length===1;
   // A continuous tracking shot, independent of atan2's branch cut. Framing
   // follows the selected orbit rather than assuming the first planet.
   const close=ramp((u-.36)/.38)*ramp((1-u)/.22),jFocus=m.indexOf(focus);
-  const days=(focus?.period||1)*(.36*u+.06);
+  // Center a highly eccentric encounter near periastron. Slow the
+  // simulated clock uniformly through this short part of the orbit.
+  const days=focus?.ecc>=.5&&focus.period?
+   focus.period*((1-focus.phase/tau)+.36*(u-.59)*Math.max(.015,(1-focus.ecc)**1.5)*2):
+   (focus?.period||1)*(.36*u+.06);
   const lead=focus?position(focus,days):[0,0],phi=Math.atan2(lead[1],lead[0]);
   const angle=-phi-.81+1.66*ramp((u-.24)/.65);
   const tilt=.33+.15*sin(u*3.1),inclination=sqrt(1-tilt*tilt);
@@ -308,24 +382,13 @@ const Tours=(()=>{
     if(opacity<.001)return;
     if(px<-r||py<-r||px>w+r||py>h+r)return;
     const light=Math.atan2(py-y,px-x);
-    if(gas&&p.name==='GJ 436 b'){
-     const prev=project(position(p,days-.025*p.period),p,m.indexOf(p));
-     const back=Math.atan2(prev[1]-py,prev[0]-px);
-     // Illustrative combination of radial outflow and trailing gas.
-     plume(c,px,py,r,Math.atan2(sin(light)+.45*sin(back),cos(light)+.45*cos(back)),u)
+    const local=PlanetPhysics.local(p,position(p,days));
+    if(hero&&gas){
+     const prev=project(position(p,days-.0003*(p.period||0)),p,m.indexOf(p));
+     PlanetPhysics.trace(c,p,px,py,r,light,Math.atan2(prev[1]-py,prev[0]-px),u,local.ratio)
     }
     const phase=-z/max(.1,Math.hypot((px-x)/d,(py-y)/d,z));
-    c.save();c.translate(px,py);
-    if(p.r>2&&r>7){
-     c.save();c.rotate(light);c.globalCompositeOperation='lighter';
-     // Offset the scattering envelope toward the light, allowing it
-     // to disappear behind the night side without a hard cutoff.
-     const shift=-r*.075;
-     const haze=c.createRadialGradient(shift,0,r*.924,shift,0,r*1.025);
-     haze.addColorStop(0,'#95dbffb5');haze.addColorStop(.27,'#7ecbff4a');haze.addColorStop(1,'#548fff00');
-     c.fillStyle=haze;c.fillRect(-r*1.11,-r*1.11,r*2.22,r*2.22);c.restore()
-    }
-    c.drawImage(disk(p,r,u,false,phase,light),-r,-r,2*r,2*r);c.restore();
+    world(c,p,px,py,r,u,phase,light,local.temp);
     if(fx.Text&&py-r>83&&py<h-175&&px>68&&px<w-68&&!used.some(([a,b])=>Math.abs(px-a)<138&&Math.abs(py-r-b)<31)){
      c.globalAlpha*=hero?1:ramp((opacity-.42)/.38);
      used.push([px,py-r]);
@@ -344,8 +407,8 @@ const Tours=(()=>{
    c.font='700 46px Inter';c.fillStyle='#fff';c.fillText(name,36,h-107,w-76);
    c.font='22px Inter';c.fillStyle='#dbebff';c.fillText(fact(model,focus,gas),38,h-70,w-76)
   }
-  if(a>.02){c.globalAlpha=a;c.font='600 16px Inter';c.fillStyle='#cadaee';c.fillText('ILLUSTRATION   /   Simulated view · enlarged bodies · compressed orbits'+(gas?' · UV gas in false color':''),34,38,w-68)}
+  if(a>.02){c.globalAlpha=a;c.font='600 16px Inter';c.fillStyle='#cadaee';c.fillText('ILLUSTRATION   /   Enlarged bodies · compressed orbits'+(gas?' · '+meta.status+' · false color':''),34,38,w-68)}
   c.restore()
  }
- return {ready,system,create,render,sun}
+ return {ready,system,create,render,sun,world,disk,featured,extremes}
 })();

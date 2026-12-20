@@ -52,20 +52,35 @@ const Documentary=(()=>{
      c.lineTo(x*scale,y*scale*.51)
     }
     c.stroke();
-    const [x,y]=Orbits.position(p,(t-.26)*planet.period*2.25);
-    marks.push({x:x*scale,y:y*scale*.51,p})
+    const days=(t-.26)*planet.period*2.25;
+    const [x,y]=Orbits.position(p,days);
+    marks.push({x:x*scale,y:y*scale*.51,p,days})
    }
-   const draw=m=>{if(m.p===planet)dot(m.x,m.y,15,'#9dfbec45');dot(m.x,m.y,m.p===planet?8:5,m.p===planet?'#aefff1':'#e5daca')};
+   const info=PlanetPhysics.profile(planet);
+   const draw=({p,x,y,days})=>{
+    const chosen=p===planet,r=chosen?13:6,angle=Math.atan2(y,x);
+    const env=PlanetPhysics.local(p,Orbits.position(p,days));
+    if(chosen&&info.mode){
+     const prev=Orbits.position(p,days-.0003*p.period);
+     PlanetPhysics.trace(c,p,x,y,r,angle,Math.atan2(prev[1]*scale*.51-y,prev[0]*scale-x),t,env.ratio)
+    }
+    const phase=-.86*y/Math.max(.0001,Math.hypot(x*.51,y));
+    Tours.world(c,p,x,y,r,t,phase,angle,env.temp);
+    if(chosen){c.strokeStyle='#98f2df';c.lineWidth=1.5;c.beginPath();c.arc(x,y,r+4,0,tau);c.stroke()}
+   };
    marks.filter(m=>m.y<0).forEach(draw);
    // Fade out the small central disk before the close-up disk appears.
    c.save();c.globalAlpha*=1-ease((t-.47)/.055);
-   const glow=c.createRadialGradient(0,0,2,0,0,100);
-   glow.addColorStop(0,'#fff6cc');glow.addColorStop(.22,'#ffac5a99');glow.addColorStop(1,'#ff642300');dot(0,0,100,glow);dot(0,0,15,'#fff3c9');c.restore();
+   Tours.sun(c,system.star,0,0,16,t);c.restore();
    marks.filter(m=>m.y>=0).forEach(draw);c.restore();
+   if(info.mode){
+    c.globalAlpha=intro*(1-ease((t-.46)/.12));
+    text(name+'   /   '+info.status+' · illustrative false color',46,48,17,'#a2efdc')
+   }
    if(titles){
     c.globalAlpha=intro*(1-ease((t-.47)/.065));
     text(host.name,46,h-148,38,'#ffffff',700);
-    text(host.d.toFixed(1)+' light-years from the Sun   /   '+host.planets.length+' known planet'+(host.planets.length===1?'':'s'),46,h-110,21,'#bbd1e9');
+    text((Math.hypot(...host.p)*3.26156).toFixed(1)+' light-years from the Sun   /   '+host.planets.length+' known planet'+(host.planets.length===1?'':'s'),46,h-110,21,'#bbd1e9');
     text('Illustrative phases   ·   Bodies enlarged',46,h-72,16,'#93aecb')
    }
   }

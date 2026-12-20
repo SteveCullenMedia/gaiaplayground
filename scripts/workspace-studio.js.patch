@@ -67,7 +67,7 @@
 - bind('Watch',()=>{pause();if(nowAt>=1)seek(0);play();if(state.playing)watching(true)});
 + bind('Watch',()=>{pause();if(film.route||film.point||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
   bind('Return',()=>{watching(false);pause()});bind('Play',play);
-@@ -601,4 +611,92 @@
+@@ -601,4 +611,126 @@
   if(deep.has('studio'))requestAnimationFrame(()=>enter(clamp(parseInt(deep.get('studio'))-1||0,0,4)));
 - state.project=()=>{commit();return clone({...film,playhead:nowAt,duration:sec,portrait,square,titles})};
 + state.project=(save=true)=>{if(save)commit();return clone({...film,playhead:nowAt,duration:sec,portrait,square,titles})};
@@ -78,10 +78,36 @@
 +  if(!ok)write('FilmStatus','Save or export this project before creating a new one.');return ok
 + }
 + function stopIndex(){return Math.min(film.route.length-1,Math.floor(nowAt*film.route.length))}
++ function featurePanel(){
++  if(!film?.route)return;
++  const i=stopIndex(),m=Tours.system(film.route[i]),p=Tours.featured(film,i);
++  const select=$('featureWorld'),link=$('gasSource');
++  select.replaceChildren();link.hidden=true;$('featureLabel').hidden=!p;
++  if(!p){put('featureFact','');return}
++  for(const body of m.plotted){
++   const option=document.createElement('option');option.value=option.textContent=body.name;
++   option.selected=body.name===p.name;select.append(option)
++  }
++  const info=PlanetPhysics.profile(p);
++  put('featureFact',PlanetPhysics.caption(p,film.fx.Gas));
++  if(info.source){link.href=info.source;put('gasSource','Observations · '+p.name+' ↗');link.hidden=false}
++  $('fxGas').disabled=!film.route.some((_,j)=>{
++   const world=Tours.featured(film,j);return world&&PlanetPhysics.profile(world).mode
++  });
++  $('fxGas').title=$('fxGas').disabled?'No featured planet in this film has a gas or dust effect.':'Show gas and dust for eligible featured planets.'
++ }
++ $('featureWorld').onchange=()=>{
++  if(!film?.route||rendering)return;
++  const i=stopIndex(),id=$('featureWorld').value;
++  if(!Tours.system(film.route[i]).plotted.some(p=>p.name===id))return;
++  pause();commit();film.featured??=film.route.map(()=>null);film.featured[i]=id;
++  if(film.route.length===1)film.subject=id;
++  seek((i+.59)/film.route.length);featurePanel();storeCut();dirty=true
++ };
 + function syncStops(){
 +  const j=stopIndex(),n=film.route.length,name=film.route[j],label=(j+1)+' / '+n+' · '+name;
 +  if($('stopNow').textContent!==label){
-+   put('stopNow',label);$('stopNow').setAttribute('aria-label','Jump to a system. Current stop '+label);
++   featurePanel();put('stopNow',label);$('stopNow').setAttribute('aria-label','Jump to a system. Current stop '+label);
 +   $('stopPrev').disabled=!j;$('stopNext').disabled=j===n-1
 +  }
 + }
@@ -119,25 +145,32 @@
 +    const b=document.createElement('button');b.textContent=text;b.title=description;b.setAttribute('aria-label',description);b.onclick=fn;box.append(b);return b
 +   }
 +   control(name,'Preview '+name,()=>jumpToStop(j));
-+   control('Up','Move '+name+' earlier',()=>{const r=film.route.slice();r.splice(j,1);r.splice(j-1,0,name);revise(r,j-1)}).disabled=!j;
-+   control('×','Remove '+name,()=>revise(film.route.filter((_,k)=>k!==j),0)).disabled=film.route.length===1;
++   control('Up','Move '+name+' earlier',()=>{
++    const r=film.route.slice(),f=film.featured?.slice();
++    r.splice(j,1);r.splice(j-1,0,name);
++    if(f)[f[j-1],f[j]]=[f[j],f[j-1]];
++    revise(r,j-1,f)
++   }).disabled=!j;
++   control('×','Remove '+name,()=>revise(film.route.filter((_,k)=>k!==j),0,film.featured?.filter((_,k)=>k!==j))).disabled=film.route.length===1;
 +   $('itinerary').append(box)
 +  }
-+  const gas=film.route.includes('GJ 436');$('gasSource').hidden=$('fxGas').hidden=!gas;
++  $('gasSource').hidden=true;
 +  if(film.fx.Closeup==null)film.fx.Closeup=true;
 +  for(const k of ['Paths','Tracks','Text','Gas','Closeup'])on('fx'+k,film.fx[k]);
-+  put('tourNote','Catalog periods drive motion. Sizes and spacing are compressed. Surface details, colors and orbital phases are illustrative.'+(gas?' The UV tail is an illustration of detected gas.':''));
++  put('tourNote','Catalog periods drive motion. Sizes, spacing, surfaces and phases are illustrative. Possible escape is hypothetical. Gas and dust use false color.');
 +  Tours.ready().then(map=>{dirty=true;
-+   if(film?.route?.some(n=>!map.has(n)))put('routeMessage','A stop is missing from the current catalog.')
++   featurePanel();if(film?.route?.some(n=>!map.has(n)))put('routeMessage','A stop is missing from the current catalog.')
 +  }).catch(()=>put('routeMessage','Reconnect to load planetary systems.'))
 + }
 + async function route(names,subject){
 +  await Tours.ready();if(!state.active||rendering)return;
 +  pause();commit();snapshot();choose(Tours.create(names,portrait,square,undefined,subject));tab(0);seek(.51/names.length)
 + }
-+ function revise(names,j){
++ function revise(names,j,featured){
 +  if(rendering||!protect())return;
 +  const cut=Tours.create(names,portrait,square,film.fx,film.subject);
++  if(featured)cut.featured=featured;
++  else if(film.featured)cut.featured=names.map((_,i)=>film.featured[i]||null);
 +  cut.name=film.name;cut.duration=sec;cut.titles=titles;
 +  choose(cut);seek((j+.51)/names.length);put('routeMessage','');if(innerWidth<851)drawer(true)
 + }
@@ -156,8 +189,9 @@
 +  $('nextSun').value='';revise([...film.route,h],film.route.length)
 + };
 + for(const k of ['Paths','Tracks','Text','Gas','Closeup'])$('fx'+k).onclick=()=>{
-+  if(!film.route||rendering)return;film.fx[k]=!film.fx[k];on('fx'+k,film.fx[k]);dirty=true;storeCut()
++  if(!film.route||rendering)return;film.fx[k]=!film.fx[k];on('fx'+k,film.fx[k]);featurePanel();dirty=true;storeCut()
 + };
++ $('extremeTrip').onclick=()=>{if(protect())route(Tours.extremes)};
 + $('newTrip').onclick=()=>{if(protect())route(['GJ 436','TRAPPIST-1','55 Cnc'])};
 + state.pause=pause;state.documentary=loadDocumentary;state.route=route;
   return state

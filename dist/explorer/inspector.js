@@ -69,7 +69,8 @@ const TargetInspector=(()=>{
     link('System','/explorer/?system='+q+'&transit=1');
     const sys=Orbits.system({planets:[name]},planets);
     const g=Photometry.configure(Sight.geometry(sys.star,sys.planets[0]));
-    if(g.valid&&g.through&&g.unit&&g.p.a)link('Film','/explorer/?film='+q)
+    if(sys.plotted.length)link('Flyby','/explorer/?flyby='+q);
+    if(g.valid&&g.through&&g.unit&&g.p.a)link('Transit film','/explorer/?film='+q)
    }
    if(record||p)link('Telescope',research+'&tab=simulator');
    link('NASA data','https://exoplanetarchive.ipac.caltech.edu/overview/'+q);

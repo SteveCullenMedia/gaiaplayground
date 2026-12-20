@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=28"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=27"><link rel="stylesheet" href="explorer/inspector.css?v=27"><link rel="stylesheet" href="explorer/workspace.css?v=32"><link rel="stylesheet" href="explorer/asterisms.css?v=32"></head>
+<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=28"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=27"><link rel="stylesheet" href="explorer/inspector.css?v=27"><link rel="stylesheet" href="explorer/workspace.css?v=33"><link rel="stylesheet" href="explorer/asterisms.css?v=33"></head>
 <body data-scene="sky">
 <div id="deck">
  <div id="signature"></div>
@@ -180,7 +180,10 @@
 <button id="plus" data-icon="plus" title="Zoom in"></button><button id="minus" data-icon="minus" title="Zoom out"></button><button id="home" data-icon="home" title="Reset view"></button>
 </section>
 <button id="resolveStatus" hidden></button><div id="modeHint" hidden>Drag to orbit · Pinch to zoom · Tap a star</div><div id="foot">
-<button hidden id="tripVisit">Explore planets</button><div id="place"><button id="targets" title="Go to a location"><span id="where">Galactic center</span><i data-icon="down"></i></button><div id="coords"></div></div>
+<div id="arrival" hidden>
+ <button id="tripVisit" hidden><canvas id="arrivalView" width="224" height="144" aria-hidden="true"></canvas><span><b id="arrivalName">Explore planets</b><small id="arrivalFact"></small></span></button>
+ <button id="arrivalFilm">Film</button><button id="arrivalHide" aria-label="Dismiss system preview">×</button>
+</div><div id="place"><button id="targets" title="Go to a location"><span id="where">Galactic center</span><i data-icon="down"></i></button><div id="coords"></div></div>
 <div id="transport" class="glass"><button id="play" title="Play tour" data-icon="play"></button><div id="tourName">Sky tour</div><input type="range" min="0" max="3000" value="0" id="seek" aria-label="Tour time"><time id="clock">0:00 / 0:30</time><button id="loop" title="Loop tour" data-icon="loop"></button></div>
 <div id="studioCorner">
 <button id="hide" data-icon="eye" title="Hide controls"><span>Hide UI</span></button>
@@ -217,6 +220,10 @@
 <h3>Catalog snapshots · Dec 2026</h3>
 <p><a href="https://gea.esac.esa.int/archive/">Gaia DR4</a> · ESA and the Gaia Data Processing and Analysis Consortium. Candidate catalog, Sozzetti et al. 9,586 of 9,595 entries match 9,572 unique map locations by source ID. Nine lacked a main-table match. Catalog membership is not confirmation. Selection effects shape the apparent distribution.</p>
 <p><a href="https://exoplanetarchive.ipac.caltech.edu/">NASA Exoplanet Archive</a> · 4,877 distinct host names in the Planetary Systems Composite Parameters table. Counts are per system. Multiple components may share a count. NASA Exoplanet Science Institute, Caltech, under contract with NASA.</p>
+<h3>Reading a planet scene</h3>
+<p>Open Systems and choose a planet. Tap its caption for a close approach. Gas &amp; dust adds illustrative colors. Blue and violet show detections of extended or escaping gas, gold shows inferred dust, and a “Possible escape” label marks a hypothetical plume. Drawn shapes, sizes, surface features and colors are interpretations. A missing plume says nothing about whether a world has air.</p>
+<p>Possible escape is a visual rule, not a measured loss rate. It considers planets of at least 3 Earth radii with an orbital semimajor axis up to 0.15 AU, equilibrium temperature at least 1,050 K and irradiation at least 180 times Earth’s. With a measured mass and radius, the flux divided by mass-to-radius in Earth units must reach 10. Otherwise the flux must reach 500. Actual escape depends on high-energy radiation, gravity, gas chemistry and wind.</p>
+<p>Brightness follows orbital distance. Heat is illustrated relative to equilibrium temperature, assuming an immediate response. A flux-derived temperature assumes zero reflectivity and uniform heat distribution. The orbit clock is simulated. Surface drift does not measure rotation. Atmosphere artwork does not affect transit photometry.</p>
 <h3>Exoplanet hosts in Local 3D</h3><p>Tap Exoplanet hosts to frame the Sun and nearby confirmed hosts. Each colored marker represents a NASA host entry. Marker color and size indicate how many confirmed planets NASA lists for that host. Tap a number to set the minimum. The selected Gaia sample appears behind the host markers by default. Adjust Background stars to change its brightness. Switch Hosts only on to hide those stars, then off to restore them at the same brightness. Select a marker or its label for planet names, then fly to it. The Sun button restores the selected neighborhood. Play orbits the current center.</p>
 <p>The <a href="https://exoplanetarchive.ipac.caltech.edu/docs/API_PS_columns.html">NASA Exoplanet Archive composite table</a> supplies names, distances and Galactic coordinates. This snapshot contains 3,333 hosts within 2,283 light-years, grouped by host name and distinct planet name. The Sky map uses system totals which may include companions. The local overlay counts planets per named host. It excludes unconfirmed candidates. A star without a marker may still have planets. Discovery coverage is uneven.</p>
 <p>The distance filter uses NASA catalog distances independently of the background star sample. For 2,508 hosts we use Gaia positions and velocities where a unique ID match also agrees within 20 arcseconds and 10% in distance. The rest use NASA coordinates and appear only at the catalog epoch. At other times only motion matches appear. The GPU counter covers the background stars. Host markers are drawn separately and persist during adaptive preview.</p><h3>Local sample</h3><p>Start with 150,000 Gaia DR4 sources within about 326 light-years. Larger samples add more records and extend the volume to about 711 light-years at 1M, 993 at 2M, 1,553 at 5M, 2,283 at 10M, 2,526 at 12M, 2,883 at 15M, 3,483 at 20M and 4,838 at 30M. Above 10M the sample adds stars by distance across all sky regions beyond 700 parsecs. The outer sample has been rebuilt, so the 12M and 15M boundaries have changed. The separate confirmed host catalog still ends at 2,283 light-years. All have parallax signal-to-noise over 10 and measured radial velocities. These selections are incomplete and uneven across the sky. Distances use inverse parallax. Display sizes are exaggerated. BP−RP colors are approximate. Temperature mode uses only matched estimates, whose coverage varies between samples. Positive barycentric velocities recede.</p>
@@ -231,7 +238,8 @@
  <div class="ob-head"><button id="obClose" data-icon="chev">Back</button><b id="obTitle"></b><div class="ob-fill"></div><button id="obSnap" title="Save image" data-icon="camera"></button><button id="obOptions" data-icon="layers">Controls</button></div>
  <div id="obScene">
   <canvas id="obCanvas" aria-label="Interactive astronomical view"></canvas>
-  <div id="obStamp"><b id="obName"></b><span id="obMeta"></span></div>
+  <div id="obStamp"><b id="obName"></b><span id="obMeta"></span>
+  <button id="worldCue" hidden><strong id="cueName"></strong><span id="cueText"></span></button></div>
   <div id="obScale"></div><div id="transitReadout" hidden></div><button id="tripLaunch" hidden>Fly to star</button>
   <div id="obZoom"><button id="obPlus" data-icon="plus" title="Zoom in"></button><button id="obMinus" data-icon="minus" title="Zoom out"></button><button id="obReset" data-icon="home" title="Recenter"></button></div>
  </div>
@@ -279,6 +287,10 @@
    <input id="sysQuery" type="search" placeholder="Star or planet name" autocomplete="off" aria-label="Search host stars or planets">
    <div id="sysMatches" hidden></div>
    <div class="ob-row"><button id="researchObject">Research planet</button><button id="filmObject">Make film</button></div><div id="sysPicks"></div>
+   <select id="worldExamples" aria-label="Find a planetary phenomenon">
+    <option value="">Explore a phenomenon…</option>
+    <option>GJ 436 b</option><option>WASP-121 b</option><option>HAT-P-32 b</option><option>WASP-12 b</option><option>K2-22 b</option><option>55 Cnc e</option><option>HD 80606 b</option><option>WASP-76 b</option>
+   </select>
    <div class="ob-cap">System view</div>
    <div class="ob-tabs"><button id="sysOrbit">Orbits</button><button id="sysScale">True scale</button><button id="sysCompare">Sizes</button></div>
    <button id="sysEye">Watch a transit from Earth</button>
@@ -306,6 +318,12 @@
    <div class="ob-row"><button id="sysBand">Flux band</button><button id="sysLabels">Labels</button></div>
    <div class="ob-cap">Inspect a body</div>
    <div id="sysBodies"></div>
+   <div id="physicalBox" hidden>
+    <div class="ob-row"><button id="sysEffects">Gas &amp; dust</button><button id="sysNear">Closest approach</button></div>
+    <details id="phenomenon"><summary id="physicalTitle"></summary><p id="physicalInfo"></p>
+    <a id="physicalSource" target="_blank" rel="noopener">Observation source ↗</a>
+    </details>
+   </div>
    <div id="sysRingBox" hidden>
     <strong>Possible rings · unconfirmed</strong>
     <p id="ringNote"></p><p id="ringSize"></p>
@@ -353,11 +371,13 @@
 <section id="director">
 <div class="cs-label">Multi-star flythrough</div>
 <button id="newTrip" class="cs-wide">Tour three planetary systems</button>
+<button id="extremeTrip" class="cs-wide">Tour extreme worlds</button>
 <div id="tourEditor" hidden>
 <div id="itinerary"></div>
 <div class="cs-row"><input id="nextSun" list="allHosts" placeholder="Add a host star" aria-label="Add a host star" autocomplete="off"><datalist id="allHosts"></datalist><button id="appendSun">Add</button></div>
 <div id="routeMessage" role="status"></div>
-<button id="fxCloseup" class="cs-wide">Planet close-up</button><div id="fx"><button id="fxPaths">Orbits</button><button id="fxTracks">Trails</button><button id="fxText">Labels</button><button id="fxGas">Gas tail</button></div>
+<label id="featureLabel">Featured planet<select id="featureWorld" aria-label="Featured planet at this stop"></select></label>
+<p id="featureFact"></p><button id="fxCloseup" class="cs-wide">Planet close-up</button><div id="fx"><button id="fxPaths">Orbits</button><button id="fxTracks">Trails</button><button id="fxText">Labels</button><button id="fxGas">Gas &amp; dust</button></div>
 <p id="tourNote"></p><a id="gasSource" href="https://science.nasa.gov/missions/hubble/hubble-sees-a-behemoth-bleeding-atmosphere-around-a-warm-neptune-sized-exoplanet/" target="_blank" rel="noopener">Hubble · Hydrogen around GJ 436 b</a>
 </div></section>
      
@@ -465,4 +485,4 @@
   </div>
  </div>
 </div>
-<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=28"></script><script src="cinema.js?v=18"></script><script src="explorer/inspector.js?v=27"></script><script src="explorer/documentary.js?v=27"></script><script src="explorer/tours.js?v=32"></script><script src="explorer/flight-story.js?v=32"></script><script src="explorer/studio.js?v=32"></script><script src="orbits.js?v=18"></script><script src="explorer/orbit-correction.js?v=32"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=32"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=32"></script><script src="explorer/selection.js?v=32"></script><script src="explorer/asterisms.js?v=32"></script><script src="explorer/navigation.js?v=32"></script><script src="explorer/library.js?v=32"></script><script src="explorer/survey.js?v=2"></script><script src="explorer/workspace.js?v=32"></script><script src="explorer/resilience.js?v=32"></script></body></html>
+<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=28"></script><script src="cinema.js?v=18"></script><script src="explorer/inspector.js?v=33"></script><script src="explorer/documentary.js?v=33"></script><script src="explorer/planet-physics.js?v=33"></script><script src="explorer/tours.js?v=33"></script><script src="explorer/flight-story.js?v=33"></script><script src="explorer/studio.js?v=33"></script><script src="orbits.js?v=18"></script><script src="explorer/orbit-correction.js?v=33"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=33"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=33"></script><script src="explorer/selection.js?v=33"></script><script src="explorer/asterisms.js?v=33"></script><script src="explorer/navigation.js?v=33"></script><script src="explorer/library.js?v=33"></script><script src="explorer/survey.js?v=2"></script><script src="explorer/workspace.js?v=33"></script><script src="explorer/planet-scene.js?v=33"></script><script src="explorer/resilience.js?v=33"></script></body></html>

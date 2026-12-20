@@ -93,7 +93,7 @@ body [hidden]{display:none!important}
 @media(max-height:560px){#begin{bottom:65px}#begin h2{font-size:28px;margin:5px 0 10px}#begin .eyebrow{display:none}#begin #skip{top:-6px}#deck #destinations{top:var(--rail)}body{--rail:48px;--chrome:96px}body #deck{grid-template-rows:48px}#deck #signature h1{display:none}}
 #sirius{width:100%;color:#aeffec;background:#123e43;border-radius:12px;margin-bottom:8px}#vNote{font-size:13px;color:#c1d3e5;line-height:1.45;margin:10px 0}
 body:has(#csShade:not([hidden])) #deck{visibility:hidden}#studio #csShade{z-index:18}
-#studio #director #newTrip:has(+ #tourEditor:not([hidden])){background:#142638;color:#a9f2e2}
+#studio #director #newTrip:has(~ #tourEditor:not([hidden])){background:#142638;color:#a9f2e2}
 #chrome #layers button:disabled{opacity:.38}
 #chrome #layers #samples+p {font-size:14px;line-height:1.45;color:#c2d4e7}
 #chrome #layers.closed #collapse{min-width:44px}
@@ -171,4 +171,44 @@ body:not([data-scene=space]) #sharedStar,#chrome:has(#layers:not(.closed)) #shar
 @media(max-width:580px){
  #studio #stopNav #stopPrev,#studio #stopNav #stopNext{display:none}
  #studio #stopNav #stopNow{width:100%;padding-inline:5px;font-size:12px}
+}
+
+/* Planet scenes, separate from the angular and physical scales. */
+#arrival:not([hidden]){display:flex;align-items:center;gap:5px;position:absolute;left:50%;transform:translateX(-50%);bottom:79px;max-width:calc(100vw - 26px);width:max-content;padding:5px;background:#071322f7;border:1px solid #88ebdd59;box-shadow:0 10px 38px #0008;border-radius:18px;overflow:hidden}
+#chrome #arrival #tripVisit{position:static;left:auto;transform:none;min-width:0;flex:1;display:flex;gap:8px;padding:0 12px 0 0;max-width:335px;height:auto;min-height:54px;background:transparent;border:0;border-radius:13px;box-shadow:none;text-align:left}
+#arrival #arrivalView{width:100px;height:64px;flex:none;background:#030714;border-radius:12px}
+#arrival span{min-width:0;display:grid;gap:5px}
+#arrival b,#arrival small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e5f6ff}
+#arrival b{font-size:15px}#arrival small{font-size:12px;color:var(--sea)}
+#arrival #arrivalFilm,#arrival #arrivalHide{min-height:44px;flex:none;min-width:44px}
+#arrival #arrivalFilm{background:var(--sea);color:#071a23;border-radius:12px;padding:0 14px}
+#arrival #arrivalHide{font-size:22px;padding:0;color:#bacbde}
+body:not([data-scene=space]) #arrival,#chrome:has(#inspector:not([hidden])) #arrival{display:none!important}
+#obScene #worldCue{position:static;pointer-events:auto;margin-top:8px;width:max-content;max-width:calc(100% - 88px);display:grid;gap:4px;justify-items:start;justify-content:start;white-space:normal;text-align:left;line-height:1.2;padding:10px 14px;border:1px solid #9cf4e141;background:#0c1d2cd9;border-radius:14px;box-shadow:0 4px 18px #0004}
+#obScene #worldCue[hidden],#chrome #arrival[hidden],#featureLabel[hidden],#physicalBox[hidden],#obPanel #sysNear[hidden]{display:none}
+#worldCue strong{font-size:14px;color:#e3f5ff}#worldCue span{font-size:12px;color:var(--sea)}
+#worldCue span:after{content:'  ›'}
+#obPanel #worldExamples,#studio #featureWorld{width:100%;padding:9px;margin-top:8px;border-radius:10px;border:1px solid #a4d8f633;color:#c4f2ef;background:#102334;min-height:44px}
+#obPanel #physicalBox{margin:10px 0;border-radius:14px;background:#9dd4ff0c;padding:2px 10px 12px}
+#obPanel #physicalBox button{font-size:13px;white-space:normal}
+#phenomenon summary{padding-top:10px}#physicalSource{color:var(--sea)}
+#studio #featureLabel{display:block;line-height:1.35;color:#bbd1e4;font-size:13px;margin-top:10px}
+#studio #featureFact{line-height:1.5;color:#acefe6;font-size:13px;margin:10px 0 14px}
+#studio #extremeTrip{margin-top:6px}
+#studio #fxGas:disabled{opacity:.45}
+@media(max-width:750px){
+ #arrival:not([hidden]){bottom:135px;gap:0}
+ #arrival #arrivalView{width:74px;height:49px}
+ #chrome #arrival #tripVisit{padding-right:6px;max-width:calc(100vw - 144px)}
+ #arrival #arrivalFilm{padding-inline:10px}
+ #arrival b{font-size:13px}#arrival small{font-size:11px}
+ #obScene #worldCue{padding:8px 10px;max-width:calc(100% - 30px)}
+}
+@media(max-height:560px){
+ #obScene #worldCue{margin:0;max-width:100%;padding:5px 8px}
+ #worldCue strong{font-size:12px}
+ #obScene #obStamp:has(#worldCue:not([hidden])){max-width:62%;left:12px;top:7px}
+ #obStamp:has(#worldCue:not([hidden])) #obMeta,#obStamp:has(#worldCue:not([hidden])) #obName{display:none}
+ #arrival:not([hidden]){bottom:69px}
+ #arrival #arrivalView{display:none}
 }

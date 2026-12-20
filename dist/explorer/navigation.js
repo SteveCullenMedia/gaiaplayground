@@ -218,8 +218,7 @@ const Explorer=(()=>{
  const caption=cameraCaption;
  cameraCaption=()=>{
   caption();StarLink.draw();Asterisms.draw();
-  $('tripVisit').hidden=!center?.host||!!anim||!$('inspector').hidden;
-  if(center?.host)put('tripVisit','Explore '+hostName(center.host))
+  if(typeof PlanetScene!=='undefined')PlanetScene.arrival(!anim&&$('inspector').hidden&&!record&&!stillShot&&mode&&!ui.hidden?center?.host:null)
  };
  $('tripVisit').onclick=()=>{if(center?.host)go('systems',null,{host:center.host.name})};
  const previousHome=$('home').onclick;
@@ -257,7 +256,9 @@ const Explorer=(()=>{
   if(source?.temp>0){
    const figure=document.createElement('figure'),cap=document.createElement('figcaption');
    figure.className='starStudy';cap.textContent='Surface illustration · '+fmtN(Math.round(source.temp))+' K';
-   figure.append(O.portrait(source.id||source.name,source.temp),cap);$('idata').prepend(figure)
+   figure.append(O.portrait(source.id||source.name,source.temp),cap);$('idata').prepend(figure);
+   const host=o.host||h||(o.index!=null&&hostLookup.get(o.index));
+   if(host&&typeof PlanetScene!=='undefined')PlanetScene.portrait(host,figure,cap)
   }
   if(h){const b=btn('Fly there in Space',()=>go('space',null,{host:h.name}));b.className='visitSystem';$('idata').append(b)}
  };

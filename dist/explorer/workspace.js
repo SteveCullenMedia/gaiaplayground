@@ -131,14 +131,17 @@ window.Desk=(()=>{
    else{leave();await X.go(a.kind,a,null,false)}
   }finally{restoring=false;paint();capture()}
  }
- async function movie(host,planet){
+ async function movie(host,planet,style='auto'){
   if($('drawer').open)$('drawer').close();
   const draft=cinema.active?X.snapshot():X.last.get('studio');
   if(draft&&!Journeys.protect(draft)){note('Save or export your current draft first. The Library is unavailable or full.');return}
   let film=false;
   try{
-   if(planet){await Documentary.catalog();film=!!Documentary.scene(planet)}
-   if(!film)await Tours.ready()
+   if(planet&&style!=='flyby'){await Documentary.catalog();film=!!Documentary.scene(planet)}
+   if(!film){
+    await Tours.ready();
+    if(host&&(!Tours.system(host)?.plotted.length||planet&&!Tours.system(host).plotted.some(p=>p.name===planet)))return note('No orbit available for this target.')
+   }
   }catch{note('Could not load the film catalog. Please reconnect and try again.');return}
   await X.go('studio',null,film?{film:planet}:{subject:planet,tour:host?[host]:['GJ 436','TRAPPIST-1','55 Cnc']})
  }
@@ -208,7 +211,7 @@ window.Desk=(()=>{
   }
   if(cinema.active){
    const p=cinema.project(false),ref=projectStar(p);
-   return {ref,planet:p.documentary||p.subject}
+   return {ref,planet:p.documentary||(p.route?Tours.featured(p,Math.min(p.route.length-1,Math.floor(p.playhead*p.route.length)))?.name:p.subject)}
   }
   const ref=StarLink.source(),a=observatory.active?observatory.snapshot():{};
   return {ref,planet:a.kind==='systems'&&a.body!==a.host?a.body:null}
@@ -262,7 +265,7 @@ window.Desk=(()=>{
   }else target(n)
  };
  $('xBack').onclick=back;$('obClose').onclick=back;$('csExit').onclick=back;
- $('filmObject').onclick=()=>{const a=X.snapshot();movie(a.host,a.host===a.body?null:a.body)};
+ $('filmObject').onclick=()=>{const a=X.snapshot();movie(a.host,a.host===a.body?null:a.body,a.view===3?'auto':'flyby')};
  function planetName(){const a=X.snapshot();return a.host!==a.body?a.body:hostData.find(h=>h.name===a.host)?.planets[0]}
  $('researchObject').onclick=()=>{const p=planetName();if(p)target(p)};
  $('practiceLink').onclick=()=>{const p=planetName();if(p)target(p,'&tab=simulator')};
@@ -294,7 +297,23 @@ window.Desk=(()=>{
  const api={paint,before,after,research,back,move,recent,movie,flyby,constellation,target,sessions,system,get researching(){return researching}};
  queueMicrotask(()=>{
   if(restart&&saved&&!q.has('system')&&!q.has('film')&&!location.hash)restore(saved);
-  else if(q.get('tour')==='worlds'&&!location.hash){
+  else if((q.get('tour')==='extreme'||q.has('flyby'))&&!location.hash){
+   const start=async()=>{
+    const map=await Tours.ready();
+    if(q.has('flyby')){
+     const name=q.get('flyby').trim().toLowerCase();
+     for(const h of map.values()){
+      const planet=h.planets.find(n=>n.toLowerCase()===name);
+      if(planet||h.name.toLowerCase()===name)return movie(h.name,planet,'flyby')
+     }
+     return note('No matching star or planet in the local catalog.')
+    }
+    const draft=X.last.get('studio');
+    if(draft&&!Journeys.protect(draft))return note('Save your current project first.');
+    await X.go('studio',null,{tour:Tours.extremes})
+   };
+   start().catch(()=>note('Reconnect to load the planet catalog.'))
+  }else if(q.get('tour')==='worlds'&&!location.hash){
    movie().catch(()=>note('Unable to load the film catalog.'))
   }else if(q.has('constellation')&&!location.hash){
    const start=async()=>{

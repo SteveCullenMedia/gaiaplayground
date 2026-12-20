@@ -10,9 +10,9 @@ const document={createElement(){
  });
  return tile
 }};
-const script=['cinema.js','orbits.js','explorer/tours.js'].map(read).join('\n');
+const script=['cinema.js','orbits.js','explorer/planet-physics.js','explorer/tours.js'].map(read).join('\n');
 const get=async name=>JSON.parse(read(name));
-const render=vm.runInThisContext('(function(document,get,clamp){'+script+';return Tours})')(document,get,(v,a,b)=>Math.min(b,Math.max(a,v)));
+const render=vm.runInThisContext('(function(document,get,clamp){'+script+';return {...Tours,physics:PlanetPhysics}})')(document,get,(v,a,b)=>Math.min(b,Math.max(a,v)));
 let depth=0,frames=[],texts=[],ox=0,oy=0,stack=[];
 const c=new Proxy({
  save(){stack.push([ox,oy,this.globalAlpha]);depth++},
@@ -49,7 +49,7 @@ const mean=({data,width},lo=0,hi=1)=>{
   frames=[];texts=[];
   render.render(c,w,h,film,(i+t)/3,true);
   assert.equal(depth,0);assert(frames.length>=2);
-  return frames.filter(frame=>frame.width!==384).sort((a,b)=>b.r-a.r)[0]
+  return frames.filter(frame=>![96,384].includes(frame.width)).sort((a,b)=>b.r-a.r)[0]
  }
  const full=paint(0,.32,1280,720);
  assert(texts.some(t=>t.includes('Escaping hydrogen')));
@@ -59,7 +59,7 @@ const mean=({data,width},lo=0,hi=1)=>{
  paint(0,.52,720,720);
  assert(!texts.some(t=>t.includes('Escaping hydrogen')));
  assert.equal(film.fx.Closeup,true);
- const starDisk=()=>frames.find(f=>f.width===384);
+ const starDisk=()=>frames.find(f=>[96,384].includes(f.width));
  const inside=({x,y,r},w,h)=>x>=r&&y>=r&&x+r<=w&&y+r<=h;
  for(const [w,h] of [[720,1280],[720,720],[1280,720]]){
   for(let i=0;i<3;i++){
@@ -96,5 +96,54 @@ const mean=({data,width},lo=0,hi=1)=>{
  paint(1,.03,1280,720);
  assert(starDisk().alpha<.03);
  assert.equal(film.keys[1].x,42);
+ // Verify all local orbits and classification boundaries. Curated gas,
+ // inferred dust, and heuristic illustrations remain distinct.
+ const catalog=await render.ready(),P=render.physics;
+ let total=0,gas=0,dust=0,possible=0,variable=0,thermal=0;
+ const byName={};
+ for(const name of catalog.keys()){
+  const model=render.system(name);
+  for(const p of model.plotted){
+   const m=P.profile(p);byName[p.name]=p;total++;
+   if(m.temp)thermal++;if(m.ratio)variable++;
+   for(const factor of [1-p.ecc,1+p.ecc]){
+    const heat=P.local(p,[0,p.a*factor]);
+    assert(Math.abs(heat.ratio*factor**2-1)<1e-10);
+    if(m.temp)assert(Math.abs(heat.temp*Math.sqrt(factor)-m.temp)<1e-7)
+   }
+   if(m.mode==='possible'){
+    possible++;assert(!m.source&&m.status==='Possible escape'&&m.temp>=1050&&p.r>=3&&p.a<=.15&&m.flux>=180);
+   }else if(m.mode){
+    assert(m.source.startsWith('https://'));
+    if(m.mode.startsWith('dust'))dust++;else gas++
+   }
+  }
+ }
+ assert.deepEqual([total,gas,dust,possible,variable,thermal],[4510,11,2,511,517,4490]);
+ assert.equal(P.profile(byName['TRAPPIST-1 b']).mode,null);
+ assert.equal(P.profile(byName['WASP-76 b']).mode,'possible');
+ assert.equal(P.profile(byName['WASP-12 b']).mode,'stream');
+ assert.equal(P.profile(byName['WASP-121 b']).mode,'twin');
+ assert.equal(P.profile({name:'Unknown'}).temp,null);
+ assert.equal(P.profile({name:'Unknown',r:12,temp:1800,a:.1}).mode,null);
+ const cut=render.create(render.extremes,false,false),subjects=['WASP-121 b','K2-22 b','55 Cnc e','HD 80606 b'];
+ for(const [i,body] of subjects.entries()){
+  assert.equal(render.featured(cut,i).name,body);
+  for(const [w,h] of [[720,1280],[720,720],[1280,720]]){
+   frames=[];texts=[];render.render(c,w,h,cut,(i+.59)/4,true);
+   const disk=frames.find(f=>f.width===256);
+   assert(disk&&inside(disk,w,h),body);assert(texts.some(t=>t.includes(body)));
+   assert.equal(depth,0);
+  }
+ }
+ cut.featured=[null,null,'55 Cnc f',null];
+ assert.equal(render.featured(JSON.parse(JSON.stringify(cut)),2).name,'55 Cnc f');
+ assert.equal(render.featured(cut,0).name,'WASP-121 b');
+ const hypothetical=render.create(['WASP-76'],false,false);
+ for(const show of [true,false]){
+  texts=[];hypothetical.fx.Gas=show;render.render(c,1280,720,hypothetical,.58,false);
+  assert.equal(texts.some(t=>t.includes('Possible escape')),show)
+ }
+ console.log('Checked all 4510 orbits, 13 sourced phenomena, 511 possible outflows and four extreme worlds across 3 formats.');
  console.log('Studio passes limb darkening, rotation, repeatable scrubbing, crescent phases, UV disclosure, closeups, transitions and three film aspect ratios.')
 })().catch(e=>{console.error(e);process.exitCode=1});

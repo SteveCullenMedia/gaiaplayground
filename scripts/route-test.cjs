@@ -2,7 +2,7 @@ const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/st
 const root=process.argv[2]||'dist';
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 const ctx=vm.createContext({get:async name=>JSON.parse(read(name)),clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),console});
-for(const name of ['cinema.js','orbits.js','explorer/tours.js'])vm.runInContext(read(name),ctx);
+for(const name of ['cinema.js','orbits.js','explorer/planet-physics.js','explorer/tours.js'])vm.runInContext(read(name),ctx);
 const {Cinema,Tours,Orbits}=vm.runInContext('({Cinema,Tours,Orbits})',ctx);
 (async()=>{
  const hosts=await Tours.ready(), stops=['GJ 436','TRAPPIST-1','55 Cnc'];

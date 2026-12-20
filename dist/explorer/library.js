@@ -23,6 +23,7 @@ const Journeys=(()=>{
   if(a.kind==='studio'){
    const p=a.project;
    if(p.point!=null)check(!p.route&&!p.documentary&&FlightStory.valid(p.point));
+   if(p.featured!=null)check(Array.isArray(p.route)&&Array.isArray(p.featured)&&p.featured.length===p.route.length&&p.featured.every(n=>n===null||word(n)));
    if(p.route){if(p.fx?.Closeup!=null)check(typeof p.fx.Closeup==='boolean');check(Array.isArray(p.route)&&p.route.length>0&&p.route.length<=6&&p.route.every(word));check(p.fx&&['Paths','Tracks','Text','Gas'].every(k=>typeof p.fx[k]==='boolean'))}
    if('square' in p){flags(p,'square');check(!(p.square&&p.portrait))}
    if('portrait' in p)flags(p,'portrait');
@@ -54,7 +55,7 @@ const Journeys=(()=>{
   }else if(a.kind==='systems'){
    check(word(a.body)&&word(a.host)&&int(a.view,3)&&range(a.zoom,.3,1e6));
    if(a.phase!=null)check(range(a.phase,0,1));
-   for(const key of ['wide','ringsOn','assume','dual','limb'])if(a[key]!=null)check(typeof a[key]==='boolean');
+   for(const key of ['effects','wide','ringsOn','assume','dual','limb'])if(a[key]!=null)check(typeof a[key]==='boolean');
    if(a.linearU!=null)check(range(a.linearU,0,1));
    if(a.planetPpm!=null)check(int(a.planetPpm,10000));
    if(a.visit!=null)check(a.visit===-1||int(a.visit,100));
