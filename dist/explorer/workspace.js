@@ -296,7 +296,15 @@ window.Desk=(()=>{
  const saved=entry(index);
  const api={paint,before,after,research,back,move,recent,movie,flyby,constellation,target,sessions,system,get researching(){return researching}};
  queueMicrotask(()=>{
-  if(restart&&saved&&!q.has('system')&&!q.has('film')&&!q.has('space')&&!location.hash)restore(saved);
+  if(restart&&saved&&!q.has('system')&&!q.has('film')&&!q.has('space')&&!q.has('director')&&!location.hash)restore(saved);
+  else if(q.has('director')&&!location.hash){
+   Tours.ready().then(()=>{
+    const draft=X.last.get('studio');
+    if(draft&&!Journeys.protect(draft))return note('Save the current film before opening this project.');
+    const project=FlightDirector.showcase(q.get('director')==='vertical');
+    return X.go('studio',{kind:'studio',tier,project,title:project.name},null,false)
+   }).catch(()=>note('Reconnect to load the featured systems.'))
+  }
   else if((q.get('tour')==='extreme'||q.has('flyby'))&&!location.hash){
    const start=async()=>{
     const map=await Tours.ready();

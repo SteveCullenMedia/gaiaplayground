@@ -542,7 +542,7 @@ const Tours=(()=>{
  function render(c,w,h,f,t,titles){
   const n=f.route.length,i=Math.min(n-1,Math.floor(t*n)),u=t*n-i,name=f.route[i],model=system(name);
   if(!model)return;
-  const a=fade(u/.275)*fade((1-u)/.24),fx=f.fx,short=Math.min(w,h),m=model.plotted;
+  const a=f.transition&&f.transition!=='travel'?1:fade(u/.275)*fade((1-u)/.24),fx=f.fx,short=Math.min(w,h),m=model.plotted;
   const focus=featured(f,i),meta=focus&&PlanetPhysics.profile(focus),gas=fx.Gas&&meta?.mode,single=m.length===1;
   // A continuous tracking shot, independent of atan2's branch cut. Framing
   // follows the selected orbit rather than assuming the first planet.
@@ -670,5 +670,5 @@ const Tours=(()=>{
   if(a>.02){c.globalAlpha=a;c.font='600 16px Inter';c.fillStyle='#cadaee';c.fillText('ILLUSTRATION   /   Enlarged bodies · compressed orbits'+(gas?' · '+meta.status+' · false color':''),34,38,w-68)}
   c.restore()
  }
- return {ready,system,create,render,sun,world,disk,featured,extremes}
+ return {ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
 })();

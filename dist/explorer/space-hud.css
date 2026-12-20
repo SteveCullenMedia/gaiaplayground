@@ -148,3 +148,22 @@ body[data-scene=space] #chrome.inSystem :is(#foot,#sharedStar,#layers,#hostQuick
  #spaceHUD [data-sh=light]>div{font-size:10px}
  #spaceHUD [data-sh=pilot]{flex-direction:row;top:unset;bottom:95px}
 }
+#spaceHUD [data-sh=film]{color:#cef6ff;font-weight:600}
+#spaceHUD [data-sh=film][data-mode=active]{background:#982f41;color:white}
+#cameraRoll{width:min(440px,94vw);max-height:85dvh;background:#0f1b2c;color:#edf6ff;border:1px solid #a8d5ff40;border-radius:22px;padding:18px;box-shadow:0 18px 70px #02081cab;overflow:auto}
+#cameraRoll::backdrop{background:#01091596}
+#cameraRoll header,#cameraRoll>div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+#cameraRoll strong{font-size:19px}
+#cameraRoll p{color:#b7ccdf;font-size:14px;line-height:1.55;margin:10px 0 14px}
+#cameraRoll button{font-size:14px;padding:8px 12px;border-radius:12px;background:#213549;color:#e8f6ff;min-height:44px}
+#cameraRoll>button{width:100%;background:#215151;color:#b6fff1}
+#cameraRoll button.primary{background:#9af3db;color:#092d2c;font-weight:700}
+#cameraRoll>div button:first-child{flex:1;justify-content:flex-start}
+#cameraRoll button:hover{filter:brightness(1.25)}
+@media(max-width:580px){
+ #spaceHUD [data-sh=film]{padding:0 6px;font-size:12px}
+ #spaceHUD [data-sh=film] svg{display:none}
+ #spaceHUD .sh-location{width:calc(100% - 2 * var(--sx));gap:5px}
+ #spaceHUD .sh-location [data-sh=exit]{padding:0 6px 0 0;font-size:12px}
+ #spaceHUD [data-sh=camera]{font-size:10px}
+}

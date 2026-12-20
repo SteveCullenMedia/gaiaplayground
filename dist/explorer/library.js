@@ -31,6 +31,8 @@ const Journeys=(()=>{
   }
   if(a.kind==='studio'){
    const p=a.project;
+   if(p.shots||p.transition)check(FlightDirector.validate(p));
+   if(p.sound!=null)check(['orbit','dawn','none'].includes(p.sound.score)&&range(p.sound.music,0,100)&&range(p.sound.voice,0,100)&&range(p.sound.offset,0,60));
    if(p.point!=null)check(!p.route&&!p.documentary&&FlightStory.valid(p.point));
    if(p.featured!=null)check(Array.isArray(p.route)&&Array.isArray(p.featured)&&p.featured.length===p.route.length&&p.featured.every(n=>n===null||word(n)));
    if(p.route){if(p.fx?.Closeup!=null)check(typeof p.fx.Closeup==='boolean');check(Array.isArray(p.route)&&p.route.length>0&&p.route.length<=6&&p.route.every(word));check(p.fx&&['Paths','Tracks','Text','Gas'].every(k=>typeof p.fx[k]==='boolean'))}

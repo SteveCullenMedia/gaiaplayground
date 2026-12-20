@@ -172,3 +172,27 @@ crossings have projected curves and 1,067 of those have timing anchors.
 Scrubbing the chart moves the projected silhouette using the same geometry.
 Use Research for observational planning. Offline pack v20 adds the ephemeris
 and surface modules. Check touch gestures and export on physical iPad Safari.
+
+FLIGHT DIRECTOR
+/explorer/?director=stellar opens a 30 s landscape project. Use
+/explorer/?director=vertical for the 15 s vertical short. Press Preview.
+The three stops show TRAPPIST-1 activity, a WASP-121 b flyby, and a
+modeled HD 189733 b transit. Use the Films tab to set the shot type and
+title for each stop. Travel, fade and cut change how stops are joined.
+
+Select Film in Space to record a host-relative camera track. Stop to open
+the camera roll. It holds up to six local clips, each up to 20 seconds.
+Studio fits each stop to an equal part of the chosen duration. Project JSON
+stores camera data, so a flight can be rendered at a different aspect ratio.
+These are resampled flight paths, without the on-screen controls. Local
+recordings are separate from the camera keys used for interstellar travel.
+
+Sound offers two synthesized scores plus local voice recording or audio
+import. Only score choices and mix settings go into saved projects. Export
+the video or WAV before leaving the project to keep a voice take. The
+fixed-frame exporter can include AAC when supported. Otherwise use live
+capture with sound, or render silent video and download the WAV separately.
+Use GAIA_TEST_FFMPEG=1 node scripts/studio-mux-test.cjs for additional
+media interoperability checks. Offline cache v21 adds the director and
+audio modules. Physical microphone, Safari codecs and iPad performance
+still require hardware verification.

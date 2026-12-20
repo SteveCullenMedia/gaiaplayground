@@ -72,6 +72,7 @@ window.SpaceFlight=(()=>{
   ++job;
   if(!s)return;
   const {f,r}=proj3();orient(globalVector(f),globalVector(r));bank=0;
+  if(typeof FlightDirector!=='undefined')FlightDirector.finish();
   s=null;hits=[];SpaceHUD.hide();dirty=true
  }
  function cancel(){
@@ -152,6 +153,10 @@ window.SpaceFlight=(()=>{
    const live=enabled()&&!document.hidden&&!ui.inert&&!document.querySelector('dialog[open]');
    const elapsed=(now-(last??now))*.001;last=live?now:null;
    if(live&&(s.motion||s.touring||s.playing||s.thrust))tick(elapsed>2?0:Math.min(.75,elapsed));
+   if(typeof FlightDirector!=='undefined'&&FlightDirector.recording){
+    if(!live||s!==state)FlightDirector.finish();
+    else{FlightDirector.capture(s,eyeAt(),yaw,pitch,bank,now);dirty=true}
+   }
    if(state===s)requestAnimationFrame(update)
   }
   requestAnimationFrame(update)
@@ -348,5 +353,22 @@ window.SpaceFlight=(()=>{
   const planet=host.planets.find(a=>a.toLowerCase()===n);
   return Explorer.go('space',null,{host:host.name,inside:true,planet,pass:q.get('pass')==='1',view:['star','earth','transit'].includes(q.get('view'))?q.get('view'):null},false)
  }).catch(()=>note('Unable to open that planetary system.'));
- return {enter,leave,save,get planet(){return s?.planet}}
+ // Apply the same galactic rotation to a Studio replay, then restore
+ // the editor's authored keyframe camera even on a failed draw.
+ function backdrop(shot,host,render){
+  const previous={base,dist,yaw,pitch,bank,lens,hostMode,rings,trails};
+  const axes=basis(host);
+  const project=v=>zero.map((_,i)=>axes.reduce((sum,row,j)=>sum+row[i]*v[j],0));
+  const a=shot.alpha;
+  try{
+   orient(project(shot.f),project(shot.r));
+   const easeAngle=(x,y)=>x+Math.atan2(Math.sin(y-x),Math.cos(y-x))*a;
+   yaw=easeAngle(previous.yaw,yaw);pitch=mix(previous.pitch,pitch,a);bank=easeAngle(previous.bank,bank);
+   const b=add(hostAt(host),project(shot.eye),1/AU);
+   base=base.map((v,i)=>mix(v,b[i],a));dist*=1-a;lens=mix(lens,1,a);
+   if(a>.05)hostMode=rings=trails=false;
+   render()
+  }finally{({base,dist,yaw,pitch,bank,lens,hostMode,rings,trails}=previous)}
+ }
+ return {enter,leave,save,backdrop,get host(){return s?.host.name},camera:()=>s&&({state:s,eye:eyeAt()}),get planet(){return s?.planet}}
 })();

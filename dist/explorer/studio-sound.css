@@ -1,0 +1,23 @@
+#studio #csSound{padding:0 0 12px;color:#d2deec}
+#studio #csSound select{min-height:44px;font-size:16px}
+#studio #csSound p{font-size:13px;line-height:1.48;color:#aec1da}
+#studio #csSound [data-audio=status]{color:var(--sea,#a1f4df)}
+#studio #csSound [data-audio=fileInfo]{overflow-wrap:anywhere;color:#eef6ff}
+#studio #csSound .gaia-track{display:flex;flex-wrap:wrap;gap:5px}
+#studio #csSound .gaia-track button{flex:1;min-height:44px;padding:0 7px;color:#caf2f4;background:#163041;border:1px solid #88d3d333}
+#studio #csSound .gaia-track button:hover{background:#214253}
+#studio #csSound button:focus-visible,#gaiaStopVoice:focus-visible{outline:2px solid #a2f5df}
+#studio #csSound [data-audio=remove]{color:#ffb9b5}
+#studio #csSound [data-audio=wav]{color:#a2f5df}
+#gaiaStopVoice{
+ position:fixed;z-index:40;top:calc(var(--rail,70px) + 10px);left:50%;transform:translateX(-50%);
+ min-height:46px;max-width:96vw;background:#5b1925;color:#fff6f4;border-radius:24px;
+ font-size:14px;box-shadow:0 4px 12px #0008;border:1px solid #ffa7ae;padding-inline:18px
+}
+#gaiaStopVoice:before{content:'';background:#ff8189;width:10px;height:10px;border-radius:50%}
+#studio #csSide>.cs-tabs{margin-inline:9px}
+#studio #csSide>.cs-tabs button{min-width:0;padding-inline:3px;min-height:42px;font-size:13px}
+#studio #csMixBox{display:flex;align-items:center;gap:10px;min-height:44px}
+#studio #csMixBox[hidden]{display:none}
+#studio #csMix{margin:0;width:20px;height:20px;accent-color:#8bf4d7}
+#studio #csShotNote{color:#bfdbec;line-height:1.4}

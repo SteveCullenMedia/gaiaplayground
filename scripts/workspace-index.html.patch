@@ -3,7 +3,7 @@
 @@ -1,3 +1,3 @@
  <!doctype html>
 -<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=28"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=27"><link rel="stylesheet" href="explorer/inspector.css?v=27"></head>
-+<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=28"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=27"><link rel="stylesheet" href="explorer/inspector.css?v=34"><link rel="stylesheet" href="explorer/workspace.css?v=35"><link rel="stylesheet" href="explorer/asterisms.css?v=33"><link rel="stylesheet" href="explorer/space-hud.css?v=38"></head>
++<html lang="en"><head><base href="/"><meta name="theme-color" content="#070d18"><link rel="manifest" href="explorer/app.webmanifest"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gaia Explorer</title><link rel="stylesheet" href="style.css?v=28"><link rel="stylesheet" href="studio.css?v=18"><link rel="stylesheet" href="observatory.css?v=24"><link rel="stylesheet" href="explorer/design.css?v=27"><link rel="stylesheet" href="explorer/inspector.css?v=34"><link rel="stylesheet" href="explorer/workspace.css?v=35"><link rel="stylesheet" href="explorer/asterisms.css?v=33"><link rel="stylesheet" href="explorer/space-hud.css?v=39"><link rel="stylesheet" href="explorer/studio-sound.css?v=39"></head>
  <body data-scene="sky">
 @@ -5,5 +5,7 @@
   <div id="signature"></div>
@@ -116,19 +116,28 @@
 -  <div class="cs-grow"></div><button id="xStudio">Projects</button>
 +  <div class="cs-grow"></div><span id="spec"></span><button id="xStudio">Save project</button>
    <button id="csWatch" title="Play full preview" data-icon="full"><span>Preview</span></button>
-@@ -327,5 +366,18 @@
+@@ -327,5 +366,26 @@
    <div id="csSide">
 -   <div class="cs-tabs"><button id="csFlights">Flights</button><button id="csCamera">Camera</button><button id="csLook">Look</button></div>
-+   <div class="cs-tabs"><button id="csFlights">Films</button><button id="csCamera">Camera</button><button id="csLook">Look</button></div>
++   <div class="cs-tabs"><button id="csFlights">Films</button><button id="csCamera">Camera</button><button id="csLook">Look</button><button id="csAudio">Sound</button></div>
     <div id="csScroll">
-     <div id="csLibrary">
+-    <div id="csLibrary">
++    <div id="csSound" hidden></div><div id="csLibrary">
 +<button id="filmInSpace" class="cs-wide" hidden>Show this star in Space</button>
 +<section id="director">
++<div class="cs-label">Flight director</div>
++<button id="csShowcase" class="cs-wide">Light of other suns · 30 s</button>
++<button id="csReel" class="cs-wide">Vertical short · 15 s</button>
 +<div class="cs-label">Multi-star flythrough</div>
 +<button id="newTrip" class="cs-wide">Tour three planetary systems</button>
 +<button id="extremeTrip" class="cs-wide">Tour extreme worlds</button>
 +<div id="tourEditor" hidden>
 +<div id="itinerary"></div>
++<label>Shot at this stop<select id="csShot">
++<option value="auto">Orbit and approach</option><option value="sweep">Planet flyby</option><option value="star">Stellar activity</option><option value="transit">Transit from Earth</option><option value="recording">Recorded flight</option>
++</select></label>
++<label>Between stops<select id="csTransition"><option value="travel">Travel through stars</option><option value="fade">Fade through black</option><option value="cut">Direct cut</option></select></label>
++<label id="csShotLabel">Shot title<input id="csShotTitle" maxlength="64" placeholder="Automatic title"></label><p id="csShotNote"></p>
 +<div class="cs-row"><input id="nextSun" list="allHosts" placeholder="Add a host star" aria-label="Add a host star" autocomplete="off"><datalist id="allHosts"></datalist><button id="appendSun">Add</button></div>
 +<div id="routeMessage" role="status"></div>
 +<label id="featureLabel">Featured planet<select id="featureWorld" aria-label="Featured planet at this stop"></select></label>
@@ -136,7 +145,7 @@
 +<p id="tourNote"></p><a id="gasSource" href="https://science.nasa.gov/missions/hubble/hubble-sees-a-behemoth-bleeding-atmosphere-around-a-warm-neptune-sized-exoplanet/" target="_blank" rel="noopener">Hubble · Hydrogen around GJ 436 b</a>
 +</div></section>
       
-@@ -384,2 +436,7 @@
+@@ -384,2 +444,7 @@
      <div id="csName" class="cs-grow"></div>
 +    <div id="stopNav" hidden>
 +     <button id="stopPrev" aria-label="Previous system" data-icon="chev"></button>
@@ -144,7 +153,12 @@
 +     <button id="stopNext" aria-label="Next system" data-icon="chev"></button>
 +    </div>
      <div class="cs-tabs"><button id="csWide" title="Landscape">16:9</button><button id="csTall" title="Portrait">9:16</button><button id="csSquare" title="Square">1:1</button></div>
-@@ -430,2 +487,2 @@
+@@ -420,3 +485,3 @@
+     <select id="csRate" aria-label="Frame rate"><option value="24">24 fps</option><option value="30">30 fps</option></select></div>
+-    <p id="csSupport"></p>
++    <label id="csMixBox" hidden><input type="checkbox" id="csMix" checked> Include soundtrack</label><p id="csSupport"></p>
+     <button id="csRender" class="cs-main cs-wide" disabled>Render MP4</button>
+@@ -430,2 +495,2 @@
  </div>
 -<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=28"></script><script src="cinema.js?v=18"></script><script src="explorer/inspector.js?v=27"></script><script src="explorer/documentary.js?v=27"></script><script src="explorer/studio.js?v=27"></script><script src="orbits.js?v=18"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=27"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=2"></script><script src="explorer/navigation.js?v=28"></script><script src="explorer/library.js?v=28"></script><script src="explorer/survey.js?v=2"></script></body></html>
-+<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=28"></script><script src="cinema.js?v=18"></script><script src="explorer/evidence.js?v=35"></script><script src="explorer/signals.js?v=34"></script><script src="explorer/inspector.js?v=34"></script><script src="explorer/documentary.js?v=38"></script><script src="explorer/planet-physics.js?v=35"></script><script src="explorer/planet-art.js?v=38"></script><script src="explorer/tours.js?v=38"></script><script src="explorer/flight-story.js?v=38"></script><script src="explorer/studio.js?v=35"></script><script src="orbits.js?v=18"></script><script src="explorer/orbit-correction.js?v=33"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=38"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=33"></script><script src="explorer/selection.js?v=33"></script><script src="explorer/asterisms.js?v=33"></script><script src="explorer/navigation.js?v=38"></script><script src="explorer/library.js?v=38"></script><script src="explorer/survey.js?v=2"></script><script src="explorer/workspace.js?v=36"></script><script src="explorer/planet-scene.js?v=36"></script><script src="explorer/resilience.js?v=33"></script><script src="explorer/space-ephemeris.js?v=38"></script><script src="explorer/space-orbits.js?v=38"></script><script src="explorer/space-hud.js?v=38"></script><script src="explorer/space-flight.js?v=38"></script></body></html>
++<script src="explorer/astro.js"></script><script src="population.js?v=18"></script><script src="app.js?v=28"></script><script src="cinema.js?v=18"></script><script src="explorer/evidence.js?v=35"></script><script src="explorer/signals.js?v=34"></script><script src="explorer/inspector.js?v=34"></script><script src="explorer/documentary.js?v=38"></script><script src="explorer/planet-physics.js?v=35"></script><script src="explorer/planet-art.js?v=38"></script><script src="explorer/tours.js?v=39"></script><script src="explorer/flight-story.js?v=38"></script><script src="explorer/flight-director.js?v=39"></script><script src="explorer/studio-mux.js?v=39"></script><script src="explorer/studio-sound.js?v=39"></script><script src="explorer/studio.js?v=39"></script><script src="orbits.js?v=18"></script><script src="explorer/orbit-correction.js?v=33"></script><script src="sightlines.js?v=1"></script><script src="geometry.js"></script><script src="photometry.js"></script><script src="sight.js?v=24"></script><script src="explorer/observatory.js?v=38"></script><script src="discovery.js?v=18"></script><script src="sky-math.js?v=18"></script><script src="explorer/earth.js?v=33"></script><script src="explorer/selection.js?v=33"></script><script src="explorer/asterisms.js?v=33"></script><script src="explorer/navigation.js?v=38"></script><script src="explorer/library.js?v=39"></script><script src="explorer/survey.js?v=2"></script><script src="explorer/workspace.js?v=39"></script><script src="explorer/planet-scene.js?v=36"></script><script src="explorer/resilience.js?v=33"></script><script src="explorer/space-ephemeris.js?v=38"></script><script src="explorer/space-orbits.js?v=38"></script><script src="explorer/space-hud.js?v=39"></script><script src="explorer/space-flight.js?v=39"></script></body></html>

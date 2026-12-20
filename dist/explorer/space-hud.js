@@ -37,7 +37,7 @@ const SpaceHUD=(()=>{
   root.innerHTML=`
    <div class="sh-location">
     <button type="button" data-sh="exit" title="Pull back to the surrounding stars">${icon('chev')}Star field</button>
-    <div class="sh-place"><b data-sh="host"></b><span data-sh="camera"></span></div>
+    <button data-sh="film" type="button" title="Record a shot for Studio" aria-label="Space camera roll"></button><div class="sh-place"><b data-sh="host"></b><span data-sh="camera"></span></div>
    </div>
    <div class="sh-nav">
     <button type="button" data-sh="star" title="Fly to the host star">Star</button>
@@ -107,6 +107,7 @@ const SpaceHUD=(()=>{
    b.onkeydown=e=>{if(e.key===' '||e.key==='Enter')act('thrust',key==='ahead'?1:-1)};
    b.onkeyup=b.onblur=()=>act?.('thrust',0)
   }
+  controls.film.onclick=()=>FlightDirector.menu();
   controls.close.onclick=()=>{options(false);controls.more.focus()};
   for(const key of ['size','effects','labels','play','exit','tour','focus','science','transit','star','free','earth','rings']){
    controls[key].onclick=()=>{
@@ -174,6 +175,13 @@ const SpaceHUD=(()=>{
   if(root.hidden){ui.classList.add('inSystem');root.hidden=false}
   const {model,planet,days,distance,playing,rate,touring,trueSize,effects,labels,focused,star,earth,aligned,free,rings}=state;
   act=state.act;
+  if(typeof FlightDirector!=='undefined'){
+   const recording=FlightDirector.recording;
+   if(recording)text('film','Stop · '+Math.max(0,FlightDirector.elapsed)+'s');
+   else if(controls.film.dataset.mode!=='idle')controls.film.innerHTML=icon('film')+'Film';
+   controls.film.dataset.mode=recording?'active':'idle';
+   attr('film','aria-label',recording?'Stop recording':'Space camera roll')
+  }
   if(last.model!==model){populate(model);options(false)}
   const change=last.model!==model||last.planet!==planet||last.star!==star||last.earth!==earth||last.rings!==rings||last.aligned!==aligned||last.free!==free||last.trueSize!==trueSize;
   const info=eph.info(planet);
