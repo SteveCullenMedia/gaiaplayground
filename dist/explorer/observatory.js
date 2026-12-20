@@ -285,13 +285,14 @@ observatory=(()=>{
  }
  function physical(p){
   const world=!p.star&&p.a>0&&view<2;
-  $('storyOpen').hidden=!!p.star||!(PlanetPhysics.profile(p).story||PlanetPhysics.profile(p).mode||PlanetPhysics.profile(p).ratio||OrbitData.tess[p.name]);
+  const study=typeof Evidence!=='undefined'&&Evidence[p.name];
+  $('storyOpen').hidden=!!p.star||!(study||PlanetPhysics.profile(p).mode||PlanetPhysics.profile(p).ratio||OrbitData.tess[p.name]);
   $('physicalBox').hidden=!world;$('worldCue').hidden=!world;
   put('filmObject',view===3?'Make film':'Film flyby');
   $('filmObject').disabled=!p.star&&!p.a;
   if(!world)return;
   const m=PlanetPhysics.profile(p),show=effects&&m.mode;
-  const link=$('physicalSource'),url=m.story?.source||m.source;link.hidden=!url;
+  const link=$('physicalSource'),url=study?.source||m.source;link.hidden=!url;
   if(url)link.href=url;
   put('physicalTitle',m.status||m.heat||m.label);
   put('physicalInfo',PlanetPhysics.describe(p)+' Textures and rotation are illustrative.');

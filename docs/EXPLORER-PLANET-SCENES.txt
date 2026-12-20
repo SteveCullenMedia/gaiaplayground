@@ -118,7 +118,7 @@ Keplerian elapsed time. Neither plot is a temperature measurement.
 tours.js uses seeded rotating textures, differential cloud motion, terrain
 lighting, thermal emission, atmospheric limb effects and stellar convection.
 All remain illustrative. The camera eases into close approaches in Systems.
-Worker cache v16 adds the shared evidence and chart assets. Download the
+Worker cache v17 adds the shared evidence and chart assets. Download the
 offline pack again after an update to use them offline.
 
 The main orbit suite now includes disk-test.cjs and signals-test.cjs.

@@ -216,5 +216,7 @@ body:not([data-scene=space]) #arrival,#chrome:has(#inspector:not([hidden])) #arr
 #stops #stopScience,#studio #featureScience{width:100%;margin:10px 0 0;border-radius:12px}
 #observatory #storyOpen[hidden],#stops #stopScience[hidden],#studio #featureScience[hidden]{display:none}
 @media(max-width:540px){#observatory .ob-head #storyOpen{font-size:13px;padding:6px 10px}}
-#observatory .ob-head{grid-column:1}
+@media(min-width:861px) and (min-height:471px){
+ #observatory .ob-head{grid-column:1/-1;right:calc(clamp(294px,27vw,365px) + 18px + env(safe-area-inset-right))}
+}
 @media(max-height:530px){#obScene #obStamp:has(#worldCue:not([hidden])){max-width:calc(100% - 238px)}}

@@ -67,7 +67,7 @@
 - bind('Watch',()=>{pause();if(nowAt>=1)seek(0);play();if(state.playing)watching(true)});
 + bind('Watch',()=>{pause();if(film.route||film.point||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
   bind('Return',()=>{watching(false);pause()});bind('Play',play);
-@@ -601,4 +611,139 @@
+@@ -601,4 +611,140 @@
   if(deep.has('studio'))requestAnimationFrame(()=>enter(clamp(parseInt(deep.get('studio'))-1||0,0,4)));
 - state.project=()=>{commit();return clone({...film,playhead:nowAt,duration:sec,portrait,square,titles})};
 + state.project=(save=true)=>{if(save)commit();return clone({...film,playhead:nowAt,duration:sec,portrait,square,titles})};
@@ -92,7 +92,8 @@
 +  }
 +  const info=PlanetPhysics.profile(p);
 +  put('featureFact',PlanetPhysics.caption(p,film.fx.Gas));
-+  if(info.story||info.source){link.href=info.story?.source||info.source;put('gasSource','Observations · '+p.name+' ↗');link.hidden=false}
++  const study=typeof Evidence!=='undefined'&&Evidence[p.name];
++  if(study||info.source){link.href=study?.source||info.source;put('gasSource','Observations · '+p.name+' ↗');link.hidden=false}
 +  $('fxGas').disabled=!film.route.some((_,j)=>{
 +   const world=Tours.featured(film,j);return world&&PlanetPhysics.profile(world).mode
 +  });

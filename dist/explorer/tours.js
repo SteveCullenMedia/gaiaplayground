@@ -473,7 +473,7 @@ const Tours=(()=>{
    c.font='700 46px Inter';c.fillStyle='#fff';c.fillText(name,36,h-107,w-76);
    // Resolve captions directly from the playhead. The close shot carries
    // the observation, with a short citation that survives a video export.
-   const study=meta?.story&&(!meta.mode||gas)?meta.story:null;
+   const study=focus&&(!meta.mode||gas)&&typeof Evidence!=='undefined'?Evidence[focus.name]:null;
    const reveal=study?fade((u-.22)/.12)*fade((.95-u)/.12):0;
    const opacity=c.globalAlpha;
    c.font='22px Inter';c.fillStyle='#dbebff';

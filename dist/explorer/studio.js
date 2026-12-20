@@ -631,7 +631,8 @@ cinema=(()=>{
   }
   const info=PlanetPhysics.profile(p);
   put('featureFact',PlanetPhysics.caption(p,film.fx.Gas));
-  if(info.story||info.source){link.href=info.story?.source||info.source;put('gasSource','Observations · '+p.name+' ↗');link.hidden=false}
+  const study=typeof Evidence!=='undefined'&&Evidence[p.name];
+  if(study||info.source){link.href=study?.source||info.source;put('gasSource','Observations · '+p.name+' ↗');link.hidden=false}
   $('fxGas').disabled=!film.route.some((_,j)=>{
    const world=Tours.featured(film,j);return world&&PlanetPhysics.profile(world).mode
   });
