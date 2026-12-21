@@ -1,7 +1,7 @@
 ---
 id: 026
 title: Films repeat exactly; one source for spin and tilt
-status: todo
+status: done
 gate: 3
 model: opus
 effort: medium
