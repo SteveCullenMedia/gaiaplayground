@@ -17,6 +17,8 @@ const world=(ctx,p,...nums)=>{
   assert(host?.star&&host.radius>=0,'Lighting uses host metadata');
   assert(distance>=p.a*(1-p.ecc)-1e-8&&distance<=p.a*(1+p.ecc)+1e-8,'Lighting uses orbital distance in AU')
  }
+ // Task 032: planets also get the camera view {eye,f,r,u} (last argument).
+ if(!p.star&&nums.length>7){const v=nums.pop();assert(v?.eye&&v.f&&v.r&&v.u,'planet drawn with the camera view')}
  depths.push(p.name);finite(...nums.filter(n=>n!=null));
  assert(nums[2]>0);
  if(!p.star)assert(Math.abs(nums[4])<=1)
