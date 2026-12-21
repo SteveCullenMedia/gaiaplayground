@@ -27,7 +27,7 @@ Wave 3 (07:22): 013 golden tests session_01QN8A2dezLNJRXoBfoBvBpt · 014 first l
 3. Decisions for Steve go as options with a recommendation.
 
 ## Budget (estimates; cloud session costs are not reported back)
-Wave 1 caps: 001 $8 · 002 $8 · 003 $8 · 004 $8 · 005 $5 · 006 $4 = $41 est. Wave 1b: 007 $8 · 008 $8 · 009 $5 = $21 est. Wave 2: 010 $8 · 011 $3 · 012 $8. Wave 3: 013 $3 · 014 $3. Wave 4: 015 $8. Running total $95 est.
+Wave 1 caps: 001 $8 · 002 $8 · 003 $8 · 004 $8 · 005 $5 · 006 $4 = $41 est. Wave 1b: 007 $8 · 008 $8 · 009 $5 = $21 est. Wave 2: 010 $8 · 011 $3 · 012 $8. Wave 3: 013 $3 · 014 $3. Wave 4: 015 $8. 016 $6 · 018 $5. 019 $5 · 020 $8. Running total $119 est.
 
 ## Next coordinator prompt
 `You are the coordinator for Gaia Explorer. Read docs/COORDINATOR.md and PROJECT_STATE.md, then continue from "Next". Do not read docs/LOG.md or old handoffs unless the handbook tells you to.`
@@ -40,8 +40,16 @@ Next graphics after 010 merges: GPU star classes per VISUAL-TAXONOMY §4 items 3
 007 found: tours.js TRAPPIST-1 flare DOI resolves to Allen 2026 JWST programme (check); eso1741 is pi1 Gru not Betelgeuse; map taxonomy-rules h9.* names to 009 codes in the wiring task.
 
 Merged: 001 stellar review (07:45): ROOT CAUSES CONFIRMED. Spin axis lies in the orbital plane in Systems/tours/flybys (90°), stars spin backwards in Space and the transit view, TRAPPIST-1 jets screen-fixed. DOMException = 0x0 backdrop canvas in drawImage; a1ea358's size guard is the real fix (11-min soak clean).
-Merged 011 UX (07:50), 010 StellarClass (07:52). MERGE QUEUE (serialized): 014 rebasing now to rebase (add light-4k.jpg, count-thumb.jpg to sw.js) -> then 012 -> then 015 (GPU planets done: HD 189733 b 16° hotspot, 55 Cnc e 41°, WASP-12 b tidal ellipsoid +11%, ultra-hot clear daysides; panels do not show the new evidence notes yet: follow-up) -> then start 016 + Studio trust; 017 after 016. 012 done otherwise: one shared transit geometry, Claret 2017 limb darkening (see DECISIONS); follow-up: observatory.js chart still linear u=0.54.
-Briefs ready: 016 spin orientation fix (start when 010 merged; obliquity default: aligned + caption, measured λ later). 017 shell as source + content-hash versions (start when 010, 011, 014, 016 merged; ends the shell conflicts).
+Merged 011 UX (07:50), 010 StellarClass (07:52), 014 first load (07:56; perf-load-test in gate). 018 Studio trust running session_01QN8A2bqVpCdvhuooAYYpEw. 012 transit geometry (08:02). 015 GPU planets (08:10). Running since 08:11: 019 host-params wiring session_01QN8A2chcKyuNivaYETBLbn, 020 GPU star classes session_01QN8A2auXNt8AkwYwVdER7H. 013 golden suite (08:25; 4 baselines changed, all from 011; 010 and 015 zero pixel change on default path). MERGE QUEUE (serialized): 016 spin fix (update goldens) -> 018 done (Studio trust; stand by) -> start 017. Note: confirm in target-spine task that Systems->Earth carrying the host star and clearing the Moon track is intended (013 changed a harness assertion). to rebase (add light-4k.jpg, count-thumb.jpg to sw.js) -> then 012 -> then 015 (GPU planets done: HD 189733 b 16° hotspot, 55 Cnc e 41°, WASP-12 b tidal ellipsoid +11%, ultra-hot clear daysides; panels do not show the new evidence notes yet: follow-up) -> then start 016 + Studio trust; 017 after 016. 012 done otherwise: one shared transit geometry, Claret 2017 limb darkening (see DECISIONS); follow-up: observatory.js chart still linear u=0.54.
+016 running session_01QN8A2cjsztBLnFtrLDtQE5 (07:53). Briefs ready: 016 spin orientation fix (start when 010 merged; obliquity default: aligned + caption, measured λ later). 017 shell as source + content-hash versions (start when 010, 011, 014, 016 merged; ends the shell conflicts).
+
+## Queued follow-ups
+- Space view: spin axis at world +Y, 30° off kap And's ephemeris orbit normal (space-orbits.js) (016).
+- Polar pinch in equirectangular granulation (visible on TRAPPIST-1 after 016): fix in the GPU star-class task with 3D/sphere-sampled noise.
+- Systems/Research chart still linear u=0.54 (observatory.js) (012).
+- Planet panels should show 015's evidence `visual` notes.
+- library.js: reopening a v-less saved project then leaving can create an extra "Draft ·" copy (018).
+- Studio without AAC: silent MP4 + WAV of equal length (018). Safari 26 has AudioEncoder; confirm on device.
 
 ## Queued from 006/009
 - Studio trust: offline export with soundtrack (no wall-clock live fallback), always-on provenance tag + closing source card, TESS film NASA archive credit, undo/autosave/versioned projects (006). Depends 011 (studio.js).

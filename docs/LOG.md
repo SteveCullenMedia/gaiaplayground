@@ -13,3 +13,7 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-21 07:36 UTC · task 001 Review: stellar rendering, rotation under camera motion, Systems DOMException · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/001.md`
 - 2026-12-21 07:41 UTC · task 011 UX quick fixes: one-tap Studio save, target-first Studio, clipped units, first-run card, search hint, touch targets · sonnet / medium · cost $3 est · **merged** · gate pass · handoff `sessions/011.md`
 - 2026-12-21 07:51 UTC · task 010 StellarClass: one evidence-based star classifier used by every renderer and caption · opus / medium · cost $8 est · **merged** · gate pass · handoff `sessions/010.md`
+- 2026-12-21 07:54 UTC · task 014 Lighter first load (sky image on demand) and smoother Studio export pacing · sonnet / medium · cost $3 est · **merged** · gate pass · handoff `sessions/014.md`
+- 2026-12-21 08:01 UTC · task 012 One transit geometry for Photometry and Space, and per-star limb darkening · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/012.md`
+- 2026-12-21 08:08 UTC · task 015 GPU planets on the StarGL foundation, then hot-Jupiter day-night, hotspot offset and tidal shape · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/015.md`
+- 2026-12-21 08:23 UTC · task 013 Test guardrails: golden-image + CSS smoke suite, repair the DOM harnesses, wire into the gate · sonnet / high · cost $3 est · **merged** · gate pass · handoff `sessions/013.md`

@@ -1,6 +1,6 @@
 # GPU stellar surface renderer (task 008)
 
-Status: foundation behind a flag. Default Explorer behaviour is unchanged. `?gl=1` (or `localStorage['gaia.gl']='1'`) renders stellar photospheres with WebGL2. Planets stay on the CPU path.
+Status: foundation behind a flag. Default Explorer behaviour is unchanged. `?gl=1` (or `localStorage['gaia.gl']='1'`) renders stellar photospheres (task 008) and planet surfaces (task 015, see **Planets** below) with WebGL2.
 
 ## Why
 `tours.js` `disk()` paints each stellar surface per pixel in JavaScript on a fixed 96 or 384 px mesh (`r<58?96:384`). That caps detail at 384 px whatever the zoom, causes a visible detail step at r = 58, shares one mesh cache per size between stars, and costs main-thread CPU on iPad. The GPU path evaluates the same maths per fragment at the on-screen size.
@@ -88,3 +88,18 @@ How to turn it on: open `/explorer/?gl=1&system=kap%20And`. The flag is read onc
 
 ## Files
 `dist/explorer/star-gl.js` (new), the `tours.js` hook, `sw.js` (cache v25, adds `star-gl.js`), `scripts/workspace-index.html.patch` → `dist/explorer/index.html` (`star-gl.js?v=1`, `tours.js?v=42`), `scripts/star-gl-test.cjs`, `scripts/orbit-test.mjs`.
+
+## Planets (task 015)
+`dist/explorer/planet-gl.js` (global `PlanetGL`, loaded after `star-gl.js`) draws planet surfaces on the **same context**, through `StarGL.shared()`. The same flag, fallback (any failure or context loss: one warning, CPU for the session) and determinism rules apply. The hook is in `tours.js` `disk()`, non-stellar bodies (5 lines). `world()` now passes its 2D context and draws the tile at `tile.planetExtent` catalog radii (CPU tiles have none, so `-r*1` is unchanged).
+
+**Part A, parity.** The fragment shader is a line-by-line port of `PlanetArt.paint()` (gas and rocky) and the plain rock branch of `disk()` (bodies without baked art, e.g. no radius). It covers lighting, phase, terminator, the finite stellar disk (`direct()`), gas rim scattering, cloud-shadow and terrain relief, thermal emission, palettes, blackbody sunlight, frost, the seeded maps and their spin, shear and vein wind. The maps are read with `texelFetch`, with the height field as R32F and tone/vein as RG8. That is the CPU's manual bilinear lookup exactly, with no sampler weights and no float-filtering extension. Spin and shear clocks are wrapped in double precision in JS. The CPU's plain gas branch is unreachable while `planet-art.js` is loaded, so PlanetGL declines it. LRU of 8 planets (about 0.6 MB each).
+
+**Part B, what is known (GPU path only).** `PlanetGL.features(p)` is a pure function of the catalog row, using the `taxonomy-rules.json` thresholds:
+- *Hot Jupiter* (`r ≥ 8`, `temp ≥ 1000`): emission is centred on a hot spot east of the substellar point. It runs between day and night temperatures in false colour, with the night side lifted. HD 189733 b uses its measured 16° offset and 1212/973 K [Knut07, doi:10.1038/nature05782]. Others use 30° (*illustrative*, taxonomy 20–40°) and energy-balance temperatures, T_day = √2 T_eq (2/3 − 5ε/12)^¼ and T_night = √2 T_eq (ε/4)^¼ (Cowan & Agol 2011, doi:10.1088/0004-637X/729/1/54), where ε = 0.3, or 0.1 for ultra-hot, is an illustrative choice.
+- *Ultra-hot* (`temp ≥ 2000`): a cloud-free, dissociated dayside (texture contrast and haze suppressed around the hot spot) and condensate clouds at the night-side limb. *Inferred* [Parm18]; not mapped for any planet.
+- *Tidal ellipsoid* (giants with a measured mass and Roche filling ≥ 0.6, Eggleton 1983): the first-order equilibrium tide plus synchronous rotation displaces the surface radially by h₂Q·R·(7/6 toward the star, −1/3 along the orbit, −5/6 at the pole), with Q = (M★/M_p)(R/a)³. The result is scaled to the catalog volume. WASP-12 b uses h₂ = 1.55, *observed* at 3.2σ (Akinsanmi et al. 2024, doi:10.1051/0004-6361/202348502), which gives +11%/−3%/−8%; Li et al. 2010 give about 10%. Other planets use an assumed h₂ = 1.5, *inferred*. The elongation is not exaggerated. The shader intersects an orthographic ray with the ellipsoid to get the silhouette, normal and map direction. **Photometry, catalog radius and timing do not change.** `photometry.js` and the charts keep the catalog sphere, and the caption says so.
+- *55 Cnc e*: the glowing-terrain day term follows the measured 41° offset [Dem16, doi:10.1038/nature17169].
+- Orientation: the CPU maps spin about screen-up with the near side moving left. A prograde synchronous planet shares that sense, so east = pole × (star direction). This matches the Tours projection (counter-clockwise orbits seen from above). Systems and Space use their own cameras and **have not been checked** for the same sense.
+- Captions: `PlanetGL.notes(p)` gives {effect, evidence, credit, source}. `PlanetGL.caption(p)` is shown under the ILLUSTRATION line in Tours close-ups (GPU only). `evidence.js` carries the three reading notes under `visual`.
+
+Evidence and timing: `scripts/planet-gl-test.cjs` (from `orbit-test.mjs`), headless Chromium + SwiftShader, Node 22. See `sessions/015.md`. **No device test was done.**
