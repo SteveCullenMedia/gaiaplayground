@@ -207,6 +207,8 @@ cinema=(()=>{
   if(!mode)change(1);
   clearPick();center=null;wideOrbit=false;intro=0;anim=null;gestureUntil=0;perfLast=0;
   $('modeHint').hidden=true;ui.hidden=true;state.active=true;root.hidden=false;
+  // Film quality for Studio's lifetime (preview and export always draw at high); released on exit.
+  if(typeof StarGL!=='undefined')StarGL.film?.(true);
   stage.append(buffer,cv);library();tab(0);setFree(false);
   write('Origin','Orbit '+origin+' using your Local 3D view. Save named projects in the Library.');
   write('Target','Track uses '+origin+' as the pivot for 100,000 years.'+(!point?.v?' This pivot stays fixed in space.':''));
@@ -226,6 +228,7 @@ cinema=(()=>{
   if(!state.active)return;
   commit();storeCut();resume={film:clone({...film,square,portrait,titles,duration:sec}),t:nowAt};cancelExport();pause();watching(false);pointers.clear();
   sound?.exit();root.hidden=true;state.active=false;ui.before(buffer,cv);ui.hidden=false;
+  if(typeof StarGL!=='undefined')StarGL.film?.(false);
   bank=0;lens=1;stillShot=false;perfLast=0;gestureUntil=0;size();
   if(!prev.mode)change(0);
   ({population,hrBox,base,yaw,pitch,dist,year,starMode,starLight,starSize,trails,trailYears,trailOpacity,hostMode,hostSolo,hostMin,hostRadius,fieldLight,center,wideOrbit,orbitStart,tour,lon,lat,fov,roll}=prev);
@@ -264,14 +267,27 @@ cinema=(()=>{
  function watching(yes){
   watch=yes;root.classList.toggle('watch',yes);getEl('Return').hidden=!yes;drawer(false)
  }
+ // Task 026: everything loaded asynchronously that changes film pixels. Playback and export await it so a film
+ // started before an asset arrives is identical to one started after:
+ //  - HostParams (measured host and planet parameters: star class, Teff, λ, rotation);
+ //  - the Claret (2017) limb-darkening grid (Photometry): transit curves and dimming, documentary scenes.
+ // Never rejects. If a file cannot load (offline without the pack) the film uses the fallback, the same every time.
+ let filmSettled=false;
+ function filmReady(){
+  const waits=[];
+  if(typeof HostParams!=='undefined')waits.push(HostParams.settle());
+  if(typeof Photometry!=='undefined'&&typeof Photometry.load==='function')waits.push(Photometry.load('/explorer/limb-darkening.json'));
+  if(!waits.length){filmSettled=true;return Promise.resolve()}
+  return Promise.allSettled(waits).then(()=>{filmSettled=true})
+ }
  function pause(){
   sound?.pause();state.playing=false;last=0;getEl('Play').innerHTML=icon('play');getEl('Play').title='Play';getEl('Play').setAttribute('aria-label','Play');dirty=true
  }
  function play(){
   if(state.playing){pause();return}
   if(needsHosts()&&!hostData.length){fetchHosts();note('Loading exoplanet hosts. Try Play again shortly.');return}
-  // Measured star data must be in place before the first frame so the film is the same whenever it starts.
-  if(typeof HostParams!=='undefined'&&!HostParams.settled()){note('Loading measured star data…');HostParams.settle().then(()=>{if(state.active&&!state.playing)play()});return}
+  // Every asset that changes film pixels must be in place before the first frame so the film is the same whenever it starts.
+  if(!filmSettled){const wait=filmReady();if(!filmSettled){note('Loading measured star data…');wait.then(()=>{if(state.active&&!state.playing)play()});return}}
   commit();if(nowAt>=1)seek(0);
   sound?.play(nowAt,sec,+getEl('Speed').value);
   state.playing=true;last=0;perfLast=0;getEl('Play').innerHTML=icon('pause');
@@ -808,7 +824,7 @@ cinema=(()=>{
   const cfg=recording?{...recipe,encoder:null,wav:false,mux:false,type:recipe.liveType}:recipe;let audio,stage='video';
   rendering=true;stillShot=true;section('Busy');write('Error','');write('Percent','Preparing the camera…');getEl('Progress').value=0;
   try{
-   if(typeof HostParams!=='undefined'){await HostParams.settle();check()}
+   await filmReady();check();
    if(!still&&cfg.audio&&!cfg.encoder){stage='audio';audio=await sound.stream(sec);stage='video';check()}
    await document.fonts?.ready;check();
    dpr=cfg.r;cv.width=cfg.width;cv.height=cfg.height;

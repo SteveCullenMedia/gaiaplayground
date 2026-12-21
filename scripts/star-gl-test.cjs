@@ -440,18 +440,21 @@ async function tierChecks(page,browser,serve){
  });
  console.log('StarGL tier timing, TRAPPIST-1, SwiftShader, not device (ms per frame high/medium/low): '+[150,300,600].map(r=>'r='+r+' '+['high','medium','low'].map(q=>timing[q+r].toFixed(1)).join('/')).join(', ')+'.');
 
- // Studio open: always high, even under ?glq=low; ?glq forces otherwise.
+ // Studio's explicit film hook (task 026): high for the film's lifetime, even under ?glq=low; released, ?glq forces.
+ // A visible #studio element alone no longer changes the tier.
  const p2=await browser.newPage();
  await p2.route('http://gaia.test/**',serve);
  await p2.goto('http://gaia.test/test.html?gl=1&glq=low');
  await p2.evaluate(()=>Tours.ready());
  const studio=await p2.evaluate(()=>{
+  const p=Tours.system('TRAPPIST-1').star;
   const el=document.createElement('div');el.id='studio';document.body.append(el);
-  const p=Tours.system('TRAPPIST-1').star;Tours.disk(p,200,0,true);const open=StarGL.status().tier;
-  el.hidden=true;Tours.disk(p,200,0,true);const closed=StarGL.status().tier;el.remove();
-  return {open,closed,forced:StarGL.status().forced}
+  Tours.disk(p,200,0,true);const shownOnly=StarGL.status().tier;el.remove();
+  StarGL.film(true);Tours.disk(p,200,0,true);const open=StarGL.status().tier,held=StarGL.status().film;
+  StarGL.film(false);Tours.disk(p,200,0,true);const closed=StarGL.status().tier;
+  return {shownOnly,open,held,closed,forced:StarGL.status().forced}
  });
  await p2.close();
- assert.deepEqual(studio,{open:'high',closed:'low',forced:'low'},'Studio open draws high even under ?glq=low; closed, ?glq forces');
- console.log('StarGL: Studio open draws high under ?glq=low; with Studio hidden ?glq=low applies.');
+ assert.deepEqual(studio,{shownOnly:'low',open:'high',held:true,closed:'low',forced:'low'},'StarGL.film(true) draws high even under ?glq=low; released, ?glq forces; #studio alone does nothing');
+ console.log('StarGL: film(true) draws high under ?glq=low; after film(false) ?glq=low applies; #studio visibility alone is ignored.');
 }

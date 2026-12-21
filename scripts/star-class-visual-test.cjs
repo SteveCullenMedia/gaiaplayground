@@ -157,14 +157,21 @@ async function browserChecks(browser){
  await page.goto('http://gaia.test/test.html?gl=1&glq=high');
  await page.evaluate(()=>Tours.ready());
  // Silhouette and colour of the curated rotators in the default edge-on view.
- const res=await page.evaluate(names=>names.map(name=>{
+ const res=await page.evaluate(([names,POSE])=>names.map(name=>{
   const p=Tours.system(name).star,N=512,real=StarGL.disk;let ext=1;
   StarGL.disk=o=>{const c=real({...o,size:N});ext=c&&c.starExtent;return c};
-  const tile=Tours.disk(p,N/2,0,true,0,0,undefined,undefined,undefined,[1,0,0,0,1,0,0,0,1]);
+  // Task 026: StarGL draws on the caller's frame (no orientation of its own), so the test supplies the pose the
+  // removed orient() used to apply: pole at the paper's i★ from the line of sight, turned by POSE[name] on the sky
+  // (the former 020 table values, test-only). The silhouette and colour checks are unchanged.
+  const lamDeg=POSE[name],i=StarGL.features(p).shape.incl*Math.PI/180,l=lamDeg*Math.PI/180,si=Math.sin(i);
+  const sv=[si*Math.sin(l),si*Math.cos(l),Math.cos(i)];let e1=[sv[1],-sv[0],0];const n=Math.hypot(...e1);e1=n>1e-9?e1.map(v=>v/n):[1,0,0];
+  const e3=[e1[1]*sv[2]-e1[2]*sv[1],e1[2]*sv[0]-e1[0]*sv[2],e1[0]*sv[1]-e1[1]*sv[0]],R=[e1,sv,e3],frame=[];
+  for(let col=0;col<3;col++)for(let row=0;row<3;row++)frame[3*col+row]=R[row][col];
+  const tile=Tours.disk(p,N/2,0,true,0,0,undefined,undefined,undefined,frame);
   StarGL.disk=real;
   const c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d');g.drawImage(tile,0,0);
   const d=g.getImageData(0,0,N,N).data;
-  const f=StarGL.features(p),sh=f.shape,lam=(sh.lambda||0)*Math.PI/180;
+  const f=StarGL.features(p),sh=f.shape,lam=POSE[name]*Math.PI/180;
   // Extent along the projected pole (sin λ, cos λ) and across it, from alpha.
   let along=0,across=0;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
@@ -178,10 +185,10 @@ async function browserChecks(browser){
   const at=(X,Y)=>{const x=Math.round(N/2+X),y=Math.round(N/2-Y),k=4*(y*N+x);return [d[k],d[k+1],d[k+2]]};
   const s=.45*along,pole=at(s*Math.sin(lam),s*Math.cos(lam)),eq=at(.45*across*Math.cos(lam),-.45*across*Math.sin(lam));
   return {name,ext,ratio:along/across,expected:sh.projected,pole,eq}
- }),['kap And','KELT-9','WASP-189']);
+ }),[['kap And','KELT-9','WASP-189'],{'kap And':0,'KELT-9':-84.8,'WASP-189':86.4}]);
  for(const r of res){
   assert(Math.abs(r.ratio/r.expected-1)<.012,r.name+' rendered b/a '+r.ratio.toFixed(4)+' vs Roche '+r.expected.toFixed(4));
-  assert(r.pole[2]/r.pole[0]>=r.eq[2]/r.eq[0]-1e-9,r.name+' pole bluer than equator');
+  assert(r.pole[2]/r.pole[0]>=r.eq[2]/r.eq[0]-1e-9,r.name+' pole bluer than equator '+r.pole+' vs '+r.eq);
  }
  console.log('Star classes, rendered silhouettes at 512 px (alpha ≥ 0.5): '+res.map(r=>r.name+' b/a '+r.ratio.toFixed(3)+' (Roche '+r.expected.toFixed(3)+'), pole rgb '+r.pole+' vs equator '+r.eq).join('; ')+'.');
 

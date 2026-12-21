@@ -18,21 +18,22 @@ const StellarClass=(()=>{
  // Rapid rotators with gravity darkening measured in their own data.
  // shape: what the GPU path (star-gl.js, ?gl=1) needs to draw the Roche
  // surface. incl is the angle between the spin axis and the line of sight
- // (90 = equator-on); lambda is the sky-projected spin-orbit angle, used
- // only to orient the drawn pole (position angle otherwise illustrative).
+ // (90 = equator-on), used for the rotation rate and the projected shape
+ // only. The drawn pole comes from the shared frame (tours.js spinOf: orbit
+ // normal turned by the archive λ from HostParams, task 026), so the CPU and
+ // GPU views agree; λ is no longer kept here.
  // Each number was read from the cited paper on 2026-12-21 (task 020).
  const RAPID=Object.freeze({
   'kap And':{doi:'10.3847/2041-8205/822/1/L3',cite:'Jones et al. 2016',evidence:'interferometric rotation near 85 % of critical, i ≈ 30°',
    shape:{omegaCrit:.85,incl:30,basis:'Ω/Ω_crit ≈ 0.85 and i ≈ 30° (Jones et al. 2016)'}},
   'KELT-9':{doi:'10.3847/1538-3881/ab8fa3',cite:'Ahlers et al. 2020',evidence:'gravity-darkened TESS transit',
    // Ahlers et al. 2020: R_eq/R_pol = 1.089 ± 0.017, i★ = 52° measured
-   // from equator-on (their convention), so 38° from the line of sight;
-   // λ = −84.8° (Gaudi et al. 2017, doi:10.1038/nature22392, their Table 1).
-   shape:{flattening:1.089,incl:38,lambda:-84.8,basis:'R_eq/R_pol = 1.089 and i★ = 52° from equator-on (Ahlers et al. 2020)'}},
+   // from equator-on (their convention), so 38° from the line of sight.
+   shape:{flattening:1.089,incl:38,basis:'R_eq/R_pol = 1.089 and i★ = 52° from equator-on (Ahlers et al. 2020)'}},
   'WASP-189':{doi:'10.1051/0004-6361/202038677',cite:'Lendl et al. 2020',evidence:'gravity-darkened CHEOPS transit',
    // Lendl et al. 2020 Table 2: I★ = 75.5°, v sin i = 93.1 km/s, M★ = 2.03,
-   // R★ = 2.36, λ = 86.4°. ω follows from v sin i / sin I★ (inferred).
-   shape:{incl:75.5,vsini:93.1,ms:2.03,rs:2.36,lambda:86.4,basis:'v sin i = 93.1 km/s and I★ = 75.5° (Lendl et al. 2020); rotation rate inferred'}},
+   // R★ = 2.36. ω follows from v sin i / sin I★ (inferred).
+   shape:{incl:75.5,vsini:93.1,ms:2.03,rs:2.36,basis:'v sin i = 93.1 km/s and I★ = 75.5° (Lendl et al. 2020); rotation rate inferred'}},
   // Gravity darkening measured, but ω and i are not wired yet: no shape.
   'KOI-13':{doi:'10.1088/0067-0049/197/1/10',also:'10.1088/0004-637X/805/1/28',cite:'Barnes et al. 2011; Masuda 2015',evidence:'gravity-darkened Kepler transit'}
  });
