@@ -236,3 +236,4 @@ await import('./studio-mux-test.cjs')
 
 await import('./host-population-test.cjs')
 await import('./observed-film-test.cjs')
+await import('./ux-quick-test.cjs')

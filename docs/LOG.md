@@ -11,3 +11,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-21 07:28 UTC · task 008 GPU stellar surface renderer (WebGL2), behind a flag, at parity with the CPU path · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/008.md`
 - 2026-12-21 07:31 UTC · task 007 Design spec: science-sourced visual taxonomy for every class of star and planet · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/007.md`
 - 2026-12-21 07:36 UTC · task 001 Review: stellar rendering, rotation under camera motion, Systems DOMException · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/001.md`
+- 2026-12-21 07:41 UTC · task 011 UX quick fixes: one-tap Studio save, target-first Studio, clipped units, first-run card, search hint, touch targets · sonnet / medium · cost $3 est · **merged** · gate pass · handoff `sessions/011.md`
