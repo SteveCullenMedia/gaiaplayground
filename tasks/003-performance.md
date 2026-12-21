@@ -1,7 +1,7 @@
 ---
 id: 003
 title: Review: performance, memory and robustness for iPad and Mac Safari
-status: doing
+status: done
 gate: 1
 model: opus
 effort: medium
