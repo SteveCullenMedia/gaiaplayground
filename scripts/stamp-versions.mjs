@@ -19,6 +19,7 @@ const OFFLINE=[
  '/explorer/','/explorer/research/','/explorer/app.webmanifest',
  '/decode.js',
  ...['windows-0.json','windows-1.json','tess.json','targets.json','field-index.json','fields.bin','example.csv'].map(f=>'/explorer/research/'+f),
+ '/explorer/sol/manifest.json',...['callisto-color','earth-clouds','earth-color','earth-night','europa-color','ganymede-color','io-color','jupiter-color','mars-color','mercury-color','moon-color','venus-color'].map(f=>'/explorer/sol/'+f+'-1024.webp'),
  '/explorer/host-params-hosts.json','/explorer/host-params-planets.json','/explorer/limb-darkening.json',
  '/Inter_400Regular.ttf','/Inter_700Bold.ttf','/cullen-studios-logo-white.svg','/cullen-studios-mark-white.svg',
  '/low.jpg','/light-4k.jpg','/count-thumb.jpg','/light.jpg','/count.jpg','/sky.bin','/atlas.json','/hosts7.json','/planets.json','/discovery.json',
