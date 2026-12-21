@@ -9,7 +9,7 @@ Wave 1: six parallel read-only review sessions (tasks 001-006). Each pushes `tas
 Wave 1b (started 07:10 UTC, Steve asked for maximum parallelism and the photoreal push): 007 taxonomy spec session_01QN8A2aoBPG4bEvMzhNw88q · 008 GPU star renderer session_01QN8A2aVeSB3YVJ9PP56igx · 009 host parameters session_01QN8A2aRj2xbfzxgaAQRyqo. At 009 merge: register scripts/host-params-test.cjs in orbit-test.mjs.
 
 Merged: 005 UX review, 002 science review (07:15 UTC).
-Wave 2 fixes (started ~07:20): 010 StellarClass · 011 UX quick fixes · 012 transit geometry + limb darkening. 008/010/011/012 all bump sw.js and the shell patch: expect small conflicts; the second to merge merges the integration branch in.
+Wave 2 fixes (started 07:17): 010 StellarClass session_01QN8A2dMjGTyirNUxX3fHWh · 011 UX quick session_01QN8A2cTyHjCPjdTwz7P89e · 012 transit geometry session_01QN8A2br43a2yud3m96psdE. 008/010/011/012 all bump sw.js and the shell patch: expect small conflicts; the second to merge merges the integration branch in.
 
 ## Queued (write briefs when inputs land)
 - 010 GPU planets on the 008 foundation (needs 008 + 007).
