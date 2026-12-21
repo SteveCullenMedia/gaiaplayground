@@ -1,9 +1,9 @@
 // Opt-in. The worker controls only /explorer/ clients.
-const tag='gx-travel-v28',resources=[
+const tag='gx-travel-v29',resources=[
  ...['','research.js','research.css','science.js','fits.js','camera.js','workbench.js','astrometry.js','transits.js','windows-0.json','windows-1.json','tess.json','targets.json','field-index.json','fields.bin','example.csv'].map(f=>'/explorer/research/'+f),
  '/explorer/','/explorer/app.webmanifest','/style.css','/studio.css','/observatory.css',
  '/population.js','/app.js','/cinema.js','/orbits.js','/sightlines.js','/sight.js','/photometry.js','/geometry.js','/discovery.js','/sky-math.js','/decode.js',
- ...['host-population.js','host-population.css','studio-sound.css','studio-sound.js','studio-mux.js','flight-director.js','planet-art.js','space-ephemeris.js','space-orbits.js','space-hud.js','space-flight.js','space-hud.css','asterisms.css','asterisms.js','resilience.js','flight-story.js','orbit-correction.js','workspace.css','workspace.js','planet-physics.js','planet-scene.js','star-gl.js','stellar-class.js','tours.js','design.css','astro.js','documentary.js','inspector.js','signals.js','evidence.js','inspector.css','studio.js','observatory.js','earth.js','selection.js','navigation.js','library.js','survey.js'].map(f=>'/explorer/'+f),
+ ...['host-population.js','host-population.css','studio-sound.css','studio-sound.js','studio-mux.js','flight-director.js','planet-art.js','space-ephemeris.js','space-orbits.js','space-hud.js','space-flight.js','space-hud.css','asterisms.css','asterisms.js','resilience.js','flight-story.js','orbit-correction.js','workspace.css','workspace.js','planet-physics.js','planet-scene.js','star-gl.js','stellar-class.js','tours.js','design.css','astro.js','documentary.js','inspector.js','signals.js','evidence.js','inspector.css','studio.js','observatory.js','earth.js','selection.js','navigation.js','library.js','survey.js','limb-darkening.json'].map(f=>'/explorer/'+f),
  '/Inter_400Regular.ttf','/Inter_700Bold.ttf','/cullen-studios-logo-white.svg','/cullen-studios-mark-white.svg',
  '/low.jpg','/light-4k.jpg','/count-thumb.jpg','/light.jpg','/count.jpg','/sky.bin','/atlas.json','/hosts7.json','/planets.json','/discovery.json',
  '/local6/p0000.bin','/hyg.json','/hyg-0.bin','/hyg-1.bin',...Array.from({length:10},(_,i)=>'/fields/'+i+'.bin')

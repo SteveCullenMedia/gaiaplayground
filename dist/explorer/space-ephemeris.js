@@ -6,7 +6,10 @@
 const SpaceEphemeris=(()=>{
  const {abs,cos,sin,atan2,hypot,PI,max,min,sqrt}=Math;
  const tau=2*PI,rad=PI/180,J2000=2451545,start=Date.UTC(2000,0,1,12),day=86400000;
- const data=new WeakMap(),stars=new WeakMap(),errors=new Map();
+ const data=new WeakMap(),stars=new WeakMap(),hosts=new WeakMap(),errors=new Map();
+ // Per-star quadratic limb darkening (Claret 2017). Until the grid arrives the
+ // assumed linear u = 0.54 is used and curves are recomputed afterwards.
+ if(typeof Photometry!=='undefined')Photometry.load('/explorer/limb-darkening.json');
  // Dates represent BJD-TDB calendar labels. "Today" initializes the simulation
  // approximately. No site-dependent timestamp or visibility prediction is made.
  function today(host,ms=Date.now()){
@@ -34,8 +37,9 @@ const SpaceEphemeris=(()=>{
  function prepare(model){
   // Sometimes the composite table gives a different stellar radius per
   // planet. Use the single star actually on screen for every projected chord.
-  for(const p of model.plotted)if(stars.get(p)!==model.star.radius){
-   stars.set(p,model.star.radius);data.delete(p)
+  for(const p of model.plotted){
+   hosts.set(p,model.star);
+   if(stars.get(p)!==model.star.radius){stars.set(p,model.star.radius);data.delete(p)}
   }
   return model
  }
@@ -85,7 +89,7 @@ const SpaceEphemeris=(()=>{
  }
  function separation(g,t){
   const [x,y,z]=solve(g,t);
-  return z<0?hypot(x,y)/g.rs:Infinity
+  return z<0?hypot(x,y)*g.scale:Infinity
  }
  function contact(g,sign){
   let lo=0,hi=g.period/1e6;
@@ -105,21 +109,30 @@ const SpaceEphemeris=(()=>{
   // including the known 3:1 period alias for K2-22 b in this snapshot.
   const timed=pair&&t.transit&&p.period>0&&abs(pair[1]/p.period-1)<=.001;
   const epoch=timed?pair[0]:null,period=timed?pair[1]:p.period||0;
-  const e=p.ecc||0,omega=OrbitData.angles[name]??null,w=(omega??0)*rad;
-  const rs=stars.get(p)??(p.rs>0?p.rs*Orbits.solar:0),k=p.radius>0&&rs>0?p.radius/rs:null;
+  const rs=stars.get(p)??(p.rs>0?p.rs*Orbits.solar:0);
   const inc=!t.limit&&Number.isFinite(p.i)&&p.i>=0&&p.i<=180?p.i:null;
-  const r=p.a*(1-e*e)/(1+e*sin(w));
-  // Preserve the reported inclination unless it cannot reproduce a known
-  // crossing. In that case derive the tilt from the catalog impact parameter.
-  const hasChord=t.transit&&rs>0&&Number.isFinite(t.b)&&t.b>=0&&t.b<1+(k||0)&&t.b*rs<=r;
-  const derive=!!(hasChord&&(inc==null||r*abs(cos(inc*rad))>=rs*(1+(k||0))));
-  const inclination=derive?Math.acos(t.b*rs/r*(inc>90?-1:1))/rad:inc;
+  // A transiting planet takes a/R★, Rp/R★, impact parameter, e and ω from
+  // the same parameter set as the Photometry chart (Sight.transit). Distances
+  // stay in catalog AU; the transit chord is measured in that set's R★.
+  const star=hosts.get(p)||{rs:p.rs};
+  const set=t.transit&&p.a>0&&typeof Sight!=='undefined'?Sight.transit(star,p):null;
+  const usable=!!(set&&Number.isFinite(set.a)&&set.k&&set.bc!=null&&set.bc<=set.a);
+  // The drawn orbit keeps the catalog e (ω assumed 0 when unknown). Photometry
+  // omits e without ω, so those transit durations can differ (sessions/012.md).
+  const e=p.ecc||0,omega=OrbitData.angles[name]??null,w=(omega??0)*rad;
+  const k=usable?set.k:p.radius>0&&rs>0?p.radius/rs:null;
+  const scale=usable?set.a/p.a:rs>0?1/rs:0;
+  const r=(usable?set.a:p.a)*(1-e*e)/(1+e*sin(w));
+  // Keep the catalog inclination when the set uses it; otherwise derive the
+  // tilt from the archive impact parameter at conjunction.
+  const derive=usable&&set.known;
+  const inclination=derive?Math.acos(Math.min(1,set.bc/r)*(inc>90?-1:1))/rad:inc;
   const tilt=(inclination??(t.transit?90:60))*rad;
-  const g={a:p.a,e,minor:sqrt(1-e*e),w,sw:sin(w),cw:cos(w),ci:cos(tilt),si:sin(tilt),rs,k,period};
+  const g={a:p.a,e,minor:sqrt(1-e*e),w,sw:sin(w),cw:cos(w),ci:cos(tilt),si:sin(tilt),rs,k,scale,period,set:usable?set:null,p,star};
   g.M=conjunction(g);
   g.zero=timed?epoch-J2000:(g.M-(p.phase||0))*period/tau;
   let duration=0,span=0;
-  if(t.transit&&inclination!=null&&period>0&&k>0&&k<=1&&p.a*(1-e)>rs*(1+k)&&separation(g,0)<1+k){
+  if(t.transit&&inclination!=null&&period>0&&k>0&&k<=1&&p.a*(1-e)*scale>1+k&&separation(g,0)<1+k){
    const first=contact(g,-1),last=contact(g,1);
    if(first<0&&last>0){
     duration=last-first;
@@ -132,10 +145,11 @@ const SpaceEphemeris=(()=>{
    inclination==null?'Inclination unknown. Tilt is illustrative.':derive?'Tilt inferred from the transit chord.':'Catalog inclination.',
    'Sky rotation assumed.',
    e&&omega==null?'Periastron direction assumed.':omega!=null?'Periastron angle follows the archive convention, which may differ by 180°.':'',
+   usable?'Transit geometry: '+set.src.a+', '+set.src.k+', '+set.src.b+'.':'',
    timed?'Linear timing can drift. Transit timing variations are omitted.':pair?'Period mismatch. No dated position.':'',
    t.transit&&!duration?'Insufficient consistent data for a transit curve.':''
   ].filter(Boolean).join(' ');
-  g.info={inclination,catalogInclination:inc,derived:derive,omega,epoch,period,transit:duration>0,duration,span,source,note};
+  g.info={inclination,catalogInclination:inc,derived:derive,omega,epoch,period,transit:duration>0,duration,span,source,note,geometry:usable?set.src:null};
   data.set(p,g);return g
  }
  const model=p=>data.get(p)||build(p);
@@ -149,20 +163,26 @@ const SpaceEphemeris=(()=>{
   if(!g.period)return project(g,p.phase||0);
   return solve(g,t-center(g,t))
  }
- // One opaque disk and the existing linear limb law. Artistic rings, plasma,
- // atmospheric extensions and other planets do not change this model.
+ // One opaque disk and the star's limb law (Photometry.limb). Artistic rings,
+ // plasma, atmospheric extensions and other planets do not change this model.
+ function limb(g){
+  const table=Photometry.limbs();
+  if(g.table!==table||!g.ld){g.table=table;g.ld=Photometry.limb(g);g.points=null}
+  return g.ld
+ }
  function flux(g,d){
   if(!g.info.transit)return null;
-  return d>=1+g.k?1:1-Photometry.blocked(g.k,d,.54)
+  return d>=1+g.k?1:1-Photometry.blocked(g.k,d,limb(g))
  }
  function sky(p,t){
   const g=model(p);if(!(g.rs>0))return null;
-  const [x,y,z]=position(p,t).map(v=>v/g.rs);
-  return {x,y,z,k:g.k,front:z<0,flux:flux(g,z<0?hypot(x,y):Infinity)}
+  const [x,y,z]=position(p,t).map(v=>v*g.scale);
+  return {x,y,z,k:g.k,scale:g.scale,front:z<0,flux:flux(g,z<0?hypot(x,y):Infinity)}
  }
  function curve(p,t){
   const g=model(p),{transit,duration,span,epoch}=g.info;
   if(!transit)return null;
+  limb(g);
   const offset=t-center(g,t),phase=offset/g.period;
   const cursor=abs(offset)<=span/2?offset/span+.5:null;
   if(!g.points){
@@ -172,8 +192,8 @@ const SpaceEphemeris=(()=>{
   const err=epoch&&errors.get(p.name);
   const cycle=epoch?Math.round((t-g.zero)/g.period):null;
   const minutesError=err?1440*hypot(cycle*err[0],err[1]):null;
-  return {points:g.points,duration,span,offset,phase,cursor,depth:g.depth,
+  return {points:g.points,duration,span,offset,phase,cursor,depth:g.depth,limb:g.ld,
    flux:flux(g,separation(g,offset)),cycle,minutesError,first:g.first,last:g.last}
  }
- return {prepare,timings,today,days,date,info,position,ellipse,sky,mid,curve}
+ return {prepare,timings,today,days,date,info,position,ellipse,sky,mid,curve,limb:p=>limb(model(p))}
 })();
