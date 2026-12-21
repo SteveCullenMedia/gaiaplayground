@@ -242,6 +242,9 @@ const StudioSound=(()=>{
   ++ticket;pause();prefs=clean(film?.sound);clip=score=cache=null;refresh();status('')
  }
  function exit(){load(null)}
+ // Restore levels and score after Undo while any narration in memory stays.
+ function apply(value){prefs=clean(value);cache=null;refresh()}
+ function wavBlob(sec){const pcm=mix(sec);return pcm?wav(pcm):null}
  function mount(connection){
   bridge=connection;
   const panel=document.getElementById('csSound');if(!panel)return;
@@ -295,5 +298,5 @@ const StudioSound=(()=>{
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
   window.addEventListener('pagehide',pause);refresh()
  }
- return {mount,load,settings,enabled,mix,stream,play,pause,sync,exit,refresh}
+ return {mount,load,settings,enabled,mix,wavBlob,apply,stream,play,pause,sync,exit,refresh}
 })();
