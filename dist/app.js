@@ -373,7 +373,6 @@ function init(){
  const want3=location.hash==='#local-3d'||!location.hash&&(params.has('studio')||params.get('view')==='local');
  if(want3){if(new URLSearchParams(location.search).get("color")==="velocity")starMode=2;change(1);const t=tiers.findIndex(t=>t.n===Number(new URLSearchParams(location.search).get('stars')));if(t>0)requestTier(t);if(new URLSearchParams(location.search).get('tour')==='orbit')setOrbit(true)}
  else if(location.hash==='#density'||!location.hash&&new URLSearchParams(location.search).get('view')==='density'){den=1;keys()}
- if(!want3)getPack(0);
  const params7=new URLSearchParams(location.search);
  if(want3&&params7.has('hosts')){
   const r=Number(params7.get('hosts'));
@@ -388,10 +387,21 @@ function loadSky(){
  if(skyLoaded)return;
  skyLoaded=true;
  loadImg('low.jpg').then(i=>{if(!light)light=i;dirty=true;$('busy').hidden=true}).catch(()=>{$('busy').hidden=true});
- loadImg('light.jpg').then(i=>{light=i;dirty=true;$('busy').hidden=true}).catch(()=>note('Using the compact sky map'));
- loadImg('count.jpg').then(i=>{density=i;dirty=true}).catch(()=>note('Density map unavailable'));
+ loadImg('light-4k.jpg').then(i=>{if(!lightHi)light=i;dirty=true;$('busy').hidden=true}).catch(()=>note('Using the compact sky map'));
+ if(den)loadDensity();
  get('sky.bin').then(b=>{bright=new Float32Array(b);dirty=true}).catch(()=>{});
  get('atlas.json').then(a=>{[hosts,cands]=a;keys()}).catch(()=>note('Planet data unavailable. Reload to retry.'))
+}
+// The 8K sky (9.5 MB, ~128 MB decoded) loads only once the 4K one would be upscaled in CSS pixels:
+// 4096 px / 360 deg = 11.4 px per degree on screen. Density (count.jpg) loads only when chosen.
+let lightHi=false,densityAsked=false;
+function loadSkyHi(){
+ if(lightHi)return;lightHi=true;
+ loadImg('light.jpg').then(i=>{light=i;dirty=true}).catch(()=>{lightHi=false;note('Using the compact sky map')})
+}
+function loadDensity(){
+ if(densityAsked)return;densityAsked=true;
+ loadImg('count.jpg').then(i=>{density=i;dirty=true}).catch(()=>{densityAsked=false;note('Density map unavailable')})
 }
 function sprite(color,ring=false){
  const s=document.createElement('canvas');s.width=s.height=64;let c=s.getContext('2d'),g=c.createRadialGradient(32,32,0,32,32,32);
@@ -602,6 +612,8 @@ $('dive').onclick=dive;
 
 function drawSky(){
  const k=Math.max(W,H)/fov,C=Math.cos(roll),S=Math.sin(roll),px=W/2,py=H/2;
+ if(k>4096/360)loadSkyHi();if(den)loadDensity();
+ if(fov<=40)getPack(0); // starter field (3.6 MB): fetched when the view starts closing in, not on first load
  const ht=(Math.abs(S)*W+Math.abs(C)*H)/(2*k);lat=clamp(lat,-90+Math.min(90,ht),90-Math.min(90,ht));
  ctx.save();ctx.translate(px,py);ctx.rotate(roll);
  function map(i,alpha){if(!i)return;ctx.globalAlpha=alpha;for(let off=-360;off<=360;off+=360)ctx.drawImage(i,(lon-180+off)*k,(lat-90)*k,360*k,180*k)}
@@ -1171,7 +1183,7 @@ function paintRingText(labels){
 
 $('home').onclick=sunOverview;
 $('collapse').onclick=()=>$('layers').classList.toggle('closed');
-$('light').onclick=()=>{den=0;keys()};$('density').onclick=()=>{den=1;keys();if(!density)note('Loading density map…')};
+$('light').onclick=()=>{den=0;keys()};$('density').onclick=()=>{den=1;keys();loadDensity();if(!density)note('Loading density map…')};
 $('confirmed').onclick=()=>{conf=!conf;clearPick();keys()};$('candidate').onclick=()=>{cand=!cand;clearPick();keys()};
 $('method').onchange=e=>{method=e.target.value;clearPick();keys()};$('min').oninput=e=>{min=+e.target.value;clearPick();keys()};
 function adjustStars(id,value){

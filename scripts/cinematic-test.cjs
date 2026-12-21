@@ -10,7 +10,7 @@ const document={createElement(){
  });
  return tile
 }};
-const script=['cinema.js','orbits.js','explorer/evidence.js','explorer/planet-physics.js','explorer/tours.js'].map(read).join('\n');
+const script=['cinema.js','orbits.js','explorer/evidence.js','explorer/planet-physics.js','explorer/stellar-class.js','explorer/tours.js'].map(read).join('\n');
 const get=async name=>JSON.parse(read(name));
 const render=vm.runInThisContext('(function(document,get,clamp){'+script+';return {...Tours,physics:PlanetPhysics}})')(document,get,(v,a,b)=>Math.min(b,Math.max(a,v)));
 let depth=0,frames=[],texts=[],ox=0,oy=0,stack=[];
@@ -38,7 +38,8 @@ const mean=({data,width},lo=0,hi=1)=>{
 };
 (async()=>{
  await render.ready();
- const star={name:'Alnitak',temp:0};
+ // Explicit Teff: a star without one is a neutral placeholder (StellarClass).
+ const star={name:'Alnitak',temp:5600};
  for(const t of [.5,.75,.5])render.sun(c,star,160,160,98,t);
  assert.equal(depth,0);
  assert(mean(frames[0],0,.2)>mean(frames[0],.94,1));

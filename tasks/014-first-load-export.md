@@ -1,7 +1,7 @@
 ---
 id: 014
 title: Lighter first load (sky image on demand) and smoother Studio export pacing
-status: doing
+status: done
 gate: 2
 model: sonnet
 effort: medium

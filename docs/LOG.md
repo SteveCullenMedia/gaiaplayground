@@ -6,3 +6,13 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-21 07:14 UTC · task 002 Review: science accuracy and provenance across Explorer · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/002.md`
 - 2026-12-21 07:18 UTC · task 004 Review: architecture, maintainability, test coverage and bugs · opus / medium · cost $8 est · **merged** · gate pass · handoff `sessions/004.md`
 - 2026-12-21 07:20 UTC · task 003 Review: performance, memory and robustness for iPad and Mac Safari · opus / medium · cost $8 est · **merged** · gate pass · handoff `sessions/003.md`
+- 2026-12-21 07:23 UTC · task 006 Review: Studio films, export determinism and cinematic quality · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/006.md`
+- 2026-12-21 07:26 UTC · task 009 Data: pack sourced stellar and planetary parameters for hosts (class-aware rendering input) · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/009.md`
+- 2026-12-21 07:28 UTC · task 008 GPU stellar surface renderer (WebGL2), behind a flag, at parity with the CPU path · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/008.md`
+- 2026-12-21 07:31 UTC · task 007 Design spec: science-sourced visual taxonomy for every class of star and planet · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/007.md`
+- 2026-12-21 07:36 UTC · task 001 Review: stellar rendering, rotation under camera motion, Systems DOMException · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/001.md`
+- 2026-12-21 07:41 UTC · task 011 UX quick fixes: one-tap Studio save, target-first Studio, clipped units, first-run card, search hint, touch targets · sonnet / medium · cost $3 est · **merged** · gate pass · handoff `sessions/011.md`
+- 2026-12-21 07:51 UTC · task 010 StellarClass: one evidence-based star classifier used by every renderer and caption · opus / medium · cost $8 est · **merged** · gate pass · handoff `sessions/010.md`
+- 2026-12-21 07:54 UTC · task 014 Lighter first load (sky image on demand) and smoother Studio export pacing · sonnet / medium · cost $3 est · **merged** · gate pass · handoff `sessions/014.md`
+- 2026-12-21 08:01 UTC · task 012 One transit geometry for Photometry and Space, and per-star limb darkening · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/012.md`
+- 2026-12-21 08:08 UTC · task 015 GPU planets on the StarGL foundation, then hot-Jupiter day-night, hotspot offset and tidal shape · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/015.md`

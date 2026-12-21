@@ -321,7 +321,16 @@ const Explorer=(()=>{
  }
  let stars={};
  const norm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[\s\u0300-\u036f’'‐‑–-]/g,'');
- function search(){
+ let archived=false;
+ const source=document.createElement('small');source.id='xSource';$('xHits').after(source);
+ // The "Select a result" hint only helps while no row shows its actions; archive provenance is stated once, not per row.
+ function syncTip(){
+  const open=!!$('xHits').querySelector('.choices:not([hidden])');
+  $('searchTip').hidden=open;
+  source.hidden=!archived;source.textContent=archived?'Distances and planet counts from NASA Exoplanet Archive.':''
+ }
+ function search(){archived=false;searchRows();syncTip()}
+ function searchRows(){
   const q=norm($('xTerm').value),match=n=>norm(n).includes(q),l=$('xHits');l.replaceChildren();
   function add(name,sub,fn){if(l.childElementCount<45)row(l,name,sub,fn)}
   const recent=!q?window.Desk?.recent()||[]:[];
@@ -340,7 +349,7 @@ const Explorer=(()=>{
    const main=row(box,title,sub,()=>{
     const show=buttons.hidden;
     for(const other of l.querySelectorAll('.choices')){other.hidden=true;other.previousElementSibling.setAttribute('aria-expanded','false')}
-    buttons.hidden=!show;main.setAttribute('aria-expanded',String(show));
+    buttons.hidden=!show;main.setAttribute('aria-expanded',String(show));syncTip();
     if(show)box.scrollIntoView({block:'nearest'})
    });
    main.setAttribute('aria-expanded','false');buttons.className='choices';box.append(buttons);
@@ -360,10 +369,10 @@ const Explorer=(()=>{
   for(const h of choices){
    if(l.childElementCount>=45)break;
    const name=hostName(h);
-   if(!q||match(h.name)||match(name)||h.id===q)entry(name,'Star · '+h.d.toFixed(1)+' ly (archive) · '+h.planets.length+(h.planets.length===1?' planet':' planets'),[
-    ['Zoom in',()=>go('space',null,{host:h.name,inside:true})],['System',()=>go('systems',null,{host:h.name})],['Fly there',()=>go('space',null,{host:h.name,depart:true})],['Locate',()=>go('earth',null,{locate:h.name})],['Film',()=>Desk.movie(h.name)]]);
-   if(q)for(const n of h.planets)if(match(n))entry(n,'Planet · '+h.d.toFixed(1)+' ly (archive)',[
-    ['Zoom in',()=>go('space',null,{host:h.name,inside:true,planet:n})],['System',()=>go('systems',null,{host:n})],['Research',()=>Desk.target(n)],['Film',()=>Desk.movie(h.name,n)]])
+   if(!q||match(h.name)||match(name)||h.id===q){archived=true;entry(name,'Star · '+h.d.toFixed(1)+' ly · '+h.planets.length+(h.planets.length===1?' planet':' planets'),[
+    ['Zoom in',()=>go('space',null,{host:h.name,inside:true})],['System',()=>go('systems',null,{host:h.name})],['Fly there',()=>go('space',null,{host:h.name,depart:true})],['Locate',()=>go('earth',null,{locate:h.name})],['Film',()=>Desk.movie(h.name)]])}
+   if(q)for(const n of h.planets)if(match(n)){archived=true;entry(n,'Planet · '+h.d.toFixed(1)+' ly',[
+    ['Zoom in',()=>go('space',null,{host:h.name,inside:true,planet:n})],['System',()=>go('systems',null,{host:n})],['Research',()=>Desk.target(n)],['Film',()=>Desk.movie(h.name,n)]])}
   }
   if(l.childElementCount>=45){put('searchTip','First 45 results · narrow your search.');return}
   put('searchTip','Choose an object for actions · up to 45 results');

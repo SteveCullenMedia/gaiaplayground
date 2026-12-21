@@ -19,11 +19,12 @@ body #deck{z-index:14;display:grid;position:fixed;inset:0 0 auto;grid-template-c
 #changing{display:grid;place-items:center;color:var(--sea);font-size:18px}
 #begin{position:fixed;left:clamp(22px,5vw,88px);bottom:clamp(124px,18vh,230px);z-index:5;pointer-events:none;isolation:isolate;text-shadow:0 2px 12px #000}
 #begin:before{content:'';position:absolute;inset:-50% -28% -70% -50%;background:radial-gradient(ellipse at 43% 52%,#030b18ed 2%,#050d1bc7 29%,transparent 71%);z-index:-1}
-#begin h2{font-size:clamp(38px,4vw,64px);font-weight:500;letter-spacing:-.057em;margin:8px 0 22px;line-height:1.03}
+#begin h2{font-size:clamp(38px,4vw,64px);font-weight:500;letter-spacing:-.057em;margin:8px 0 10px;line-height:1.03}
+#begin #aboutExplorer{margin:0 0 20px;max-width:34em;font-size:16px;line-height:1.4;color:#d3e1f2}
 #begin .eyebrow{color:var(--sea);font-size:12px;font-weight:700;letter-spacing:2.5px}
 #begin button{pointer-events:auto;border:1px solid #d4e5ff46;backdrop-filter:blur(20px);background:#101d30cd;min-height:48px;border-radius:13px;gap:9px;padding-inline:16px;font-size:15px;color:white;cursor:pointer}
 #begin #goStar,#studio #newTrip{background:var(--sea);color:#0c2932;font-weight:700}
-#begin #skip{position:absolute;right:0;top:-14px;background:#07112299;min-width:44px;min-height:44px;padding:0;border:0;border-radius:50%}
+#begin #skip{position:absolute;right:0;top:0;background:#07112299;min-width:44px;min-height:44px;padding:0;border:0;border-radius:50%}
 #starts{display:flex;gap:8px}#begin button:hover{filter:brightness(1.2)}
 #quick{margin:auto;color:#ecf4ff;border:1px solid #88b6de4a;border-radius:20px;padding:20px;max-width:min(92vw,425px);line-height:1.6;background:#0c1929}
 #quick p{font-size:16px;color:#c3d4e7}#quick button{font-size:14px;color:var(--sea);min-height:44px}
@@ -82,7 +83,7 @@ body [hidden]{display:none!important}
  #deck #destinations button svg{display:none}
  #begin{left:18px;right:18px;bottom:140px}#starts{flex-wrap:wrap;gap:6px}
  #begin button{font-size:14px;padding-inline:11px}#begin #skip{right:2px}
- #begin h2{font-size:36px;margin-bottom:15px}#begin .eyebrow{letter-spacing:1.6px}
+ #begin h2{font-size:36px;margin-bottom:8px}#begin #aboutExplorer{font-size:15px;margin-bottom:14px}#begin .eyebrow{letter-spacing:1.6px}
  #studio .cs-top{gap:6px;padding-inline:10px}#studio .cs-top button{padding-inline:12px}
  #spec{margin-right:auto}#studio .cs-top .cs-grow{display:none}
  #studio #csWatch span{display:none}
@@ -90,7 +91,7 @@ body [hidden]{display:none!important}
  #chrome #modeHint{display:none}
 }
 @media(max-width:388px){#deck #signature h1 span,#deck #destinations button svg{display:none}#deck #destinations button{font-size:12px;padding-inline:4px}}
-@media(max-height:560px){#begin{bottom:65px}#begin h2{font-size:28px;margin:5px 0 10px}#begin .eyebrow{display:none}#begin #skip{top:-6px}#deck #destinations{top:var(--rail)}body{--rail:48px;--chrome:96px}body #deck{grid-template-rows:48px}#deck #signature h1{display:none}}
+@media(max-height:560px){#begin{bottom:65px}#begin h2{font-size:28px;margin:5px 0 10px}#begin .eyebrow{display:none}#begin #skip{top:0}#deck #destinations{top:var(--rail)}body{--rail:48px;--chrome:96px}body #deck{grid-template-rows:48px}#deck #signature h1{display:none}}
 #sirius{width:100%;color:#aeffec;background:#123e43;border-radius:12px;margin-bottom:8px}#vNote{font-size:13px;color:#c1d3e5;line-height:1.45;margin:10px 0}
 body:has(#csShade:not([hidden])) #deck{visibility:hidden}#studio #csShade{z-index:18}
 #studio #director #newTrip:has(~ #tourEditor:not([hidden])){background:#142638;color:#a9f2e2}

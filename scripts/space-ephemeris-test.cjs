@@ -34,7 +34,8 @@ for(const m of systems){
    assert(d>0&&d>=p.a*(1-p.ecc)-1e-10&&d<=p.a*(1+p.ecc)+1e-10,p.name);
    const q=E.sky(p,t);
    if(m.star.radius>0){
-    [q.x,q.y,q.z].forEach((r,j)=>near(r*m.star.radius,xyz[j]));
+    // Sky units are the transit set's R★ (Sight.transit), shared with Photometry.
+    [q.x,q.y,q.z].forEach((r,j)=>near(r/q.scale,xyz[j]));
     assert.equal(q.front,xyz[2]<0)
    }else assert.equal(q,null)
   }
@@ -48,8 +49,8 @@ for(const m of systems){
   assert(S[p.name].transit&&q.front&&i.inclination!=null);
   near(c.offset,0);near(c.cursor,.5);near(c.phase,0);
   assert(c.flux>=0&&c.flux<1&&c.depth>0&&c.depth<=1);
-  near(q.k,p.radius/m.star.radius);near(c.flux,q.flux);
-  near(1-c.flux,P.blocked(q.k,Math.hypot(q.x,q.y),.54));
+  near(q.k,S[p.name].k>0&&S[p.name].k<=1?S[p.name].k:p.radius/((p.rs||m.star.rs)*O.solar));near(c.flux,q.flux);
+  near(1-c.flux,P.blocked(q.k,Math.hypot(q.x,q.y),E.limb(p)));
   near(c.duration,c.last-c.first);assert(c.first<0&&c.last>0);
   for(const offset of [c.first,c.last]){
    const contact=E.sky(p,mid+offset);
@@ -77,8 +78,9 @@ near(E.info(get('HD 80606 b')).duration*24,11.98,.1);
 assert.equal(E.info(get('K2-22 b')).epoch,null);
 assert.equal(E.info(get('Proxima Cen b')).inclination,null);
 assert.equal(E.info(get('Proxima Cen b')).transit,false);
-assert.equal(E.info(get('TRAPPIST-1 b')).inclination,89.728);
+// The shared transit set derives the tilt from the archive impact parameter.
+near(E.info(get('TRAPPIST-1 b')).inclination,89.728,.05);assert.equal(E.info(get('TRAPPIST-1 b')).catalogInclination,89.728);
 assert.equal(E.info(get('TRAPPIST-1 b')).epoch,2457322.514193);
 assert.equal(all.length,4510);
-assert.equal(epochs,1083);assert.equal(curves,3081);assert.equal(timedCurves,1067);
+assert.equal(epochs,1083);assert.equal(curves,3084);assert.equal(timedCurves,1067);
 console.log('Space ephemeris passed',inclinations,'catalog tilts,',derived,'adopted chord tilts,',epochs,'dated phases,',curves,'transit curves,',timedCurves,'dated transits and',paired,'matching timing errors.');

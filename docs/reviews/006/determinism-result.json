@@ -1,0 +1,115 @@
+{
+ "node": "v22.23.5",
+ "sec": 6,
+ "fps": 24,
+ "env": "headless Chromium (Playwright), SwiftShader WebGL — repeatability only",
+ "runs": {
+  "A1": {
+   "label": "Render MP4",
+   "err": "",
+   "ms": 5535,
+   "hashes": "144 hashes; first=3102351014 mid=1696651934",
+   "size": 13451992,
+   "name": "Gaia-Our-Cosmic-Neighborhood-1280x720.mp4",
+   "summary": "MP4 · 1280 × 720 · 13.5 MB"
+  },
+  "A2": {
+   "label": "Render MP4",
+   "err": "",
+   "ms": 5728,
+   "hashes": "144 hashes; first=3102351014 mid=1696651934",
+   "size": 13451662,
+   "name": "Gaia-Our-Cosmic-Neighborhood-1280x720.mp4",
+   "summary": "MP4 · 1280 × 720 · 13.5 MB"
+  },
+  "B": {
+   "label": "Render MP4",
+   "err": "",
+   "ms": 5126,
+   "hashes": "144 hashes; first=3102351014 mid=1696651934",
+   "size": 13447039,
+   "name": "Gaia-Our-Cosmic-Neighborhood-1280x720.mp4",
+   "summary": "MP4 · 1280 × 720 · 13.4 MB"
+  },
+  "D_dsf2": {
+   "label": "Render MP4",
+   "err": "",
+   "ms": 5796,
+   "hashes": "144 hashes; first=3102351014 mid=1696651934",
+   "size": 13457098,
+   "name": "Gaia-Our-Cosmic-Neighborhood-1280x720.mp4",
+   "summary": "MP4 · 1280 × 720 · 13.5 MB"
+  },
+  "E_cold": {
+   "label": "Render MP4",
+   "err": "",
+   "ms": 5243,
+   "hashes": "144 hashes; first=3102351014 mid=1696651934",
+   "size": 13457111,
+   "name": "Gaia-Our-Cosmic-Neighborhood-1280x720.mp4",
+   "summary": "MP4 · 1280 × 720 · 13.5 MB"
+  }
+ },
+ "fontsAtBoot": [
+  "Inter normal loaded",
+  "Inter 700 loaded"
+ ],
+ "A1_vs_A2": {
+  "nA": 144,
+  "nB": 144,
+  "differing": 0,
+  "first": []
+ },
+ "A1_vs_B_perturbed": {
+  "nA": 144,
+  "nB": 144,
+  "differing": 0,
+  "first": []
+ },
+ "scrub": {
+  "0": {
+   "fwd_eq_rev": true,
+   "fwd_eq_again": true
+  },
+  "1": {
+   "fwd_eq_rev": true,
+   "fwd_eq_again": true
+  },
+  "0.1": {
+   "fwd_eq_rev": true,
+   "fwd_eq_again": true
+  },
+  "0.25": {
+   "fwd_eq_rev": true,
+   "fwd_eq_again": true
+  },
+  "0.31": {
+   "fwd_eq_rev": true,
+   "fwd_eq_again": true
+  },
+  "0.5": {
+   "fwd_eq_rev": true,
+   "fwd_eq_again": true
+  },
+  "0.7": {
+   "fwd_eq_rev": true,
+   "fwd_eq_again": true
+  },
+  "0.9": {
+   "fwd_eq_rev": true,
+   "fwd_eq_again": true
+  }
+ },
+ "A1_vs_D_dsf2": {
+  "nA": 144,
+  "nB": 144,
+  "differing": 0,
+  "first": []
+ },
+ "A1_vs_E_fresh": {
+  "nA": 144,
+  "nB": 144,
+  "differing": 0,
+  "first": []
+ }
+}

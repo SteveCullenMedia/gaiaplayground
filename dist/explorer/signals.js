@@ -76,10 +76,13 @@ const Signals=(()=>{
   near.plot(data,null,'Hours from closest approach','×',(x,y)=>x.toFixed(1)+' h  ·  '+Number(y.toPrecision(4))+'× the starlight at the farthest point');
   near.figure.append(el('p','Doubling the distance cuts the incoming light to a quarter. The glow follows the light immediately in this illustration. A real atmosphere takes time to heat and cool.'))
  }
- async function transit(box,name,info,g,cycle,open){
+ async function transit(box,name,info,geometry,cycle,open){
   const status=el('p','Loading TESS measurements…');box.append(status);
   try{
-   const visits=(await load(info.part))[name];
+   // Wait for the per-star limb-darkening grid; without it the model keeps
+   // the assumed linear law and says so below.
+   const [pack]=await Promise.all([load(info.part),Photometry.load('/explorer/limb-darkening.json')]);
+   const visits=pack[name],g=geometry();
    if(!box.isConnected)return;
    const visit=visits.find(v=>v.cycle===cycle)||visits[0],rows=visit.rows;
    if(rows.length<2||!rows.every(r=>r.every(Number.isFinite)))throw Error();
@@ -92,7 +95,8 @@ const Signals=(()=>{
    plot(line,rows,'Minutes from predicted mid-transit','%',(x,y)=>x.toFixed(1)+' min   ·   TESS '+y.toFixed(3)+'%   ·   Model '+model(x).toFixed(3)+'%');
    const go=el('button','Analyze this visit in Research');
    go.onclick=()=>open(visit.cycle);
-   figure.append(el('p','Blue dots show normalized stellar brightness. The green line models a planet crossing the star. This broadband dip alone cannot identify gases or dust.'),go);
+   figure.append(el('p','Blue dots show normalized stellar brightness. The green line models a planet crossing the star. This broadband dip alone cannot identify gases or dust.'),
+    el('p','Model: limb darkening '+g.ld.label+(g.ld.linear?'':' (doi:10.1051/0004-6361/201629705)')+'. Transit geometry: '+Object.values(g.set.src).join(', ')+' (NASA Exoplanet Archive).'),go);
    status.remove()
   }catch{status.textContent='TESS measurements unavailable. Try reconnecting or updating the offline pack.'}
  }
@@ -110,8 +114,8 @@ const Signals=(()=>{
   }
   if(planet.ecc>=.25&&planet.period>0&&planet.a>0)heating(box,planet);
   if(info?.cycles?.length){
-   const g=Photometry.configure(Sight.geometry(system.star,planet));
-   if(g.valid&&g.through&&g.unit)transit(box,name,info,g,cycle,open)
+   const geometry=()=>Photometry.configure(Sight.geometry(system.star,planet)),g=geometry();
+   if(g.valid&&g.through&&g.unit)transit(box,name,info,geometry,cycle,open)
   }
   if(box.children.length)section.append(box)
  }

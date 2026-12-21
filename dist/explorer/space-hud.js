@@ -137,9 +137,10 @@ const SpaceHUD=(()=>{
   text('host',model.star.name+'  ·  '+(shown===total?total+' planet'+(total===1?'':'s'):shown+' of '+total+' plotted'));
   controls.rate.disabled=!model.cycle;
   controls.star.disabled=!model.star.radius;
-  const trappist=model.star.name==='TRAPPIST-1';
-  controls.ref.href=trappist?'https://science.nasa.gov/astrophysics/programs/cosmic-origins/community/ir-stig-seminar-nov-06-2023/':'https://science.nasa.gov/image-article/apod-2024-june-15-prominences-and-filaments-on-the-active-sun/';
-  text('ref',trappist?'Flares on TRAPPIST-1 · NASA':'Solar prominences · NASA')
+  // The link belongs to the host's own class (StellarClass source table).
+  const source=StellarClass.of(model.star).source;
+  controls.ref.href=source.url;
+  text('ref',source.label)
   controls.effects.disabled=!model.plotted.some(p=>PlanetPhysics.profile(p).mode)
  }
  function facts(p,model){
@@ -195,8 +196,9 @@ const SpaceHUD=(()=>{
    controls.effects.disabled||=!model.plotted.some(p=>PlanetPhysics.profile(p).mode);
    if(star){
     const b=model.star;
-    text('fact',[b.name,b.temp?Math.round(b.temp)+' K':'',b.rs?units(b.rs,'R☉'):''].filter(Boolean).join('  ·  '));
-    text('scale',Tours.hotSurface(b)?(b.name==='kap And'?'Illustrative waves and brighter poles':'Illustrative surface waves'):'Simulated chromosphere and magnetic activity')
+    const kind=StellarClass.of(b);
+    text('fact',[b.name,kind.regime==='pulsar'?'pulsar':kind.temp?Math.round(kind.temp)+' K':'temperature unknown',b.rs?units(b.rs,'R☉'):''].filter(Boolean).join('  ·  '));
+    text('scale',kind.caption)
    }else if(earth){
     text('fact',planet.name+' · Transit from Earth');text('scale','Modeled disk ratio · quiet-star flux');
     text('motion','At 1× the transit window takes 20 seconds. Drag the slider to inspect a moment. Only the selected planet contributes to the dip.');

@@ -1,7 +1,7 @@
 ---
 id: 012
 title: One transit geometry for Photometry and Space, and per-star limb darkening
-status: doing
+status: done
 gate: 2
 model: opus
 effort: high

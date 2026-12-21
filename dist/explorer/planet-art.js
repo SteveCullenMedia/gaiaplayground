@@ -204,5 +204,5 @@ const PlanetArt=(()=>{
   }
   c.putImageData(image,0,0);return tile
  }
- return {bake,paint}
+ return {bake,paint,palette,sunlight}
 })();
