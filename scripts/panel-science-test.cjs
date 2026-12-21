@@ -67,7 +67,9 @@ const noteNodes=async name=>{
  return {all,panel:all.find(n=>n.tag==='details'&&n.className?.includes('ev-notes'))}
 };
 (async()=>{
- const expect={'HD 189733 b':['Observed',/nature05782/],'55 Cnc e':['Observed',/nature17169/],'WASP-12 b':['Observed',/202348502/],'KELT-9 b':['Illustration',/0004-637X\/729\/1\/54/]};
+ const expect={'HD 189733 b':['Observed',/nature05782/],'55 Cnc e':['Observed',/nature17169/],'WASP-12 b':['Observed',/202348502/],'KELT-9 b':['Illustration',/0004-637X\/729\/1\/54/],
+  // Task 025: escaping gas and dust notes (PlanetPhysics.outflow) join the panel.
+  'GJ 436 b':['Observed',/nature14501/],'K2-22 b':['Illustration',/0004-637X\/812\/2\/112/]};
  for(const [name,[tag,doi]] of Object.entries(expect)){
   const {all,panel}=await noteNodes(name);
   if(!panel)console.log(all.map(n=>n.tag+':'+(n.textContent||'').slice(0,60)).join('\n'));assert(panel,name+' has evidence notes');
@@ -84,7 +86,7 @@ const noteNodes=async name=>{
  const hot=await noteNodes('HD 189733 b');
  assert(!hot.panel.all().some(n=>/Tidally locked/.test(n.textContent||'')));
  // A planet with no notes gets no panel and no placeholder.
- for(const name of ['GJ 436 b','TRAPPIST-1 b']){
+ for(const name of ['Kepler-22 b','TRAPPIST-1 b']){
   const {all,panel}=await noteNodes(name);
   assert(!panel&&!all.some(n=>/Evidence for the planet picture/.test(n.textContent||'')),name+' shows nothing')
  }
