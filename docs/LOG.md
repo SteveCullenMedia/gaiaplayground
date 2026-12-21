@@ -23,3 +23,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-21 09:21 UTC · task 020 GPU star classes: Roche-flattened rapid rotators, giant convection, flaring M dwarfs, compact objects, pulsators · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/020.md`
 - 2026-12-21 09:49 UTC · task 017 Make the Explorer shell a source file, content-hash script versions, generated offline list · opus / medium · cost $6 est · **merged** · gate pass · handoff `sessions/017.md`
 - 2026-12-21 10:04 UTC · task 022 One limb-darkening law everywhere; show the planet evidence notes · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/022.md`
+- 2026-12-21 10:17 UTC · task 021 StarGL quality knob and measured inputs from HostParams · opus / medium · cost $5 est · **merged** · gate pass · handoff `sessions/021.md`
