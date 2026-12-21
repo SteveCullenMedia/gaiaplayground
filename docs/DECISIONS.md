@@ -13,3 +13,4 @@
 - 2026-12-21 · Gate `tools/check.sh` = syntax + byte-stable `explorer.py` regeneration + orbit-test + studio-test --explorer + full 30M check.mjs (baseline all green at a1ea358 on Node 22).
 - 2026-12-21 017: shell is a hand-edited source (byte-identical at switch); versions are content hashes from scripts/stamp-versions.mjs; gate installs test-only DOM deps into a temp dir. Merge queue no longer serialized.
 - 2026-12-21 merge-task.sh resolves conflicts confined to stamp-owned files (explorer index.html, sw.js, research/index.html) by merging with hashes masked and re-running stamp-versions; any other conflict still exits 2. Gate still runs after.
+- 2026-12-21 Gate: golden suite skip is now a failure unless ALLOW_NO_GOLDEN=1 (028's session reported a silent skip). merge-task.sh masks sw.js's generated <stamp> block too when resolving stamp-only conflicts.

@@ -25,8 +25,8 @@ async function main([w,h],route){
  };
  // linkedom has no HTMLDialogElement or scrollIntoView; the inspector creates its dialog at run time, so patch the prototype.
  Object.assign(window.HTMLElement.prototype,{showModal(){this.open=true},close(){this.open=false},scrollIntoView(){}});
- const noop=()=>{},store=new Map(),location=new URL('https://localhost/explorer/research/'+route);
- const ctx=createContext({document,Math,Date:FixedDate,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout:(fn,ms)=>ms===30000?0:setTimeout(fn,ms),clearTimeout,setInterval,clearInterval,requestAnimationFrame:noop,addEventListener:noop,MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync((f.startsWith("/")?"dist":"dist/explorer/research/")+String(f).split('?')[0]))});
+ const geo={calls:0},noop=()=>{},store=new Map(),location=new URL('https://localhost/explorer/research/'+route);
+ const ctx=createContext({document,Math,Date:FixedDate,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true,geolocation:{getCurrentPosition(ok){geo.calls++;ok({coords:{latitude:-33.8688,longitude:151.2093}})}}},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout:(fn,ms)=>ms===30000?0:setTimeout(fn,ms),clearTimeout,setInterval,clearInterval,requestAnimationFrame:noop,addEventListener:noop,MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync((f.startsWith("/")?"dist":"dist/explorer/research/")+String(f).split('?')[0]))});
  ctx.window=ctx;ctx.self=ctx;ctx.parent=ctx;ctx.scrollTo=noop;
  const downloads=[]
  ctx.URL=class extends URL{static createObjectURL(blob){downloads.push(blob);return 'blob:test'}}
@@ -37,6 +37,29 @@ async function main([w,h],route){
  const click=k=>el(k).onclick(),val=k=>el(k).textContent;
  await wait(200)
  assert.equal(el('workspace').hidden,false,val('total'))
+ // First visit (task 028): the planner asks for a site, labels the sample, and never asks the browser for a location without a tap.
+ assert.equal(geo.calls,0,'no geolocation request on load')
+ assert.equal(el('siteCard').hidden,false,'first visit asks for a site')
+ assert.match(val('locationName'),/sample site/)
+ assert.match(val('siteHint'),/Sample site/)
+ if(route.includes('site=1')){
+  el('place').value='Sydney';el('placeForm').onsubmit({preventDefault:noop})
+  assert.equal(geo.calls,0,'typing a place never requests a location')
+  assert.equal(el('siteCard').hidden,true);assert.doesNotMatch(val('locationName'),/sample/);assert.match(val('locationName'),/Sydney/)
+  assert.equal(JSON.parse(store.get('gx.research.site')).zone,'Australia/Sydney')
+  assert.equal(el('date').value,Intl.DateTimeFormat('sv-SE',{timeZone:'Australia/Sydney'}).format(FIXED),'start date is the site local date')
+  assert.match(val('zoneLabel'),/Australia\/Sydney · UTC\+11/)
+  el('place').value='39.9612, -82.9988';el('placeForm').onsubmit({preventDefault:noop})
+  assert.equal(el('date').value,'2026-12-20','Columbus local date at the fixed instant')
+  assert.match(val('locationName'),/39\.96/)
+  assert.match(val('placeNote'),/America\/New_York|Columbus/)
+  el('useGeo').onclick();assert.equal(geo.calls,1,'one request, from the tap');await wait(50)
+  assert.match(val('locationName'),/-33\.87/);{const z=JSON.parse(store.get('gx.research.site')).zone,h=+new Intl.DateTimeFormat('en-US',{timeZone:z,hour:'2-digit',hourCycle:'h23'}).format(FIXED);assert.equal(el('date').value,new Intl.DateTimeFormat('sv-SE',{timeZone:z}).format(FIXED-(h<8?864e5:0)))}
+  el('city').value='Columbus, OH';el('city').onchange();el('config').onsubmit({preventDefault:noop});await wait(50)
+  assert.equal(el('date').value,'2026-12-20');assert.doesNotMatch(val('locationName'),/sample/)
+  assert.equal(geo.calls,1)
+  console.log('Site card, sample label, typed place, tap-only location and local date passed');return
+ }
  if(route.includes('archive=1')){
   await click('planetDetails')
   assert.match(val('targetInspector'),/11 visits/)
@@ -136,4 +159,4 @@ async function main([w,h],route){
  }
 }
 // The page's own timers keep the process alive, so exit explicitly once every route has passed.
-(async()=>{await main([705,245],'?target=HD%20189733%20b&cycle=2621&tab=light&archive=1');if(process.env.ARCHIVE_ONLY)process.exit(0);await main([705,245],'?target=HD%20189733%20b&tab=simulator');await main([310,245],'?target=TRAPPIST-1%20b&tab=simulator');await main([600,245],'');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)})
+(async()=>{await main([705,245],'?target=HD%20189733%20b&cycle=2621&tab=light&archive=1');await main([705,245],'?site=1');if(process.env.ARCHIVE_ONLY)process.exit(0);await main([705,245],'?target=HD%20189733%20b&tab=simulator');await main([310,245],'?target=TRAPPIST-1%20b&tab=simulator');await main([600,245],'');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)})
