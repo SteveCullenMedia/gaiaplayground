@@ -969,7 +969,9 @@ const Tours=(()=>{
    };
    planetsOnScreen.sort((a,b)=>a.pt[2]-b.pt[2]);
    planetsOnScreen.filter(o=>o.pt[2]<0).forEach(drawOrb);
-   c.globalAlpha=a;sun(c,model.star,x,y,rStar,u*(f.duration||15)/n,{rotation:angle,tilt:Math.acos(-tilt)});
+   c.globalAlpha=a;const view={rotation:angle,tilt:Math.acos(-tilt)},clock=u*(f.duration||15)/n;
+   // Two suns where a companion is measured (binary.js); else the host alone.
+   if(!(typeof Binary!=='undefined'&&Binary.drawFilm(c,model,days,x,y,rStar,clock,view,v=>project(v,m[0]||{a:1},0),fx.Text,w,h)))sun(c,model.star,x,y,rStar,clock,view);
    planetsOnScreen.filter(o=>o.pt[2]>=0).forEach(drawOrb)
   }
   c.globalAlpha=(i===0?1:fade(u/.135))*(i===n-1?1:fade((1-u)/.135));c.textAlign='left';

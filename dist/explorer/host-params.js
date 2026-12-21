@@ -194,6 +194,8 @@ const HostParams=(()=>{
   rows.push(R('Gaia DR3 source ID','Observed',id||null,GAIA_REF));
   if(g.nss>0)rows.push(R('Gaia non-single-star flag','Observed','Bitmask '+g.nss,GAIA_REF));
   if(h.mult)rows.push(R('Multiplicity hint','Derived',h.mult.replace(/sy_snum=(\d+)/,'$1 stars listed by the archive').replace(/ruwe=/,'Gaia RUWE ').replace(/non_single_star=/,'Gaia non-single-star '),h.sp?.ref||ARCHIVE));
+  // Companion stars and their sources (task 031, binary.js).
+  if(typeof Binary!=='undefined')for(const [l,b,v,u] of Binary.rows(name,h.snum))rows.push(R(l,b,v,u));
   return rows
  }
  function planetRows(name){
