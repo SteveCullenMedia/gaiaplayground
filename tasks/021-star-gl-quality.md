@@ -1,7 +1,7 @@
 ---
 id: 021
 title: StarGL quality knob and measured inputs from HostParams
-status: todo
+status: done
 gate: 3
 model: opus
 effort: medium
