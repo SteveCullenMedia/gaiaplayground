@@ -27,6 +27,9 @@ module.exports=[
  {name:'systems-pds70-disk',url:'/explorer/?system=PDS%2070%20b',controls:[...deck,'#sysPlay','#sysSeek']},
  {name:'systems-epseri-disk',url:'/explorer/?system=eps%20Eri%20b',controls:[...deck,'#sysPlay','#sysSeek'],
   after:async page=>{for(let i=0;i<9;i++)await page.click('#obMinus')}},
+ // Task 029: AU Mic spots sized to the measured 39 % coverage (Waalkes et al. 2024), CPU and GPU.
+ {name:'systems-au-mic-star',url:'/explorer/?system=AU%20Mic%20b&star=1&close=1',controls:[...deck,'#sysPlay'],after:measured},
+ {name:'systems-au-mic-star-gl',url:'/explorer/?system=AU%20Mic%20b&star=1&close=1&gl=1',controls:[...deck,'#sysPlay'],after:measured},
  {name:'earth-horizon',url:'/explorer/?scene=earth',controls:[...deck,'#earthPlay','#earthSeek']},
  {name:'studio-ui',url:'/explorer/?film=HD%20189733%20b',controls:['#exploreTab','#studioTab','#csPlay','#csSeek','#csWide'],gl:true,
   after:async page=>{
