@@ -9,7 +9,10 @@ Wave 1: six parallel read-only review sessions (tasks 001-006). Each pushes `tas
 Wave 1b (started 07:10 UTC, Steve asked for maximum parallelism and the photoreal push): 007 taxonomy spec session_01QN8A2aoBPG4bEvMzhNw88q · 008 GPU star renderer session_01QN8A2aVeSB3YVJ9PP56igx · 009 host parameters session_01QN8A2aRj2xbfzxgaAQRyqo. At 009 merge: register scripts/host-params-test.cjs in orbit-test.mjs.
 
 Merged: 005 UX review, 002 science review (07:15 UTC).
-Wave 2 fixes (started ~07:20): 010 StellarClass · 011 UX quick fixes · 012 transit geometry + limb darkening. 008/010/011/012 all bump sw.js and the shell patch: expect small conflicts; the second to merge merges the integration branch in.
+Wave 2 fixes (started 07:17): 010 StellarClass session_01QN8A2dMjGTyirNUxX3fHWh · 011 UX quick session_01QN8A2cTyHjCPjdTwz7P89e · 012 transit geometry session_01QN8A2br43a2yud3m96psdE. 008/010/011/012 all bump sw.js and the shell patch: expect small conflicts; the second to merge merges the integration branch in.
+
+Merged: 004 architecture, 003 performance (07:30).
+Wave 3 (07:22): 013 golden tests session_01QN8A2dezLNJRXoBfoBvBpt · 014 first load + export session_01QN8A2e7kuf5Rag9iKokrAt. At 014 merge: add scripts/perf-load-test.cjs to tools/check.sh.
 
 ## Queued (write briefs when inputs land)
 - 010 GPU planets on the 008 foundation (needs 008 + 007).
@@ -24,7 +27,24 @@ Wave 2 fixes (started ~07:20): 010 StellarClass · 011 UX quick fixes · 012 tra
 3. Decisions for Steve go as options with a recommendation.
 
 ## Budget (estimates; cloud session costs are not reported back)
-Wave 1 caps: 001 $8 · 002 $8 · 003 $8 · 004 $8 · 005 $5 · 006 $4 = $41 est. Wave 1b: 007 $8 · 008 $8 · 009 $5 = $21 est. Wave 2: 010 $8 · 011 $3 · 012 $8. Running total $81 est.
+Wave 1 caps: 001 $8 · 002 $8 · 003 $8 · 004 $8 · 005 $5 · 006 $4 = $41 est. Wave 1b: 007 $8 · 008 $8 · 009 $5 = $21 est. Wave 2: 010 $8 · 011 $3 · 012 $8. Wave 3: 013 $3 · 014 $3. Wave 4: 015 $8. Running total $95 est.
 
 ## Next coordinator prompt
 `You are the coordinator for Gaia Explorer. Read docs/COORDINATOR.md and PROJECT_STATE.md, then continue from "Next". Do not read docs/LOG.md or old handoffs unless the handbook tells you to.`
+
+Merged: 006 Studio review, 009 host parameters (07:30).
+
+Merged: 008 GPU star renderer (?gl=1), 007 visual taxonomy (07:40). 011 conflicted with 008 in the shell patch: sent back to its worker to merge and repush.
+Wave 4 (07:42): 015 GPU planets + hot-Jupiter day-night/offset + tidal shape.
+Next graphics after 010 merges: GPU star classes per VISUAL-TAXONOMY §4 items 3,4,6,7 (Roche shapes + ELR gravity darkening for interferometric stars, M-dwarf flares, compact objects, pulsators; granulation scale by log g). Then planet effects (escaping atmospheres observed-first, dust tails, eccentric flash), disks, binaries.
+007 found: tours.js TRAPPIST-1 flare DOI resolves to Allen 2026 JWST programme (check); eso1741 is pi1 Gru not Betelgeuse; map taxonomy-rules h9.* names to 009 codes in the wiring task.
+
+## Queued from 006/009
+- Studio trust: offline export with soundtrack (no wall-clock live fallback), always-on provenance tag + closing source card, TESS film NASA archive credit, undo/autosave/versioned projects (006). Depends 011 (studio.js).
+- Wire host-params into StellarClass: split hosts/planets files, lazy load, sw.js, evidence badges (009 + 010). Depends 010.
+
+## Queued from 003/004 (write briefs when inputs land)
+- 015 URL correctness: canonical address bar after deep link, case-insensitive ?system=, one URL parser (004 #2-#4). Depends 011 (workspace.js, navigation.js).
+- 016 Cache busting: content-hash ?v= in explorer.py, scripts missing ?v=, sw network timeout (004 #6, 003 #8). After 008/010/011/012 merge (all bump sw.js).
+- 017 Preview deploys per branch + manual production promotion (004 section 7). NEEDS STEVE'S YES: preview URLs are public.
+- iPad tier memory guard (003 #1, #3): waits for Steve's device checklist (003 report section 3a).

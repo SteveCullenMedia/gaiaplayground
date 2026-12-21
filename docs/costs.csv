@@ -1,3 +1,9 @@
 date_utc,task,attempt,model,effort,minutes,cost_usd,gate,note
 2026-12-21 07:11,005,,sonnet,high,,5,pass,est
 2026-12-21 07:14,002,,opus,high,,8,pass,est
+2026-12-21 07:18,004,,opus,medium,,8,pass,est
+2026-12-21 07:20,003,,opus,medium,,8,pass,est
+2026-12-21 07:23,006,,sonnet,high,,4,pass,est
+2026-12-21 07:26,009,,sonnet,high,,5,pass,est
+2026-12-21 07:28,008,,opus,high,,8,pass,est
+2026-12-21 07:31,007,,opus,high,,8,pass,est

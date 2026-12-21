@@ -4,3 +4,9 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 
 - 2026-12-21 07:11 UTC · task 005 Review: user experience, continuity and feature gaps across Explore, Research, Studio · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/005.md`
 - 2026-12-21 07:14 UTC · task 002 Review: science accuracy and provenance across Explorer · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/002.md`
+- 2026-12-21 07:18 UTC · task 004 Review: architecture, maintainability, test coverage and bugs · opus / medium · cost $8 est · **merged** · gate pass · handoff `sessions/004.md`
+- 2026-12-21 07:20 UTC · task 003 Review: performance, memory and robustness for iPad and Mac Safari · opus / medium · cost $8 est · **merged** · gate pass · handoff `sessions/003.md`
+- 2026-12-21 07:23 UTC · task 006 Review: Studio films, export determinism and cinematic quality · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/006.md`
+- 2026-12-21 07:26 UTC · task 009 Data: pack sourced stellar and planetary parameters for hosts (class-aware rendering input) · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/009.md`
+- 2026-12-21 07:28 UTC · task 008 GPU stellar surface renderer (WebGL2), behind a flag, at parity with the CPU path · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/008.md`
+- 2026-12-21 07:31 UTC · task 007 Design spec: science-sourced visual taxonomy for every class of star and planet · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/007.md`
