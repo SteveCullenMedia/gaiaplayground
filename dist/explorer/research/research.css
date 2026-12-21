@@ -124,3 +124,7 @@ body{padding-top:0}header{display:none}#setup{justify-self:stretch;min-height:44
  #setup,#gloss,#siteHint{grid-column:1/-1}#setup{width:100%}#tabs button,#groups button{padding:4px 6px;font-size:14px}
  #results{max-height:160px}#hero .actions>*{min-height:44px}
 }
+
+#siteCard{grid-column:1/-1;border:1px solid #84ffe345;border-radius:14px;padding:14px;background:#0f2630;display:grid;gap:10px}#siteCard h2{font-size:18px;margin:0}#siteCard p{margin:0}#siteCard label{display:grid;gap:6px}#siteCard input{font-size:16px;min-height:44px}#siteCard button{min-height:44px}#placeNote{color:var(--muted);font-size:13px}
+#results .unobservable{color:var(--sun);grid-column:1/-1}
+#placeForm{display:grid;gap:10px}#siteCard input,#siteCard label{width:100%;box-sizing:border-box}
