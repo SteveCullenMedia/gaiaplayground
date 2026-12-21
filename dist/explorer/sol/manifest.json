@@ -1,0 +1,211 @@
+{
+ "version": 1,
+ "retrieved": "2026-12-21",
+ "tiers": [
+  1024,
+  2048,
+  4096
+ ],
+ "bodies": {
+  "earth": {
+   "layers": {
+    "color": {
+     "source": "NASA MODIS Earth image mosaic (Blue Marble) as served by USGS Astrogeology planetary WMS, layer MODIS",
+     "mission": "Terra/Aqua MODIS",
+     "licence": "Public domain (US Government work; USGS)",
+     "url": "https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/earth/earth_simp_cyl.map&service=WMS&version=1.1.1&request=GetMap&layers=MODIS&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/png",
+     "credit": "Earth surface: NASA MODIS mosaic (Blue Marble), via USGS Astrogeology",
+     "note": "Cloud-free composite; observed surface reflectance, imagery date not stated by the service.",
+     "retrieved": "2026-12-21",
+     "tiers": {
+      "1024": 69794,
+      "2048": 270856,
+      "4096": 1280314
+     }
+    },
+    "night": {
+     "source": "NASA SVS 30003 Earth's City Lights, dmsp_4096.png",
+     "mission": "DMSP Operational Linescan System",
+     "licence": "Public domain (US Government work; NASA media usage guidelines)",
+     "url": "https://svs.gsfc.nasa.gov/30003",
+     "credit": "Earth at night: NASA Scientific Visualization Studio, Earth's City Lights (DMSP)",
+     "note": "Night-lights composite. The faint continent shading is part of the product and is not light: threshold it when used as emission.",
+     "retrieved": "2026-12-21",
+     "tiers": {
+      "1024": 35648,
+      "2048": 129738,
+      "4096": 455678
+     }
+    },
+    "clouds": {
+     "source": "NASA SVS 3615: alpha derived as (flat_earth03.tif - earth_noClouds-0330.tif) / (1 - noClouds), both 2048x1024",
+     "mission": "CPC cloud composite over Blue Marble Next Generation (Terra/Aqua MODIS)",
+     "licence": "Public domain (US Government work; NASA media usage guidelines)",
+     "url": "https://svs.gsfc.nasa.gov/3615",
+     "credit": "Earth clouds: NASA SVS 3615 (cloud composite, art-directed), Blue Marble data courtesy Reto Stockli (NASA/GSFC)",
+     "note": "DERIVED alpha. SVS says this still was art-directed for a production; it shows typical cloud structure, not one real day. Source is 2048 wide so there is no 4096 tier.",
+     "retrieved": "2026-12-21",
+     "tiers": {
+      "1024": 87232,
+      "2048": 197570
+     }
+    }
+   }
+  },
+  "moon": {
+   "layers": {
+    "color": {
+     "source": "NASA SVS 4720 CGI Moon Kit, lroc_color_poles_4k.tif",
+     "mission": "Lunar Reconnaissance Orbiter, LROC Wide Angle Camera (643/566/415 nm as R/G/B)",
+     "licence": "Public domain (US Government work; NASA media usage guidelines)",
+     "url": "https://svs.gsfc.nasa.gov/4720",
+     "credit": "Moon: NASA/GSFC/Arizona State University, LRO LROC WAC colour mosaic (NASA SVS 4720)",
+     "note": "Exposure and white balance adjusted by the source to approximate human vision; small high-latitude dropouts filled by the source.",
+     "retrieved": "2026-12-21",
+     "tiers": {
+      "1024": 94624,
+      "2048": 347568,
+      "4096": 1511968
+     }
+    }
+   }
+  },
+  "mars": {
+   "layers": {
+    "color": {
+     "source": "USGS Astrogeology WMS layer MDIM21_color (Viking Mars Digital Image Mosaic 2.1 with colour)",
+     "mission": "Viking Orbiters",
+     "licence": "Public domain (US Government work; USGS)",
+     "url": "https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/mars/mars_simp_cyl.map&service=WMS&version=1.1.1&request=GetMap&layers=MDIM21_color&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/png",
+     "credit": "Mars: USGS Astrogeology, Viking Orbiter colour mosaic (MDIM 2.1)",
+     "note": "Planetocentric, east-positive longitude, rendered from the 925 m mosaic. Colour is the mosaic's processed Viking colour, not a single true-colour photograph.",
+     "retrieved": "2026-12-21",
+     "tiers": {
+      "1024": 138312,
+      "2048": 563074,
+      "4096": 1981512
+     }
+    }
+   }
+  },
+  "mercury": {
+   "layers": {
+    "color": {
+     "source": "USGS Astrogeology WMS layers MESSENGER_Color (MDIS colour, low-pass) and MESSENGER (monochrome basemap, detail); combined as colour_lowpass * (mono / mono_lowpass); poles smoothed beyond 78 degrees",
+     "mission": "MESSENGER MDIS",
+     "licence": "Public domain (US Government work; USGS)",
+     "url": "https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/mercury/mercury_simp_cyl.map&service=WMS&version=1.1.1&request=GetMap&layers=MESSENGER_Color&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/png",
+     "credit": "Mercury: NASA/JHUAPL/Carnegie, MESSENGER MDIS global mosaics via USGS Astrogeology",
+     "note": "COMBINED product. The MDIS colour is an enhanced colour product (1000/750/430 nm as R/G/B) that exaggerates real colour differences; Mercury is really close to grey-brown. The polar rows were filled or smoothed because the colour mosaic is poor there; do not read detail near the poles.",
+     "retrieved": "2026-12-21",
+     "tiers": {
+      "1024": 159382,
+      "2048": 705226
+     }
+    }
+   }
+  },
+  "venus": {
+   "layers": {
+    "color": {
+     "source": "USGS Astrogeology WMS layer MAGELLAN (Magellan FMAP left-look SAR global mosaic)",
+     "mission": "Magellan synthetic-aperture radar",
+     "licence": "Public domain (US Government work; USGS)",
+     "url": "https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/venus/venus_simp_cyl.map&service=WMS&version=1.1.1&request=GetMap&layers=MAGELLAN&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/png",
+     "credit": "Venus: NASA/JPL/USGS, Magellan radar mosaic (not visible light)",
+     "note": "RADAR backscatter at 12.6 cm, not what an eye would see; caption it as radar. About 21 percent of the map has no Magellan coverage (white in the source); it is filled with smooth tone and carries no data. Left-look striping is in the source.",
+     "retrieved": "2026-12-21",
+     "tiers": {
+      "1024": 72292,
+      "2048": 232844
+     }
+    }
+   }
+  },
+  "jupiter": {
+   "layers": {
+    "color": {
+     "source": "NASA/JPL Photojournal PIA07782, Cassini's Best Maps of Jupiter (Cylindrical Map), PIA07782.jpg 3601x1801",
+     "mission": "Cassini ISS, Jupiter flyby (December 2000)",
+     "licence": "Public domain (US Government work; NASA media usage guidelines)",
+     "url": "https://photojournal.jpl.nasa.gov/catalog/PIA07782",
+     "credit": "Jupiter: NASA/JPL/Space Science Institute, Cassini ISS global map (PIA07782)",
+     "note": "A snapshot of the cloud pattern in 2000, not today's. Polar regions are low resolution. Source is 3601 wide so there is no 4096 tier.",
+     "retrieved": "2026-12-21",
+     "tiers": {
+      "1024": 65242,
+      "2048": 174164
+     }
+    }
+   }
+  },
+  "io": {
+   "layers": {
+    "color": {
+     "source": "USGS Astrogeology WMS layer SSI_VGR_color (Io Galileo SSI and Voyager colour mosaic)",
+     "mission": "Galileo SSI and Voyager",
+     "licence": "Public domain (US Government work; USGS)",
+     "url": "https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/jupiter/io_simp_cyl.map&service=WMS&version=1.1.1&request=GetMap&layers=SSI_VGR_color&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/png",
+     "credit": "Io: NASA/JPL/USGS, Galileo and Voyager colour mosaic",
+     "note": "Surface changes with volcanism; this is a 1979-2001 composite.",
+     "retrieved": "2026-12-21",
+     "tiers": {
+      "1024": 81328,
+      "2048": 273370
+     }
+    }
+   }
+  },
+  "europa": {
+   "layers": {
+    "color": {
+     "source": "USGS Astrogeology WMS layer GALILEO_VOYAGER (Europa global mosaic)",
+     "mission": "Galileo SSI and Voyager 1/2",
+     "licence": "Public domain (US Government work; USGS)",
+     "url": "https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/jupiter/europa_simp_cyl.map&service=WMS&version=1.1.1&request=GetMap&layers=GALILEO_VOYAGER&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/png",
+     "credit": "Europa: NASA/JPL/USGS, Galileo and Voyager global mosaic",
+     "note": "Monochrome albedo. Black polar no-data rows filled with smooth tone.",
+     "retrieved": "2026-12-21",
+     "tiers": {
+      "1024": 120428,
+      "2048": 465356
+     }
+    }
+   }
+  },
+  "ganymede": {
+   "layers": {
+    "color": {
+     "source": "USGS Astrogeology WMS layer GALILEO_VOYAGER (Ganymede global mosaic)",
+     "mission": "Galileo SSI and Voyager 1/2",
+     "licence": "Public domain (US Government work; USGS)",
+     "url": "https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/jupiter/ganymede_simp_cyl.map&service=WMS&version=1.1.1&request=GetMap&layers=GALILEO_VOYAGER&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/png",
+     "credit": "Ganymede: NASA/JPL/USGS, Galileo and Voyager global mosaic",
+     "note": "Monochrome albedo. Black polar no-data rows filled with smooth tone.",
+     "retrieved": "2026-12-21",
+     "tiers": {
+      "1024": 78876,
+      "2048": 313196
+     }
+    }
+   }
+  },
+  "callisto": {
+   "layers": {
+    "color": {
+     "source": "USGS Astrogeology WMS layer GALILEO_VOYAGER (Callisto global mosaic)",
+     "mission": "Galileo SSI and Voyager 1/2",
+     "licence": "Public domain (US Government work; USGS)",
+     "url": "https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/jupiter/callisto_simp_cyl.map&service=WMS&version=1.1.1&request=GetMap&layers=GALILEO_VOYAGER&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/png",
+     "credit": "Callisto: NASA/JPL/USGS, Galileo and Voyager global mosaic",
+     "note": "Monochrome albedo. Black polar no-data rows filled with smooth tone.",
+     "retrieved": "2026-12-21",
+     "tiers": {
+      "1024": 82024,
+      "2048": 332800
+     }
+    }
+   }
+  }
+ }
+}
