@@ -55,7 +55,7 @@ const setTitles=(page,on)=>page.evaluate(on=>{const b=document.getElementById('c
   const keys=[{t:0,yaw:10,pitch:5,distance:30,x:0,y:0,z:0,fov:55,bank:0,year:0},{t:.5,yaw:60,pitch:9,distance:12,x:1,y:0,z:0,fov:50,bank:2,year:0},{t:1,yaw:120,pitch:12,distance:8,x:1,y:1,z:0,fov:48,bank:0,year:0}];
   const legacy=JSON.stringify({id:-1,name:'Legacy flight',caption:'',info:'Personal sequence',keys,duration:30,portrait:true,color:0,light:1,size:1,hosts:false,trails:false});
   let page=await boot(browser,{seed:legacy});
-  await page.click('#csMine');await wait(page,300);
+  await page.click('#csMineTab');await page.click('#csMine');await wait(page,300);
   let p=await project(page);
   check(p.name==='Legacy flight'&&p.keys.length===3&&p.duration===30&&p.portrait===true,'v-less saved project loads with its name, keys, duration and format');
   check(p.version===2&&p.square===false&&p.titles===true&&typeof p.uid==='string','v-less project migrates to version 2 with explicit square, titles and an id');
