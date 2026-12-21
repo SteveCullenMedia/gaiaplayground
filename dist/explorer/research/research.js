@@ -689,7 +689,7 @@ function filmCycle(){
 function visitLinks(){
  const n=filmCycle(),name=encodeURIComponent(e.p.name);
  $('makeFilm').href='../?film='+name+(n==null?'':'&cycle='+n);
- put('makeFilm',n==null?'Make model film':'Film TESS visit');
+ put('makeFilm',n==null?'Film modeled transit':'Film TESS visit');
  $('visit').href='../?system='+name+'&transit=1'+(n==null?'':'&tess=1&cycle='+n);
  $('navExplore').href=$('visit').hidden?'../?explore=1':$('visit').href;
  $('navStudio').href=$('makeFilm').hidden?'../?studio=1':$('makeFilm').href

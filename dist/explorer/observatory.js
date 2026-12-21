@@ -187,7 +187,7 @@ observatory=(()=>{
    function choose(i){
     const v=visits[i];archiveIndex=v?i:-1;select.value=String(archiveIndex);
     g.obs=v?.rows;g.cycle=v?.cycle;put('sampleRead','');
-    if(view===3)put('filmObject',v?'Film TESS visit':'Make model film');
+    if(view===3)put('filmObject',v?'Film TESS visit':'Film modeled transit');
     put('visitStatus',v?'Violet dots · normalized TESS flux near the predicted transit. Outliers outside the plot are clipped.':'Select an observation to compare.');
     $('toVisit').hidden=!v;
     if(v)$('toVisit').href='/explorer/research/?target='+encodeURIComponent(g.p.name)+'&cycle='+v.cycle+'&tab=light&archive=1';
@@ -313,7 +313,7 @@ observatory=(()=>{
   const study=typeof Evidence!=='undefined'&&Evidence[p.name];
   $('storyOpen').hidden=!!p.star||!(study||PlanetPhysics.profile(p).mode||PlanetPhysics.profile(p).ratio||OrbitData.tess[p.name]);
   $('physicalBox').hidden=!world;$('worldCue').hidden=!world;
-  put('filmObject',view===3?'Make film':'Film flyby');
+  put('filmObject',view===3?'Film this transit view':'Film this planet');
   $('filmObject').disabled=!p.star&&!p.a;
   if(!world)return;
   const m=PlanetPhysics.profile(p),show=effects&&m.mode;
