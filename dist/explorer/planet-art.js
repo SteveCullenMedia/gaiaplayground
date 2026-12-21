@@ -127,6 +127,7 @@ const PlanetArt=(()=>{
  // y down, z to the viewer) when the mesh UVs come from a tilted frame
  // (tours.js planetUV). Latitude then varies along a screen row, so the
  // row constants are recomputed per pixel. Without P: screen-down, as before.
+ const LUT=2048,lutS=new Float64Array(LUT+1),lutW=new Float64Array(LUT+1);
  function paint(mesh,map,s,t,phase,light,host,distance,P){
   const {image,normal,c,tile,invCos}=mesh,out=image.data,n=tile.width;
   const {field,width:w,height:h,bands,offset,art}=map;
@@ -147,13 +148,26 @@ const PlanetArt=(()=>{
   // Bilinearly sample the equirectangular layers. The upper haze changes
   // independently of the slower underlying storm pattern. All advection
   // depends on the supplied film clock, including during a reverse seek.
+  const K=LUT,S=P?lutS:null,W=P?lutW:null;
+  if(P&&gas)for(let j=0;j<=K;j++){
+   const lat=j/K;
+   S[j]=.006*sin(lat*bands+offset)*sin(t*3.6+lat*4);
+   W[j]=(.006+.007*art.accent)*motion*cos(lat*bands*.68+offset)
+  }
   for(let row=0,i=0,k=0;row<n;row++){
    const end=(row+1)*n*4;
    let lat,drift,turn,sec,v,iy,fy,off;
-   const at=lat_=>{
+   const at=(lat_,lut)=>{
     lat=lat_;
-    const shear=gas?.006*sin(lat*bands+offset)*sin(t*3.6+lat*4):0;
-    const wind=gas?(.006+.007*art.accent)*motion*cos(lat*bands*.68+offset):0;
+    let shear,wind;
+    if(lut&&gas){
+     // Tilted frame: shear and wind from per-frame tables (linear, K bins).
+     const f=lat*K,j=min(K-1,floor(f)),q=f-j;
+     shear=S[j]+(S[j+1]-S[j])*q;wind=W[j]+(W[j+1]-W[j])*q
+    }else{
+     shear=gas?.006*sin(lat*bands+offset)*sin(t*3.6+lat*4):0;
+     wind=gas?(.006+.007*art.accent)*motion*cos(lat*bands*.68+offset):0
+    }
     drift=w*wind+w;turn=((spin+shear)%1+1)%1;
     v=lat*(h-1);iy=min(h-2,floor(v));fy=v-iy;off=iy*w
    };
@@ -166,7 +180,7 @@ const PlanetArt=(()=>{
     if(P){
      py=P[0]*x+P[1]*y+P[2]*z;ex=P[1]*z-P[2]*y;ey=P[2]*x-P[0]*z;ez=P[0]*y-P[1]*x;
      pl=P[0]*lx+P[1]*ly+P[2]*phase;
-     at(normal[k+4]);sec=1/sqrt(max(1e-6,1-py*py))
+     at(normal[k+4],true);sec=1/sqrt(max(1e-6,1-py*py))
     }
     const incidence=x*lx+y*ly+z*phase,lit=direct(incidence,width);
     const u=(normal[k+3]+turn)*w,ix=floor(u),fx=u-ix;

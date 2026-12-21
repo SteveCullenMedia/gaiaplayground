@@ -536,7 +536,9 @@ const Tours=(()=>{
  // and turns it with the camera. No frame: the screen-up pole of an
  // edge-on view, exactly as before.
  const IDENTITY=[1,0,0,0,1,0,0,0,1];
- const tiltedFrame=m=>!!m&&m.some((v,i)=>v!==IDENTITY[i]);
+ // Within 1e-12 of identity (e.g. cos(pi/2) at an edge-on camera) is the
+ // screen pole exactly, so an edge-on view draws today's image byte for byte.
+ const tiltedFrame=m=>!!m&&m.some((v,i)=>Math.abs(v-IDENTITY[i])>1e-12);
  function planetUV(mesh,m){
   if(tiltedFrame(m))return starUV(mesh,m);
   if(!tiltedFrame(mesh.axes))return false;
