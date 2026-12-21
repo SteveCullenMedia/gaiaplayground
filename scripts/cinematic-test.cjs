@@ -38,7 +38,8 @@ const mean=({data,width},lo=0,hi=1)=>{
 };
 (async()=>{
  await render.ready();
- const star={name:'Alnitak',temp:0};
+ // Explicit Teff: a star without one is a neutral placeholder (StellarClass).
+ const star={name:'Alnitak',temp:5600};
  for(const t of [.5,.75,.5])render.sun(c,star,160,160,98,t);
  assert.equal(depth,0);
  assert(mean(frames[0],0,.2)>mean(frames[0],.94,1));
