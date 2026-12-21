@@ -427,6 +427,7 @@ cinema=(()=>{
    m.observed.push('Catalog orbital periods and planet sizes');
    m.illustrated.push('Enlarged bodies, compressed orbits, surfaces and phases');
    if(film.fx?.Gas)m.illustrated.push('False-color gas and dust where shown');
+   if(film.fx?.Field===true)m.illustrated.push('Magnetic field lines are a model: a measured ZDI dipole tilt where published, else illustrative');
    if(film.shots?.some(s=>s.type==='recording'))m.illustrated.push('Camera paths you recorded in Space');
    m.tag='Illustration · NASA Exoplanet Archive / Gaia DR4'
   }else if(point){
@@ -531,11 +532,18 @@ cinema=(()=>{
   }
   ctx.globalAlpha=1;stamp(ctx,W,H,t);credit(ctx,W,H);ctx.restore()
  }
+ // A film carries its own "Magnetic field (model)" switch (film.fx.Field, task 034):
+ // preview, playback, stills and export draw with the film's value whatever the
+ // global Systems switch says; old projects have none and draw without it.
  function sceneAt(t){
-  const shot=director?.scene(film,t,sec);
-  if(shot)SpaceFlight.backdrop(shot,Tours.host(film.route[shot.i]),draw);
-  else draw();
-  overlay(t,shot)
+  const global=typeof Activity!=='undefined'?Activity.overlay:null;
+  if(global!==null)Activity.overlay=film.fx?.Field===true;
+  try{
+   const shot=director?.scene(film,t,sec);
+   if(shot)SpaceFlight.backdrop(shot,Tours.host(film.route[shot.i]),draw);
+   else draw();
+   overlay(t,shot)
+  }finally{if(global!==null)Activity.overlay=global}
  }
  function paint(t){apply(Cinema.sample(film.keys,t));lookSettings(t);sceneAt(t)}
  function tick(now){
@@ -992,7 +1000,8 @@ cinema=(()=>{
   }
   $('gasSource').hidden=true;
   if(film.fx.Closeup==null)film.fx.Closeup=true;
-  for(const k of ['Paths','Tracks','Text','Gas','Closeup'])on('fx'+k,film.fx[k]);
+  film.fx.Field=film.fx.Field===true;   // projects made before task 034: off
+  for(const k of ['Paths','Tracks','Text','Gas','Closeup','Field'])on('fx'+k,film.fx[k]);
   put('tourNote','Catalog periods drive motion. Sizes, spacing, surfaces and phases are illustrative. Possible escape is hypothetical. Gas and dust use false color.');
   Tours.ready().then(map=>{dirty=true;
    featurePanel();if(film?.route?.some(n=>!map.has(n)))put('routeMessage','A stop is missing from the current catalog.')
@@ -1028,7 +1037,7 @@ cinema=(()=>{
   if(film.route.at(-1)===h)return put('routeMessage','This is already the last stop.');
   $('nextSun').value='';revise([...film.route,h],film.route.length)
  };
- for(const k of ['Paths','Tracks','Text','Gas','Closeup'])$('fx'+k).onclick=()=>{
+ for(const k of ['Paths','Tracks','Text','Gas','Closeup','Field'])$('fx'+k).onclick=()=>{
   if(!film.route||rendering)return;snapshot();film.fx[k]=!film.fx[k];on('fx'+k,film.fx[k]);featurePanel();dirty=true;storeCut()
  };
  $('extremeTrip').onclick=()=>{if(protect())route(Tours.extremes)};

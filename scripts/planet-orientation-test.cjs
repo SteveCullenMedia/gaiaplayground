@@ -34,7 +34,7 @@ async function checks(browser){
  page.on('pageerror',e=>errors.push(String(e)));
  await page.route('http://gaia.test/**',route=>{
   const name=new URL(route.request().url()).pathname.slice(1);
-  if(name==='test.html')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><body><script>const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));const get=n=>fetch(n).then(r=>r.json());</script><script src="orbits.js"></script><script src="explorer/evidence.js"></script><script src="explorer/planet-physics.js"></script><script src="explorer/planet-art.js"></script><script src="explorer/star-gl.js"></script><script src="explorer/planet-gl.js"></script><script src="explorer/tours.js"></script></body>'});
+  if(name==='test.html')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><body><script>const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));const get=n=>fetch(n).then(r=>r.json());</script><script src="orbits.js"></script><script src="explorer/evidence.js"></script><script src="explorer/planet-physics.js"></script><script src="explorer/planet-art.js"></script><script src="explorer/star-gl.js"></script><script src="explorer/planet-gl.js"></script><script src="explorer/tours.js"></script><script src="sight.js"></script><script src="explorer/rings.js"></script><script src="explorer/space-orbits.js"></script></body>'});
   const file=path.join(dist,name);
   if(!file.startsWith(dist)||!fs.existsSync(file))return route.fulfill({status:404,body:''});
   route.fulfill({contentType:name.endsWith('.js')?'text/javascript':'application/json',body:fs.readFileSync(file)})
@@ -196,7 +196,7 @@ async function checks(browser){
  // eye frame puts the planet axis on world +Y, exactly the star's frame.
  for(const f of ['space-orbits.js','documentary.js','observatory.js'])
   for(const line of fs.readFileSync(path.join(dist,'explorer',f),'utf8').split('\n').filter(l=>/Tours\.world\(/.test(l)))
-   assert(/,\{(eye,f,r,u|rotation)[^}]*\}\);?\s*$/.test(line.trim())||/\{rotation,tilt\}\)$/.test(line.trim()),f+' passes a camera view to Tours.world: '+line.trim());
+   assert(/,\{(eye,f,r,u|eye:sub\(eye,xyz\),f,r,u|rotation)[^}]*\}\);?\s*$/.test(line.trim())||/\{rotation,tilt\}\)$/.test(line.trim()),f+' passes a camera view to Tours.world: '+line.trim());
  const space=await page.evaluate(()=>{
   const n=v=>{const d=Math.hypot(...v);return v.map(x=>x/d)};
   return [[0,3,.2],[2,1,1],[-1,.4,-2]].map(eye=>{
@@ -207,5 +207,173 @@ async function checks(browser){
  });
  for(const q of space)assert(q.same&&Math.abs(q.toward-q.expect)<1e-9,'Space planet axis = world +Y under the camera: '+JSON.stringify(q));
  console.log('Space and films pass their camera to Tours.world; the Space planet frame equals the star frame (axis on world +Y) for 3 eye positions.');
+
+ // 7. Rings (task 034). Ring systems lie in the planet's equatorial plane and
+ // follow Tours.planetFrame: the projected ring normal equals the planet's
+ // projected pole at every camera. Drawn through Sight.rings (unchanged) with
+ // the model from Rings.systems, rasterised alone, then measured.
+ const rings=await page.evaluate(({PITCHES})=>{
+  const N=300,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d');
+  const p=Tours.system('HIP 41378').planets.find(q=>q.name==='HIP 41378 f'),base=Sight.ringFor(p),out=[];
+  const frames=[];
+  for(const rotation of [0,-.36,1.9])for(const deg of [...PITCHES,75]){
+   const tilt=Math.PI/2-deg*Math.PI/180,frame=Tours.planetFrame({rotation,tilt}),model=Rings.systems(base,frame);
+   const half=front=>{
+    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,N,N);g.fillStyle='#fff';
+    g.save();g.translate(0,0);
+    // Silhouette mode paints '#070910' regardless of the gradient: any non-clear pixel is ring.
+    Sight.rings(g,N/2,N/2,40,model,front,true);g.restore();
+    const d=g.getImageData(0,0,N,N).data;let n=0,sx=0,sy=0,sxx=0,syy=0,sxy=0;
+    for(let i=3;i<d.length;i+=4)if(d[i]>127){const x=(i>>2)%N-N/2,y=Math.floor((i>>2)/N)-N/2;n++;sx+=x;sy+=y;sxx+=x*x;syy+=y*y;sxy+=x*y}
+    return {n,cx:sx/n,cy:sy/n,sxx,syy,sxy}
+   };
+   const f=half(true),b=half(false),n=f.n+b.n;
+   // Joint second moments about the planet centre (the origin of the ring).
+   const mxx=(f.sxx+b.sxx)/n,myy=(f.syy+b.syy)/n,mxy=(f.sxy+b.sxy)/n;
+   const tr=mxx+myy,det=mxx*myy-mxy*mxy,disc=Math.sqrt(Math.max(0,tr*tr/4-det));
+   const lmax=tr/2+disc,lmin=tr/2-disc;
+   // Eigenvector of the smaller moment = the minor axis of the projected ring.
+   let ex=mxy,ey=lmin-mxx;if(Math.hypot(ex,ey)<1e-9){ex=1;ey=0}
+   const l=Math.hypot(ex,ey);
+   const spin=[-frame[1],-frame[4],-frame[7]];
+   out.push({rotation,deg,minor:[ex/l,ey/l],axisRatio:Math.sqrt(lmin/lmax),spin,
+    frontY:f.cy,backY:b.cy,frontX:f.cx,backX:b.cx,model:{tilt:model.tilt,angle:model.angle}})
+  }
+  return out
+ },{PITCHES});
+ for(const q of rings){
+  const len=Math.hypot(q.spin[0],q.spin[1]);
+  if(q.deg===0)continue;
+  const cross=Math.abs(q.minor[0]*q.spin[1]-q.minor[1]*q.spin[0])/len;
+  assert(cross<.03,'ring minor axis lies along the projected planet pole (|sin Δ| '+cross.toFixed(4)+'): '+JSON.stringify(q));
+  const expect=Math.sin(q.deg*Math.PI/180);
+  assert(Math.abs(q.axisRatio-expect)<.03*Math.max(1,expect)+.02,'ring axis ratio = pole tilt toward the viewer '+q.axisRatio.toFixed(3)+' vs '+expect.toFixed(3));
+  // Pole toward the viewer (pitch > 0): the near half hangs on the side opposite the projected pole.
+  assert((q.frontX-q.backX)*q.spin[0]+(q.frontY-q.backY)*q.spin[1]<0,'near half hangs opposite the projected pole: '+JSON.stringify(q));
+  // (pole toward the viewer for every pitch > 0)
+ }
+ const sweepFlat=rings.filter(q=>q.rotation===0&&q.deg>0);
+ for(const q of sweepFlat)assert(q.frontY>q.backY,'rotation 0: near half hangs below the planet when the pole tips toward the viewer: '+JSON.stringify(q));
+ const flat=rings.find(q=>q.rotation===0&&q.deg===0);
+ assert(flat.axisRatio<.05,'pitch 0 (edge-on): the rings are a line, ratio '+flat.axisRatio.toFixed(3));
+ console.log('Rings follow the planet frame: over pitch 15-75° and rotation 0/-0.36/1.9 the projected ring normal is within 0.03 (sin) of the projected pole and minor/major = sin(pitch) (±0.03); edge-on is a line; the near half hangs on the side opposite the projected pole.');
+
+ // 8. Space and films: the ring layer's plane is the planet equator, world
+ // +Y, i.e. the planet frame's axis, and the near half is the half nearer the
+ // camera. Rasterised alone (planet and star stubbed out).
+ const spaceRings=await page.evaluate(()=>{
+  const m=Tours.system('HIP 41378'),p=m.plotted.find(q=>q.name==='HIP 41378 f'),res=[];
+  const N=Tours.world,S=Tours.sun;
+  try{
+   const c=document.createElement('canvas');c.width=800;c.height=600;const g=c.getContext('2d');
+   const pivot=SpaceOrbits.position(p,0);
+   const view=(yaw,pitch,d)=>{
+    const {sin,cos}=Math;
+    const f=[sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)],r=[cos(yaw),0,-sin(yaw)],u=[-sin(yaw)*sin(pitch),cos(pitch),-cos(yaw)*sin(pitch)];
+    return {w:800,h:600,eye:pivot.map((x,i)=>x-f[i]*d),f,r,u,scale:700,days:0,effects:false,labels:false,guides:false}
+   };
+   for(const [yaw,pitch] of [[.6,.5],[.6,-.5],[-1.2,.9],[2.4,.3],[0,.2]]){
+    const v=view(yaw,pitch,p.radius*14);
+    // Back pass: the canvas when Tours.world is called; front pass: what is added after.
+    let backData,seen;
+    Tours.sun=()=>{};Tours.world=(...a)=>{seen=a.at(-1);backData=g.getImageData(0,0,800,600).data};
+    g.clearRect(0,0,800,600);
+    SpaceOrbits.draw(g,m,{...v,selected:p.name,rings:true});
+    const all=g.getImageData(0,0,800,600).data,stat=(a,b)=>{let n=0,sx=0,sy=0,sxx=0,syy=0,sxy=0;
+     for(let i=3;i<a.length;i+=4){const on=(a[i]>0)&&(!b||b[i]===0);if(!on)continue;const x=(i>>2)%800-400,y=Math.floor((i>>2)/800)-300;n++;sx+=x;sy+=y;sxx+=x*x;syy+=y*y;sxy+=x*y}return {n,sx,sy,sxx,syy,sxy}};
+    const back=stat(backData),front=stat(all,backData),n=back.n+front.n;
+    const mxx=(back.sxx+front.sxx)/n,myy=(back.syy+front.syy)/n,mxy=(back.sxy+front.sxy)/n,tr=mxx+myy,det=mxx*myy-mxy*mxy,disc=Math.sqrt(Math.max(0,tr*tr/4-det)),lmin=tr/2-disc;
+    let ex=mxy,ey=lmin-mxx;const l=Math.hypot(ex,ey);ex/=l;ey/=l;
+    // The planet's frame in this view: column 1 is world +Y in view coordinates.
+    const frame=Tours.planetFrame({...v,eye:v.eye.map((x,i)=>x-pivot[i])}),pole=[frame[1],frame[4],frame[7]];
+    const cam=w=>[w[0]*v.r[0]+w[1]*v.r[1]+w[2]*v.r[2],-(w[0]*v.u[0]+w[1]*v.u[1]+w[2]*v.u[2])];
+    res.push({yaw,pitch,minor:[ex,ey],pole,camY:cam(SpaceOrbits.equator.n),frontY:front.sy/front.n,backY:back.sy/back.n,eyeY:v.eye[1]-pivot[1],n,
+     planeDot:SpaceOrbits.equator.a[1]+SpaceOrbits.equator.b[1],seenEye:seen?.eye,expectEye:v.eye.map((x,i)=>x-pivot[i])})
+   }
+  }finally{Tours.world=N;Tours.sun=S}
+  return res
+ });
+ for(const q of spaceRings){
+  assert(Math.abs(q.camY[0]-q.pole[0])<1e-9&&Math.abs(q.camY[1]-q.pole[1])<1e-9,'Space ring normal projects like the planet frame axis: '+JSON.stringify(q));
+  assert(q.seenEye&&q.seenEye.every((x,i)=>Math.abs(x-q.expectEye[i])<1e-9),'Space passes the eye relative to the planet to Tours.world: '+JSON.stringify([q.seenEye,q.expectEye]));
+  assert.equal(q.planeDot,0,'ring plane basis lies in the world XZ plane');
+  const len=Math.hypot(q.pole[0],q.pole[1]),cross=Math.abs(q.minor[0]*q.pole[1]-q.minor[1]*q.pole[0])/len;
+  assert(cross<.05,'Space ring minor axis along the projected pole (|sin Δ| '+cross.toFixed(3)+') '+JSON.stringify(q));
+  assert((q.frontY-q.backY)*q.eyeY>0,'camera above the plane: the near half hangs below the far half, and the reverse from below: '+JSON.stringify(q))
+ }
+ console.log('Space ring layer: plane = planet equator (world XZ); projected normal equals the planet frame axis at '+spaceRings.length+' camera poses; minor axis along the projected pole within 0.05 (sin); near half on the camera side (above/below the plane).');
+
+ // 9. Studio saves the "Magnetic field (model)" switch (task 034): the film's
+ // own value, not the global Systems toggle, drives preview, still export and
+ // saved projects; old projects have none and draw without it. Real Explorer
+ // (served from dist) with a flyby of AU Mic, a star with a measured ZDI dipole.
+ const http=require('node:http');
+ const server=http.createServer((req,res)=>{
+  const url=new URL(req.url,'http://x');let name=decodeURIComponent(url.pathname);if(name.endsWith('/'))name+='index.html';
+  const file=path.join(dist,name);
+  if(!file.startsWith(dist)||!fs.existsSync(file)||fs.statSync(file).isDirectory()){res.statusCode=404;return res.end()}
+  const ext=path.extname(file);res.setHeader('content-type',{'.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css','.webmanifest':'application/manifest+json'}[ext]||'application/octet-stream');
+  res.end(fs.readFileSync(file))
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const base='http://127.0.0.1:'+server.address().port;
+ const studio=await browser.newPage({viewport:{width:640,height:480},reducedMotion:'reduce',acceptDownloads:true});
+ const studioErrors=[];
+ studio.on('pageerror',e=>studioErrors.push(String(e)));
+ try{
+  await studio.goto(base+'/explorer/?flyby=AU%20Mic');
+  await studio.waitForFunction(()=>typeof cinema!=='undefined'&&cinema.active&&cinema.project(false).route,null,{timeout:30000});
+  await studio.waitForTimeout(3000);
+  const frame=async(at=3000)=>studio.evaluate(at=>{const s=document.getElementById('csSeek');s.value=at;s.dispatchEvent(new Event('input',{bubbles:true}));return new Promise(r=>setTimeout(()=>r(document.getElementById('space').toDataURL('image/png')),500))},at);
+  const state=()=>studio.evaluate(()=>({film:cinema.project(false).fx.Field,global:Activity.overlay}));
+  const setField=want=>studio.evaluate(want=>{if(cinema.project(false).fx.Field!==want)document.getElementById('fxField').click()},want);
+  const setGlobal=v=>studio.evaluate(v=>{Activity.overlay=v},v);
+  assert.deepEqual(await state(),{film:false,global:false},'a new film starts with the field off');
+  // The test frame must contain the star large enough for the overlay (r >= 10 px): look for a time where on/off differ.
+  let at=null,off,on;
+  for(const t of [1500,3000,4500,6000]){
+   await setField(false);const a=await frame(t);await setField(true);const b=await frame(t);
+   if(a!==b){at=t;off=a;on=b;break}
+  }
+  assert(at!==null,'the film frame changes when the film field switch is turned on');
+  assert.deepEqual(await state(),{film:true,global:false},'the switch is saved in the film; the global toggle is untouched');
+  // Repeatable at the same time and pose, on and off.
+  assert.equal(await frame(at),on,'field on: the same frame twice');
+  await setField(false);assert.equal(await frame(at),off,'field off: the same frame twice');
+  // Whatever the global toggle says.
+  await setGlobal(true);
+  assert.equal(await frame(at),off,'film off, global on: the film wins (no field)');
+  await setField(true);await setGlobal(false);
+  assert.equal(await frame(at),on,'film on, global off: the film wins (field drawn)');
+  assert.equal((await state()).global,false,'the global toggle is restored after every frame');
+  await setGlobal(true);assert.equal(await frame(at),on);assert.equal((await state()).global,true);await setGlobal(false);
+  // Saved project: records the switch and reopens with it.
+  const saved=await studio.evaluate(()=>cinema.project(false));
+  assert.equal(saved.fx.Field,true,'the project records the field switch');
+  const reopen=async project=>{await studio.evaluate(p=>cinema.openProject(p),project);await studio.waitForTimeout(800);return frame(at)};
+  assert.equal(await reopen(saved),on,'a project saved with the field on reopens with it');
+  const offSaved=JSON.parse(JSON.stringify(saved));offSaved.fx.Field=false;
+  assert.equal(await reopen(offSaved),off,'a project saved with the field off reopens without it');
+  const old=JSON.parse(JSON.stringify(saved));delete old.fx.Field;
+  assert.equal(await reopen(old),off,'a project from before task 034 (no field value) draws without the field');
+  // Export (still PNG through the Studio export path), twice each way.
+  const exportPng=async()=>{
+   await studio.evaluate(()=>{document.getElementById('csOutput').click()});
+   const [download]=await Promise.all([studio.waitForEvent('download',{timeout:60000}),studio.evaluate(()=>document.getElementById('csPng').click())]);
+   const buf=fs.readFileSync(await download.path());
+   await studio.evaluate(()=>{document.getElementById('csClose').click()});await studio.waitForTimeout(500);
+   return require('node:crypto').createHash('sha256').update(buf).digest('hex')
+  };
+  await reopen(saved);await studio.evaluate(at=>{const s=document.getElementById('csSeek');s.value=at;s.dispatchEvent(new Event('input',{bubbles:true}))},at);await studio.waitForTimeout(500);
+  const e1=await exportPng(),e2=await exportPng();
+  await reopen(offSaved);await studio.evaluate(at=>{const s=document.getElementById('csSeek');s.value=at;s.dispatchEvent(new Event('input',{bubbles:true}))},at);await studio.waitForTimeout(500);
+  const o1=await exportPng(),o2=await exportPng();
+  assert.equal(e1,e2,'field on: the export is identical twice');
+  assert.equal(o1,o2,'field off: the export is identical twice');
+  assert.notEqual(e1,o1,'a film exported with the field on differs from the same film with it off');
+  assert.equal((await state()).global,false);
+  console.log('Studio saves the field switch: film.fx.Field recorded (default off, old projects off); preview, project reopen and PNG export draw with the film\'s value whatever the global toggle says (film off + global on = off; film on + global off = on), identical twice, and on differs from off (export sha '+e1.slice(0,8)+' vs '+o1.slice(0,8)+').')
+ }finally{server.close()}
+ assert.deepEqual(studioErrors,[],'no page errors in the Studio run');
  assert.deepEqual(errors,[],'no console errors');
 }

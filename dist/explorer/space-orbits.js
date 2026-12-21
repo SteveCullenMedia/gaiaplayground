@@ -41,13 +41,16 @@ const SpaceOrbits=(()=>{
   c.restore();
   return hits
  }
+ // The planet's equatorial plane in Space: perpendicular to world +Y, the orbit
+ // normal of an ephemeris orbit and the spin axis of Tours.planetFrame({eye,f,r,u}).
+ const EQUATOR={a:[1,0,0],b:[0,0,1],n:[0,1,0]};
  // Project a physical ring plane, including foreshortening and the body's
- // cast shadow. Only the optional Sight hypotheses supply dimensions and
- // sky orientation. The bands, opacity and near side are artistic choices.
+ // cast shadow. Only the optional Sight hypotheses supply dimensions; the
+ // plane is the planet's equator, as for the planet's own frame (task 034).
+ // The bands, opacity and near side are artistic choices.
  function ringLayer(c,o,rad,study,cam,scale,front){
   if(rad<.35||rad*study.outer>=scale*.99)return;
-  const {cos,sin,PI,acos}=Math,angle=study.angle*PI/180,tilt=study.tilt*PI/180;
-  const a=[cos(angle),-sin(angle),0],b=[-sin(angle)*cos(tilt),-cos(angle)*cos(tilt),-sin(tilt)];
+  const {cos,sin,PI,acos}=Math,{a,b}=EQUATOR;
   const A=cam(a),B=cam(b),q=o.q;
   // Start on the line where the ring crosses the plane perpendicular to
   // the observer's ray. Near half overlaps the disk, far half goes behind.
@@ -267,8 +270,10 @@ const SpaceOrbits=(()=>{
     PlanetPhysics.trace(c,p,x,y,rad,light,back,t,local.ratio)
    }
    if(study)ringLayer(c,o,rad,study,cam,scale,false);
-   // Same camera as the star: the spin axis follows the view (task 032).
-   Tours.world(c,p,x,y,rad,t,phase,light,local.temp,model.star,hypot(...xyz),{eye,f,r,u});
+   // Same camera as the star, seen from the planet: its spin axis follows the view
+   // (tasks 032, 034). starFrame takes the eye relative to the body, so a planet
+   // away from the star passes eye - position, not the eye relative to the star.
+   Tours.world(c,p,x,y,rad,t,phase,light,local.temp,model.star,hypot(...xyz),{eye:sub(eye,xyz),f,r,u});
    if(study)ringLayer(c,o,rad,study,cam,scale,true);
    if(rad<14){
     c.save();c.globalAlpha*=.43*(1-ramp((rad-4)/10));
@@ -332,5 +337,5 @@ const SpaceOrbits=(()=>{
   c.restore();
   return hits.map(({p,x,y,r})=>({p,x,y,r}))
  }
- return {position,range,draw}
+ return {position,range,draw,equator:EQUATOR}
 })();
