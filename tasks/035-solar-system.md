@@ -1,7 +1,7 @@
 ---
 id: 035
 title: Our Solar System as a Systems target (Sol), with real positions and real physical data
-status: todo
+status: done
 gate: 3
 model: opus
 effort: high
