@@ -48,7 +48,7 @@ $('locate').onclick=()=>locate(a=>{$('city').value='Custom';setSite(a);put('fix'
 function chooseSite(x,message){
  if(!canSwitch())return false;
  s={...defaults,...s,...x};dateTouched=false;
- $('siteCard').hidden=true;put('siteHint',s.sample?'Sample site and telescope':'Your site · stored on this device only');
+ $('siteCard').hidden=true;put('siteHint',s.sample?'Sample site and telescope · set your own site below':'Your site · stored on this device only');
  if(!store('site',s))toast('Settings apply until you leave this page.');
  else if(message)toast(message);
  if(picked&&!picked.practice)picked=Lab.event(picked.p,picked.n,s);
@@ -71,7 +71,7 @@ $('config').onsubmit=a=>{
  if(!canSwitch())return;
  const moved=Math.abs(x.lat-s.lat)>1e-6||Math.abs(x.lon-s.lon)>1e-6||x.zone!==s.zone;
  x.sample=!!s.sample&&!moved;
- s=x;$('siteCard').hidden=true;put('siteHint',s.sample?'Sample site and telescope':'Your site · stored on this device only');if(moved)dateTouched=false;if(!store('site',s))toast('Settings apply until you leave this page.');
+ s=x;$('siteCard').hidden=true;put('siteHint',s.sample?'Sample site and telescope · set your own site below':'Your site · stored on this device only');if(moved)dateTouched=false;if(!store('site',s))toast('Settings apply until you leave this page.');
  $('settings').close();if(picked&&!picked.practice)picked=Lab.event(picked.p,picked.n,s);if(!dateTouched)resetDate();refresh(true)
 };
 function resetDate(){$('date').value=Site.tonight(Date.now(),s.zone);dateTouched=false}
@@ -165,7 +165,7 @@ for(const [name,tools] of Object.entries(groups)){
  b.id='group'+name;$('groups').append(b)
 }
 $('siteHint').after($('setup'));
-put('siteHint',s.sample?'Sample site and telescope':'Your site · stored on this device only');$('siteCard').hidden=!!read('site',null);
+put('siteHint',s.sample?'Sample site and telescope · set your own site below':'Your site · stored on this device only');$('siteCard').hidden=!!read('site',null);
 function memo(){
  if(!catalog.length)return;
  if(e&&$('notes').value!==(logs.find(l=>l.name===e.p.name&&l.n===e.n)?.notes||''))store('draft.'+e.p.name+'.'+e.n,$('notes').value.slice(0,8000));
