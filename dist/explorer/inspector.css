@@ -39,3 +39,28 @@ dialog#targetInspector{width:min(94vw,480px);max-height:90dvh;overflow:auto;marg
 #targetInspector .signal input[type=range]{display:block;box-sizing:border-box;width:100%;min-height:40px;margin:0;accent-color:#ffdb85;touch-action:pan-y;cursor:pointer}
 #targetInspector .signal output{display:block;float:none;text-align:center;white-space:normal;font:500 13px/1.5 Inter,system-ui;color:#ffdb85;font-variant-numeric:tabular-nums}
 #targetInspector .signal figure button{width:100%}
+
+/* Measured values (host-params.js): sourced stellar and planet parameters with evidence badges. */
+.hp-panel{display:block;margin:14px 0;border:1px solid #98ffe83a;border-radius:14px;background:#0a1626cc;color:#dce8f8;font:14px/1.45 Inter,system-ui;text-align:left}
+.hp-panel>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;padding:0 14px;font-weight:600;color:#b8fff4;list-style:none;touch-action:manipulation}
+.hp-panel>summary::-webkit-details-marker{display:none}
+.hp-panel>summary::after{content:'▾';margin-left:auto;transition:transform .15s}
+.hp-panel[open]>summary::after{transform:rotate(180deg)}
+.hp-panel :focus-visible{outline:2px solid #afffec;outline-offset:2px}
+.hp-panel .hp-body{padding:0 14px 12px}
+.hp-panel .hp-group{margin:10px 0 2px;font-weight:600;color:#a0f5df;font-size:13px;letter-spacing:.02em}
+.hp-panel .hp-row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;padding:6px 0;border-bottom:1px solid #afc8e41f;min-height:0;position:static;width:auto}
+.hp-panel .hp-k{color:#b4c8df;font-size:13px}
+.hp-panel .hp-v{display:inline-flex;align-items:baseline;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto;text-align:right}
+.hp-panel .hp-tags{display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap}
+.hp-panel .hp-v b{font-weight:600;color:#f2f6fc;font-variant-numeric:tabular-nums;font-size:14px;overflow-wrap:anywhere}
+.hp-panel .hp-missing .hp-v b{font-weight:400;color:#8fa4bd}
+.hp-panel .hp-badge{font-style:normal;font-size:11px;line-height:1;padding:3px 6px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.hp-panel .hp-observed{color:#8ff0d0}
+.hp-panel .hp-derived{color:#ffd98a}
+.hp-panel .hp-model{color:#9fc4ff}
+.hp-panel .hp-illustrative{color:#d9a8ff}
+#targetInspector .hp-panel a.hp-ref,.hp-panel a.hp-ref{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;margin:-12px -8px -12px -4px;padding:0;background:none;border:0;border-radius:8px;color:#98ecd9;text-decoration:none;font-size:15px;white-space:normal}
+#targetInspector .hp-panel a.hp-ref:hover,.hp-panel a.hp-ref:hover{background:#98ecd922}
+.hp-panel .hp-note,.hp-panel .hp-credit{margin:10px 0 0;color:#a9bdd6;font-size:12px;line-height:1.45}
+@media(pointer:fine){#targetInspector .hp-panel a.hp-ref,.hp-panel a.hp-ref{min-height:28px;min-width:28px;margin:-4px -6px -4px 0}}

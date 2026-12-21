@@ -28,9 +28,23 @@ const SpaceHUD=(()=>{
  const attr=(id,key,value)=>controls[id].setAttribute(key,String(value));
  const number=v=>Number(v.toPrecision(3));
  const units=(v,unit)=>number(v)+' '+unit;
+ // Sourced "Measured values" (HostParams, NASA Exoplanet Archive and Gaia DR3)
+ // for the selected star and planet. Built when the options open and rebuilt
+ // only when the selection changes; the data files load on first selection.
+ let shown={};
+ function measured(){
+  if(typeof HostParams==='undefined'||!current.model)return;
+  const star=current.model.star.name,planet=current.planet?.name;
+  if(shown.star===star&&shown.planet===planet)return;
+  shown={star,planet};
+  const kind=StellarClass.of(current.model.star);
+  controls.measured.replaceChildren(HostParams.panel(star,{planet,caption:kind.caption,captionRef:{label:kind.source.label,url:kind.source.url}}))
+ }
+ let current={};
  function options(open){
   expanded=open;controls.options.hidden=!open;
-  attr('more','aria-expanded',open)
+  attr('more','aria-expanded',open);
+  if(open)measured()
  }
  function build(){
   root=document.createElement('div');root.id='spaceHUD';root.hidden=true;
@@ -69,6 +83,7 @@ const SpaceHUD=(()=>{
     <div data-sh="options" id="spaceHudOptions" hidden>
      <div class="sh-title"><b data-sh="name"></b><button type="button" data-sh="close" aria-label="Close options">${icon('close')}</button></div>
      <p data-sh="details"></p>
+     <div data-sh="measured"></div>
      <p data-sh="finding"></p>
      <div class="sh-switches">
       <button type="button" data-sh="size">True size</button>
@@ -133,6 +148,9 @@ const SpaceHUD=(()=>{
    controls.select.append(item)
   }
   controls.select.disabled=model.planets.length<2;
+  // First host selection: start the hosts file; StellarClass uses it once it
+  // has loaded and an idle frame has passed.
+  if(typeof HostParams!=='undefined')HostParams.want(model.star.name);
   const total=model.planets.length,shown=model.plotted.length;
   text('host',model.star.name+'  ·  '+(shown===total?total+' planet'+(total===1?'':'s'):shown+' of '+total+' plotted'));
   controls.rate.disabled=!model.cycle;
@@ -164,6 +182,7 @@ const SpaceHUD=(()=>{
   controls.finding.hidden=!controls.finding.textContent;
   controls.select.value=p.name;
   controls.select.title=p.name+' · Select a planet';
+  if(typeof HostParams!=='undefined')HostParams.want(null,p.name);
   let speed='No orbital periods available. Markers stay fixed.';
   if(p.period>0)speed='At 1×, '+p.name+' completes one simulated orbit in 40 seconds.';
   else if(model.cycle)speed='This planet has no period and stays fixed. At 1× the fastest known orbit takes 40 seconds.';
@@ -183,11 +202,12 @@ const SpaceHUD=(()=>{
    controls.film.dataset.mode=recording?'active':'idle';
    attr('film','aria-label',recording?'Stop recording':'Space camera roll')
   }
+  current={model,planet};
   if(last.model!==model){populate(model);options(false)}
   const change=last.model!==model||last.planet!==planet||last.star!==star||last.earth!==earth||last.rings!==rings||last.aligned!==aligned||last.free!==free||last.trueSize!==trueSize;
   const info=eph.info(planet);
   if(change){
-   facts(planet,model);text('error','');
+   facts(planet,model);text('error','');if(expanded)measured();
    for(const [key,value] of Object.entries({star,earth:aligned,free,transit:earth,rings}))attr(key,'aria-pressed',!!value);
    controls.light.hidden=!earth;controls.pilot.hidden=!free;
    controls.free.disabled=earth;

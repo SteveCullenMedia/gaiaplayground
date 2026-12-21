@@ -1,7 +1,7 @@
 ---
 id: 019
 title: Wire sourced host and planet parameters into StellarClass and the details panels, with evidence badges
-status: doing
+status: done
 gate: 4
 model: sonnet
 effort: high

@@ -1,0 +1,21 @@
+[mesh] kap And: mean |lum| jump 57.9->58.1 px radius = 1.61 vs one 1px drag step at n=96: 1.95 ; HF energy n96 7.53 vs n384 box-filtered 6.77
+[mesh] TRAPPIST-1: mean |lum| jump 57.9->58.1 px radius = 8.09 vs one 1px drag step at n=96: 8.68 ; HF energy n96 17.12 vs n384 box-filtered 10.35
+[shared] alternating stars reproduce identical pixels: true ; re-shades for 2 calls same star/time: 0 ; for 4 alternating calls: 3 (every call recomputes starUV + shading)
+[limb] TRAPPIST-1 chromospheric limb jets identical under a 1.2 rad + tilt camera change: false (screen-fixed; surface/arcades move)
+[pole] kap And viewed pole-on: luminance std-dev within 0.10 R of pole 8.24 vs annulus 0.35-0.45 R 10.21
+[bench] starUV n=96 (camera moved every call): 0.245 ms/call
+[bench] disk() kap And n=96 time advancing, camera still: 0.413 ms/call
+[bench] disk() kap And n=96 drag (camera + time change): 0.687 ms/call
+[bench] disk() TRAPPIST-1 n=96 time advancing, camera still: 0.496 ms/call
+[bench] disk() TRAPPIST-1 n=96 drag (camera + time change): 0.740 ms/call
+[bench] putImageData payload n=96: 36 KiB per changed frame; visible pixels 7238
+[bench] starUV n=384 (camera moved every call): 3.915 ms/call
+[bench] disk() kap And n=384 time advancing, camera still: 5.450 ms/call
+[bench] disk() kap And n=384 drag (camera + time change): 9.358 ms/call
+[bench] disk() TRAPPIST-1 n=384 time advancing, camera still: 6.475 ms/call
+[bench] disk() TRAPPIST-1 n=384 drag (camera + time change): 10.038 ms/call
+[bench] putImageData payload n=384: 576 KiB per changed frame; visible pixels 115812
+[bench] sun() full kap And r=230 drag: 9.372 ms/call
+[alloc] sun() kap And approx heap growth per frame (no GC forced): 12.2 KiB
+[bench] sun() full TRAPPIST-1 r=230 drag: 12.882 ms/call
+[alloc] sun() TRAPPIST-1 approx heap growth per frame (no GC forced): 49.1 KiB

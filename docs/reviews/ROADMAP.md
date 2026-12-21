@@ -37,12 +37,12 @@ Coordinator synthesis of reviews 001–006 plus the visual taxonomy (007). Writt
 
 | Finding | Source | Task | State |
 |---|---|---|---|
-| Spin axis 90° off, retrograde spin, screen-fixed jets | 001 | 016 | running |
+| Spin axis 90° off, retrograde spin, screen-fixed jets | 001 | 016 | **merged** |
 | DOMException returning to Sky | 001 | — | root cause confirmed (0×0 canvas); a1ea358 guard is the fix; 11-min soak clean. No action. |
 | Single star classifier, unknown temperature stays unknown, cited rapid rotators, pulsars and white dwarfs | 002 | 010 | **merged** |
 | One transit geometry; Claret (2017) limb darkening | 002 | 012 | **merged** |
 | Systems/Research chart still uses linear u=0.54 | 012 | — | queued |
-| Golden-image and CSS smoke tests; repaired DOM harnesses | 004 | 013 | running |
+| Golden-image and CSS smoke tests; repaired DOM harnesses | 004 | 013 | **merged** |
 | One-tap save, target-first Studio, clipped units, first-run card, search, touch targets | 005 | 011 | **merged** |
 | First load 20.2 MB to 6.3 MB; export pacing | 003 | 014 | **merged** |
 | Export with sound is not repeatable; provenance tag; credits; autosave; undo; versioned projects | 006 | 018 | running |
@@ -63,7 +63,7 @@ Coordinator synthesis of reviews 001–006 plus the visual taxonomy (007). Writt
   - Planets show what is known: hot spots, tidal shapes, escaping atmospheres (observed cases first), dust tails.
 - **Evidence.** 001 measured the orientation errors. 007 lists 41 rules with about 125 resolved sources. 009 provides log g, vsini, spectral type and Gaia DR3 parameters.
 - **Tasks.**
-  - 016 spin fix (running).
+  - 016 spin fix (merged).
   - GPU star classes, per taxonomy §4 items 3, 4, 6 and 7.
   - Wire `host-params.json`: split, lazy load, map h9 field names to 009 codes, evidence badges.
   - Planet effects.

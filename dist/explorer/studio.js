@@ -8,17 +8,32 @@ cinema=(()=>{
  const root=$('studio'),stage=getEl('Stage'),viewport=getEl('Viewport'),desk=getEl('Layout');
  const state={active:false,playing:false,resize,tick,exit};
  const slot='gaia.explorer.cut.1',pointers=new Map(),undo=[],deep=new URLSearchParams(location.search);
+ // Projects carry a schema version. Files and slots written before versions existed have none and read as version 1.
+ // Version 2 always states the format, titles, duration and playhead explicitly. Newer versions pass through untouched.
+ const SCHEMA=2,DURATIONS=[6,10,15,20,30,45,60];
+ function migrate(p){
+  if(!p||typeof p!=='object')return p;
+  const v=Number.isInteger(p.version)?p.version:1;
+  if(v>=SCHEMA)return p;
+  const m={...p},square=!!m.square;
+  m.square=square;m.portrait=!square&&!!m.portrait;m.titles=m.titles!==false;
+  m.duration=DURATIONS.includes(m.duration)?m.duration:20;
+  m.playhead=Number.isFinite(m.playhead)?Math.min(1,Math.max(0,m.playhead)):0;
+  m.uid=typeof m.uid==='string'&&m.uid?m.uid:uid();m.version=SCHEMA;return m
+ }
+ const uid=()=>Math.random().toString(36).slice(2,10);
+ const persists=f=>!!f&&(f.id===-1||f.id===-3);
  const storage=()=>{
   try{
    const data=JSON.parse(localStorage.getItem(slot));
    if(data?.keys?.length>=2&&data.keys.length<=60&&typeof data.name==='string'&&data.keys.every((k,i)=>
-    [...Cinema.channels,'t'].every(c=>Number.isFinite(k[c]))&&k.distance>0&&k.fov>=15&&k.fov<=110&&k.t>=0&&k.t<=1&&(!i||k.t>data.keys[i-1].t)))return data
+    [...Cinema.channels,'t'].every(c=>Number.isFinite(k[c]))&&k.distance>0&&k.fov>=15&&k.fov<=110&&k.t>=0&&k.t<=1&&(!i||k.t>data.keys[i-1].t)))return migrate(data)
   }catch{}
   return null
  };
  let activeLook={},lastKey=null,entrySignature='',resume=null;
  let saved=storage(),prev,film,films,origin,point,retiming=-1,free=false,changed=false,nowAt=0,last=0,sec=20,repeat=false,portrait=false,square=false,titles=true,watch=false;
- let rendering=false,job=0,probe=0,outputUrl,shareFile,recipe,shownTier=-1,drawerTab=0;
+ let rendering=false,job=0,probe=0,outputUrl,wavUrl,shareFile,recipe,shownTier=-1,drawerTab=0;
  const clone=v=>JSON.parse(JSON.stringify(v));
  const radFov=2*Math.atan(.5/.92)/rad;
  const capture=t=>Cinema.key(t,yaw/rad,pitch/rad,dist,2*Math.atan(.5/(.92*lens))/rad,bank/rad,year,base);
@@ -27,14 +42,24 @@ cinema=(()=>{
   lens=.5/(.92*Math.tan(k.fov*rad/2));year=k.year;dirty=true
  }
  const atKey=()=>film.keys.findIndex(k=>Math.abs(k.t-nowAt)<.0001);
+ // Every project type (a cut, a route, a documentary, a star flyby, a director showcase) is autosaved to the
+ // personal slot. A different project never overwrites an unsaved cut: the cut moves to the Library as a draft first.
  function storeCut(){
-  if(film.id!==-1)return;
+  if(!persists(film))return;
+  if(saved&&saved.uid!==(film.uid??=uid())&&state.archive){
+   if(!state.archive({kind:'studio',project:saved,tier,title:saved.name})){note('Save or export your last cut first. The Library is unavailable or full.');return}
+  }
+  film.uid??=uid();film.version=SCHEMA;
   film.duration=sec;film.portrait=portrait;film.square=square;film.titles=titles;film.playhead=nowAt;saved=clone(film);
   try{localStorage.setItem(slot,JSON.stringify(saved))}catch{note('This browser can only keep your flight in this tab.')}
   getEl('Mine').disabled=false
  }
+ // One history entry per user edit, holding the whole project: keys, looks, duration, format, sound, shots and effects.
  function snapshot(){
-  undo.push(saved);if(undo.length>24)undo.shift();
+  if(!film)return;
+  const p=clone({...film,playhead:nowAt,duration:sec,portrait,square,titles}),k=JSON.stringify({...p,playhead:0});
+  if(undo.length&&undo.at(-1).k===k)return;
+  undo.push({p,k});if(undo.length>40)undo.shift();
   getEl('Undo').disabled=false
  }
  function own(){
@@ -55,7 +80,7 @@ cinema=(()=>{
  function highlight(){
   renderList();
   all('#csFilms button').forEach((b,i)=>{b.classList.toggle('active',film.id===i);b.setAttribute('aria-pressed',String(film.id===i))});
-  press('Mine',film.id===-1);getEl('Mine').disabled=!saved;
+  press('Mine',persists(film)&&saved?.uid===film.uid);getEl('Mine').disabled=!saved;
   getEl('AnnotationBox').hidden=getEl('Details').hidden=!film.documentary;
   getEl('Annotation').value=film.annotation||'';
   if(film.documentary)getEl('Subject').value=film.documentary;
@@ -132,7 +157,18 @@ cinema=(()=>{
    getEl('Duration').value=film.duration||20;sec=+getEl('Duration').value||20
   }
   if(!keepAudio)sound?.load(film);
-  lastKey=null;highlight();pins();seek(0);resize();drawer(false)
+  lastKey=null;highlight();pins();seek(0);resize();drawer(false);
+  if(film.id===-3&&!restoring)storeCut()
+ }
+ let restoring=false;
+ // Undo returns to the whole previous project, never to an older stored cut, and keeps any narration in memory.
+ function restore(p,t){
+  restoring=true;
+  try{
+   sec=p.duration;getEl('Duration').value=sec;portrait=!!p.portrait&&!p.square;square=!!p.square;titles=p.titles!==false;
+   choose(p,true);sound?.apply?.(p.sound);seek(t);resize();pins();
+   if(persists(film))storeCut();else getEl('Mine').disabled=!saved
+  }finally{restoring=false}
  }
  function build(type,fromExplore=false){
   if(!protect())return;
@@ -225,6 +261,8 @@ cinema=(()=>{
  function play(){
   if(state.playing){pause();return}
   if(needsHosts()&&!hostData.length){fetchHosts();note('Loading exoplanet hosts. Try Play again shortly.');return}
+  // Measured star data must be in place before the first frame so the film is the same whenever it starts.
+  if(typeof HostParams!=='undefined'&&!HostParams.settled()){note('Loading measured star data…');HostParams.settle().then(()=>{if(state.active&&!state.playing)play()});return}
   commit();if(nowAt>=1)seek(0);
   sound?.play(nowAt,sec,+getEl('Speed').value);
   state.playing=true;last=0;perfLast=0;getEl('Play').innerHTML=icon('pause');
@@ -334,6 +372,91 @@ cinema=(()=>{
   }catch{write('FilmStatus','Planet catalog unavailable.')}
  };
  if(deep.has('film'))requestAnimationFrame(()=>{if(!state.active)enter(0);loadDocumentary(deep.get('film'),deep.has('cycle')?(/^-?\d+$/.test(deep.get('cycle'))?Number(deep.get('cycle')):NaN):null)});
+ // Provenance is part of the picture. Every preview and exported frame carries a small source tag that Titles cannot
+ // hide, and the last seconds show a source card. Observed data, derived values, models and illustration stay separate.
+ const SOURCES={
+  gaia:['Gaia DR4 · ESA/Gaia/DPAC','Gaia mission paper doi:10.1051/0004-6361/201629272 · archive gea.esac.esa.int/archive'],
+  nea:['NASA Exoplanet Archive · NExScI, Caltech/IPAC','doi:10.26133/NEA12 · Akeson et al. 2013, doi:10.1086/672273'],
+  tess:['TESS photometry · NASA, archived at MAST (STScI)','MAST doi:10.17909/t9-nmc8-f686 · Ricker et al. 2015, doi:10.1117/1.JATIS.1.1.014003'],
+  hyg:['HYG 4.1 · David Nash · CC BY-SA 4.0','github.com/astronexus/HYG-Database']
+ };
+ const CARD_SECONDS=1.6;
+ function provenance(t){
+  const doc=film.documentary,observed=doc&&film.cycle!=null,point=film.point;
+  const hosts=!!(activeLook.hosts||needsHosts());
+  const m={tag:'',observed:[],derived:[],illustrated:[],sources:[]};
+  if(doc){
+   const scene=Documentary.scene(doc,film.cycle),tess=scene?.tess;
+   m.sources=observed?['tess','nea','gaia']:['nea','gaia'];
+   if(observed){
+    m.observed.push('TESS flux samples'+(tess?' (sector '+tess.sector+', cycle '+tess.cycle+', '+tess.rows.length+' points)':'')+', drawn as points on the chart');
+    m.derived.push('Transit model from catalog parameters, drawn as the line');
+    m.tag=t>=.505?'Observed: TESS flux (MAST) · Model: NASA Exoplanet Archive':'Illustration · NASA Exoplanet Archive / Gaia DR4'
+   }else{
+    m.derived.push('Transit curve computed from catalog orbital and stellar parameters');
+    m.tag='Modeled transit · Illustration · NASA Exoplanet Archive / Gaia DR4'
+   }
+   m.illustrated.push('Sky flight, orbital view, star and planet disks (sizes and colours are illustrative)')
+  }else if(film.route){
+   m.sources=['nea','gaia'];
+   m.observed.push('Catalog orbital periods and planet sizes');
+   m.illustrated.push('Enlarged bodies, compressed orbits, surfaces and phases');
+   if(film.fx?.Gas)m.illustrated.push('False-color gas and dust where shown');
+   if(film.shots?.some(s=>s.type==='recording'))m.illustrated.push('Camera paths you recorded in Space');
+   m.tag='Illustration · NASA Exoplanet Archive / Gaia DR4'
+  }else if(point){
+   const hyg=point.ref?.catalog==='hyg';
+   m.sources=[hyg?'hyg':'gaia'];
+   m.observed.push('Catalog position, distance'+(point.temp?' and temperature':''));
+   m.illustrated.push('Star disk colour and size (radius enlarged)');
+   m.tag='Illustration · '+(hyg?'HYG 4.1 catalog':'Gaia DR4')
+  }else{
+   m.sources=hosts?['gaia','nea']:['gaia'];
+   m.observed.push('Star positions, parallaxes and proper motions from the catalog sample');
+   if(trails||Math.abs(year)>1)m.derived.push('Positions projected with linear motion from J2017.5');
+   if(starMode===2)m.derived.push('Radial velocities relative to the Sun');
+   if(hosts)m.observed.push('Confirmed planet-host positions');
+   m.illustrated.push('Star glow, size and colour mapping');
+   m.tag='Illustration · Gaia DR4 catalog sample'+(hosts?' / NASA Exoplanet Archive':'')
+  }
+  return m
+ }
+ function wrap(c,text,max,px){
+  const lines=[];let line='';
+  for(const word of text.split(' ')){
+   const next=line?line+' '+word:word;
+   if(line&&(c.measureText(next)?.width??next.length*px*.55)>max){lines.push(line);line=word}else line=next
+  }
+  if(line)lines.push(line);return lines
+ }
+ function stamp(c,w,h,t){
+  const m=provenance(t),tall=h>w;
+  c.save();c.globalAlpha=1;c.textBaseline='alphabetic';c.shadowColor='#020518';c.shadowBlur=5;
+  const size=Math.max(11,Math.round(w*.0098));
+  c.font='600 '+size+'px Inter, sans-serif';c.textAlign='right';
+  const edge=28,y=(tall?Math.round(w*.12):34)+(film.point?.ref?.catalog==='hyg'?24:0),width=Math.min(w-2*edge,c.measureText(m.tag)?.width??m.tag.length*size*.55);
+  c.shadowBlur=0;c.fillStyle='rgba(2,6,16,.5)';c.fillRect(w-edge-width-8,y-size-3,width+16,size+9);
+  c.shadowBlur=5;c.fillStyle='#d4e3f2';c.fillText(m.tag,w-edge,y,w-2*edge);
+  const alpha=clamp((t-(1-CARD_SECONDS/sec))*sec/.4,0,1);
+  if(alpha>0){
+   c.globalAlpha=alpha*.97;c.fillStyle='#02060f';c.shadowBlur=0;c.fillRect(0,0,w,h);
+   c.globalAlpha=alpha;c.shadowBlur=0;c.textAlign='left';
+   const x=tall?44:72,room=w-2*x,body=tall?17:19;
+   let y2=tall?150:78;
+   const head=(s,color)=>{c.font='700 '+(body-2)+'px Inter, sans-serif';c.fillStyle=color;c.fillText(s.toUpperCase(),x,y2,room);y2+=body*1.55};
+   const para=(s,color='#e4eef8',font='')=>{c.font=font||body+'px Inter, sans-serif';c.fillStyle=color;for(const l of wrap(c,s,room,body)){c.fillText(l,x,y2,room);y2+=body*1.4}};
+   c.font='700 '+(tall?30:36)+'px Inter, sans-serif';c.fillStyle='#f9fbff';c.fillText('Sources and credits',x,y2,room);y2+=body*2.1;
+   c.font='700 '+body+'px Inter, sans-serif';c.fillStyle='#9cecdc';c.fillText(film.name,x,y2,room);y2+=body*2;
+   for(const [label,color,list] of [['Observed','#9cecdc',m.observed],['Derived or modeled','#ffdf99',m.derived],['Illustrated','#c9b8ff',m.illustrated]]){
+    if(!list.length)continue;head(label,color);for(const s of list)para(s);y2+=body*.5
+   }
+   head('Credits','#a2b6cc');
+   for(const key of m.sources){para(SOURCES[key][0],'#f4f9ff','700 '+body+'px Inter, sans-serif');para(SOURCES[key][1],'#9fb4c9',(body-3)+'px Inter, sans-serif');y2+=body*.3}
+   para('Made with Gaia Explorer · Cullen Studios','#8da3ba',(body-3)+'px Inter, sans-serif')
+  }
+  c.restore()
+ }
+
  // Paint the local system before the credits.
  function overlay(t,shot){
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
@@ -349,7 +472,7 @@ cinema=(()=>{
   if(film.route){
    if(shot)director.draw(ctx,W,H,shot,film,titles);
    else Tours.render(ctx,W,H,film,t,titles);
-   director?.fade(ctx,W,H,film,t);ctx.globalAlpha=1;credit(ctx,W,H);ctx.restore();return
+   director?.fade(ctx,W,H,film,t);ctx.globalAlpha=1;stamp(ctx,W,H,t);credit(ctx,W,H);ctx.restore();return
   }
   if(titles){
    const fade=clamp((.31-t)*12,0,1);
@@ -381,7 +504,7 @@ cinema=(()=>{
    const scene=Documentary.scene(film.documentary,film.cycle);
    if(scene)Documentary.render(ctx,W,H,scene,t,titles,film.annotation)
   }
-  ctx.globalAlpha=1;credit(ctx,W,H);ctx.restore()
+  ctx.globalAlpha=1;stamp(ctx,W,H,t);credit(ctx,W,H);ctx.restore()
  }
  function sceneAt(t){
   const shot=director?.scene(film,t,sec);
@@ -521,7 +644,7 @@ cinema=(()=>{
  Cinema.films(326,[0,0,0]).forEach((f,i)=>{
   const b=document.createElement('button');
   b.innerHTML=cover(i)+'<span><b>'+f.name+'</b><em>'+f.info+'</em></span>';
-  b.onclick=()=>protect()&&choose(films[i]);getEl('Films').append(b)
+  b.onclick=()=>{if(protect()){snapshot();choose(films[i])}};getEl('Films').append(b)
  });
  getEl('Tier').innerHTML=tiers.map((t,i)=>'<option value="'+i+'">'+sampleTitle(t.n)+' · '+t.mb+' MB</option>').join('');
  getEl('Tier').onchange=e=>{pause();requestTier(+e.target.value)};
@@ -531,13 +654,13 @@ cinema=(()=>{
  bind('Return',()=>{watching(false);pause()});bind('Play',play);
  bind('Loop',()=>{repeat=!repeat;press('Loop',repeat)});
  for(const format of ['Wide','Tall','Square'])bind(format,()=>{
-  if(rendering)return;
-  portrait=format==='Tall';square=format==='Square';resize();storeCut()
+  if(rendering||portrait===(format==='Tall')&&square===(format==='Square'))return;
+  snapshot();portrait=format==='Tall';square=format==='Square';resize();storeCut()
  });
  bind('Orbit',()=>setFree(false));bind('Free',()=>setFree(true));
  bind('Back',()=>travel(-.24));bind('Fwd',()=>travel(.24));
  bind('From',()=>build(0,true));bind('Build',()=>build(getEl('Move').selectedIndex));
- bind('Mine',()=>{if(saved){choose(saved);seek(saved.playhead||0)}});
+ bind('Mine',()=>{if(saved){snapshot();choose(saved);seek(saved.playhead||0)}});
  bind('Key',()=>{saveKey();note('Keyframe saved · '+(nowAt*sec).toFixed(2)+' s')});
  getEl('Time').oninput=e=>{
   const t=+e.target.value/10000;
@@ -554,16 +677,19 @@ cinema=(()=>{
   pause();snapshot();own();film.keys.splice(i,1);storeCut();pins();seek(nowAt)
  });
  bind('Undo',()=>{
-  if(!undo.length)return;
-  const t=nowAt;saved=undo.pop();getEl('Undo').disabled=!undo.length;
-  if(saved){choose(saved);seek(t);storeCut()}else{try{localStorage.removeItem(slot)}catch{}choose(films[0])}
+  if(!undo.length||rendering)return;
+  pause();const t=nowAt,{p}=undo.pop();getEl('Undo').disabled=!undo.length;
+  restore(p,t);note('Undid the last edit')
  });
  ['Flights','Camera','Look','Audio'].forEach((id,i)=>bind(id,()=>tab(i)));
  sound?.mount({pause,play,seek,duration:()=>sec,change:v=>{
   if(!film)return;
-  film.sound=v;storeCut()
+  snapshot();film.sound=v;storeCut()
  }});
- getEl('Duration').onchange=e=>{sec=+e.target.value;sound?.refresh();pins();sync();storeCut()};
+ getEl('Duration').onchange=e=>{
+  if(rendering||+e.target.value===sec)return;
+  snapshot();sec=+e.target.value;sound?.refresh();pins();sync();storeCut()
+ };
  getEl('Seek').oninput=e=>{const t=e.target.value/10000;pause();commit();seek(t)};
  if(window.ResizeObserver)new ResizeObserver(resize).observe(viewport);
  // Offline export samples the same eased path at fixed times. Display refresh,
@@ -575,7 +701,9 @@ cinema=(()=>{
  }
  function dispose(){
   if(outputUrl){video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(outputUrl)}
-  getEl('Download').removeAttribute('href');outputUrl=null;shareFile=null
+  getEl('Download').removeAttribute('href');outputUrl=null;shareFile=null;
+  if(wavUrl){URL.revokeObjectURL(wavUrl);wavUrl=null}
+  getEl('Wav').hidden=true;getEl('Wav').removeAttribute('href')
  }
  function cancelExport(){
   probe++;job++;rendering=false;stillShot=false;modal.hidden=true;desk.inert=false;
@@ -586,35 +714,43 @@ cinema=(()=>{
   getEl('Progress').value=i/n;
   write('Percent',Math.floor(i/n*100)+'%  ·  '+i+' of '+n+(recipe.encoder?' frames':' seconds'))
  }
+ // Video is always rendered offline when the browser can encode H.264, so a film exports the same frames every time.
+ // The soundtrack is a pure function of the project (sound.mix). With AAC it is muxed into the MP4. Without AAC
+ // (no AudioEncoder, as on Safari before 26) the MP4 stays silent and the same mix is offered as a WAV. Wall-clock
+ // live recording never replaces offline rendering silently; it is a separate button that says it is not repeatable.
  async function prepare(){
   const id=++probe,r=+getEl('Pixels').value,fps=+getEl('Rate').value;
   const width=W*r,height=H*r,bitrate=(r===1?18000000:30000000)*(sec>30?.75:1);
-  const audio=!!sound?.enabled()&&getEl('Mix').checked;
-  recipe={width,height,bitrate,fps,r,seconds:sec,audio};
-  getEl('Render').disabled=true;write('Support','Checking video formats…');
+  const wanted=!!sound?.enabled()&&getEl('Mix').checked;
+  recipe={width,height,bitrate,fps,r,seconds:sec,audio:wanted,mux:false,wav:false};
+  getEl('Render').disabled=true;getEl('Live').hidden=true;write('Support','Checking video formats…');
   write('Summary',film.name+' · '+width+' × '+height+' · '+sec+' s · '+sampleTitle(starCount)+' sample');
-  const aac=audio&&await StudioMux.canEncode();
+  const aac=wanted&&await StudioMux.canEncode();
   if(id!==probe)return;
-  if((!audio||aac)&&window.VideoEncoder&&window.VideoFrame){
+  const types=window.MediaRecorder&&cv.captureStream?(wanted?['video/mp4','video/webm;codecs=vp9,opus','video/webm']:['video/mp4','video/webm;codecs=vp9','video/webm']).filter(s=>MediaRecorder.isTypeSupported(s)):[];
+  const type=types[0];
+  if(window.VideoEncoder&&window.VideoFrame){
    for(const codec of ['avc1.420028','avc1.4d0028','avc1.640028']){
     const encoder={codec,width,height,bitrate,framerate:fps,latencyMode:'realtime',avc:{format:'avc'}};
     try{
      const can=await VideoEncoder.isConfigSupported(encoder);
      if(id!==probe)return;
      if(can.supported){
-      recipe.encoder=encoder;
-      write('Support',fps*sec+' frames · H.264 '+(audio?'with AAC soundtrack':'without sound')+'. Each frame renders at full detail.');
-      write('Render','Render MP4');getEl('Render').disabled=false;return
+      recipe.encoder=encoder;recipe.mux=aac;recipe.wav=wanted&&!aac;
+      write('Support',fps*sec+' frames · H.264 · '+(aac?'with AAC soundtrack.':recipe.wav?
+       'silent MP4. This browser cannot encode AAC audio, so your soundtrack saves as a separate WAV of the same length. The video frames are identical on every export.':'without sound.')+' Each frame renders at full detail.');
+      write('Render',recipe.wav?'Render MP4 + WAV':'Render MP4');getEl('Render').disabled=false;
+      if(recipe.wav&&type){recipe.liveType=type;write('Live','Record live with sound · not repeatable');getEl('Live').hidden=false}
+      return
      }
     }catch{}
    }
   }
   if(id!==probe)return;
-  const type=window.MediaRecorder&&cv.captureStream&&(audio?['video/mp4','video/webm;codecs=vp9,opus','video/webm']:['video/mp4','video/webm;codecs=vp9','video/webm']).find(s=>MediaRecorder.isTypeSupported(s));
   if(type){
    recipe.type=type;write('Render','Record live · '+(type.includes('mp4')?'MP4':'WebM'));getEl('Render').disabled=false;
-   write('Support',(audio?'Live recording with audio. ':'Live recording. ')+'Slow frames can cause stutter. Try a smaller star sample.')
-  }else{write('Render','Video unavailable');write('Support',audio?'Clear Include soundtrack to try silent video. Download the WAV mix under Sound.':'This browser can save a still frame. Try a browser with H.264 encoding.')}
+   write('Support',(wanted?'This browser cannot render offline, so Studio records live with audio. ':'This browser cannot render offline, so Studio records live. ')+'The frame count varies between runs. Slow frames can cause stutter. Try a smaller star sample.')
+  }else{write('Render','Video unavailable');write('Support',wanted?'Clear Include soundtrack to try silent video. Download the WAV mix under Sound.':'This browser can save a still frame. Try a browser with H.264 encoding.')}
  }
  async function live(cfg,check,audio){
   const stream=cv.captureStream(cfg.fps),parts=[];
@@ -640,26 +776,31 @@ cinema=(()=>{
    stream.getTracks().forEach(t=>t.stop())
   }
  }
- function ready(blob){
+ function ready(blob,wav=null){
   section('Result');outputUrl=URL.createObjectURL(blob);
   const ext=blob.type.includes('mp4')?'mp4':'webm';
   const name='Gaia-'+film.name.replace(/[^a-z0-9]+/gi,'-')+'-'+recipe.width+'x'+recipe.height+'.'+ext;
   video.src=outputUrl;
-  write('Size',ext.toUpperCase()+' · '+recipe.width+' × '+recipe.height+' · '+(blob.size/1e6).toFixed(1)+' MB');
+  write('Size',ext.toUpperCase()+' · '+recipe.width+' × '+recipe.height+' · '+(blob.size/1e6).toFixed(1)+' MB'+(wav?' · Silent video. Your soundtrack is the WAV below, the same length. Add it in any video editor.':''));
+  if(wav){
+   wavUrl=URL.createObjectURL(wav);const w=getEl('Wav');
+   w.href=wavUrl;w.download=name.replace(/\.\w+$/,'')+'-soundtrack.wav';w.hidden=false
+  }
   const a=getEl('Download');a.href=outputUrl;a.download=name;a.removeAttribute('target');
   getEl('Share').hidden=true;
   if(navigator.share&&navigator.canShare){
    try{shareFile=new File([blob],name,{type:blob.type});getEl('Share').hidden=!navigator.canShare({files:[shareFile]})}catch{}
   }
  }
- async function render(still=false){
+ async function render(still=false,recording=false){
   if(rendering)return;
   const id=++job;
   const check=()=>{if(id!==job||!state.active)throw Error('Cancelled')};
-  const cfg=recipe;let audio;
+  const cfg=recording?{...recipe,encoder:null,wav:false,mux:false,type:recipe.liveType}:recipe;let audio,stage='video';
   rendering=true;stillShot=true;section('Busy');write('Error','');write('Percent','Preparing the camera…');getEl('Progress').value=0;
   try{
-   if(!still&&cfg.audio&&!cfg.encoder){audio=await sound.stream(sec);check()}
+   if(typeof HostParams!=='undefined'){await HostParams.settle();check()}
+   if(!still&&cfg.audio&&!cfg.encoder){stage='audio';audio=await sound.stream(sec);stage='video';check()}
    await document.fonts?.ready;check();
    dpr=cfg.r;cv.width=cfg.width;cv.height=cfg.height;
    if(still){
@@ -667,11 +808,11 @@ cinema=(()=>{
     if(!b)throw Error('Empty frame');save(b,'png');section('Setup')
    }else{
     let blob=cfg.encoder?await Cinema.encode(cfg,cv,paint,check,progress):await live(cfg,check,audio);
-    if(cfg.audio&&cfg.encoder){check();write('Percent','Adding soundtrack…');blob=await StudioMux.add(blob,sound.mix(sec),check)}
-    check();ready(blob)
+    if(cfg.mux){stage='soundtrack';check();write('Percent','Adding soundtrack…');blob=await StudioMux.add(blob,sound.mix(sec),check)}
+    stage='file';check();ready(blob,cfg.wav?sound.wavBlob(sec):null)
    }
   }catch(e){
-   if(id===job){console.warn(e);section('Setup');write('Error',cfg.audio?'Export interrupted. Try silent video and save the WAV separately under Sound.':'Export interrupted. Try 720p or a smaller sample.')}
+   if(id===job){console.warn(e);section('Setup');write('Error',(cfg.mux?'Soundtrack step failed. Clear Include soundtrack for silent video and save the WAV under Sound.':'Export interrupted at the '+stage+' step. Try 720p or a smaller sample.'))}
   }finally{
    audio?.stop();if(id===job){rendering=false;stillShot=false;resize();seek(nowAt)}
   }
@@ -685,11 +826,11 @@ cinema=(()=>{
   modal.hidden=false;desk.inert=true;root.querySelector('.cs-top').inert=true;getEl('Close').focus();prepare()
  });
  getEl('Mix').onchange=getEl('Pixels').onchange=getEl('Rate').onchange=prepare;
- bind('Close',cancelExport);bind('Abort',cancelExport);bind('Render',()=>render());bind('Png',()=>render(true));
+ bind('Close',cancelExport);bind('Abort',cancelExport);bind('Render',()=>render());bind('Live',()=>render(false,true));bind('Png',()=>render(true));
  bind('Share',async()=>{try{await navigator.share({files:[shareFile]})}catch(e){if(e.name!=='AbortError')write('Error','Sharing unavailable. Use Download.')}});
  if(deep.has('studio'))requestAnimationFrame(()=>enter(clamp(parseInt(deep.get('studio'))-1||0,0,4)));
- state.project=(save=true)=>{if(save)commit();return clone({...film,playhead:nowAt,duration:sec,portrait,square,titles})};
- state.openProject=f=>{if(!state.active)enter();snapshot();choose({...f,id:-3});seek(f.playhead||0)};
+ state.project=(save=true)=>{if(save)commit();return clone({...film,playhead:nowAt,duration:sec,portrait,square,titles,version:SCHEMA})};
+ state.openProject=f=>{if(!state.active)enter();snapshot();choose({...migrate(f),id:-3});seek(f.playhead||0)};
  function protect(){
   if(!film||film.id>=0||film.id===-2||!state.archive)return true;
   const ok=state.archive({kind:'studio',project:state.project(),tier,title:film.name});
@@ -745,24 +886,24 @@ cinema=(()=>{
  });
  getEl('ShotTitle').onchange=()=>{
   if(!film?.shots||rendering)return;
-  pause();film.shots[stopIndex()].caption=getEl('ShotTitle').value.slice(0,64);dirty=true;storeCut()
+  pause();snapshot();film.shots[stopIndex()].caption=getEl('ShotTitle').value.slice(0,64);dirty=true;storeCut()
  };
  getEl('Shot').onchange=()=>{
   if(!film?.route||rendering)return;
-  pause();commit();const i=stopIndex();
+  pause();commit();snapshot();const i=stopIndex();
   film.shots??=film.route.map(()=>({type:'auto'}));
   film.shots[i].type=getEl('Shot').value;
   seek((i+.5)/film.route.length);featurePanel();storeCut();dirty=true
  };
  getEl('Transition').onchange=()=>{
   if(!film?.route||rendering)return;
-  pause();commit();film.transition=getEl('Transition').value;storeCut();dirty=true
+  pause();commit();snapshot();film.transition=getEl('Transition').value;storeCut();dirty=true
  };
  $('featureWorld').onchange=()=>{
   if(!film?.route||rendering)return;
   const i=stopIndex(),id=$('featureWorld').value;
   if(!Tours.system(film.route[i]).plotted.some(p=>p.name===id))return;
-  pause();commit();film.featured??=film.route.map(()=>null);film.featured[i]=id;
+  pause();commit();snapshot();film.featured??=film.route.map(()=>null);film.featured[i]=id;
   if(film.route.length===1)film.subject=id;
   const shot=film.shots?.[i],m=Tours.system(film.route[i]);
   const p=m.plotted.find(w=>w.name===id);
@@ -838,6 +979,7 @@ cinema=(()=>{
  }
  function revise(names,j,featured,shots){
   if(rendering||!protect())return;
+  snapshot();
   const cut=Tours.create(names,portrait,square,film.fx,film.subject);
   if(featured)cut.featured=featured;
   else if(film.featured)cut.featured=names.map((_,i)=>film.featured[i]||null);
@@ -862,10 +1004,10 @@ cinema=(()=>{
   $('nextSun').value='';revise([...film.route,h],film.route.length)
  };
  for(const k of ['Paths','Tracks','Text','Gas','Closeup'])$('fx'+k).onclick=()=>{
-  if(!film.route||rendering)return;film.fx[k]=!film.fx[k];on('fx'+k,film.fx[k]);featurePanel();dirty=true;storeCut()
+  if(!film.route||rendering)return;snapshot();film.fx[k]=!film.fx[k];on('fx'+k,film.fx[k]);featurePanel();dirty=true;storeCut()
  };
  $('extremeTrip').onclick=()=>{if(protect())route(Tours.extremes)};
  $('newTrip').onclick=()=>{if(protect())route(['GJ 436','TRAPPIST-1','55 Cnc'])};
- state.pause=pause;state.documentary=loadDocumentary;state.route=route;
+ state.pause=pause;state.documentary=loadDocumentary;state.route=route;state.provenance=provenance;
  return state
 })();

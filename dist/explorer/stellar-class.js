@@ -75,7 +75,8 @@ const StellarClass=(()=>{
  let hostLookup=null,paramLookup=null,generation=0;
  const cache=new WeakMap(),recent=new Map();
  // host(name) -> {rs, ms, temp} from the bundled catalog. params(name) ->
- // optional {teff, logg, sptype, vsini, ...} (task 009 host-params.json).
+ // optional flat record from HostParams.peek (task 019): {teff, logg, rs, ms,
+ // lum, sptype, hint, hintBasis, lumClass, lumBasis, vsini, prot, ruwe, mult}.
  function use(o={}){
   if('host' in o)hostLookup=typeof o.host==='function'?o.host:null;
   if('params' in o)paramLookup=typeof o.params==='function'?o.params:null;
@@ -99,27 +100,51 @@ const StellarClass=(()=>{
   let logg=Number.isFinite(par?.logg)?par.logg:null;
   if(logg!=null)basis.push('log g (parameters)');
   else if(rs&&ms){logg=4.438+Math.log10(ms/(rs*rs));basis.push('log g from catalog M and R')}
+  // Catalog proxy (inferred): L = R² (T/5772)⁴ in L☉ when no sourced
+  // luminosity exists. It never changes a catalog radius or temperature.
+  let lum=Number.isFinite(par?.lum)&&par.lum>0?par.lum:undefined,lumFrom=lum?'parameters':null;
+  if(!lum&&rs&&temp){lum=rs*rs*Math.pow(temp/5772,4);lumFrom='catalog R and Teff'}
+  // Luminosity class: the spectral type when it carries one, else log g. A
+  // log g margin is "dwarf-like" or "giant-like", never a class, and
+  // temperature alone sets neither.
+  const lumClass=par?.lumClass||null;
+  const lumBasis=lumClass?par.lumBasis:par?.hint==='dwarf-like'||par?.hint==='giant-like'?'log g':null;
+  if(lumClass)basis.push('luminosity class '+lumClass+' (spectral type)');
   const out={kind:'unknown',regime:'unknown',temp:temp||null,tempKnown,tempEstimated:estimated,
-   rapid:false,pulsator:null,compact:false,active:false,logg,dwarf:logg!=null?logg>=3.5:null,heat:0,basis,source:SOURCES.unknown,citation:null};
-  if(/^PSR /i.test(name)){
-   basis.length=0;basis.push('PSR designation');
-   return {...out,kind:'pulsar',regime:'pulsar',temp:null,tempKnown:false,tempEstimated:false,compact:true,dwarf:null,source:SOURCES.pulsar}
+   rapid:false,pulsator:null,compact:false,active:false,logg,dwarf:logg!=null?logg>=3.5:null,heat:0,basis,source:SOURCES.unknown,citation:null,
+   lum:lum??null,lumFrom,lumClass,lumBasis,sptype:par?.sptype||null,
+   surfaceGravityClass:!lumClass&&(par?.hint==='dwarf-like'||par?.hint==='giant-like')?par.hint:null,
+   vsini:Number.isFinite(par?.vsini)?par.vsini:null,prot:Number.isFinite(par?.prot)?par.prot:null,
+   ruwe:Number.isFinite(par?.ruwe)?par.ruwe:null,multiplicity:par?.mult||null,
+   remnantCandidate:par?.candidate||null,remnant:null,earlyType:false};
+  if(/^PSR /i.test(name)||par?.hint==='pulsar'){
+   basis.length=0;basis.push(/^PSR /i.test(name)?'PSR designation':'pulsar timing (archive)');
+   return {...out,kind:'pulsar',regime:'pulsar',temp:null,tempKnown:false,tempEstimated:false,compact:true,dwarf:null,lumClass:null,lumBasis:null,source:SOURCES.pulsar}
   }
-  if(!temp)return {...out,basis:basis.concat('no temperature')};
+  if(!temp)return {...out,basis:basis.concat('no temperature'),remnant:par?.hint==='WD'?'white-dwarf':null};
   out.heat=ramp((temp-5800)/2050);
   // Compact remnants: a designation, log g ≥ 7, or a hot star smaller than
   // 0.3 R☉ (M dwarfs share small radii and log g ≈ 5, so Teff must be hot).
-  const named=COMPACT[name];
-  if(named||/^WD /i.test(name)||(logg!=null&&logg>=7)||(temp>=HOT&&((rs&&rs<.3)||(logg!=null&&logg>=5)))){
-   const wd=named?named.kind==='white-dwarf':/^WD /i.test(name)||(logg!=null?logg>=7:rs<.05);
+  const named=COMPACT[name],wdType=par?.hint==='WD';
+  if(named||wdType||/^WD /i.test(name)||(logg!=null&&logg>=7)||(temp>=HOT&&((rs&&rs<.3)||(logg!=null&&logg>=5)))){
+   const wd=named?named.kind==='white-dwarf':wdType||/^WD /i.test(name)||(logg!=null?logg>=7:rs<.05);
    const kind=wd?'white-dwarf':'hot-subdwarf';
-   basis.push(named?'literature ('+named.cite+')':/^WD /i.test(name)?'WD designation':logg!=null?'log g':'radius < 0.3 R☉ at Teff ≥ '+HOT+' K');
+   basis.push(named?'literature ('+named.cite+')':wdType?'white-dwarf spectral type':/^WD /i.test(name)?'WD designation':logg!=null?'log g':'radius < 0.3 R☉ at Teff ≥ '+HOT+' K');
    return {...out,kind,regime:'compact',compact:true,dwarf:null,source:named?{label:'White dwarf · '+named.cite,url:doi(named.doi)}:SOURCES[kind],citation:named?named.doi:null}
   }
   const rapid=RAPID[name],puls=PULSATORS[name],active=ACTIVE[name];
   let kind=temp>=HOT?'hot':temp>=KRAFT?'a-f':temp>=G?'solar':temp>=K?'k':'m';
-  if(logg!=null&&logg<3.5){kind='giant';basis.push('log g < 3.5')}
+  // A spectral luminosity class outranks a log g margin; both outrank Teff.
+  const giantClass=lumClass&&/^(I|II|III|I-II|II-III)$/.test(lumClass);
+  if(giantClass){kind='giant';basis.push('luminosity class '+lumClass+' giant')}
+  else if(!lumClass&&logg!=null&&logg<3.5){kind='giant';basis.push('log g < 3.5')}
   else if(active){kind='m-active';basis.push('flare literature')}
+  // Early type (O, early B) only from a sourced spectral type, or the catalog
+  // proxy Teff ≥ 22000 K with R ≥ 2.5 R☉ and log g < 4.5. Never Teff alone.
+  const spt=par?.sptype||'';
+  const earlyType=/^(O|B[0-2](\.\d)?(?!\d))/.test(spt)&&(!lumClass||/^(III|IV|V|IV-V|III-IV)$/.test(lumClass))||(!spt&&temp>=22000&&rs>=2.5&&logg!=null&&logg<4.5);
+  out.earlyType=!!earlyType;
+  if(earlyType)basis.push(spt?'early-type spectral type':'catalog proxy: Teff ≥ 22000 K, R ≥ 2.5 R☉, log g < 4.5');
   const waves=temp>=HOT||!!rapid||!!puls;
   let source=waves?SOURCES.hot:SOURCES.solar,citation=null;
   if(rapid){source={label:'Gravity darkening · '+rapid.cite,url:doi(rapid.doi)};citation=rapid.doi;basis.push('measured rapid rotation')}
