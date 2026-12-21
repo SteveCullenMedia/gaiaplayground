@@ -12,3 +12,4 @@
 - 2026-12-21 · Wave 1 is six parallel read-only reviews (stellar rendering, science, performance, architecture, UX, Studio) at Steve's request for a complete review; fixes follow in wave 2 from one ranked roadmap. Steve lifted the usability-review hold for review only.
 - 2026-12-21 · Gate `tools/check.sh` = syntax + byte-stable `explorer.py` regeneration + orbit-test + studio-test --explorer + full 30M check.mjs (baseline all green at a1ea358 on Node 22).
 - 2026-12-21 017: shell is a hand-edited source (byte-identical at switch); versions are content hashes from scripts/stamp-versions.mjs; gate installs test-only DOM deps into a temp dir. Merge queue no longer serialized.
+- 2026-12-21 merge-task.sh resolves conflicts confined to stamp-owned files (explorer index.html, sw.js, research/index.html) by merging with hashes masked and re-running stamp-versions; any other conflict still exits 2. Gate still runs after.

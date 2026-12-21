@@ -50,8 +50,25 @@ if [ "$STATUS" != "completed" ]; then
   echo "GATE_FAIL: $HANDOFF on $BRANCH says '${STATUS:-missing}', not 'completed'. Read the handoff before sending the worker anything."; exit 3
 fi
 
+STAMPED='^dist/explorer/(index\.html|sw\.js|research/index\.html)$'
+norm() { sed -E "s/\?v=[0-9a-f]{8}/?v=STAMP/g; s/gx-travel-[0-9a-z]+/gx-travel-STAMP/g"; }
+stamp_resolve() {   # conflicts only in stamp-owned files: merge with hashes masked, then re-stamp
+  local files="$1" f d; d="$(mktemp -d)"
+  grep -qvE "$STAMPED" <<<"$files" && return 1
+  [ -f "$WORK/scripts/stamp-versions.mjs" ] || return 1
+  for f in $files; do
+    g show ":1:$f" | norm > "$d/base"; g show ":2:$f" | norm > "$d/ours"; g show ":3:$f" | norm > "$d/theirs"
+    git merge-file -p "$d/ours" "$d/base" "$d/theirs" > "$WORK/$f" || { rm -rf "$d"; return 1; }
+    g add "$f"
+  done
+  rm -rf "$d"
+  (cd "$WORK" && node scripts/stamp-versions.mjs >/dev/null) || return 1
+  g add -A dist/explorer && g commit -q --no-edit && echo "== stamp-only conflicts resolved by re-stamping: $(tr '\n' ' ' <<<"$files")"
+}
+
 conflict_or_error() {   # after a failed merge: exit 2 for a real conflict, 1 for any other git error
   local files; files="$(g diff --name-only --diff-filter=U)"
+  if [ -n "$files" ] && stamp_resolve "$files"; then return 0; fi
   g merge --abort 2>/dev/null
   if [ -n "$files" ]; then echo "CONFLICT in:"; sed 's/^/  /' <<<"$files"; exit 2; fi
   echo "git merge failed (not a conflict); see the error above"; exit 1
