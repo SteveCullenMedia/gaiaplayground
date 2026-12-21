@@ -10,7 +10,7 @@ const document={createElement(){
  });
  return tile
 }};
-const script=['cinema.js','orbits.js','explorer/evidence.js','explorer/planet-physics.js','explorer/tours.js'].map(read).join('\n');
+const script=['cinema.js','orbits.js','explorer/evidence.js','explorer/planet-physics.js','explorer/stellar-class.js','explorer/tours.js'].map(read).join('\n');
 const get=async name=>JSON.parse(read(name));
 const render=vm.runInThisContext('(function(document,get,clamp){'+script+';return {...Tours,physics:PlanetPhysics}})')(document,get,(v,a,b)=>Math.min(b,Math.max(a,v)));
 let depth=0,frames=[],texts=[],ox=0,oy=0,stack=[];

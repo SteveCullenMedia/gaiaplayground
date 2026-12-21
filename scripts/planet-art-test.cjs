@@ -9,7 +9,7 @@ const document={createElement(){
  })};
  return canvas
 }};
-const source=['orbits.js','explorer/planet-physics.js','explorer/planet-art.js','explorer/tours.js'].map(read).join('\n');
+const source=['orbits.js','explorer/planet-physics.js','explorer/planet-art.js','explorer/stellar-class.js','explorer/tours.js'].map(read).join('\n');
 const T=Function('document','get','clamp',source+';return Tours')(document,async file=>JSON.parse(read(file)),(x,a,b)=>Math.min(b,Math.max(a,x)));
 function image(p,phase=1,light=0,t=.19,temperature,r=110){
  return T.disk(p,r,t,false,phase,light,temperature).pixels.slice()

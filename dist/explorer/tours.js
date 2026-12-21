@@ -5,7 +5,14 @@ const Tours=(()=>{
  const position=(p,t)=>Orbits.position(p,p.period>0?(t%p.period+p.period)%p.period:t);
  const systems=new Map(),tau=Math.PI*2,cos=Math.cos,sin=Math.sin;
  const ready=()=>loading||=Promise.all([get('hosts7.json'),get('planets.json')]).then(([a,b])=>{
-  index=new Map(a.map(h=>[h.name,h]));planets=b;return index
+  index=new Map(a.map(h=>[h.name,h]));planets=b;
+  // One classification for every caller, with or without a radius.
+  if(typeof StellarClass!=='undefined')StellarClass.use({host:name=>{
+   const h=index.get(name);if(!h)return null;
+   const ps=h.planets.map(n=>planets[n]).filter(Boolean),first=k=>ps.find(q=>q[k]>0)?.[k];
+   return {rs:first('rs'),ms:first('ms'),temp:h.temp||first('ts')}
+  }});
+  return index
  }).catch(e=>{loading=null;throw e});
  function system(name){
   if(!index?.has(name))return null;
@@ -88,12 +95,12 @@ const Tours=(()=>{
   const result={group,gas,small,temp,fluff,heat,white,tint,hot};
   cache.set(p,result);return result
  }
- // A visual model for hot, radiative envelopes. Space photometry detects
- // variability, not a resolved map. These traveling brightness patterns
- // exaggerate contrast and speed. Temperature alone is not a giant class.
- // Exclude compact remnants where identified in the catalog.
+ // A visual model for radiative envelopes, observed pulsators and measured
+ // rapid rotators. Space photometry detects variability, not a resolved
+ // map. These traveling brightness patterns exaggerate contrast and speed.
+ // StellarClass (stellar-class.js) decides the regime once per host.
  function hotSurface(body){
-  return body.temp>=7800&&!(body.rs>0&&body.rs<.3)&&!/^(WD |PSR |NN Ser$)/i.test(body.name)
+  return typeof StellarClass!=='undefined'&&StellarClass.of(body).waves
  }
  function waveMap(field,width,height,noise){
   // Two superposed wave fields with independent phases. Sample on a unit
@@ -124,18 +131,23 @@ const Tours=(()=>{
  // Temperature guides the palette and contrast. The magnetic geometry,
  // rotation rate, event times and spot sizes are illustrative throughout.
  function stellarMap(body,field,width,height,seed,noise){
-  const hot=body.temp?ramp((body.temp-5800)/2050):0;
-  const active=body.name==='TRAPPIST-1'||body.name==='Proxima Cen';
-  const strength=active?1:body.temp?(.5+.25*noise())*(1-.97*hot):.31;
+  const kind=StellarClass.of(body),hot=kind.heat,active=kind.active;
+  const strength=active?1:kind.temp?(.5+.25*noise())*(1-.97*hot):.31;
   const spin=(.006+.003*noise())*(active?1.25:1);
   const tilt=(noise()-.5)*1.12;
   const regions=[];
-  if(hotSurface(body)){
-   // Jones et al. 2016, ApJL 822 L3 constrain rapid rotation for kap And.
-   // Show gravity darkening for that target only, preserving catalog radii.
-   const rapid=body.name==='kap And';
+  if(kind.waves){
+   // Gravity darkening only for rapid rotators with a measured, cited
+   // signature (StellarClass.RAPID), preserving catalog radii.
+   const rapid=kind.rapid;
    return {strength:0,spin:spin*(rapid?3.5:1.8),tilt,regions,hot,active,
     rapid,waves:true,...waveMap(field,width,height,noise)}
+  }
+  if(kind.compact){
+   // White dwarfs and hot subdwarfs: no granulation, spots or loops.
+   for(let i=0;i<field.length;i++)field[i]*=.2;
+   const none=new Float32Array(field.length);
+   return {strength:0,spin,tilt,regions,a:none,b:none,hot,active,compact:true}
   }
   // Paired magnetic footpoints on a sphere. The same positions drive the
   // baked umbrae, bright plage, three-dimensional arcs and flare kernels.
@@ -197,7 +209,7 @@ const Tours=(()=>{
  }
  function surface(body,stellar){
   const style=stellar?null:look(body),gas=style?.gas;
-  const id=(stellar?'sun/':style.group+'/')+body.name+(stellar?'/'+(body.temp||0)+(hotSurface(body)?'/wave':''):'');
+  const id=(stellar?'sun/':style.group+'/')+body.name+(stellar?'/'+(body.temp||0)+(hotSurface(body)?'/wave':StellarClass.of(body).compact?'/compact':''):'');
   if(maps.has(id))return maps.get(id);
   const seed=Array.from(id).reduce((s,ch)=>Math.imul(s+ch.charCodeAt(0),1009),41);
   let photosphere;
@@ -393,7 +405,7 @@ const Tours=(()=>{
    flow[row]=((spin+shear)%1+1)%1
   }
   const lx=-az*cos(light),ly=-az*sin(light);
-  const T=clamp((p.temp||5600)/100,18,300);
+  const T=clamp(((stellar&&StellarClass.of(p).temp)||p.temp||5600)/100,18,300);
   const [red,green,blue]=stellar?
    [T<=66?255:329.7*(T-60)**(-.133),T<=66?99.47*Math.log(T)-161.12:288.1*(T-60)**(-.0755),T>=66?255:138.52*Math.log(T-10)-305]:
    style.tint;
@@ -658,9 +670,36 @@ const Tours=(()=>{
    c.strokeStyle='rgba(255,91,26,'+strength*(.27-.077*j)+')';c.stroke()
   }
  }
+ const tints={blue:'150,201,255',yellow:'255,182,85',red:'255,75,34',neutral:'255,222,181'};
+ // No Teff: a neutral grey disk, never a Sun. Pulsars: a point marker,
+ // because a neutron star is about 10 km across and never to scale here.
+ function placeholder(c,kind,x,y,r){
+  c.save();c.translate(x,y);
+  const pulsar=kind.regime==='pulsar',size=pulsar?max(1.5,min(4,r*.08)):r;
+  if(pulsar){
+   c.strokeStyle='rgba(205,232,255,.85)';c.lineWidth=1;c.beginPath();
+   const arm=max(6,min(r,48)*.6);
+   c.moveTo(-arm,0);c.lineTo(-size*2.2,0);c.moveTo(size*2.2,0);c.lineTo(arm,0);
+   c.moveTo(0,-arm);c.lineTo(0,-size*2.2);c.moveTo(0,size*2.2);c.lineTo(0,arm);c.stroke();
+   c.beginPath();c.arc(0,0,size*3.2,0,tau);c.stroke()
+  }else{
+   const g=c.createRadialGradient(-.3*r,-.3*r,0,0,0,r);
+   g.addColorStop(0,'#a7adb5');g.addColorStop(1,'#5b6169');
+   c.fillStyle=g;c.beginPath();c.arc(0,0,r,0,tau);c.fill()
+  }
+  if(pulsar){c.fillStyle='#f4fbff';c.beginPath();c.arc(0,0,size,0,tau);c.fill()}
+  if(r>=7&&!pulsar){c.setLineDash?.([max(2,r*.05),max(2,r*.04)]);c.strokeStyle='rgba(214,220,228,.8)';c.lineWidth=max(.65,r*.01);c.beginPath();c.arc(0,0,r,0,tau);c.stroke();c.setLineDash?.([])}
+  if(r>=24){
+   c.font='500 '+Math.round(clamp(r*.14,10,14))+'px Inter, system-ui';c.textAlign='center';c.fillStyle='#dbe4ee';
+   c.fillText(pulsar?'Neutron star · not to scale':'Temperature unknown',0,pulsar?max(10,min(r,48)*.6)+14:r+16)
+  }
+  c.restore()
+ }
  function sun(c,p,x,y,r,t=0,view){
   if(!(r>0))return;
-  const color=!p.temp?'255,222,181':p.temp>7200?'150,201,255':p.temp>4600?'255,182,85':'255,75,34';
+  const kind=StellarClass.of(p);
+  if(kind.regime==='unknown'||kind.regime==='pulsar'){placeholder(c,kind,x,y,r);return}
+  const color=tints[kind.colourBand];
   const star=surface(p,true).photosphere;
   const frame=starFrame(view,star.tilt);
   c.save();c.translate(x,y);c.globalCompositeOperation='lighter';c.shadowBlur=0;
