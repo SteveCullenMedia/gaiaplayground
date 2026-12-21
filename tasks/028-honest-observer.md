@@ -1,7 +1,7 @@
 ---
 id: 028
 title: Research planner: your site, your night, honest ranking
-status: todo
+status: done
 gate: 3
 model: sonnet
 effort: high

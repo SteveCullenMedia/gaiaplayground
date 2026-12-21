@@ -51,7 +51,10 @@ if [ "$STATUS" != "completed" ]; then
 fi
 
 STAMPED='^dist/explorer/(index\.html|sw\.js|research/index\.html)$'
-norm() { sed -E "s/\?v=[0-9a-f]{8}/?v=STAMP/g; s/gx-travel-[0-9a-z]+/gx-travel-STAMP/g"; }
+norm() {   # mask what stamp-versions generates: ?v= hashes, cache names, and sw.js's whole <stamp> block
+  awk '/^\/\/ <stamp>/{print "// <stamp> STAMP";skip=1;next} skip&&/^\/\/ <\/stamp>/{print;skip=0;next} !skip' |
+  sed -E "s/\?v=[0-9a-f]{8}/?v=STAMP/g; s/gx-travel-[0-9a-z]+/gx-travel-STAMP/g"
+}
 stamp_resolve() {   # conflicts only in stamp-owned files: merge with hashes masked, then re-stamp
   local files="$1" f d; d="$(mktemp -d)"
   grep -qvE "$STAMPED" <<<"$files" && return 1
