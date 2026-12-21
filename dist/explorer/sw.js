@@ -1,5 +1,5 @@
 // Opt-in. The worker controls only /explorer/ clients.
-const tag='gx-travel-v27',resources=[
+const tag='gx-travel-v28',resources=[
  ...['','research.js','research.css','science.js','fits.js','camera.js','workbench.js','astrometry.js','transits.js','windows-0.json','windows-1.json','tess.json','targets.json','field-index.json','fields.bin','example.csv'].map(f=>'/explorer/research/'+f),
  '/explorer/','/explorer/app.webmanifest','/style.css','/studio.css','/observatory.css',
  '/population.js','/app.js','/cinema.js','/orbits.js','/sightlines.js','/sight.js','/photometry.js','/geometry.js','/discovery.js','/sky-math.js','/decode.js',
