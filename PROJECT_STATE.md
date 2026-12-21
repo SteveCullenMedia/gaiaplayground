@@ -6,13 +6,22 @@ Updated 2026-12-21. Integration branch `claude/inspiring-hamilton-riohv2`. Produ
 Wave 1: six parallel read-only review sessions (tasks 001-006). Each pushes `task/NNN-slug` with `docs/reviews/NNN-*.md` and `sessions/NNN.md`. Started 06:58 UTC Dec 21.
 001 session_01QN8A2bgoS9DbkP19o4BCGp · 002 session_01QN8A2eokDp8geFVbiyThKh · 003 session_01QN8A2drC36p2Z32AYr2Mmm · 004 session_01QN8A2bUE8d8EaemvesnLCm · 005 session_01QN8A2eJyrEGzY4woYdpNv7 · 006 session_01QN8A2cm89uV9WZCH99hDZf
 
+Wave 1b (started 07:10 UTC, Steve asked for maximum parallelism and the photoreal push): 007 taxonomy spec session_01QN8A2aoBPG4bEvMzhNw88q · 008 GPU star renderer session_01QN8A2aVeSB3YVJ9PP56igx · 009 host parameters session_01QN8A2aRj2xbfzxgaAQRyqo. At 009 merge: register scripts/host-params-test.cjs in orbit-test.mjs.
+
+## Queued (write briefs when inputs land)
+- 010 GPU planets on the 008 foundation (needs 008 + 007).
+- 011 Star classes on GPU: rapid-rotator Roche shapes, giants/supergiant convection, M-dwarf flares, Be disks... (needs 008 + 007 + 009).
+- 012 Planet effects: escaping atmospheres for observed cases first, day-night/hotspots, lava worlds, dust tails, Roche-distorted WASP-12 b (needs 007 + 010).
+- 013 Wire host-params.json into the app with evidence badges (needs 009).
+- 014 UI/UX overhaul from 005 findings (needs 005). Default for hypothetical effects: shown with an Observed / Inferred / Illustrative badge, plus an "observed only" switch.
+
 ## Next
 1. As each review finishes: read `sessions/NNN.md` and the report summary, merge with `tools/merge-task.sh NNN-slug`.
 2. When all six are in: write `docs/reviews/ROADMAP.md` (one ranked list, duplicates merged, measured vs hypothesis kept), send Steve the assessment and the three top improvements, propose wave 2 fix briefs (start with the highest-impact confirmed low-risk stellar fix + regression test).
 3. Decisions for Steve go as options with a recommendation.
 
 ## Budget (estimates; cloud session costs are not reported back)
-Wave 1 caps: 001 $8 · 002 $8 · 003 $8 · 004 $8 · 005 $5 · 006 $4 = $41 est.
+Wave 1 caps: 001 $8 · 002 $8 · 003 $8 · 004 $8 · 005 $5 · 006 $4 = $41 est. Wave 1b: 007 $8 · 008 $8 · 009 $5 = $21 est. Running total $62 est.
 
 ## Next coordinator prompt
 `You are the coordinator for Gaia Explorer. Read docs/COORDINATOR.md and PROJECT_STATE.md, then continue from "Next". Do not read docs/LOG.md or old handoffs unless the handbook tells you to.`
