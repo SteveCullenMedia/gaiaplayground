@@ -1,0 +1,20 @@
+const {launch,visible}=require('./lib');
+const S='/tmp/claude-0/s/593347501871/scratchpad/';
+(async()=>{
+ const {b,p,log}=await launch({touch:true});
+ await p.goto('http://127.0.0.1:8765/explorer/',{waitUntil:'domcontentloaded'});
+ await p.waitForTimeout(4000);
+ const info=async()=>{const u=p.url().replace('http://127.0.0.1:8765','');const st=await p.evaluate(()=>{try{const s=Explorer.snapshot(false);return JSON.stringify({k:s.kind,host:s.host,body:s.body,title:s.title,z:s.zoom,rot:s.rotation,days:s.days})}catch(e){return 'nosnap'}});const fr=await p.evaluate(()=>{const f=document.querySelector('#bench iframe');if(!f)return null;try{return f.contentWindow.location.search+' | '+(f.contentWindow.activeTarget?JSON.stringify(f.contentWindow.activeTarget()).slice(0,200):'')}catch(e){return 'x'+e.message}});console.log('   ',u,st,'frame:',fr)};
+ const step=async(name,fn,wait=4000)=>{const t=Date.now();try{await fn()}catch(e){console.log('ERR',name,e.message.slice(0,200))}await p.waitForTimeout(wait);await p.screenshot({path:S+name+'.png'});console.log('##',name,Date.now()-t,'ms');await info()};
+ await p.tap('#xSearch');await p.waitForTimeout(1000);await p.fill('#xTerm','HD 189733');await p.waitForTimeout(1500);
+ await p.tap('#drawer button:has-text("System")');await p.waitForTimeout(6000);
+ await step('c3-closeapproach',()=>p.tap('#closeApproach'),6000);
+ await step('c4-research',()=>p.tap('#researchObject'),8000);
+ const fv=await p.evaluate(()=>{const f=document.querySelector('#bench iframe');return f?f.contentDocument.body.innerText.replace(/\n+/g,' | ').slice(0,1800):'noframe'});console.log(fv);
+ await step('c5-studio',()=>p.tap('#studioTab'),6000);
+ console.log(await p.evaluate(()=>document.body.innerText.replace(/\n+/g,' | ').slice(0,1500)));
+ await step('c6-explore',()=>p.tap('#exploreTab'),6000);
+ await step('c7-reload',()=>p.reload({waitUntil:'domcontentloaded'}),8000);
+ console.log(log.filter(l=>!/GPU stall/.test(l)).join('\n'));
+ await b.close();
+})();

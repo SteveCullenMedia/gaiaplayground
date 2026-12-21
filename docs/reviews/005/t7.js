@@ -1,0 +1,22 @@
+const {launch,visible}=require('./lib');
+const S='/tmp/claude-0/s/593347501871/scratchpad/';
+(async()=>{
+ const {b,p,log}=await launch({touch:true});
+ await p.goto('http://127.0.0.1:8765/explorer/',{waitUntil:'domcontentloaded'});
+ await p.waitForTimeout(4000);
+ const step=async(name,fn,wait=4000)=>{const t=Date.now();try{await fn()}catch(e){console.log('ERR',name,e.message.slice(0,200))}await p.waitForTimeout(wait);await p.screenshot({path:S+name+'.png'});console.log('##',name,Date.now()-t,'ms',p.url().replace('http://127.0.0.1:8765',''))};
+ await p.tap('#xSearch');await p.waitForTimeout(1000);await p.fill('#xTerm','HD 189733');await p.waitForTimeout(1500);
+ await p.tap('#drawer button:has-text("System")');await p.waitForTimeout(5000);
+ await p.tap('#researchObject');await p.waitForTimeout(7000);
+ const F=()=>p.frames().find(f=>/research/.test(f.url())&&f!==p.mainFrame());
+ const f=F();
+ await step('r1-practice',()=>f.tap('button:has-text("Practice")'),5000);
+ console.log(await f.evaluate(()=>document.body.innerText.replace(/\n+/g,' | ').slice(0,1800)));
+ console.log((await f.evaluate(()=>[...document.querySelectorAll('button,a,input,select')].filter(e=>e.offsetParent).map(e=>(e.id||'')+'|'+(e.getAttribute('aria-label')||e.title||e.innerText||'').trim().slice(0,30)+'|'+Math.round(e.getBoundingClientRect().height)).join('\n'))));
+ await step('r2-analyze',()=>f.tap('button:has-text("Analyze")'),4000);
+ console.log(await f.evaluate(()=>document.body.innerText.replace(/\n+/g,' | ').slice(0,1500)));
+ await step('r3-log',()=>f.tap('button:has-text("Log")'),3000);
+ console.log(await f.evaluate(()=>document.body.innerText.replace(/\n+/g,' | ').slice(0,900)));
+ console.log(log.filter(l=>!/GPU stall/.test(l)).join('\n'));
+ await b.close();
+})();

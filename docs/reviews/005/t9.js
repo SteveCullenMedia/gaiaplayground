@@ -1,0 +1,21 @@
+const {launch,visible}=require('./lib');
+const S='/tmp/claude-0/s/593347501871/scratchpad/';
+(async()=>{
+ const {b,p,log}=await launch({touch:true});
+ await p.goto('http://127.0.0.1:8765/explorer/?scene=studio',{waitUntil:'domcontentloaded'});
+ await p.waitForTimeout(6000);
+ const step=async(name,fn,wait=3000)=>{const t=Date.now();try{await fn()}catch(e){console.log('ERR',name,e.message.slice(0,200))}await p.waitForTimeout(wait);await p.screenshot({path:S+name+'.png'});console.log('##',name,Date.now()-t,'ms',p.url().replace('http://127.0.0.1:8765',''))};
+ await p.tap('#xStudio');await p.waitForTimeout(1500);
+ await step('p1-saved',()=>p.tap('#xSave'),2000);
+ console.log('status',await p.evaluate(()=>document.getElementById('xStatus').innerText+' || '+document.getElementById('xSessions').innerText.slice(0,200)));
+ await p.tap('#xClose');await p.waitForTimeout(800);
+ await step('p2-reload',()=>p.reload({waitUntil:'domcontentloaded'}),6000);
+ await p.tap('#xLibrary');await p.waitForTimeout(1500);
+ console.log('after reload library',await p.evaluate(()=>document.getElementById('xSessions').innerText.slice(0,200)+' || '+document.getElementById('xShelf').innerText.slice(0,200)));
+ await p.tap('#xClose');await p.waitForTimeout(800);
+ await step('p3-export',()=>p.tap('#csOutput'),2500);
+ console.log('export dialogs',await p.evaluate(()=>[...document.querySelectorAll('dialog[open]')].map(d=>d.id+': '+d.innerText.replace(/\n+/g,' | ').slice(0,700))));
+ console.log((await visible(p)).filter(x=>!/exploreTab|researchLink|studioTab/.test(x)).slice(0,30).join('\n'));
+ console.log(log.filter(l=>!/GPU stall/.test(l)).join('\n'));
+ await b.close();
+})();
