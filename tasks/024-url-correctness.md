@@ -1,7 +1,7 @@
 ---
 id: 024
 title: One URL parser, canonical links, case-insensitive system names
-status: todo
+status: done
 gate: 3
 model: sonnet
 effort: high

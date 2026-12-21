@@ -1,6 +1,8 @@
 // Use the production history handlers, with a browser stack and camera fixture.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=fs.readFileSync('dist/explorer/workspace.js','utf8');
+const nav=fs.readFileSync('dist/explorer/navigation.js','utf8');
+// workspace.js reads the link through the production ExplorerURL module.
+const source=nav.slice(nav.indexOf('// ExplorerURL begin'),nav.indexOf('// ExplorerURL end'))+'\n'+fs.readFileSync('dist/explorer/workspace.js','utf8');
 function check(storage){
  const entries=[null],data=new Map(),idle=()=>{},events={},buttons={};
  const $=id=>buttons[id]??={classList:{add:idle},setAttribute:idle,addEventListener:idle,close:idle};
