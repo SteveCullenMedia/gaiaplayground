@@ -62,6 +62,7 @@ const TargetInspector=(()=>{
      }
      // Sourced stellar values (first host selection loads the hosts file).
      if(typeof HostParams!=='undefined')section.append(HostParams.panel(host.name,{gaiaId:host.id}));
+     if(typeof Disk!=='undefined')section.append(...Disk.panel(host.name));
      section.append(make('p','Choose a planet for Research, telescope practice or a Studio film.'),nav);
      for(const child of host.planets)nav.append(button(child,()=>open(child)))
     }
