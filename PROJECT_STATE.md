@@ -12,7 +12,7 @@ Merged: 005 UX review, 002 science review (07:15 UTC).
 Wave 2 fixes (started 07:17): 010 StellarClass session_01QN8A2dMjGTyirNUxX3fHWh · 011 UX quick session_01QN8A2cTyHjCPjdTwz7P89e · 012 transit geometry session_01QN8A2br43a2yud3m96psdE. 008/010/011/012 all bump sw.js and the shell patch: expect small conflicts; the second to merge merges the integration branch in.
 
 Merged: 004 architecture, 003 performance (07:30).
-Wave 3 (07:31): 013 golden tests · 014 first load + export pacing.
+Wave 3 (07:22): 013 golden tests session_01QN8A2dezLNJRXoBfoBvBpt · 014 first load + export session_01QN8A2e7kuf5Rag9iKokrAt. At 014 merge: add scripts/perf-load-test.cjs to tools/check.sh.
 
 ## Queued (write briefs when inputs land)
 - 010 GPU planets on the 008 foundation (needs 008 + 007).
