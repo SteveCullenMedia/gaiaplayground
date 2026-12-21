@@ -121,7 +121,7 @@ const Journeys=(()=>{
  function refresh(){
   const l=$('xShelf'),r=$('xRecent');l.replaceChildren();r.replaceChildren();
   if(!items.length)l.textContent='Saved views and Studio projects appear here.';
-  if(bad.length||blocked)report('Some saved items could not be opened. Originals preserved.');window.Desk?.sessions();
+  if(bad.length||blocked)report('Some saved items could not be opened. Originals preserved.');window.Desk?.sessions();schedulePaint();
   items.forEach((a,i)=>{
    const box=document.createElement('div');l.append(box);
    X.row(box,a.title,a.kind,()=>X.go(a.kind,a));
@@ -148,7 +148,36 @@ const Journeys=(()=>{
   }
   return validate(a)
  }
- $('xLibrary').onclick=$('xStudio').onclick=open;
+ // One-tap Studio save: the Library drawer stays for rename, export and sharing.
+ const badge=document.createElement('span'),toast=document.createElement('div');
+ badge.id='xSaved';badge.hidden=true;badge.setAttribute('role','status');$('xStudio').before(badge);
+ toast.id='xToast';toast.hidden=true;toast.setAttribute('role','status');document.body.append(toast);
+ let savedKey=null,savedName='',toastTimer=0,paintTimer=0;
+ const pkey=a=>JSON.stringify({...a.project,playhead:0});
+ function say(t){toast.textContent=t;toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.hidden=true},3400)}
+ function paint(){
+  if(!cinema.active){badge.hidden=true;return}
+  let a;try{a=X.snapshot();if(a.kind!=='studio')return}catch{return}
+  const k=pkey(a),name=a.project.name,match=items.find(b=>b.project&&pkey(b)===k);
+  if(match){savedKey=k;savedName=match.title}
+  const clean=savedKey===k;
+  badge.textContent=clean?savedName:name;badge.hidden=false;
+  badge.dataset.state=clean?'saved':'dirty';
+  badge.setAttribute('aria-label',(clean?savedName:name)+(clean?' · saved on this device':' · unsaved changes'))
+ }
+ function schedulePaint(){clearTimeout(paintTimer);paintTimer=setTimeout(paint,450)}
+ function quick(){
+  let a;
+  try{a=X.snapshot();if(a.kind!=='studio')return open();a.title=a.project.name||a.title;a=validate(a)}
+  catch{return say('This film cannot be saved yet. Wait for the scene to finish loading.')}
+  const rest=items.filter(b=>!(b.kind==='studio'&&b.title===a.title));
+  if(rest.length>=80)return say('Shelf full. Open Library, export and remove a project first.');
+  if(!persist([a,...rest]))return say('Not saved. Open Library to export a file instead.');
+  savedKey=pkey(a);savedName=a.title;say('Saved “'+a.title+'” to this browser');paint()
+ }
+ $('xLibrary').onclick=open;$('xStudio').onclick=quick;
+ for(const t of ['input','change','pointerup','keyup'])$('studio').addEventListener(t,schedulePaint);
+ new MutationObserver(schedulePaint).observe($('studio'),{attributes:true,attributeFilter:['hidden']});
  $('xSave').onclick=()=>{
   try{if(items.length>=80)return report('Shelf full. Export and remove a view first.');
    if(persist([named(),...items]))report('Saved to this browser.')
