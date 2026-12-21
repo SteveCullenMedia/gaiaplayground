@@ -1,7 +1,7 @@
 ---
 id: 022
 title: One limb-darkening law everywhere; show the planet evidence notes
-status: todo
+status: done
 gate: 3
 model: sonnet
 effort: high
