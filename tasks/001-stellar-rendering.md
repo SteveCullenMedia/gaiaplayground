@@ -1,7 +1,7 @@
 ---
 id: 001
 title: Review: stellar rendering, rotation under camera motion, Systems DOMException
-status: doing
+status: done
 gate: 1
 model: opus
 effort: high

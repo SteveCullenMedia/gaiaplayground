@@ -22,7 +22,7 @@ const ctx={StarLink:{valid:r=>r&&r.key>=0,resolve:async r=>r.catalog==='hyg'&&na
 const {Cinema,FlightStory,proj3,skyMatrix}=vm.runInNewContext([
  app.match(/^const skyMatrix=.*$/m)[0],app.match(/^const buffer=document.*$/m)[0],
  app.slice(app.indexOf('function proj3()'),app.indexOf('function draw3()')),
- read('cinema.js'),read('explorer/flight-story.js'),';({Cinema,FlightStory,proj3,skyMatrix})'
+ read('cinema.js'),read('explorer/stellar-class.js'),read('explorer/flight-story.js'),';({Cinema,FlightStory,proj3,skyMatrix})'
 ].join('\n'),ctx);
 const rad=Math.PI/180;
 function frame(film,t,w,h){

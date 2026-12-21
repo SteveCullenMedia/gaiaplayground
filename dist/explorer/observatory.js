@@ -350,13 +350,23 @@ observatory=(()=>{
   const title=document.createElement('h2');title.textContent=p.star?hostName(host):p.name;card.append(title);
   const fact=(key,value)=>{
    const row=document.createElement('div'),b=document.createElement('b');row.className='ob-fact';
-   row.textContent=key;b.textContent=value;row.append(b);card.append(row)
+   row.textContent=key;
+   // The astronomical symbols (Earth, Sun) fall back to a wide circled-plus glyph that collides with the unit letter; set them smaller and spaced.
+   for(const part of String(value).split(/([⊕☉])/)){
+    if(/^[⊕☉]$/.test(part)){const s=document.createElement('span');s.className='ob-sym';s.textContent=part;b.append(s)}
+    else if(part)b.append(part)
+   }
+   row.append(b);card.append(row)
   };
   const value=(x,u)=>x>0?fmt(x)+' '+u:'Unknown';
   if(p.star){fact('Radius',value(p.rs,'R☉'));fact('Mass',value(p.ms,'M☉'));fact('Temperature',value(p.temp,'K'));fact('Archive distance',value(host.d,'ly'));
-   if(view<2&&Tours.hotSurface(p)){
+   const kind=StellarClass.of(p);
+   if(view<2&&(kind.waves||kind.regime==='unknown'||kind.regime==='pulsar'||kind.compact)){
     const note=document.createElement('p');
-    note.textContent=(p.name==='kap And'?'Rapid rotation makes the poles brighter than the equator. ':'')+'The moving brightness patterns are illustrative. Drag to rotate or press Play to animate.';
+    note.textContent=kind.regime==='unknown'?'Temperature unknown: drawn as a neutral grey disk, not a Sun-like star.':
+     kind.regime==='pulsar'?'Neutron star: shown as a marker, not to scale.':
+     kind.compact?kind.caption+'.':
+     (kind.rapid?'Rapid rotation makes the poles brighter than the equator ('+kind.source.label.replace(/^.*· /,'')+'). ':kind.pulsator?'Observed '+kind.pulsator+' pulsator ('+kind.source.label.replace(/^.*· /,'')+'). ':'')+'The moving brightness patterns are illustrative. Drag to rotate or press Play to animate.';
     card.append(note)
    }
   }
@@ -470,7 +480,8 @@ observatory=(()=>{
   return (h(i,j)*(1-x)+h(i+1,j)*x)*(1-y)+(h(i,j+1)*(1-x)+h(i+1,j+1)*x)*y
  }
  function disk(p,radius,phase){
-  const kind=p.star?(p.temp>7000?0:p.temp>4600?1:2):p.earth?3:p.r>=6?4:p.r>2?5:p.flux>2?6:7;
+  const star=p.star?StellarClass.of(p):null;
+  const kind=star?['blue','yellow','red','neutral'].indexOf(star.colourBand):p.earth?3:p.r>=6?4:p.r>2?5:p.flux>2?6:7;
   const seed=Array.from(p.name).reduce((n,ch)=>Math.imul(n+ch.charCodeAt(0),1009),41);
   const N=radius>90?384:radius>26?144:64;
   const step=p.star||view===2?0:Math.round(phase*(N>200?14:6));
@@ -480,9 +491,9 @@ observatory=(()=>{
   const tile=document.createElement('canvas');tile.width=tile.height=N;
   const g=tile.getContext('2d'),image=g.createImageData(N,N);
   // Approximate display chromaticity from effective temperature. Artistic contrast only.
-  const T=clamp((p.temp||5200)/100,15,300);
+  const T=clamp((star?.temp||p.temp||5200)/100,15,300);
   const color=[T<=66?255:329.7*(T-60)**(-.133),T<=66?99.47*Math.log(T)-161.12:288.1*(T-60)**(-.0755),T>=66?255:T<19?0:138.52*Math.log(T-10)-305].map(v=>clamp(v,0,255));
-  const rgb=p.star?color:[[158,208,255],[255,209,122],[255,129,69],[72,158,226],[238,185,132],[105,204,232],[240,143,88],[167,173,164]][kind];
+  const rgb=star?(star.colourBand==='neutral'?[168,173,181]:color):[[158,208,255],[255,209,122],[255,129,69],[72,158,226],[238,185,132],[105,204,232],[240,143,88],[167,173,164]][kind];
   const wave=(a,b)=>Math.sin(a+Math.sin(b*1.7))*Math.cos(b-a*.43);
   for(let i=0;i<N*N;i++){
    const x=(i%N+.5)*2/N-1,y=(Math.floor(i/N)+.5)*2/N-1,r=x*x+y*y;
@@ -508,7 +519,8 @@ observatory=(()=>{
  api.portrait=(name,temp)=>{
   const tile=document.createElement('canvas');tile.width=392;tile.height=192;
   Tours.sun(tile.getContext('2d'),{star:true,name,temp},196,96,76,0);
-  tile.setAttribute('aria-label','Illustrative stellar surface at '+temp+' K');
+  const kind=StellarClass.of({name,temp});
+  tile.setAttribute('aria-label',kind.regime==='pulsar'?'Neutron star marker, not to scale':kind.regime==='unknown'?'Temperature unknown: neutral placeholder disk':'Illustrative stellar surface at '+Math.round(kind.temp)+' K');
   return tile
  };
  const circle=(x,y,r)=>{c.beginPath();c.arc(x,y,r,0,tau)};
@@ -518,7 +530,7 @@ observatory=(()=>{
   if(detailed&&p.star)Tours.sun(c,p,x,y,r,starSeconds,{rotation,tilt});
   else if(p.star&&r>0){
    const size=Math.max(.01,4*r),glow=c.createRadialGradient(x,y,0,x,y,size);
-   const tint=p.temp>7000?'#76bdff':p.temp>4600?'#ffc164':'#ff632c';
+   const tint={blue:'#76bdff',yellow:'#ffc164',red:'#ff632c',neutral:'#b9bec6'}[StellarClass.of(p).colourBand];
    glow.addColorStop(0,tint+'eb');glow.addColorStop(.26,tint+'72');glow.addColorStop(.55,tint+'17');glow.addColorStop(1,tint+'00');
    c.fillStyle=glow;c.fillRect(x-size,y-size,2*size,2*size)
   }
