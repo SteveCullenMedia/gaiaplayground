@@ -25,26 +25,38 @@ const bodyY=m=>{const x=front.r,y=front.u,n=[0,0,-1];return [0,1,2].map(i=>m[1]*
  let s=T.spinOf(kap.star),lead=kap.plotted[0];
  assert(s&&!s.lambda&&s.planet===lead.name);
  const a0=E.ellipse(lead,0),a1=E.ellipse(lead,Math.PI/2),N=unit(cross(a0,a1));
- assert(angle(s.world.pole,N.map(x=>-x))<1e-9,'Space spin axis is the ephemeris orbit normal (prograde)');
- assert(Math.abs(angle(s.world.pole,[0,1,0])-30)<1e-6,'30° from world +Y for kap And b (illustrative inclination)');
+ assert(s.istar&&s.istar.v===SC.inclination('kap And').v,'kap And: measured i★ reaches spinOf');
+ // i★ = angle between the angular momentum (−pole) and the line of sight toward us (world −Z).
+ assert(Math.abs(angle(s.world.pole.map(x=>-x),[0,0,-1])-30.1)<1e-9,'kap And: pole tilt toward us is i★ = 30.1°');
+ // Direction on the sky follows the projected orbit normal (λ unmeasured).
+ assert(Math.abs(angle([-s.world.pole[0],-s.world.pole[1],0],[N[0],N[1],0]))<1e-9,'kap And: sky direction from the orbit normal');
+ // Without i★ the axis is the ephemeris orbit normal (30° from world +Y, illustrative 60° orbit), as in task 023.
+ const noI=T.spinOf({name:'kap And (no i★)'},{...kap});   // own model object: spinOf caches per model
+ assert(!noI.istar&&angle(noI.world.pole,N.map(x=>-x))<1e-9,'Unmeasured i★: Space spin axis is the ephemeris orbit normal (prograde)');
+ assert(Math.abs(angle(noI.world.pole,[0,1,0])-30)<1e-6,'30° from world +Y for kap And b (illustrative inclination)');
  assert(Math.abs(angle(bodyY(T.starFrame(front,0,s.world.pole)),s.world.pole))<1e-9,'Space frame body +Y is the pole');
  assert(Math.abs(angle(bodyY(T.starFrame(front,0)),[0,1,0]))<1e-9,'Without a pole the old world +Y axis is unchanged');
  // Prograde: surface longitude decreases with time, so body -Y is the angular velocity; it must match the planet's.
  const p0=E.position(lead,1000),p1=E.position(lead,1000+lead.period*.01),L=cross(p0,p1.map((x,i)=>x-p0[i]));
- assert(dot(unit(L),s.world.pole)<-Math.cos(1*deg),'Angular velocity (−pole) along the planet angular momentum');
+ assert(dot(unit(L),noI.world.pole)<-Math.cos(1*deg),'Angular velocity (−pole) along the planet angular momentum');
+ assert(dot(unit(L),s.world.pole)<0,'kap And with i★: still prograde');
  // Systems: body +Y (pole) → orbital −Z. In the plane the axis is exactly the plane normal.
- assert(Math.abs(angle(s.plane.pole,[0,0,-1]))<1e-9,'Systems unmeasured axis along the plane normal');
+ assert(Math.abs(angle(noI.plane.pole,[0,0,-1]))<1e-9,'Systems unmeasured axis along the plane normal');
+ // Same i★ tilt from the observer in Systems as in Space: the angle between pole and orbit normal agrees.
+ assert(Math.abs(angle(s.plane.pole,[0,0,-1])-angle(s.world.pole,N.map(x=>-x)))<1e-9,'kap And: same pole–orbit angle in Systems and Space');
  for(const [a,b] of [[0,0],[-.36,.88],[1.3,-.4],[2,1.5]]){
-  const m=T.starFrame({rotation:a,tilt:b},0,s.plane.pole),m0=T.starFrame({rotation:a,tilt:b},0);
+  const m=T.starFrame({rotation:a,tilt:b},0,noI.plane.pole),m0=T.starFrame({rotation:a,tilt:b},0);
   assert(m.every((v,i)=>Math.abs(v-m0[i])<1e-12),'Aligned pole reproduces the 016 Systems frame');
  }
  let note=T.spinNote(kap.star);
- assert.equal(note.text,'Spin axis assumed aligned with the orbits.');
+ // Task 029: kap And has a measured i★ (Jones et al. 2016) but no λ: the caption states i★ only.
+ assert.equal(note.text,'i★ = 30.1 +3.1 −4.8° measured (Jones et al. 2016).');
+ assert(/direction on the sky is assumed/.test(note.detail),'kap And: sky direction labelled assumed');
  // ---- Measured: load the planets file exactly as the app does, wait for the idle apply.
  await H.ready('planets');
  for(let i=0;i<200&&!H.applied('planets');i++)await new Promise(r=>setTimeout(r,5));
  assert(H.applied('planets'));
- assert.equal(T.spinNote(kap.star).text,'Spin axis assumed aligned with the orbits.','Still unmeasured after the file applies');
+ assert.equal(T.spinNote(kap.star).text,'i★ = 30.1 +3.1 −4.8° measured (Jones et al. 2016).','No λ after the file applies; i★ kept');
  const file=JSON.parse(read('explorer/host-params-planets.json'));
  const rows=[];
  for(const [host,planet] of [['WASP-33','WASP-33 b'],['KELT-9','KELT-9 b'],['HAT-P-7','HAT-P-7 b'],['HD 189733','HD 189733 b']]){
@@ -97,6 +109,32 @@ const bodyY=m=>{const x=front.r,y=front.u,n=[0,0,-1];return [0,1,2].map(i=>m[1]*
   }
   rows.push([planet,H.obliquity(planet).lambda,+angle(sp.world.pole,unit(cross(E.ellipse(m.plotted.find(p=>p.name===planet),0),E.ellipse(m.plotted.find(p=>p.name===planet),Math.PI/2))).map(x=>-x)).toFixed(2)])
  }
+ // ---- Task 029: measured i★ sets the pole's tilt toward us; λ keeps its direction on the sky. Published true
+ // obliquity ψ is an independent check of the sign conventions (ψ from the drawn pole and drawn orbit normal).
+ for(const [host,planet,psi,up,down] of [['KELT-9','KELT-9 b',87,10,11],['WASP-189','WASP-189 b',85.4,4.3,4.3]]){
+  const m=T.system(host),q=m.plotted.find(p=>p.name===planet),sp=T.spinOf(m.star),I=SC.inclination(host);
+  assert(I&&sp.istar===I&&sp.lambda,host+': i★ and λ both reach spinOf');
+  const Nq=unit(cross(E.ellipse(q,0),E.ellipse(q,Math.PI/2))),S=sp.world.pole.map(x=>-x),los=[0,0,-1];
+  const want=dot(Nq,los)<0?180-I.v:I.v;
+  assert(Math.abs(angle(S,los)-want)<1e-9,host+': pole tilt from the line of sight is i★ ('+want+'°)');
+  const drawn=angle(S,Nq);
+  assert(drawn>psi-down&&drawn<psi+up,host+': drawn ψ '+drawn.toFixed(2)+'° within the published '+psi+' +'+up+' −'+down+'°');
+  assert(Math.abs(angle(sp.plane.pole,[0,0,-1])-drawn)<1e-9,host+': same ψ in Systems');
+  const n=T.spinNote(m.star);
+  assert(n.text.startsWith('λ = ')&&n.text.includes(' i★ = '+H.fmt({v:I.v,up:I.up,down:I.down})+'° measured ('+I.cite+').'),host+': caption "'+n.text+'"');
+  assert(/Full 3D pole/.test(n.detail)&&n.istarRef.url==='https://doi.org/'+I.doi,host+': detail and i★ reference');
+  // GPU: the Roche shape's inclination is the same number (one source).
+  assert.equal(SC.RAPID[host].shape.incl,I.v,host+': Roche shape uses the same i★');
+  rows.push([planet+' (i★ '+I.v+'°)',H.obliquity(planet).lambda,+drawn.toFixed(2)])
+ }
+ // No i★ published: the line-of-sight component stays the orbit's (task 026 behaviour), never invented.
+ for(const host of ['WASP-33','HD 189733','HAT-P-7','TRAPPIST-1']){
+  assert(!SC.inclination(host),host+': no i★ in the table');
+  const m=T.system(host),sp=T.spinOf(m.star),q=m.plotted.find(p=>p.name===sp.planet);
+  const Nq=unit(cross(E.ellipse(q,0),E.ellipse(q,Math.PI/2)));
+  assert(!sp.istar&&Math.abs(angle(sp.world.pole.map(x=>-x),[0,0,-1])-angle(Nq,[0,0,-1]))<1e-9,host+': tilt toward us follows the orbit');
+  assert(!/i★/.test(T.spinNote(m.star).text),host+': no i★ in the caption')
+ }
  // ---- Task 026: measured rotation period drives the visible spin; overlays share photosphere.spin.
  await H.ready('hosts');
  for(let i=0;i<200&&!H.applied('hosts');i++)await new Promise(r=>setTimeout(r,5));
@@ -118,6 +156,7 @@ const bodyY=m=>{const x=front.r,y=front.u,n=[0,0,-1];return [0,1,2].map(i=>m[1]*
  // Every overlay reads photosphere.spin; it must be the measured rate once the hosts file applies.
  const tsrc=read('explorer/tours.js');
  assert(!/spin:spin|,spin,tilt/.test(tsrc),'every stellar map goes through spinner()');
+ console.log('Task 029: measured i★ sets the pole tilt toward us (KELT-9, WASP-189 with λ; kap And alone); drawn ψ within published errors; unmeasured hosts unchanged.');
  console.log('Spin axis on the orbit normal (Space and Systems), measured λ tilt, captions in both views verified.');
  console.log('Task 026: GPU and CPU frames agree (one λ source) for KELT-9 b, WASP-189 b, WASP-33 b, TRAPPIST-1 b; measured P_rot drives spin (HD 189733, TRAPPIST-1, WASP-189); '+unmeasured+' keeps the class default.');
  console.log(rows.map(r=>r[0]+' λ='+r[1]+'° axis–normal '+r[2]+'°').join('\n'))

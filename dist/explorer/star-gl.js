@@ -520,7 +520,7 @@ void main(){
    // A shape measured as Ω/Ω_crit or R_eq/R_pol is the paper's own result
    // and is kept. A v sin i shape takes HostParams M, R and v sin i, and a
    // measured rotation period replaces v sin i / sin i (no table
-   // inclination needed). Inclination and λ always come from the table.
+   // inclination needed). i★ comes from StellarClass.INCLINATION; λ from HostParams via the caller's frame.
    const s0=rapid.shape,sh={...s0},used=[];
    if(s0.vsini){
     if(inputs.ms?.from==='parameters'){sh.ms=inputs.ms.v;used.push('M '+fmt3(sh.ms)+' M☉')}
@@ -541,7 +541,7 @@ void main(){
    out.shape={...R,axis,incl,projected:ratio,
     vRatio:planckV(temp*R.gd[0])/planckV(temp*R.gd[32]),teRatio:R.gd[32]/R.gd[0]};
    out.notes.push({effect:'Roche shape and gravity darkening',evidence:'observed',credit:rapid.cite,source:doi(rapid.doi),
-    text:'Shape and pole-to-equator temperature from the Roche model and Espinosa Lara & Rieutord (2011) at '+rapid.shape.basis+'. Drawn about the catalog radius as the volume-equivalent radius; the light curve keeps the sphere. The pole is drawn on the same axis as the CPU view (orbit normal, turned by the archive λ where measured); its tilt along the line of sight is illustrative, not this i★. Colours tone-mapped.'})
+    text:'Shape and pole-to-equator temperature from the Roche model and Espinosa Lara & Rieutord (2011) at '+rapid.shape.basis+'. Drawn about the catalog radius as the volume-equivalent radius; the light curve keeps the sphere. The pole is drawn on the same axis as the CPU view: archive λ on the sky where measured, and the measured i★ = '+rapid.shape.incl+'° ('+(StellarClass.inclination?.(name)?.cite||rapid.cite)+') toward us (task 029). Colours tone-mapped.'})
   }else if(rapid){
    out.notes.push({effect:'Gravity darkening',evidence:'observed',credit:rapid.cite,source:doi(rapid.doi),
     text:'Gravity darkening is measured in this star’s transit, but its rotation rate and inclination are not wired in, so the GPU view draws a round star without it.'})
@@ -552,6 +552,8 @@ void main(){
    out.notes.push({effect:'Granule size from surface gravity',evidence:g.cells?'inferred':'illustrative',credit:'Schwarzschild 1975',source:doi('10.1086/153313'),
     text:g.cells?'About '+fmt(g.cells)+' granules would span the disk (scale ∝ T/g from log g '+kind.logg.toFixed(2)+' ('+inputs.logg.from+'), R '+fmt3(rs)+' R☉ ('+inputs.rs.from+'), Teff '+Math.round(temp)+' K ('+inputs.teff.from+')); '+(g.factor>1.05?'drawn '+fmt(g.shown)+' across, enlarged '+fmt(g.factor)+'×.':'drawn at that count.'):'Surface gravity unknown: granule size illustrative.'})
   }
+  // Task 029: spot coverage, measured or class default (activity.js), labelled.
+  if(typeof Activity!=='undefined'){const n=Activity.note(body);if(n)out.notes.push(n)}
   if(active?.flares){
    const fl=active.flares;
    out.flares=fl;out.spots=1;

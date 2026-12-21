@@ -15,25 +15,45 @@ const StellarClass=(()=>{
  // doi:10.1088/0067-0049/208/1/9); 6250 K is the Kraft (1967,
  // doi:10.1086/149359) break where outer convection thins.
  const KRAFT=6250,G=5300,K=3900;
+ // Measured stellar inclination i★: angle between the spin axis and the
+ // line of sight (0 = pole-on, 90 = equator-on), read from each paper on
+ // 2026-12-21 (task 029; Steve approved using the measured pole tilt).
+ // up/down are the paper's +/− errors in this convention. One source: the
+ // shared spin frame (tours.js spinOf, drawn by the CPU and GPU paths) and
+ // the Roche shape below both read it. i★ and 180° − i★ are not separated
+ // by these fits; spinOf takes the partner that matches the drawn orbit.
+ // Never computed here from v sin i, P_rot and R: only published values.
+ const INCLINATION=Object.freeze({
+  // Ahlers et al. 2020 §3.2 and Table 2: i★ = 52 +8 −7° with i★ = 0 when
+  // seen equator-on, i.e. 38 +7 −8° from the line of sight.
+  'KELT-9':Object.freeze({v:38,up:7,down:8,cite:'Ahlers et al. 2020',doi:'10.3847/1538-3881/ab8fa3',method:'gravity-darkened TESS transit',
+   paper:'52 +8 −7° from equator-on in the paper'}),
+  // Lendl et al. 2020 Table 2: I★ = 75.5 +3.1 −2.2°.
+  'WASP-189':Object.freeze({v:75.5,up:3.1,down:2.2,cite:'Lendl et al. 2020',doi:'10.1051/0004-6361/202038677',method:'gravity-darkened CHEOPS transit'}),
+  // Jones et al. 2016 Table 3 (ω = 0.854 model): i = 30.1 +3.1 −4.8°.
+  // The same fit gives a polar position angle on the sky, not wired: the
+  // Space frame is not tied to celestial north (see docs/design/ACTIVITY.md).
+  'kap And':Object.freeze({v:30.1,up:3.1,down:4.8,cite:'Jones et al. 2016',doi:'10.3847/2041-8205/822/1/L3',method:'CHARA interferometry with an oblate-star model'})
+ });
  // Rapid rotators with gravity darkening measured in their own data.
  // shape: what the GPU path (star-gl.js, ?gl=1) needs to draw the Roche
  // surface. incl is the angle between the spin axis and the line of sight
- // (90 = equator-on), used for the rotation rate and the projected shape
- // only. The drawn pole comes from the shared frame (tours.js spinOf: orbit
- // normal turned by the archive λ from HostParams, task 026), so the CPU and
- // GPU views agree; λ is no longer kept here.
+ // (90 = equator-on), from INCLINATION, used for the rotation rate and the
+ // projected shape. The drawn pole comes from the shared frame (tours.js
+ // spinOf: archive λ from HostParams and the measured i★, tasks 026, 029),
+ // so the CPU and GPU views agree; λ is not kept here.
  // Each number was read from the cited paper on 2026-12-21 (task 020).
  const RAPID=Object.freeze({
   'kap And':{doi:'10.3847/2041-8205/822/1/L3',cite:'Jones et al. 2016',evidence:'interferometric rotation near 85 % of critical, i ≈ 30°',
-   shape:{omegaCrit:.85,incl:30,basis:'Ω/Ω_crit ≈ 0.85 and i ≈ 30° (Jones et al. 2016)'}},
+   shape:{omegaCrit:.85,incl:INCLINATION['kap And'].v,basis:'Ω/Ω_crit ≈ 0.85 and i = 30.1° (Jones et al. 2016)'}},
   'KELT-9':{doi:'10.3847/1538-3881/ab8fa3',cite:'Ahlers et al. 2020',evidence:'gravity-darkened TESS transit',
    // Ahlers et al. 2020: R_eq/R_pol = 1.089 ± 0.017, i★ = 52° measured
    // from equator-on (their convention), so 38° from the line of sight.
-   shape:{flattening:1.089,incl:38,basis:'R_eq/R_pol = 1.089 and i★ = 52° from equator-on (Ahlers et al. 2020)'}},
+   shape:{flattening:1.089,incl:INCLINATION['KELT-9'].v,basis:'R_eq/R_pol = 1.089 and i★ = 52° from equator-on (Ahlers et al. 2020)'}},
   'WASP-189':{doi:'10.1051/0004-6361/202038677',cite:'Lendl et al. 2020',evidence:'gravity-darkened CHEOPS transit',
    // Lendl et al. 2020 Table 2: I★ = 75.5°, v sin i = 93.1 km/s, M★ = 2.03,
    // R★ = 2.36. ω follows from v sin i / sin I★ (inferred).
-   shape:{incl:75.5,vsini:93.1,ms:2.03,rs:2.36,basis:'v sin i = 93.1 km/s and I★ = 75.5° (Lendl et al. 2020); rotation rate inferred'}},
+   shape:{incl:INCLINATION['WASP-189'].v,vsini:93.1,ms:2.03,rs:2.36,basis:'v sin i = 93.1 km/s and I★ = 75.5° (Lendl et al. 2020); rotation rate inferred'}},
   // Gravity darkening measured, but ω and i are not wired yet: no shape.
   'KOI-13':{doi:'10.1088/0067-0049/197/1/10',also:'10.1088/0004-637X/805/1/28',cite:'Barnes et al. 2011; Masuda 2015',evidence:'gravity-darkened Kepler transit'}
  });
@@ -186,5 +206,7 @@ const StellarClass=(()=>{
  // Flat HostParams record for a name, or null until loaded and applied
  // (task 021: StarGL reads measured Teff, R, M, v sin i and P_rot here).
  const params=name=>name&&paramLookup?paramLookup(name)||null:null;
- return {of,use,params,band,fromColourIndex,RAPID,PULSATORS,ACTIVE,COMPACT,SOURCES}
+ // Published i★ for a host, or null (never estimated).
+ const inclination=name=>name&&Object.prototype.hasOwnProperty.call(INCLINATION,name)?INCLINATION[name]:null;
+ return {of,use,params,inclination,INCLINATION,band,fromColourIndex,RAPID,PULSATORS,ACTIVE,COMPACT,SOURCES}
 })();
