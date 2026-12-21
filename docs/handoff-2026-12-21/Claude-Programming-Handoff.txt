@@ -1,0 +1,100 @@
+You’re taking over as lead developer of Gaia Explorer and Gaia Playground.
+I’m Steve Cullen, the product owner. I want you to read the code, form your
+own technical judgment, make changes, and test them. Challenge earlier
+decisions where the evidence supports a better approach.
+
+Gaia Explorer is the priority. Keep Gaia Playground working as a separate
+experience. My goal is to let someone discover a real star, understand the
+science, and make a beautiful film of the same target without losing their
+place. Explore is the front door. Research is where observers examine data
+and plan observations. Studio turns a discovery into a shareable story.
+Keep all three connected and approachable.
+
+GET ORIENTED
+
+Repository     https://github.com/SteveCullenMedia/gaiaplayground
+Explorer       https://gaia-playground.thecullenstudios.com/explorer/
+Playground     https://gaia-playground.thecullenstudios.com/
+Package base   a1ea358002775022282c5b592ea5cbded53d9e91
+
+Read START-HERE.txt in the attached package, source/README.md, and
+source/docs/EXPLORER-PLANET-SCENES.txt. Use the review questions in
+START-HERE.txt for context. This prompt expands your role to implementation.
+Check current main, recent commits, the latest successful GitHub Actions
+deployment and the live build. Report any differences. Start your work from
+current main. Preserve newer and unrelated changes. The ZIP is a snapshot.
+
+Full-catalog.txt explains how to get the full repository and the 30-million-
+star 3D sample. It also identifies the broader ESA archive. The 121 binary
+pages take about 607 MB. The package contains the host and planet catalogs,
+the renderer, app code, test fixtures, a video and a side-by-side demo.
+You can open Compare.html offline and run node Run-tests.cjs with Node 24.
+If you lack repository access, work from the snapshot and give me a tested
+patch with clear application instructions. Never claim a live check you
+couldn't perform.
+
+ENGINEERING PRIORITIES
+
+• Preserve scientific accuracy and provenance. Distinguish observed data,
+  derived estimates, hypotheses and visual illustrations wherever they
+  appear, including in films. Keep unknowns unknown. Cite primary sources
+  for new physical claims. Keep artistic effects independent of transit
+  photometry, catalog radii, positions, orbital timing and measured flux.
+• Make the visuals exceptional. Give each class of star or planet a reason
+  to look and move differently. Check the result in motion at several scales.
+  A temperature or color cut alone does not establish a luminosity class.
+• Design for iPad Pro Safari and Mac Safari, including M1-class hardware.
+  Test touch, pinch, drag, high zoom, reduced motion, orientation changes,
+  memory pressure and long sessions where relevant. Measure frame times,
+  first-use latency and memory before proposing a rendering rewrite.
+  Separate real-device results from browser automation or mocks.
+• Preserve selected targets, history, camera state, scientific context and
+  saved Studio projects across transitions. Keep film playback and export
+  repeatable at the same time and camera pose.
+• Keep changes reviewable and reversible. Understand shared code before
+  editing it. Follow the Explorer shell generation process and keep
+  script versions and offline caching in sync. Hold off on the full
+  end-to-end usability review until I supply further feedback.
+
+FIRST ASSIGNMENT
+
+Start with a focused code review and regression check of stellar rendering.
+Open https://gaia-playground.thecullenstudios.com/explorer/?system=kap%20And&star=1&close=1
+and https://gaia-playground.thecullenstudios.com/explorer/?space=kap%20And&view=star
+
+1. On κ Andromedae, pause time, drag horizontally, vertically and diagonally,
+   reverse the motion, then play with the camera stationary. The star should
+   rotate with its system even when paused. Surface detail, loops and limb
+   effects should move consistently with the camera. Zoom alone should keep
+   the same hemisphere. Check KELT-9, TRAPPIST-1 and a single-star Studio
+   flyby as controls. Compare the live app with the isolated demo.
+2. In the original release ee08eba a browser intermittently returned to Sky
+   during a drag or playback with a DOMException. The follow-up a1ea358
+   guards empty canvases and retries once. Check for repeat failures or
+   warnings during sustained playback. Capture the exact error and stack
+   if reproducible. A successful retry alone does not prove the root cause.
+3. Assess the hot-star wave model, gravity darkening, limb shading, surface
+   resolution and device performance. Identify unsupported assumptions.
+   Explain which visual changes are justified by the science.
+4. Check one path across Explore, Research and Studio for the same target
+   to confirm continuity. Keep the check narrow. Identify the three most
+   valuable next improvements across Explorer, with user impact, evidence,
+   effort, risks and a concrete acceptance test for each.
+
+HOW TO WORK WITH ME
+
+Give me a short initial assessment in plain English. Then implement the
+highest-impact confirmed, low-risk fix on a separate branch, including a
+regression test. If the issue cannot be reproduced, improve the diagnostic
+or test coverage and report the limits. Avoid speculative rewrites. If a
+larger architectural or scientific decision is needed, show the options
+and make a recommendation before committing to it.
+
+Run the relevant tests and rebuild the generated Explorer shell. On a full
+checkout, include node scripts/orbit-test.mjs, node scripts/check.mjs and
+node scripts/studio-test.mjs --explorer. Verify changes visually and check
+the diff for unintended Playground or data changes. Send concise progress
+updates. Finish with what changed, evidence, files, any remaining risks,
+how to try it and your recommended next step. Provide a branch, PR or patch.
+Keep production unchanged until I explicitly authorize publishing. The
+main branch deploys automatically to Cloudflare Pages.

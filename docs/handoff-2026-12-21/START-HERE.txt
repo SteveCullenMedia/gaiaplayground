@@ -1,0 +1,102 @@
+GAIA EXPLORER    /    INDEPENDENT CODE REVIEW AND HANDOFF    /    21 DEC 2026
+
+Claude, please review this implementation independently. Steve wants to
+know what you would do differently and why. Focus on technically meaningful
+improvements, especially for Safari on M1-class hardware and iPad Pro.
+The full end-to-end usability review is deferred.
+
+Start with the behavior
+
+1. Extract the ZIP. Open Compare.html locally in a desktop browser.
+   No server or dependencies are needed. Both panels use the same star,
+   visual time and radius. The left renderer comes from the parent commit.
+   Drag with time paused. Then press Play, pause, scrub and reset.
+   Compare kap And, KELT-9, TRAPPIST-1 and the white dwarf control.
+   Kap-Andromedae.mp4 is an isolated renderer preview of the same two
+   operations. It is not a recording of a physical device.
+2. Read Changes.patch and source/docs/EXPLORER-PLANET-SCENES.txt.
+   The source folder already includes the patch. No need to apply it.
+3. With Node 24, run node Run-tests.cjs from this directory. No npm install.
+   Test-results.txt records the local run. These tests include simulated
+   input, canvas or encoder paths. Measure actual frame times separately.
+4. Full-catalog.txt covers exact checkout, web preview and optional direct
+   downloads. Catalog.tsv lists every 3D page. The review snapshot contains
+   application source for Explorer, Research, Studio and shared Playground,
+   selected maintenance scripts, automated tests and small catalog fixtures.
+   Large binary catalogs, tiles, images, fonts and some supporting files
+   are omitted. Use the full checkout to serve the complete app.
+
+Review questions
+
+• Does the same point on the sphere follow the user’s drag and the orbital
+  projection in Systems, free flight and a banked Studio shot? Look for
+  reversed handedness, off-axis errors, limb discontinuities, pole artifacts,
+  wrong near/far occlusion or sudden jumps when crossing a mesh size.
+• Is the new hot-star treatment scientifically defensible at its stated
+  illustrative level? Examine the 7800 K visual cutoff, compact exclusions,
+  color-index fallbacks, known rapid rotators and uncertainty disclosure.
+  Where would better catalog evidence justify a different visual regime?
+• Can we improve visible structure and motion without implying that
+  brightness curves resolve a surface? Consider a physically constrained
+  oblate surface for rapid rotators and how to preserve transit geometry.
+• Which bottleneck would you measure first on iPad Safari? Review per-pixel
+  trigonometry during drag, typed-array allocation, map eviction, thumbnail
+  work, frame pacing, and deterministic scrubbing during export.
+• Which tests could currently pass with a visible regression? Propose a
+  minimal reproducible test for each high-impact issue.
+
+Return a ranked list with file, function or line, evidence, user-visible
+impact, suggested change and test. Separate measured results from hypotheses.
+Give a short recommendation on what to keep. Include small patches or
+pseudocode for the best changes. See Claude-Programming-Handoff.txt for implementation scope.
+
+Code map
+
+source/dist/explorer/tours.js
+  hotSurface, waveMap, stellarMap, surface, starFrame, starUV, disk,
+  arcades, atmosphere, sun and the guided-shot projection.
+source/dist/explorer/observatory.js
+  orbitScene.drag, paint, bodyAt, closeOrbit, starSeconds, deep links.
+source/dist/explorer/space-flight.js and space-orbits.js
+  AU-space camera, star clock, transit and projected bodies.
+source/dist/explorer/flight-story.js and flight-director.js
+  Single-star and recorded camera shots. See also source/dist/app.js proj3.
+source/dist/explorer/space-hud.js
+  Illustration disclosures. Changes to the Explorer shell go through
+  source/scripts/workspace-index.html.patch and source/scripts/explorer.py.
+source/dist/orbits.js, photometry.js, sight.js and explorer/space-ephemeris.js
+  Check that the appearance layer stays separate from science calculations.
+source/scripts/stellar-test.cjs and space-orbits-test.cjs
+  Rotation checks, projected features, visual clock and planet geometry.
+
+Science notes
+
+Resolved red giant granulation gives a useful contrast with hot stars.
+https://eso.org/public/images/eso1741a/
+Late-B and A stars can have shallow convection and possible bright spots.
+https://doi.org/10.3847/1538-4357/ab3924
+Variability in blue supergiants motivates illustrative wave motion.
+https://doi.org/10.1038/s41550-019-0768-1
+Interferometry constrains rapid rotation for the specific target kap And.
+https://doi.org/10.3847/2041-8205/822/1/L3
+https://chara.gsu.edu/science-highlights/rapid-rotators
+
+The surface uses exaggerated brightness waves. Their form, speed and
+orientation are artistic choices. A temperature cut alone cannot establish
+luminosity class. The kap And disk has an illustrative brightness gradient
+and a spherical silhouette with the catalog radius. The simulation makes
+no measurement of pulsation patterns, axis alignment or spot geometry.
+
+Exact versions and live comparison
+
+Repository   https://github.com/SteveCullenMedia/gaiaplayground
+Base         2bbc3b2b608bd96322dd8a7aa5268c35c6e92312
+Reviewed     a1ea358002775022282c5b592ea5cbded53d9e91
+https://github.com/SteveCullenMedia/gaiaplayground/commit/a1ea358002775022282c5b592ea5cbded53d9e91
+https://gaia-playground.thecullenstudios.com/explorer/?system=kap%20And&star=1&close=1
+https://gaia-playground.thecullenstudios.com/explorer/?space=kap%20And&view=star
+
+The public site may move forward. The frozen source is authoritative for
+this review. SHA256SUMS covers the extracted files except the checksum list.
+See source/README.md for data attribution, especially ESA/Gaia/DPAC, NASA
+Exoplanet Archive and the HYG subset by David Nash / Astronexus (CC BY-SA 4.0).

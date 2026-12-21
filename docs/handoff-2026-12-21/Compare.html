@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gaia Explorer • Stellar renderer comparison</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#06101e;color:#f5f9ff;font:16px/1.55 system-ui,sans-serif}
+main{margin:auto;max-width:1100px;padding:4vh 4vw}header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1em}
+h1{font-weight:480;font-size:clamp(24px,4vw,40px);margin:3px 0}small{font-size:.78em;color:#91e9dc;letter-spacing:.14em;font-weight:600}
+nav,footer{display:flex;align-items:center;gap:.6em;flex-wrap:wrap}button,select{background:#122435;color:inherit;border:1px solid #38556a;border-radius:10px;padding:.6em .95em;font:inherit;cursor:pointer}
+button:first-of-type{color:#082220;background:#98efe2;min-width:5em}p,label,output{color:#b6cddd}section{display:flex;flex-wrap:wrap;border:1px solid #21354f;border-radius:18px;overflow:hidden}
+figure{position:relative;flex:1 1 305px;margin:0;background:radial-gradient(#162944,#050c17 80%)}figcaption{position:absolute;left:1em;top:.75em;color:#adcfdf;pointer-events:none;font-size:.9em}
+figure+figure figcaption{color:#97f4df}canvas{width:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}footer{margin-top:1em}input{flex:1;min-width:130px;accent-color:#98efe2}output{font-variant-numeric:tabular-nums}p{font-size:.94em}
+</style>
+<main><header><div><small>GAIA EXPLORER &nbsp; / &nbsp; VISUAL REVIEW</small><h1 id="name"></h1></div>
+<nav><select aria-label="Star" id="target"></select><button id="toggle">Play</button><button id="reset">Reset</button></nav></header>
+<p>Drag either star while paused. Press Play to compare the two surfaces with the camera still.</p>
+<section><figure><canvas width="600" height="580" aria-label="Previous renderer"></canvas><figcaption>Before &nbsp; / &nbsp; 2bbc3b2</figcaption></figure>
+<figure><canvas width="600" height="580" aria-label="Updated renderer"></canvas><figcaption>Current &nbsp; / &nbsp; a1ea358</figcaption></figure></section>
+<footer><label for="time">Visual time</label><input type="range" min="0" max="120" value="0" step=".01" id="time"><output id="out"></output></footer>
+<p id="meta"></p><p>Illustrative surfaces and accelerated motion. Both disks have equal display size. The controls in this comparison are independent of the application.</p></main>
+<script>const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));</script>
+<script src="../../dist/orbits.js"></script><script src="demo/previous.js"></script><script src="../../dist/explorer/tours.js"></script><script src="demo/stars.js"></script>
+<script src="demo/compare.js"></script></html>
