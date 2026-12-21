@@ -968,8 +968,12 @@ const Tours=(()=>{
     }
    };
    planetsOnScreen.sort((a,b)=>a.pt[2]-b.pt[2]);
+   // Imaged dust disk (disk.js, task 030) on the same compressed lanes.
+   const dust=fx.Disks!==false&&typeof Disk!=='undefined'&&Disk.flyby(c,name,{x,y,factor,angle,tilt,inclination,perspective,pairs:m.map((p,j)=>[p.a,lane(j)]),temp:model.star.temp,alpha:c.globalAlpha,days});
+   if(dust)dust(false);
    planetsOnScreen.filter(o=>o.pt[2]<0).forEach(drawOrb);
    c.globalAlpha=a;sun(c,model.star,x,y,rStar,u*(f.duration||15)/n,{rotation:angle,tilt:Math.acos(-tilt)});
+   if(dust)dust(true);
    planetsOnScreen.filter(o=>o.pt[2]>=0).forEach(drawOrb)
   }
   c.globalAlpha=(i===0?1:fade(u/.135))*(i===n-1?1:fade((1-u)/.135));c.textAlign='left';
@@ -994,7 +998,7 @@ const Tours=(()=>{
     c.fillText(focus.name+'   /   '+study.credit,38,h-43,w-76)
    }
   }
-  if(a>.02){c.globalAlpha=a;c.font='600 16px Inter';c.fillStyle='#cadaee';c.fillText('ILLUSTRATION   /   Enlarged bodies · compressed orbits'+(gas?' · '+meta.status+' · false color':''),34,38,w-68)
+  if(a>.02){c.globalAlpha=a;c.font='600 16px Inter';c.fillStyle='#cadaee';c.fillText('ILLUSTRATION   /   Enlarged bodies · compressed orbits'+(fx.Disks!==false&&typeof Disk!=='undefined'&&Disk.has(name)?' · imaged dust disk':'')+(gas?' · '+meta.status+' · false color':''),34,38,w-68)
    // GPU path only: what the close-up draws from measurements or models.
    const note=push>.5&&typeof PlanetGL!=='undefined'&&PlanetGL.active()&&PlanetGL.caption(focus);
    if(note){c.font='14px Inter';c.fillStyle='#a0d6db';c.fillText(note,34,62,w-68)}

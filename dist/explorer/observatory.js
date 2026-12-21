@@ -293,7 +293,7 @@ observatory=(()=>{
  }
 
  const orbitScene={panel:'systemPane',foot:'sysTime',title:'Planetary systems',credit:'NASA Exoplanet Archive · illustrative phases and surfaces · Gaia Explorer',
-  running:()=>running&&view!==2,draw:paint,reset,play,zoom:f=>{approach=null;zoom=clamp(zoom*f,.3,view===3?9:1e6)},
+  running:()=>running&&view!==2,draw:paint,reset,play,zoom:f=>{approach=null;zoom=clamp(zoom*f,view<2&&typeof Disk!=='undefined'?Disk.reach(model.star.name,model.extent,.3):.3,view===3?9:1e6)},
   drag:(dx,dy)=>{if(view===3){if(sight.valid){phase=clamp(phase+dx/Math.max(w,1),0,1);running=false;updateClockUI()}return}rotation+=dx*.007;tilt=clamp(tilt-dy*.007,-1.55,1.55)},
   tap:(x,y)=>{if(view===3)return;
    const a=hits.filter(m=>Math.hypot(x-m.x,y-m.y)<Math.max(18,m.r)).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
@@ -619,6 +619,9 @@ observatory=(()=>{
    }
    c.fillStyle='#3bd5b32b';c.fill('evenodd')
   }
+  // Imaged dust disks (disk.js, task 030): far half behind the star, near half after.
+  const dust=typeof Disk!=='undefined'&&Disk.systems(c,model.star.name,{xy,s,tilt,rotation,temp:model.star.temp,days});
+  if(dust)dust(false);
   const paths=front=>{for(const p of model.plotted)Sight.path(c,p,xy,sun[2],front,p===body)};
   paths(false);
   const allBodies=[model.star,...model.plotted].map(p=>{
@@ -646,6 +649,7 @@ observatory=(()=>{
    bodyAt(p,x,y,r,angle,light?(sun[2]-z)*s/light:1,local);
    if(p.star)paths(true)
   }
+  if(dust)dust(true);
   if(labels){
    const used=[];
    for(const {p,x,y,r,z} of allBodies.sort((a,b)=>Number(b.p===body)-Number(a.p===body))){

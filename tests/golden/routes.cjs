@@ -21,6 +21,12 @@ module.exports=[
  // GPU star classes (task 020, ?gl=1): Systems star close-ups. Reduced motion freezes flares and pulsation.
  ...[['kap-and','kap%20And%20b'],['kelt9','KELT-9%20b'],['trappist1','TRAPPIST-1%20b'],['8umi','8%20UMi%20b'],['wd1856','WD%201856%2B534%20b']].map(([n,p])=>
   ({name:'systems-'+n+'-star-gl',url:'/explorer/?system='+p+'&star=1&close=1&gl=1',controls:[...deck,'#sysPlay'],after:measured})),
+ // Imaged dust disks (task 030): bet Pic edge-on belt and halo around the planets, PDS 70's gap and ring,
+ // eps Eri's narrow ring framed by zooming out (the zoom floor follows the disk).
+ {name:'systems-betpic-disk',url:'/explorer/?system=bet%20Pic%20b',controls:[...deck,'#sysPlay','#sysSeek']},
+ {name:'systems-pds70-disk',url:'/explorer/?system=PDS%2070%20b',controls:[...deck,'#sysPlay','#sysSeek']},
+ {name:'systems-epseri-disk',url:'/explorer/?system=eps%20Eri%20b',controls:[...deck,'#sysPlay','#sysSeek'],
+  after:async page=>{for(let i=0;i<9;i++)await page.click('#obMinus')}},
  {name:'earth-horizon',url:'/explorer/?scene=earth',controls:[...deck,'#earthPlay','#earthSeek']},
  {name:'studio-ui',url:'/explorer/?film=HD%20189733%20b',controls:['#exploreTab','#studioTab','#csPlay','#csSeek','#csWide'],gl:true,
   after:async page=>{
