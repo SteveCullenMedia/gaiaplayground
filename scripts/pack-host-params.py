@@ -1,16 +1,21 @@
 """Pack sourced stellar and planetary parameters for the hosts / planets the app already knows.
 
-Writes dist/explorer/host-params.json (separate file; hosts7.json and planets.json are not touched).
+Writes dist/explorer/host-params-hosts.json and dist/explorer/host-params-planets.json (hosts7.json and planets.json are not touched).
 Python 3 stdlib only. Network: NASA Exoplanet Archive TAP and ESA Gaia DR3 TAP.
 
   python3 scripts/pack-host-params.py                  # query live archives
   python3 scripts/pack-host-params.py --cache DIR      # keep raw responses in DIR; a rerun reads them (byte-identical output)
+  python3 scripts/pack-host-params.py --split FILE     # no network: split a combined host-params.json (task 009 snapshot) into the two files
+  python3 scripts/pack-host-params.py --out-dir DIR    # write the two files in DIR instead of dist/explorer
 
 Date drift: the archives change weekly (new planets, revised parameters) and meta.date is the fetch time (UTC), so a
 live rerun is reproducible in method, not byte for byte. Use --cache to reproduce a given snapshot exactly.
 
 FILE LAYOUT
-  {"meta": {...}, "hosts": {<hosts7 name>: H}, "planets": {<planets.json name>: P}}
+  host-params-hosts.json   {"meta": {...}, "hosts": {<hosts7 name>: H}}       loaded on the first host selection
+  host-params-planets.json {"meta": {...}, "planets": {<planets.json name>: P}} loaded on the first planet selection
+  Each file carries its own meta.refs table (only the references its values use), so either can be read alone. Reference
+  indices in a file point into that file's refs.
 
   Archive value: [value, e1, e2, ref]  (trailing slots dropped when not needed)
     e1 = published + error, e2 = published - error (negative). e2 omitted/null with e1 present means symmetric (e2 = -e1).
@@ -57,7 +62,8 @@ import csv, io, json, math, re, sys, time, urllib.parse, urllib.request, urllib.
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / 'dist'
-OUT = DIST / 'explorer' / 'host-params.json'
+OUT_DIR = DIST / 'explorer'
+HOSTS_FILE, PLANETS_FILE = 'host-params-hosts.json', 'host-params-planets.json'
 NASA = 'https://exoplanetarchive.ipac.caltech.edu/TAP/sync'
 GAIA = 'https://gea.esac.esa.int/tap-server/tap/sync'
 UA = 'gaia-explorer-pack-host-params/1.0'
@@ -249,15 +255,79 @@ def spec_class(s):
     return cls, 'spectral type "%s" gives luminosity class %s' % (s, first)
 
 
+def _remap(rec, table, new, fields):
+    """Rewrite every reference index in a record (r, per-value slot 3, sp slot 1) through a shared index map."""
+    def m(i):
+        if i is None or i < 0:
+            return i
+        if i not in table:
+            table[i] = len(new)
+            new.append(None)
+        return table[i]
+    out = {}
+    for k, v in rec.items():
+        if k == 'r':
+            out[k] = m(v)
+        elif k in fields and isinstance(v, list) and len(v) == 4:
+            out[k] = v[:3] + [m(v[3])]
+        elif k == 'sp' and len(v) == 2:
+            out[k] = [v[0], m(v[1])]
+        else:
+            out[k] = v
+    return out
+
+
+def split_doc(doc):
+    """Combined {meta, hosts, planets} -> (hosts_doc, planets_doc), each with its own compact refs table."""
+    meta, refs = doc['meta'], doc['meta']['refs']
+    out = []
+    for key, fields, drop in (('hosts', {c for c, _ in HOST_NUM}, ('planetsInPlanetsJson', 'planetsWritten', 'planetFields')),
+                              ('planets', {c for c, _ in PL_NUM}, ('hostsInHosts7', 'hostsWritten', 'hostFields', 'gaiaFields',
+                                                                  'classCounts', 'gaiaIdsQueried', 'gaiaIdsReturned',
+                                                                  'gaiaIdMismatchHosts7VsNasa'))):
+        table, new = {}, []
+        # Assign indices in first-use order over sorted names so the output is deterministic.
+        recs = {n: _remap(r, table, new, fields) for n, r in doc[key].items()}
+        for old, ix in table.items():
+            new[ix] = refs[old]
+        m = {k: v for k, v in meta.items() if k not in ('refs', 'coverage', 'queries', 'classBasisKey', 'gaps', 'credit', 'tables', 'notes')}
+        if key == 'hosts':
+            m.update({k: meta[k] for k in ('queries', 'classBasisKey', 'credit', 'tables', 'notes')})
+            m['gaps'] = [g for g in meta['gaps'] if not g.startswith('planet ')]
+        else:
+            m['credit'] = [c for c in meta['credit'] if 'NASA' in c]
+            m['tables'] = [t for t in meta['tables'] if t.startswith('NASA')]
+            m['queries'] = [q for q in meta['queries'] if q['tag'] in ('pscomppars',)]
+            m['notes'] = [n for n in meta['notes'] if not n.startswith('Gaia GSP') and not n.startswith('Host values')]
+            m['gaps'] = [g for g in meta['gaps'] if g.startswith('planet ')]
+        m['coverage'] = {k: v for k, v in meta['coverage'].items() if k not in drop}
+        m['refs'] = new
+        m['name'] = meta['name'] + (' (hosts)' if key == 'hosts' else ' (planets)')
+        out.append({'meta': m, key: recs})
+    return out
+
+
+def write_pair(doc, out_dir):
+    hosts_doc, planets_doc = split_doc(doc)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for name, d in ((HOSTS_FILE, hosts_doc), (PLANETS_FILE, planets_doc)):
+        f = out_dir / name
+        f.write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+        print('wrote', f, f.stat().st_size, 'bytes,', len(d['hosts' if 'hosts' in d else 'planets']), 'records,', len(d['meta']['refs']), 'refs')
+
+
 def main():
     global cache_dir
     args = sys.argv[1:]
     if '--cache' in args:
         cache_dir = Path(args[args.index('--cache') + 1])
         cache_dir.mkdir(parents=True, exist_ok=True)
-    out_path = OUT
-    if '--out' in args:
-        out_path = Path(args[args.index('--out') + 1])
+    out_dir = OUT_DIR
+    if '--out-dir' in args:
+        out_dir = Path(args[args.index('--out-dir') + 1])
+    if '--split' in args:
+        write_pair(json.loads(Path(args[args.index('--split') + 1]).read_text(encoding='utf-8')), out_dir)
+        return
     stamp = cache_dir / 'fetched-utc.txt' if cache_dir else None
     if stamp and stamp.exists():
         fetched = stamp.read_text().strip()
@@ -551,9 +621,8 @@ def main():
         'refs': refs,
     }
     doc = {'meta': meta, 'hosts': Hn, 'planets': Pn}
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    print('wrote', out_path, out_path.stat().st_size, 'bytes;', len(Hn), 'hosts,', len(Pn), 'planets,', len(refs), 'refs')
+    write_pair(doc, out_dir)
+    print(len(Hn), 'hosts,', len(Pn), 'planets,', len(refs), 'refs in the full table')
     print('host coverage', json.dumps(cov_h))
     print('gaia coverage', json.dumps(cov_g))
     print('planet coverage', json.dumps(cov_p))
