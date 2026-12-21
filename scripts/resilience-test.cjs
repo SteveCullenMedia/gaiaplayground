@@ -83,3 +83,20 @@ picked={hyg:{name:'Alnitak',h:32}};buffer.emit('webglcontextlost',{preventDefaul
 assert.equal(picked.hyg.h,32);buffer.emit('webglcontextrestored');assert.equal(restores,2);
 `);
 console.log('Explorer drag budgets, GPU readback caching, interrupted gestures, orientation and graphics reset recovery passed.');
+
+// A temporary canvas resize or invalid backing store must preserve Systems.
+{
+ const source=read('explorer/observatory.js');
+ const body=source.slice(source.indexOf(' function tick(now)'),source.indexOf(' api.begin='));
+ const ticks=[];
+ const state={scene:{running:()=>true,draw(w,h,dt){
+  ticks.push(dt);if(ticks.length===1)throw new DOMException('Transient canvas failure','InvalidStateError')
+ }},w:0,h:720,needsDraw:true,last:0,d:1,c:{setTransform:noop},retryFrame:false,background:{},
+ console:{warn:noop,error:noop},layout:noop,close:()=>assert.fail('Lost system'),DOMException};
+ const tick=vm.runInNewContext(body+';tick',state);
+ tick(10);assert.equal(ticks.length,0);
+ state.w=960;tick(100);assert(state.retryFrame&&state.needsDraw);
+ tick(160);assert(!state.retryFrame);tick(180);
+ assert.deepEqual(ticks,[0,0,.02]);
+ console.log('Systems recovers a transient canvas failure without advancing the clock twice.')
+}

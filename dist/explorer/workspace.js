@@ -340,7 +340,7 @@ window.Desk=(()=>{
     if(!X.busy&&X.top()==='space'){await Asterisms.show(q.get('constellation'));capture()}
    };
    start().catch(()=>note('Choose a pattern under Constellations.'))
-  }else if(q.has('star')&&!location.hash){
+  }else if(q.has('star')&&!q.has('system')&&!location.hash){
    const name=q.get('star').trim().toLowerCase();
    const openTarget=async()=>{
     await visibility.loadBright();

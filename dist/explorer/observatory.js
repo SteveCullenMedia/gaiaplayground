@@ -3,11 +3,13 @@ observatory=(()=>{
  const api={active:false,tick,close,system,open,layout,canvas,c};
  let scene=null,w=0,h=0,d=1,last=0,needsDraw=true,session=0;
  const pointers=new Map();
- let tap=null;
+ let tap=null,retryFrame=false;
  $('viewSwitch').onclick=()=>pop('viewMenu');
  function layout(){
   if(!api.active)return;
-  w=canvas.clientWidth;h=canvas.clientHeight;d=Math.min(devicePixelRatio,2,3000/Math.max(w,h));
+  w=canvas.clientWidth;h=canvas.clientHeight;
+  if(!w||!h){needsDraw=true;return}
+  d=Math.min(devicePixelRatio,2,3000/Math.max(w,h));
   canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
   needsDraw=true;scene?.resize?.()
  }
@@ -18,7 +20,7 @@ observatory=(()=>{
   stop();pauseMotion();pop();ui.hidden=true;root.hidden=false;api.active=true;scene=view;root.classList.remove('sight-mode');scrub=null;plotArea=null;
   $('storyOpen').hidden=$('worldCue').hidden=true;showPanel(false);put('obTitle',view.title);put('obMeta','');put('obName','');put('obScale','');
   for(const el of all('#obPanel>div,#obFoot>div'))el.hidden=el.id!==view.panel&&el.id!==view.foot;
-  last=0;layout()
+  last=0;retryFrame=false;layout()
  }
  function close(){
   session++;if(!api.active)return;
@@ -26,11 +28,23 @@ observatory=(()=>{
  }
  function tick(now){
   if(!scene)return;
+  // ResizeObserver can report an empty box during viewport transitions.
+  // Never use a zero-sized backdrop as a drawImage source.
+  if(!w||!h||c.isContextLost?.()){last=0;needsDraw=true;return}
   const dt=last?Math.min(.12,(now-last)/1000):0;last=now;
   if(!needsDraw&&!scene.running())return;
   needsDraw=false;
-  try{c.setTransform(d,0,0,d,0,0);scene.draw(w,h,dt)}
-  catch(e){console.error(e);close();note('Scene interrupted. Reopen the view to try again.')}
+  try{c.setTransform(d,0,0,d,0,0);scene.draw(w,h,dt);retryFrame=false}
+  catch(e){
+   // Recover transient canvas failures without discarding the selected
+   // system or advancing its clock twice. Never retry a persistent error.
+   const info=[e.name,e.message,e.stack].join(' ');
+   if(!retryFrame&&e instanceof DOMException){
+    console.warn('Retrying scene frame',info);
+    retryFrame=true;last=0;background=null;layout();needsDraw=true;return
+   }
+   console.error('Scene interrupted',info);close();note('Scene interrupted. Reopen the view to try again.')
+  }
  }
  api.begin=()=>{const id=++session;return ()=>session===id};
  api.invalidate=()=>needsDraw=true;api.panel=showPanel;
