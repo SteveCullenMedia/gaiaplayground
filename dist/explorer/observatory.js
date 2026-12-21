@@ -350,7 +350,13 @@ observatory=(()=>{
   const title=document.createElement('h2');title.textContent=p.star?hostName(host):p.name;card.append(title);
   const fact=(key,value)=>{
    const row=document.createElement('div'),b=document.createElement('b');row.className='ob-fact';
-   row.textContent=key;b.textContent=value;row.append(b);card.append(row)
+   row.textContent=key;
+   // The astronomical symbols (Earth, Sun) fall back to a wide circled-plus glyph that collides with the unit letter; set them smaller and spaced.
+   for(const part of String(value).split(/([⊕☉])/)){
+    if(/^[⊕☉]$/.test(part)){const s=document.createElement('span');s.className='ob-sym';s.textContent=part;b.append(s)}
+    else if(part)b.append(part)
+   }
+   row.append(b);card.append(row)
   };
   const value=(x,u)=>x>0?fmt(x)+' '+u:'Unknown';
   if(p.star){fact('Radius',value(p.rs,'R☉'));fact('Mass',value(p.ms,'M☉'));fact('Temperature',value(p.temp,'K'));fact('Archive distance',value(host.d,'ly'));
