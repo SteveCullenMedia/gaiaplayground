@@ -552,8 +552,8 @@ void main(){
    out.notes.push({effect:'Granule size from surface gravity',evidence:g.cells?'inferred':'illustrative',credit:'Schwarzschild 1975',source:doi('10.1086/153313'),
     text:g.cells?'About '+fmt(g.cells)+' granules would span the disk (scale ∝ T/g from log g '+kind.logg.toFixed(2)+' ('+inputs.logg.from+'), R '+fmt3(rs)+' R☉ ('+inputs.rs.from+'), Teff '+Math.round(temp)+' K ('+inputs.teff.from+')); '+(g.factor>1.05?'drawn '+fmt(g.shown)+' across, enlarged '+fmt(g.factor)+'×.':'drawn at that count.'):'Surface gravity unknown: granule size illustrative.'})
   }
-  // Task 029: spot coverage, measured or class default (activity.js), labelled.
-  if(typeof Activity!=='undefined'){const n=Activity.note(body);if(n)out.notes.push(n)}
+  // Tasks 029/033: spot coverage, measured or class default (activity.js), labelled.
+  if(typeof Activity!=='undefined')out.notes.push(...Activity.notes(body));   // task 033: spots, faculae, loops, field model
   if(active?.flares){
    const fl=active.flares;
    out.flares=fl;out.spots=1;
