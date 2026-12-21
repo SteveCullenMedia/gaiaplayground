@@ -384,7 +384,14 @@ const Tours=(()=>{
   }
   return true
  }
- function disk(p,r,t,stellar,phase=0,light=0,kelvin,host,distance,frame){
+ function disk(p,r,t,stellar,phase=0,light=0,kelvin,host,distance,frame,context){
+  // Opt-in GPU photosphere (star-gl.js). It returns null on any failure,
+  // and this CPU path stays the default and the fallback.
+  if(stellar&&typeof StarGL!=='undefined'&&StarGL.active()){
+   const map=surface(p,true);
+   const tile=StarGL.disk({key:p.name+'/'+(p.temp||0),map,t,temp:StellarClass.of(p).temp||p.temp,radius:r,context,frame:frame||starFrame(null,map.photosphere.tilt)});
+   if(tile)return tile
+  }
   const n=stellar?(r<58?96:384):r>55?256:r>29?144:r>12?72:32;
   const mesh=sphere(n),{image,normal,c,tile}=mesh,out=image.data;
   if(stellar&&!frame)frame=starFrame(null,surface(p,true).photosphere.tilt);
@@ -707,7 +714,7 @@ const Tours=(()=>{
   atmosphere(c,star,r,t,color,frame);
   arcades(c,star,r,t,-1,frame);
   c.globalCompositeOperation='source-over';
-  c.drawImage(disk(p,r,t,true,0,0,undefined,undefined,undefined,frame),-r,-r,r*2,r*2);
+  c.drawImage(disk(p,r,t,true,0,0,undefined,undefined,undefined,frame,c),-r,-r,r*2,r*2);
   c.globalCompositeOperation='lighter';
   arcades(c,star,r,t,1,frame);
   if(r>=7){

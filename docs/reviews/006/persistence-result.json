@@ -1,0 +1,50 @@
+{
+ "undo": {
+  "afterBuild": {
+   "name": "Sun",
+   "duration": 20,
+   "portrait": false,
+   "keys": 2
+  },
+  "afterEdit": {
+   "duration": 10,
+   "portrait": true
+  },
+  "afterOneUndo": {
+   "name": "Our Cosmic Neighborhood",
+   "duration": 10,
+   "portrait": true,
+   "keys": 5,
+   "id": 0
+  }
+ },
+ "routeAfterEdit": {
+  "id": -3,
+  "transition": "cut",
+  "route": [
+   "GJ 436",
+   "TRAPPIST-1"
+  ],
+  "slotBytes": 0,
+  "slotHasRoute": false
+ },
+ "routeAfterReload": {
+  "studioActive": true,
+  "id": -3,
+  "name": "Worlds around other suns",
+  "route": [
+   "GJ 436",
+   "TRAPPIST-1"
+  ],
+  "transition": "cut"
+ },
+ "limits": {
+  "linkChars60Keys": 14356,
+  "jsonChars": 10737,
+  "linkLimit": 16000,
+  "v2": "rejected whole file",
+  "future": "unknown field accepted and silently kept",
+  "duration12": "rejected: duration not in preset list",
+  "noVersion": "rejected"
+ }
+}

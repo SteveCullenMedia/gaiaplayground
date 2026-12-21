@@ -1,7 +1,7 @@
 ---
 id: 009
 title: Data: pack sourced stellar and planetary parameters for hosts (class-aware rendering input)
-status: doing
+status: done
 gate: 1
 model: sonnet
 effort: high

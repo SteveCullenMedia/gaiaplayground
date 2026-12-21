@@ -1,0 +1,424 @@
+    0.1s open system=kap%20And&star=1&close=1
+    2.8s play
+   11.0s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   11.6s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   11.6s SYSTEMS CLOSED (returned to Sky)
+   11.6s open system=KELT-9&star=1&close=1
+   14.3s play
+   24.6s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   24.9s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   24.9s SYSTEMS CLOSED (returned to Sky)
+   24.9s open system=TRAPPIST-1&star=1&close=1
+   28.0s play
+   37.6s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   37.9s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   37.9s SYSTEMS CLOSED (returned to Sky)
+   37.9s open system=kap%20And
+   41.2s play
+   44.8s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   45.4s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   45.4s SYSTEMS CLOSED (returned to Sky)
+   45.4s open system=kap%20And&star=1&close=1
+   48.5s play
+   65.2s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   65.4s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   65.4s SYSTEMS CLOSED (returned to Sky)
+   65.4s open system=KELT-9&star=1&close=1
+   68.4s play
+   76.1s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   76.5s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   76.5s SYSTEMS CLOSED (returned to Sky)
+   76.5s open system=TRAPPIST-1&star=1&close=1
+   79.0s play
+   83.7s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   84.4s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   84.4s SYSTEMS CLOSED (returned to Sky)
+   84.4s open system=kap%20And
+   87.6s play
+   91.1s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   91.5s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   91.5s SYSTEMS CLOSED (returned to Sky)
+   91.5s open system=kap%20And&star=1&close=1
+   94.6s play
+   98.5s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   98.8s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+   98.8s SYSTEMS CLOSED (returned to Sky)
+   98.8s open system=KELT-9&star=1&close=1
+  101.8s play
+  109.0s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  109.5s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  109.5s SYSTEMS CLOSED (returned to Sky)
+  109.5s open system=TRAPPIST-1&star=1&close=1
+  112.5s play
+  123.3s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  123.9s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  123.9s SYSTEMS CLOSED (returned to Sky)
+  123.9s open system=kap%20And
+  127.2s play
+  131.5s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  132.1s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  132.1s SYSTEMS CLOSED (returned to Sky)
+  132.1s open system=kap%20And&star=1&close=1
+  135.3s play
+  145.2s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  145.6s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  145.6s SYSTEMS CLOSED (returned to Sky)
+  145.6s open system=KELT-9&star=1&close=1
+  148.7s play
+  157.7s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  158.3s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  158.3s SYSTEMS CLOSED (returned to Sky)
+  158.3s open system=TRAPPIST-1&star=1&close=1
+  161.5s play
+  173.5s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  174.1s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  174.1s SYSTEMS CLOSED (returned to Sky)
+  174.1s open system=kap%20And
+  177.2s play
+  180.9s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  181.5s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  181.5s SYSTEMS CLOSED (returned to Sky)
+  181.5s open system=kap%20And&star=1&close=1
+  184.6s play
+  193.2s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  193.5s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  193.5s SYSTEMS CLOSED (returned to Sky)
+  193.5s open system=KELT-9&star=1&close=1
+  195.7s play
+  202.9s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  203.4s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  203.4s SYSTEMS CLOSED (returned to Sky)
+  203.4s open system=TRAPPIST-1&star=1&close=1
+  206.5s play
+  226.4s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  227.0s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  227.0s SYSTEMS CLOSED (returned to Sky)
+  227.0s open system=kap%20And
+  230.0s play
+  233.8s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  234.1s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  234.1s SYSTEMS CLOSED (returned to Sky)
+  234.1s open system=kap%20And&star=1&close=1
+  236.5s play
+  241.0s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  241.4s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  241.4s SYSTEMS CLOSED (returned to Sky)
+  241.4s open system=KELT-9&star=1&close=1
+  244.6s play
+  251.5s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  252.0s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  252.0s SYSTEMS CLOSED (returned to Sky)
+  252.0s open system=TRAPPIST-1&star=1&close=1
+  255.3s play
+  267.6s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  267.9s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  267.9s SYSTEMS CLOSED (returned to Sky)
+  267.9s open system=kap%20And
+  271.1s play
+  275.1s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  275.7s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  275.7s SYSTEMS CLOSED (returned to Sky)
+  275.7s open system=kap%20And&star=1&close=1
+  278.0s play
+  287.5s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  288.0s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  288.0s SYSTEMS CLOSED (returned to Sky)
+  288.0s open system=KELT-9&star=1&close=1
+  291.1s play
+  297.9s console.error: InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  298.4s CANVAS THROW drawImage source 0x0 args 0,0,0,0 -> InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+InvalidStateError: Failed to execute 'drawImage' on 'CanvasRenderingContext2D': The image argument is a canvas element with a width or height of 0.
+    at P.<computed> [as drawImage] (<anonymous>:6:50)
+    at backdrop (http://127.0.0.1:8765/explorer/observatory.js?v=42:536:5)
+    at Object.paint [as draw] (http://127.0.0.1:8765/explorer/observatory.js?v=42:553:28)
+    at Object.tick (http://127.0.0.1:8765/explorer/observatory.js?v=42:32:41)
+    at frame (http://127.0.0.1:8765/app.js?v=40:1444:67)
+  298.4s SYSTEMS CLOSED (returned to Sky)
+  298.4s open system=TRAPPIST-1&star=1&close=1
+  301.6s play
+  301.6s open space=kap And view=star
+  303.1s console.warning: [.WebGL-0x3f94014fa200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+  303.1s console.warning: [.WebGL-0x3f94014fa200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+  303.1s console.warning: [.WebGL-0x3f94014fa200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+  303.2s console.warning: [.WebGL-0x3f94014fa200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+  372.9s SUMMARY {"variant":"ee08eba","minutes":5,"cycles":27,"console":30,"warn":4,"error":26,"pageerror":0,"canvas":26,"closed":26,"frames":0,"mem":{"used":42100000,"total":44700000}}

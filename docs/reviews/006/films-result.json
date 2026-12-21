@@ -1,0 +1,186 @@
+{
+ "cinema-1-hosts": {
+  "title": "Worlds Beyond |  | route=-",
+  "err": [],
+  "frames": [
+   144,
+   144,
+   144
+  ],
+  "a_vs_b": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "a_vs_perturbed": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "distinctFrames": 144,
+  "sizeMB": 13.2
+ },
+ "cinema-2-trails": {
+  "title": "The Moving Universe |  | route=-",
+  "err": [],
+  "frames": [
+   144,
+   144,
+   144
+  ],
+  "a_vs_b": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "a_vs_perturbed": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "distinctFrames": 144,
+  "sizeMB": 13.4
+ },
+ "cinema-4-pale-blue": {
+  "title": "The Pale Blue Perspective |  | route=-",
+  "err": [],
+  "frames": [
+   144,
+   144,
+   144
+  ],
+  "a_vs_b": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "a_vs_perturbed": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "distinctFrames": 144,
+  "sizeMB": 13.4
+ },
+ "doc-model": {
+  "title": "TRAPPIST-1 b |  | route=-",
+  "err": [],
+  "frames": [
+   144,
+   144,
+   144
+  ],
+  "a_vs_b": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "a_vs_perturbed": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "distinctFrames": 144,
+  "sizeMB": 5.7
+ },
+ "doc-tess": {
+  "title": "GJ 436 b |  | route=-",
+  "err": [],
+  "frames": [
+   144,
+   144,
+   144
+  ],
+  "a_vs_b": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "a_vs_perturbed": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "distinctFrames": 144,
+  "sizeMB": 5.5
+ },
+ "star-flyby": {
+  "title": "Canopus · From the Sun |  | route=-",
+  "err": [],
+  "frames": [
+   144,
+   144,
+   144
+  ],
+  "a_vs_b": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "a_vs_perturbed": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "distinctFrames": 144,
+  "sizeMB": 6.8
+ },
+ "route": {
+  "title": "Worlds around other suns |  | route=-",
+  "err": [],
+  "frames": [
+   144,
+   144,
+   144
+  ],
+  "a_vs_b": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "a_vs_perturbed": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "distinctFrames": 144,
+  "sizeMB": 13
+ },
+ "director-showcase": {
+  "title": "Light of other suns |  | route=-",
+  "err": [],
+  "frames": [
+   0,
+   0,
+   0
+  ],
+  "a_vs_b": {
+   "nA": 0,
+   "nB": 0,
+   "differing": 0,
+   "first": []
+  },
+  "a_vs_perturbed": {
+   "nA": 0,
+   "nB": 0,
+   "differing": 0,
+   "first": []
+  },
+  "distinctFrames": 0,
+  "sizeMB": 2.9
+ }
+}
