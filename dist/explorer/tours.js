@@ -68,7 +68,10 @@ const Tours=(()=>{
    normal[k+4]=Math.asin(y)/Math.PI+.5;
    image.data[i*4+3]=255*min(1,.5+z*n*.25)
   }
-  const s={tile,c,image,normal,invCos,flow};spheres.set(n,s);return s
+  // uv0 keeps the screen-pole UVs so a planet drawn without a frame after a
+  // tilted one gets exactly today's mapping back (planetUV).
+  const uv0=new Float32Array(2*n*n);for(let i=0;i<n*n;i++){uv0[2*i]=normal[i*5+3];uv0[2*i+1]=normal[i*5+4]}
+  const s={tile,c,image,normal,invCos,flow,uv0};spheres.set(n,s);return s
  }
  // Periodic value noise on a rotating equirectangular map. Surface features
  // are illustrative. Spot locations, spin and palette are not observations.
@@ -526,6 +529,22 @@ const Tours=(()=>{
   }
   return true
  }
+ // Planet body frame (task 032), the starFrame convention: column j is body
+ // axis j in view coordinates (x right, y down, z to the viewer). The spin
+ // is about body -Y, so the frame from starFrame(view,0) puts the planet's
+ // spin axis on the orbit normal (zero obliquity assumed, as for the star)
+ // and turns it with the camera. No frame: the screen-up pole of an
+ // edge-on view, exactly as before.
+ const IDENTITY=[1,0,0,0,1,0,0,0,1];
+ const tiltedFrame=m=>!!m&&m.some((v,i)=>v!==IDENTITY[i]);
+ function planetUV(mesh,m){
+  if(tiltedFrame(m))return starUV(mesh,m);
+  if(!tiltedFrame(mesh.axes))return false;
+  const {normal,uv0}=mesh;mesh.axes=IDENTITY;
+  for(let i=0,k=0;i<uv0.length;i+=2,k+=5){normal[k+3]=uv0[i];normal[k+4]=uv0[i+1]}
+  return true
+ }
+ function planetFrame(view){return view?starFrame(view,0):null}
  function disk(p,r,t,stellar,phase=0,light=0,kelvin,host,distance,frame,context){
   // Opt-in GPU photosphere (star-gl.js). It returns null on any failure,
   // and this CPU path stays the default and the fallback.
@@ -536,19 +555,20 @@ const Tours=(()=>{
   }
   // Opt-in GPU planet surface (planet-gl.js) on the same context.
   if(!stellar&&typeof PlanetGL!=='undefined'&&PlanetGL.active()){
-   const style=look(p,kelvin),tile=PlanetGL.disk({key:p.name+'/'+style.group,body:p,map:surface(p,false),style,t,phase,light,host,distance,radius:r,context});
+   const style=look(p,kelvin),tile=PlanetGL.disk({key:p.name+'/'+style.group,body:p,map:surface(p,false),style,t,phase,light,host,distance,radius:r,context,frame:tiltedFrame(frame)?frame:undefined});
    if(tile)return tile
   }
   const n=stellar?(r<58?96:384):r>55?256:r>29?144:r>12?72:32;
   const mesh=sphere(n),{image,normal,c,tile}=mesh,out=image.data;
   if(stellar&&!frame)frame=starFrame(null,surface(p,true).photosphere.tilt);
-  const changed=stellar&&starUV(mesh,frame);
+  const changed=stellar?starUV(mesh,frame):planetUV(mesh,frame);
   if(!changed&&mesh.last===p&&mesh.time===t&&mesh.phase===phase&&mesh.light===light&&mesh.kelvin===kelvin&&mesh.host===host&&mesh.distance===distance)return tile;
   mesh.host=host;mesh.distance=distance;
   mesh.last=p;mesh.time=t;mesh.phase=phase;mesh.light=light;mesh.kelvin=kelvin;
   const map=surface(p,stellar),{field,width,height,bands,offset}=map;
   const style=stellar?null:look(p,kelvin),gas=style?.gas;
-  if(map.art)return PlanetArt.paint(mesh,map,style,t,phase,light,host,distance);
+  const P=!stellar&&tiltedFrame(frame)?[frame[1],frame[4],frame[7]]:null;
+  if(map.art)return PlanetArt.paint(mesh,map,style,t,phase,light,host,distance,P);
   // Artistic differential rotation. Bounded shear keeps adjacent cloud
   // belts coherent even after long simulations or a reverse seek.
   const {flow,invCos}=mesh;
@@ -577,10 +597,17 @@ const Tours=(()=>{
   const C=map.photosphere?.c,D=map.photosphere?.d;
   const A=map.photosphere?.a,B=map.photosphere?.b;
   for(let row=0,i=0,k=0;row<n;row++){
-   const turn=flow[row],sec=invCos[row],end=(row+1)*n*4;
+   let turn=flow[row],sec=invCos[row];const end=(row+1)*n*4;
    for(;i<end;i+=4,k+=5){
     if(!out[i+3])continue;
     const x=normal[k],y=normal[k+1],z=normal[k+2];
+    // A tilted planet frame: latitude varies along a screen row.
+    let py=y;
+    if(P){
+     py=P[0]*x+P[1]*y+P[2]*z;sec=1/sqrt(max(1e-6,1-py*py));
+     const lat=normal[k+4],shear=gas?.006*sin(lat*bands+offset)*sin(t*3.6+lat*4):0;
+     turn=((spin+shear)%1+1)%1
+    }
     const u=(normal[k+3]+turn)*width,ix=floor(u),v=normal[k+4]*(height-1);
     const iy=min(height-2,floor(v)),j=iy*width+ix%width,q=(ix+1)%width+iy*width;
     const a=field[j],b=field[q],d=field[j+width],e=field[q+width];
@@ -633,7 +660,10 @@ const Tours=(()=>{
      }else{
       // Transform the light into the local east and south basis before
       // applying the terrain gradient. The relief follows a rotating sphere.
-      const east=(z*lx-x*phase)*sec,south=(ly-y*incidence)*sec;
+      // East is pole x normal, south the pole's tangent part (P = screen down
+      // reduces to the original expressions).
+      const east=(P?lx*(P[1]*z-P[2]*y)+ly*(P[2]*x-P[0]*z)+phase*(P[0]*y-P[1]*x):z*lx-x*phase)*sec;
+      const south=((P?P[0]*lx+P[1]*ly+P[2]*phase:ly)-py*incidence)*sec;
       const du=((b-a)*(1-v+iy)+(e-d)*(v-iy))*min(2,sec);
       const dv=(d-a)*(1-u+ix)+(e-b)*(u-ix);
       const slope=1.9*(east*du+south*dv);
@@ -653,7 +683,10 @@ const Tours=(()=>{
   c.putImageData(image,0,0);
   return tile
  }
- function world(c,p,x,y,r,t=0,phase=0,light=0,kelvin,host,distance){
+ // view (optional): the camera of the orbit drawing, as for sun(): a plane
+ // {rotation,tilt} (Systems, tours) or an eye {eye,f,r,u} (Space). The
+ // planet's spin axis then follows the camera like the star's.
+ function world(c,p,x,y,r,t=0,phase=0,light=0,kelvin,host,distance,view){
   if(!(r>0))return;
   const style=look(p,kelvin);
   c.save();c.translate(x,y);
@@ -670,7 +703,7 @@ const Tours=(()=>{
    c.fillStyle=haze;c.fillRect(-r*1.24,-r*1.24,r*2.48,r*2.48);c.restore()
   }
   // A GPU tidal shape is drawn about the catalog radius (extent > 1).
-  const tile=disk(p,r,t,false,phase,light,kelvin,host,distance,undefined,c),e=tile.planetExtent||1;
+  const tile=disk(p,r,t,false,phase,light,kelvin,host,distance,planetFrame(view)||undefined,c),e=tile.planetExtent||1;
   c.drawImage(tile,-r*e,-r*e,2*r*e,2*r*e);c.restore()
  }
  // Project an arcade of expanding magnetic arches from each bipolar region.
@@ -992,7 +1025,7 @@ const Tours=(()=>{
      PlanetPhysics.trace(c,p,px,py,r,light,Math.atan2(prev[1]-py,prev[0]-px),u,local.ratio)
     }
     const phase=-z/max(.1,Math.hypot((px-x)/d,(py-y)/d,z));
-    world(c,p,px,py,r,u,phase,light,local.temp,model.star,p.a/sqrt(local.ratio));
+    world(c,p,px,py,r,u,phase,light,local.temp,model.star,p.a/sqrt(local.ratio),{rotation:angle,tilt:Math.acos(-tilt)});
     if(fx.Text&&py-r>83&&py<h-175&&px>68&&px<w-68&&!used.some(([a,b])=>Math.abs(px-a)<138&&Math.abs(py-r-b)<31)){
      c.globalAlpha*=hero?1:ramp((opacity-.42)/.38);
      used.push([px,py-r]);
@@ -1033,5 +1066,5 @@ const Tours=(()=>{
   }
   c.restore()
  }
- return {starFrame,hotSurface,spinOf,spinNote,rotationNote,rotationOf,STAR_DAYS_PER_SECOND,photosphere:p=>surface(p,true).photosphere,ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
+ return {starFrame,planetFrame,hotSurface,spinOf,spinNote,rotationNote,rotationOf,STAR_DAYS_PER_SECOND,photosphere:p=>surface(p,true).photosphere,ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
 })();
