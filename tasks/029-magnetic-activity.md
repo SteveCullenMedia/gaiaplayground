@@ -6,11 +6,13 @@ gate: 3
 model: opus
 effort: high
 depends: 020 021 026
-budget_usd: 8
+budget_usd: 9
 reads: CLAUDE.md sessions/020.md sessions/021.md sessions/026.md docs/reviews/007-visual-taxonomy.md dist/explorer/star-gl.js dist/explorer/stellar-class.js dist/explorer/host-params.js dist/explorer/tours.js
 touches: dist/explorer/star-gl.js dist/explorer/stellar-class.js dist/explorer/activity.js dist/explorer/tours.js dist/explorer/index.html dist/explorer/sw.js dist/explorer/evidence.js scripts/activity-test.cjs scripts/orbit-test.mjs tests/golden/ docs/design/ACTIVITY.md sessions/029.md
 ---
 # Make the active stars look magnetic
+
+0. **Measured stellar inclination (Steve approved, Dec 21, 2026: "Yes, use the measured pole tilt").** Where a paper measures the star's inclination i★ (gravity-darkening fits: KELT-9 b host, WASP-189, kap And; asteroseismology or v sin i + P_rot + R where published), build the spin axis from i★ (tilt toward/away from us) together with HostParams λ (026's single source), giving the full 3D orientation; caption "i★ = X ± Y° measured (ref)". Where only λ is known, keep 026's behaviour; never invent i★. One source for both GPU and CPU (026's spinOf frame); extend spin-test with an i★ case. Do this first, as its own commit.
 
 Steve's ask: sunspots, magnetic field lines, the plasma, granulation. 020 gave granulation by log g, flares at published rates and generic spots. Now make magnetic activity specific and measured.
 
