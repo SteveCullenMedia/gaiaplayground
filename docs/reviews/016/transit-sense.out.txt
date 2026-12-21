@@ -1,0 +1,8 @@
+kap And Systems/tours Orbits.position L_z sign 1
+  transit view: planet front true sky dx 3.93e-4 => screen moves right ; star near-side surface moves right (transit() passes no view: default frame; longitude decreases with time)
+KELT-9 Systems/tours Orbits.position L_z sign 1
+  transit view: planet front true sky dx 1.27e-2 => screen moves right ; star near-side surface moves right (transit() passes no view: default frame; longitude decreases with time)
+TRAPPIST-1 Systems/tours Orbits.position L_z sign 1
+  transit view: planet front true sky dx 8.64e-2 => screen moves right ; star near-side surface moves right (transit() passes no view: default frame; longitude decreases with time)
+HD 189733 Systems/tours Orbits.position L_z sign 1
+  transit view: planet front true sky dx 2.54e-2 => screen moves right ; star near-side surface moves right (transit() passes no view: default frame; longitude decreases with time)

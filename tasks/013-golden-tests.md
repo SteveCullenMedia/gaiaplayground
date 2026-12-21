@@ -1,7 +1,7 @@
 ---
 id: 013
 title: Test guardrails: golden-image + CSS smoke suite, repair the DOM harnesses, wire into the gate
-status: doing
+status: done
 gate: 2
 model: sonnet
 effort: high
