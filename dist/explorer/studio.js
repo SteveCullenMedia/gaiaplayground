@@ -268,6 +268,7 @@ cinema=(()=>{
   const waits=[];
   if(typeof HostParams!=='undefined')waits.push(HostParams.settle());
   if(typeof Photometry!=='undefined'&&typeof Photometry.load==='function')waits.push(Photometry.load('/explorer/limb-darkening.json'));
+  if(!waits.length){filmSettled=true;return Promise.resolve()}
   return Promise.allSettled(waits).then(()=>{filmSettled=true})
  }
  function pause(){
@@ -277,7 +278,7 @@ cinema=(()=>{
   if(state.playing){pause();return}
   if(needsHosts()&&!hostData.length){fetchHosts();note('Loading exoplanet hosts. Try Play again shortly.');return}
   // Every asset that changes film pixels must be in place before the first frame so the film is the same whenever it starts.
-  if(!filmSettled){note('Loading measured star data…');filmReady().then(()=>{if(state.active&&!state.playing)play()});return}
+  if(!filmSettled){const wait=filmReady();if(!filmSettled){note('Loading measured star data…');wait.then(()=>{if(state.active&&!state.playing)play()});return}}
   commit();if(nowAt>=1)seek(0);
   sound?.play(nowAt,sec,+getEl('Speed').value);
   state.playing=true;last=0;perfLast=0;getEl('Play').innerHTML=icon('pause');
