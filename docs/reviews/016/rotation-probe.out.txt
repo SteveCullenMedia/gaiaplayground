@@ -1,0 +1,18 @@
+kap And seeded illustrative tilt 0.0000 rad
+[Systems] max |spin axis . orbit normal| over 325 poses = 1.00e+0 => obliquity NaN deg
+[Systems] spin axis in orbital frame = (-sin tilt, cos tilt, 0); max deviation 1.41e+0 (rigid with the orbits)
+[Tours]   max |spin axis . orbit normal| = 1.00e+0
+[Space]   centred camera, 200 orbits/rolls/zooms: world spin axis drift max 0.00 deg; frame orthonormality error 7.77e-16
+[Space]   world spin axis 0.000,1.000,0.000 (ephemeris orbit normal for i=90 deg is +/-Y; angle to Y 0.0 deg = seeded tilt)
+[Space]   steer 3 deg off-axis: drawn vs perspective-projected spin axis differ by 0.000 deg; ortho err 0.00e+0
+[Space]   steer 11 deg off-axis: drawn vs perspective-projected spin axis differ by 0.000 deg; ortho err 4.44e-16
+[Space]   steer 23 deg off-axis: drawn vs perspective-projected spin axis differ by 0.000 deg; ortho err 0.00e+0
+[Space]   steer 34 deg off-axis: drawn vs perspective-projected spin axis differ by 0.000 deg; ortho err 0.00e+0
+[Space]   kap And (kap And b): angle(star spin, orbit angular momentum) = 30.0 deg prograde
+[Space]   KELT-9 (KELT-9 b): angle(star spin, orbit angular momentum) = 3.2 deg prograde
+[Space]   TRAPPIST-1 (TRAPPIST-1 b): angle(star spin, orbit angular momentum) = 0.3 deg prograde
+[Space]   HD 189733 (HD 189733 b): angle(star spin, orbit angular momentum) = 4.3 deg prograde
+[Space]   WASP-121 (WASP-121 b): angle(star spin, orbit angular momentum) = 1.5 deg prograde
+[Systems] surface point through drags (x,y,near): 0.61/0.64/0.46  0.37/0.73/0.57  0.11/0.77/0.62  0.61/0.64/0.46  0.61/0.75/0.27  0.61/0.64/0.46  0.44/0.81/0.39  0.61/0.64/0.46
+[Systems] returns to start after reversal: true
+[Systems] drag right (+dx): near side of orbit moves LEFT (opposite of grab) ; drag down (+dy): near side moves down (grab)

@@ -13,7 +13,7 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const document={createElement(){
  return {getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}})}
 }};
-const tours=read('explorer/tours.js').replace('return {hotSurface,','return {starUV,starFrame,sphere,surface,hotSurface,');
+const tours=read('explorer/tours.js').replace(/return \{(starFrame,)?hotSurface,/,'return {starUV,starFrame,sphere,surface,hotSurface,');
 const T=Function('document','get','clamp',read('orbits.js')+'\n'+read('explorer/stellar-class.js')+'\n'+tours+';return Tours')(document,async n=>JSON.parse(read(n)),clamp);
 const G=Function('document',read('explorer/star-gl.js')+';return StarGL')(document);
 assert.equal(G.active(),false,'Default remains the CPU path');
