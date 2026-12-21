@@ -1,0 +1,418 @@
+'use strict';
+// Sol (task 035): our Solar System as a Systems target.
+// Observed / measured: positions (Astronomy Engine, astro.js, VSOP87 truncated, already shipped), radii, masses,
+// rotation, obliquity and orbital elements (NASA NSSDCA Planetary Fact Sheet, read 2026-12-21, page dated
+// 13 Nov 2026), spin poles and prime meridians (IAU WGCCRE 2015, Archinal et al. 2018,
+// doi:10.1007/s10569-017-9805-5, as implemented in NAIF pck00011.tpc, read 2026-12-21), Saturn/Uranus/Neptune ring
+// radii and optical depths (NSSDCA ring fact sheets). Spacecraft surface maps come from SolMaps (task 036) when
+// present; otherwise every surface is a procedural illustration and is labelled so.
+// Coordinates: ecliptic J2000 (x to the equinox, z to ecliptic north). Systems' orbital plane gets [x, -y] and the
+// height z, so face-on Systems looks down from ecliptic north and the planets move counterclockwise.
+const Sol=window.Sol=(()=>{
+ const A=typeof Astronomy!=='undefined'?Astronomy:null;
+ const AU=149597870.7,D=Math.PI/180,tau=Math.PI*2,EARTH_KM=6378.137,EARTH_KG=5.97;
+ const FACT='https://nssdc.gsfc.nasa.gov/planetary/factsheet/',IAU='https://doi.org/10.1007/s10569-017-9805-5';
+ const PCK='https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc';
+ // Fact sheet rows (planetary table + per-planet sheets): eq/polar radius km, mass 1e24 kg, sidereal rotation h
+ // (negative = retrograde), obliquity deg, orbital period d, distance from Sun 1e6 km (semimajor axis), eccentricity,
+ // inclination deg, mean temperature C, moons, rings. Pole: IAU [ra0, ra/century, dec0, dec/century, W0, W/day].
+ const BODY={
+  mercury:{name:'Mercury',page:'mercuryfact.html',eq:2440.5,polar:2438.3,mass:.330,rot:1407.6,obl:.034,period:88.0,dist:57.9,e:.206,i:7.0,tc:167,moons:0,rings:false,pole:[281.0103,-.0328,61.4155,-.0049,329.5988,6.1385108],kind:'rock'},
+  venus:{name:'Venus',page:'venusfact.html',eq:6051.8,polar:6051.8,mass:4.87,rot:-5832.6,obl:177.36,period:224.7,dist:108.2,e:.007,i:3.4,tc:464,moons:0,rings:false,pole:[272.76,0,67.16,0,160.20,-1.4813688],kind:'veil',atmo:[1,.93,.78,.03]},
+  earth:{name:'Earth',page:'earthfact.html',eq:6378.137,polar:6356.752,mass:5.97,rot:23.9345,obl:23.44,period:365.2,dist:149.6,e:.017,i:0,tc:15,moons:1,rings:false,pole:[0,-.641,90,-.557,190.147,360.9856235],kind:'earth',atmo:[.35,.6,1,.022],pole2009:true},
+  mars:{name:'Mars',page:'marsfact.html',eq:3396.2,polar:3376.2,mass:.642,rot:24.6229,obl:25.19,period:687.0,dist:228.0,e:.094,i:1.8,tc:-65,moons:2,rings:false,pole:[317.269202,-.10927547,54.432516,-.05827105,176.049863,350.891982443297],kind:'mars',mars:true,atmo:[.95,.62,.42,.012]},
+  jupiter:{name:'Jupiter',page:'jupiterfact.html',eq:71492,polar:66854,mass:1898,rot:9.9250,obl:3.13,period:4331,dist:778.5,e:.049,i:1.3,tc:-110,moons:95,rings:true,pole:[268.056595,-.006499,64.495303,.002413,284.95,870.5360000],kind:'jupiter',atmo:[.95,.9,.8,.008]},
+  saturn:{name:'Saturn',page:'saturnfact.html',eq:60268,polar:54364,mass:568,rot:10.656,obl:26.73,period:10747,dist:1432.0,e:.052,i:2.5,tc:-140,moons:274,rings:true,pole:[40.589,-.036,83.537,-.004,38.90,810.7939024],kind:'saturn',atmo:[.95,.88,.7,.008]},
+  uranus:{name:'Uranus',page:'uranusfact.html',eq:25559,polar:24973,mass:86.8,rot:-17.24,obl:97.77,period:30589,dist:2867.0,e:.047,i:.8,tc:-195,moons:28,rings:true,pole:[257.311,0,-15.175,0,203.81,-501.1600928],kind:'uranus',atmo:[.6,.85,.95,.01]},
+  neptune:{name:'Neptune',page:'neptunefact.html',eq:24764,polar:24341,mass:102,rot:16.11,obl:28.32,period:59800,dist:4515.0,e:.010,i:1.8,tc:-200,moons:16,rings:true,pole:[299.36,0,43.46,0,249.978,541.1397757],kind:'neptune',atmo:[.45,.6,1,.01],neptuneN:true},
+  pluto:{name:'Pluto',page:'plutofact.html',eq:1188,polar:1188,mass:.0130,rot:-153.2928,obl:119.51,period:90560,dist:5906.4,e:.244,i:17.2,tc:-225,moons:5,rings:false,pole:[132.993,0,-6.163,0,302.695,56.3625225],kind:'pluto',dwarf:true,positivePole:true}
+ };
+ // Moons: radii from the Moon and Jovian satellite fact sheets; poles IAU (Moon: 2009 values kept in pck00011).
+ const MOON={
+  moon:{name:'Moon',parent:'earth',page:'moonfact.html',eq:1738.1,polar:1736.0,pole:[269.9949,.0031,66.5392,.0130,38.3213,13.17635815],kind:'moon'},
+  io:{name:'Io',parent:'jupiter',page:'joviansatfact.html',eq:1821.5,polar:1821.5,pole:[268.05,-.009,64.50,.003,200.39,203.4889538],kind:'io'},
+  europa:{name:'Europa',parent:'jupiter',page:'joviansatfact.html',eq:1560.8,polar:1560.8,pole:[268.08,-.009,64.51,.003,36.022,101.3747235],kind:'europa'},
+  ganymede:{name:'Ganymede',parent:'jupiter',page:'joviansatfact.html',eq:2631.2,polar:2631.2,pole:[268.20,-.009,64.57,.003,44.064,50.3176081],kind:'ganymede'},
+  callisto:{name:'Callisto',parent:'jupiter',page:'joviansatfact.html',eq:2410.3,polar:2410.3,pole:[268.72,-.009,64.83,.003,259.51,21.5710715],kind:'callisto'}
+ };
+ // Ring zones from the ring fact sheets: [inner km, outer km, normal optical depth, albedo, rgb]. Where the sheet
+ // gives a range (C 0.05-0.35, B 0.4-2.5, A 0.4-1.0) the radial structure inside it is illustrative.
+ const RINGS={
+  saturn:{zones:[[74658,91975,.05,.35,.2,[.62,.58,.52]],[91975,117507,.4,2.5,.5,[.86,.78,.64]],[117507,122340,0,.1,.3,[.6,.56,.5]],[122340,136780,.4,1,.5,[.8,.74,.63]],[139826,139826,.1,.1,.6,[.86,.82,.76]]],
+   gaps:[[133410,'Encke'],[136487,'Keeler']],note:'C, B, A rings and the Cassini Division at the NSSDCA radii; structure inside each ring illustrative'},
+  uranus:{zones:[[41837,41837,.3,.3,.015,[.8,.82,.85],1.5],[42234,42234,.5,.5,.015,[.8,.82,.85],2],[42571,42571,.3,.3,.015,[.8,.82,.85],2],[44718,44718,.4,.4,.015,[.8,.82,.85],7],[45661,45661,.3,.3,.015,[.8,.82,.85],8],[47176,47176,.4,.4,.015,[.8,.82,.85],1.6],[47627,47627,.3,.3,.015,[.8,.82,.85],2.5],[48300,48300,.5,.5,.015,[.8,.82,.85],5],[50024,50024,.1,.1,.015,[.8,.82,.85],2],[51149,51149,.5,2.3,.018,[.85,.85,.85],58]],
+   boost:25,note:'Narrow rings at the NSSDCA radii; albedo about 0.015, brightened ×25 to be visible'},
+  neptune:{zones:[[41900,41900,1e-4,1e-4,.015,[.8,.8,.85],2000],[53200,53200,.01,.01,.015,[.8,.8,.85],100],[53200,53200,1e-4,1e-4,.015,[.8,.8,.85],4000],[62933,62933,.01,.1,.015,[.85,.85,.88],15]],
+   boost:25,note:'Galle, Le Verrier, Lassell and Adams rings at the NSSDCA radii, brightened ×25 to be visible'},
+  jupiter:{zones:[],note:''}
+ };
+ const ORDER=['mercury','venus','earth','mars','jupiter','saturn','uranus','neptune','pluto'];
+ const NAMES=['solar system','sol','sun','the sun','our solar system','solar'];
+ const params=new URLSearchParams(typeof location!=='undefined'?location.search:'');
+ const useMaps=params.get('maps')!=='0';
+ let epoch=Date.now();
+ const ECL=A?A.Rotation_EQJ_ECL().rot:[[1,0,0],[0,.9174821430670688,-.3977769691083922],[0,.3977769691083922,.9174821430670688]];
+ const toEcl=v=>[ECL[0][0]*v[0]+ECL[1][0]*v[1]+ECL[2][0]*v[2],ECL[0][1]*v[0]+ECL[1][1]*v[1]+ECL[2][1]*v[2],ECL[0][2]*v[0]+ECL[1][2]*v[1]+ECL[2][2]*v[2]];
+ const time=days=>new Date(epoch+days*864e5);
+ const astroTime=days=>A.MakeTime(time(days));
+ // Heliocentric ecliptic J2000 position in AU straight from astro.js.
+ function helio(id,days){
+  const t=astroTime(days);
+  if(MOON[id]){
+   const parent=helio(MOON[id].parent,days);
+   const v=id==='moon'?A.GeoMoon(t):A.JupiterMoons(t)[id];
+   const e=toEcl([v.x,v.y,v.z]);return [parent[0]+e[0],parent[1]+e[1],parent[2]+e[2]]
+  }
+  const v=A.HelioVector(BODY[id].name,t);return toEcl([v.x,v.y,v.z])
+ }
+ const plane=e=>[e[0],-e[1],e[2]];
+ function position(p,days){return p.star?[0,0,0]:plane(helio(p.id,days))}
+ // Spin frame from the IAU elements: pole N, prime meridian M, both ecliptic J2000.
+ function frame(id,days){
+  const b=BODY[id]||MOON[id],[a0,a1,d0,d1,w0,w1]=b.pole,T=days2000(days)/36525,d=days2000(days);
+  let ra=a0+a1*T,dec=d0+d1*T,W=w0+w1*d;
+  // Mars: the three periodic terms above 0.01 deg from pck00011 (BODY499_NUT_PREC_*, angles 15, 20, 26 of
+  // BODY4_NUT_PREC_ANGLES); the remaining terms are below 0.0003 deg and are omitted.
+  if(b.mars){ra+=.419057*Math.sin((79.398797+.5042615*T)*D);dec+=1.591274*Math.cos((166.325722+.5042615*T)*D);W+=.584542*Math.sin((95.391654+.5042615*T)*D)}
+  if(b.neptuneN){const N=(357.85+52.316*T)*D;ra+=.70*Math.sin(N);dec-=.51*Math.cos(N);W-=.48*Math.sin(N)}
+  ra*=D;dec*=D;W=((W%360)+360)%360*D;
+  const N=[Math.cos(dec)*Math.cos(ra),Math.cos(dec)*Math.sin(ra),Math.sin(dec)],Q=[-Math.sin(ra),Math.cos(ra),0];
+  const NQ=cross(N,Q),M=[0,1,2].map(k=>Q[k]*Math.cos(W)+NQ[k]*Math.sin(W));
+  return {N:toEcl(N),M:toEcl(M),ra:ra/D,dec:dec/D,W:W/D}
+ }
+ const days2000=days=>A?astroTime(days).tt:(epoch+days*864e5-Date.UTC(2000,0,1,12))/864e5;
+ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ const unit=a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l)};
+ // Obliquity: angle between the orbit normal (ephemeris r x v) and the spin angular momentum. The IAU "north" pole
+ // lies on the north side of the invariable plane, so for a retrograde rotator (W decreasing) the spin vector is -N.
+ // Dwarf planets (Pluto) use the positive pole (right-hand rule) instead, so their spin vector is +N.
+ function obliquity(id,days){
+  const r=helio(id,days),r2=helio(id,days+1),n=unit(cross(r,r2.map((x,k)=>x-r[k]))),b=BODY[id]||MOON[id],sign=b.positivePole?1:Math.sign(b.pole[5]);
+  return Math.acos(Math.max(-1,Math.min(1,sign*dot(n,frame(id,days).N))))/D
+ }
+ // Camera basis in ecliptic coordinates for Systems' {rotation, tilt}: right, down (screen) and toward the viewer.
+ function camera({rotation=0,tilt=0}){
+  const cs=Math.cos(rotation),sn=Math.sin(rotation),ct=Math.cos(tilt),st=Math.sin(tilt);
+  return {R:[cs,sn,0],Dn:[sn*ct,-cs*ct,-st],V:[sn*st,-cs*st,ct]}
+ }
+ // ---- System model in the shape Orbits.system returns -------------------------------------------------------
+ function body(id){
+  const b=BODY[id],a=b.dist*1e6/AU;
+  return {id,sol:true,name:b.name,dwarf:!!b.dwarf,r:b.eq/EARTH_KM,radius:b.eq/AU,mass:b.mass/EARTH_KG,period:b.period,a,e:b.e,ecc:b.e,i:b.i,
+   flux:1/(a*a),fluxDerived:true,temp:b.tc+273.15,method:'',discovery:''}
+ }
+ function moon(id){const m=MOON[id];return {id,sol:true,moon:true,name:m.name,parent:m.parent,r:m.eq/EARTH_KM,radius:m.eq/AU,a:BODY[m.parent].dist*1e6/AU,period:0,ecc:0}}
+ function model(){
+  const star={name:'Sun',star:true,sol:true,rs:1,ms:1,temp:5772,radius:695700/AU};
+  const planets=ORDER.map(body),plotted=planets;
+  const extent=Math.max(...planets.filter(p=>!p.dwarf).map(p=>p.a*(1+p.ecc)));
+  return {sol:true,star,planets,plotted,moons:Object.keys(MOON).map(moon),extent,cycle:BODY.neptune.period,band:[Math.sqrt(1/1.1),Math.sqrt(1/.35)]}
+ }
+ const host={name:'Solar System',sol:true,planets:ORDER.map(id=>BODY[id].name),p:[0,0,0],d:0,temp:5772};
+ const norm=s=>String(s??'').toLowerCase().trim().replace(/\s+/g,' ');
+ // 'Sun', 'Sol', 'Solar System', or a planet name. Returns {host, planet} like ExplorerURL.resolve, else null.
+ function match(name){
+  const n=norm(name);if(!n)return null;
+  if(NAMES.includes(n))return {host,planet:null};
+  const id=ORDER.find(k=>BODY[k].name.toLowerCase()===n)||Object.keys(MOON).find(k=>MOON[k].name.toLowerCase()===n);
+  return id?{host,planet:(BODY[id]||MOON[id]).name}:null
+ }
+ // ---- Orbit paths sampled from the ephemeris (cached; an orbit changes negligibly over a session) -------------
+ const paths=new Map();
+ function orbit(p,days){
+  let o=paths.get(p.id);
+  if(!o||Math.abs(days-o.at)>36525){
+   const n=240,pts=[];for(let j=0;j<=n;j++)pts.push(position(p,days+p.period*j/n));
+   o={at:days,pts};paths.set(p.id,o)
+  }
+  return o.pts
+ }
+ function path(c,p,project,sunZ,front,selected,days){
+  const pts=orbit(p,days);c.beginPath();let last=null;
+  for(const q of pts){
+   const [x,y,z]=project(q),depth=z-sunZ,use=(depth>=0)===front;
+   if(last&&use!==last.use){const f=last.depth/(last.depth-depth),cx=last.x+(x-last.x)*f,cy=last.y+(y-last.y)*f;if(use)c.moveTo(cx,cy);else c.lineTo(cx,cy)}
+   if(use){if(!last||!last.use)c.moveTo(x,y);else c.lineTo(x,y)}
+   last={x,y,depth,use}
+  }
+  c.lineWidth=selected?1.6:1;c.strokeStyle=selected?'#9affedcc':p.dwarf?'#8fa3c055':'#8fb4dc66';
+  if(p.dwarf)c.setLineDash([4,5]);c.stroke();c.setLineDash([])
+ }
+ // ---- Compare overlay: Sol's orbits (Mercury-Jupiter) and the Sun's flux band around any exoplanet host --------
+ const COMPARE=['mercury','venus','earth','mars','jupiter'];
+ function overlay(c,project,s){
+  c.save();c.setLineDash([3,4]);c.lineWidth=1;c.font='500 11px Inter, system-ui';c.textAlign='left';
+  const drawn=[];
+  for(const id of COMPARE){
+   const a=BODY[id].dist*1e6/AU;c.beginPath();
+   for(let j=0;j<=180;j++){const [x,y]=project([a*Math.cos(j*tau/180),a*Math.sin(j*tau/180)]);j?c.lineTo(x,y):c.moveTo(x,y)}
+   c.strokeStyle=id==='earth'?'#ffd58acc':'#ffd58a73';c.stroke();
+   const [lx,ly]=project([a,0]);c.fillStyle='#ffe2a8';c.fillText(BODY[id].name,lx+4,ly-3);drawn.push({id,a,px:a*s})
+  }
+  c.restore();return drawn
+ }
+ // ---- Textures: SolMaps (036) when present, else procedural illustration --------------------------------------
+ const tex=new Map(),maps=new Map();
+ function hash(i,j,k,seed){let t=Math.imul(i,1274126177)^Math.imul(j,73428767)^Math.imul(k,912367)^seed;t=Math.imul(t^(t>>>16),0x45d9f3b);t=Math.imul(t^(t>>>15),0x2c1b3c6d);return ((t^(t>>>16))>>>0)/4294967296}
+ function noise3(x,y,z,seed){
+  const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),u=x-i,v=y-j,w=z-k,a=u*u*(3-2*u),b=v*v*(3-2*v),cc=w*w*(3-2*w);
+  const l=(p,q,r)=>hash(i+p,j+q,k+r,seed);
+  const x0=(l(0,0,0)*(1-a)+l(1,0,0)*a)*(1-b)+(l(0,1,0)*(1-a)+l(1,1,0)*a)*b,x1=(l(0,0,1)*(1-a)+l(1,0,1)*a)*(1-b)+(l(0,1,1)*(1-a)+l(1,1,1)*a)*b;
+  return 2*(x0*(1-cc)+x1*cc)-1
+ }
+ function fbm(x,y,z,seed,oct=5,f=1){let s=0,amp=.5;for(let o=0;o<oct;o++){s+=amp*noise3(x*f,y*f,z*f,seed+o*101);f*=2.03;amp*=.5}return s}
+ const mix=(a,b,t)=>a+(b-a)*t,clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x,smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
+ // One texel generator per kind. Everything here is an illustration of the published look, not a map.
+ function texel(kind,lon,lat,x,y,z){
+  const n=(f,s,o=5)=>fbm(x,y,z,s,o,f);
+  switch(kind){
+   case 'rock':{const v=.42+.18*n(3,11)+.1*Math.abs(n(14,12,3))-.12*smooth(.55,.7,n(9,13,2));return [v*1.02,v,v*.96,0]}
+   case 'moon':{const m=smooth(.05,.25,n(1.6,21,4)),v=.6-.28*m+.08*n(12,22,3);return [v,v*.99,v*.97,0]}
+   case 'veil':{const w=n(2,31,4),band=.04*Math.sin(lat*9+3*w)+.05*Math.cos(lat*4-1.2*Math.abs(Math.sin(lon))*Math.sign(lat||1));const v=.9+band;return [v,v*.95,v*.8,0]}
+   case 'mars':{const d=n(1.8,41),v=.62+.12*n(7,42,3)-.22*smooth(.0,.3,d);let r=[v*.86,v*.47,v*.29];const cap=smooth(77,80,Math.abs(lat/D)+3*n(6,43,2));r=r.map((q,k)=>mix(q,[.96,.95,.93][k],cap));return [...r,0]}
+   case 'earth':{const L=n(1.5,51,6)+.12*Math.cos(lat*2.2)-.05,land=L>.06,ice=smooth(66,72,Math.abs(lat/D)+6*n(4,52,2));
+    const dry=smooth(.15,.45,Math.cos((Math.abs(lat/D)-24)*D*4.5))*smooth(.0,.2,n(3,53,3)+.1);
+    let col=land?[mix(.24,.6,dry)+.05*n(8,54,3),mix(.36,.5,dry),mix(.17,.32,dry)]:[.03,.11+.05*n(4,55,2),.27];
+    col=col.map((q,k)=>mix(q,[.93,.95,.98][k],ice));return [...col,land||ice>.5?0:1]}
+   case 'jupiter':{
+     // Illustrative belts and zones (dark belts either side of a bright equatorial zone, thin temperate belts,
+     // mottled polar regions), streaked along longitude; a red oval in the southern tropics stands for the Great Red Spot.
+     const streak=noise3(Math.cos(lon)*3,Math.sin(lon)*3,lat*16,61)*.6+noise3(Math.cos(lon)*9,Math.sin(lon)*9,lat*40,62)*.3;
+     const l=lat/D+2.2*streak+1.2*n(5,63,3);
+     const belt=(c,hw)=>smooth(hw,hw*.55,Math.abs(l-c));
+     const dark=Math.max(belt(12,5.5),belt(-14,6.5)*.95,belt(25,2.5)*.7,belt(-28,2.5)*.65,belt(36,2)*.5,belt(-38,2)*.45);
+     const polar=smooth(42,60,Math.abs(l));
+     let col=[.93,.88,.78].map((q,k)=>mix(q,[.62,.45,.33][k],dark));
+     col=col.map((q,k)=>mix(q,[.6,.58,.56][k],polar*(.8+.2*n(10,64,3))));
+     const eq=smooth(6,2,Math.abs(l))*(.5+.5*n(12,65,2));col=[col[0]+.05*eq,col[1]+.02*eq,col[2]-.05*eq];
+     col=col.map(q=>q*(1+.07*streak+.05*n(26,66,2)));
+     const gx=(lon/D+60)/11,gy=(lat/D+22)/5,g=Math.exp(-(gx*gx+gy*gy)*1.4),ring=Math.exp(-((Math.sqrt(gx*gx+gy*gy)-1.15)**2)*12)*.5;
+     col=[mix(mix(col[0],.97,ring),.8,g),mix(mix(col[1],.93,ring),.42,g),mix(mix(col[2],.85,ring),.3,g)];
+     return [...col,0]}
+   case 'saturn':{const w=.06*n(2.5,71,3),l=lat/D+10*w,b=Math.sin(l*D*9)+.5*Math.sin(l*D*23),v=.8+.07*b+.03*n(14,72,3),pole=smooth(60,80,Math.abs(lat/D));return [mix(v,.62,pole),mix(v*.86,.66,pole),mix(v*.62,.62,pole),0]}
+   case 'uranus':{const v=.86+.03*Math.sin(lat*7)+.015*n(6,81,3);return [v*.72,v*.92,v*.95,0]}
+   case 'neptune':{const b=.05*Math.sin(lat*8+n(2,91,3)),cl=smooth(.42,.55,n(6,92,4))*smooth(10,25,Math.abs(lat/D));const v=.74+b;return [mix(v*.33,.95,cl),mix(v*.5,.97,cl),mix(v*1.05,1,cl),0]}
+   case 'pluto':{const v=.62+.15*n(2,101,4);return [v*1.0,v*.86,v*.7,0]}
+   case 'io':{const v=.8+.1*n(4,111),s=smooth(.35,.5,n(9,112,3));return [v*.95-s*.5,v*.85-s*.6,v*.4,0]}
+   case 'europa':{const line=Math.abs(n(5,121,3))<.04?.25:0;const v=.88+.05*n(6,122,3);return [v-line*.6,v*.95-line*.9,v*.88-line,0]}
+   case 'ganymede':{const v=.52+.2*smooth(-.1,.2,n(2,131,4))+.06*n(12,132,3);return [v*.95,v*.9,v*.84,0]}
+   case 'callisto':{const v=.32+.06*n(5,141,4)+.3*smooth(.62,.8,n(22,142,2));return [v,v*.95,v*.88,0]}
+  }
+  return [.5,.5,.5,0]
+ }
+ function clouds(lon,lat,x,y,z){
+  // Earth fallback clouds: illustrative storm belts and the equatorial convergence zone.
+  const a=Math.abs(lat/D),belt=.35*smooth(30,55,a)*smooth(75,58,a)+.25*Math.exp(-(((lat/D-6)/6)**2));
+  return smooth(.42,.72,.5+.45*fbm(x+.3*Math.sin(lat*3),y,z*1.5,201,6,2.2)+belt-.18)
+ }
+ // Two tiers: 128x64 for small discs (fast first open), 512x256 once a body is drawn large.
+ function procedural(id,hi=true){
+  const TW=hi?512:128,TH=TW/2,key='p:'+id+':'+TW;if(tex.has(key))return tex.get(key);
+  const kind=(BODY[id]||MOON[id]).kind,data=new Float32Array(TW*TH*4),cl=kind==='earth'?new Float32Array(TW*TH):null;
+  for(let j=0;j<TH;j++){
+   const lat=(.5-(j+.5)/TH)*Math.PI,cl0=Math.cos(lat),zz=Math.sin(lat);
+   for(let i=0;i<TW;i++){
+    const lon=((i+.5)/TW-.5)*tau,x=cl0*Math.cos(lon),y=cl0*Math.sin(lon),q=texel(kind,lon,lat,x,y,zz),o=4*(j*TW+i);
+    data[o]=q[0];data[o+1]=q[1];data[o+2]=q[2];data[o+3]=q[3];
+    if(cl)cl[j*TW+i]=clouds(lon,lat,x,y,zz)
+   }
+  }
+  const t={w:TW,h:TH,data,clouds:cl,night:null,source:'procedural'};tex.set(key,t);return t
+ }
+ // Sampled map (RGB in 0..1) from a SolMaps image; `layer` cached per body.
+ function readImage(img,maxW){
+  const w=Math.min(maxW,img.width||img.naturalWidth),h=Math.round(w/2),cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);const px=g.getImageData(0,0,w,h).data,out=new Float32Array(w*h*4);
+  for(let i=0;i<px.length;i++)out[i]=px[i]/255;return {w,h,data:out}
+ }
+ let onMap=null;
+ function want(id,size){
+  if(!useMaps||typeof SolMaps==='undefined'||!SolMaps.has?.(id))return;
+  const cur=maps.get(id);if(cur&&(cur.pending||cur.size>=size))return;
+  const m={pending:true,size,layers:{}};maps.set(id,m);
+  const layers=SolMaps.layers?.(id)||['color'];
+  Promise.all(layers.map(layer=>SolMaps.get(id,size,{layer}).then(img=>{if(img)m.layers[layer]=readImage(img,2048)}).catch(()=>{}))).then(()=>{
+   m.pending=false;if(m.layers.color){m.credit=SolMaps.credit?.(id)||null;tex.delete('m:'+id);onMap?.(id)}
+  })
+ }
+ function texture(id,hi=true){
+  const m=maps.get(id);
+  if(m?.layers?.color){
+   const key='m:'+id;if(tex.has(key))return tex.get(key);
+   const c=m.layers.color,t={w:c.w,h:c.h,data:c.data,source:'map',credit:m.credit,clouds:null,night:m.layers.night||null,spec:m.layers.specular||null,cl:m.layers.clouds||null};
+   tex.set(key,t);return t
+  }
+  return procedural(id,hi)
+ }
+ function surface(id){const t=texture(id);return t.source==='map'?{kind:'map',credit:t.credit}:{kind:'illustration'}}
+ // Bilinear sample at (u,v) in [0,1]; writes into out[0..3].
+ function sample(t,u,v,out,ch=4,data=t.data){
+  const W=t.w,H=t.h,x=u*W-.5,y=clamp(v*H-.5,0,H-1.001),i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j;
+  const i0=((i%W)+W)%W,i1=(i0+1)%W,j1=Math.min(H-1,j+1);
+  for(let k=0;k<ch;k++){
+   const a=data[(j*W+i0)*ch+k],b=data[(j*W+i1)*ch+k],c2=data[(j1*W+i0)*ch+k],d=data[(j1*W+i1)*ch+k];
+   out[k]=(a*(1-fx)+b*fx)*(1-fy)+(c2*(1-fx)+d*fx)*fy
+  }
+  return out
+ }
+ // ---- Ring profile: normal optical depth, albedo and colour at a radius (in units of the planet's equatorial radius)
+ function ringAt(id,rho,eqKm,drho,out){
+  const R=RINGS[id];if(!R||!R.zones.length)return 0;
+  const km=rho*eqKm,dkm=drho*eqKm;
+  for(const [r0,r1,t0,t1,alb,rgb,width] of R.zones){
+   if(r0===r1){ // narrow ring: coverage of the pixel footprint
+    const wk=width||300;if(Math.abs(km-r0)>Math.max(wk,dkm))continue;
+    const cov=Math.min(1,wk/Math.max(dkm,1e-9));out[0]=t1*cov;out[1]=alb*(R.boost||1);out[2]=rgb;return 1
+   }
+   if(km<r0||km>=r1)continue;
+   const f=(km-r0)/(r1-r0);
+   // Illustrative radial structure inside the sheet's optical-depth range.
+   const ripple=.5+.5*Math.sin(km/310+Math.sin(km/1700)*3)*Math.cos(km/97),wave=noise3(km/420,0,0,id.length*7)*.5+.5;
+   let tauN=t0+(t1-t0)*clamp(.15+.55*wave+.3*ripple*(f>.35&&r0===91975?1:.5));
+   for(const [g] of R.gaps||[])if(Math.abs(km-g)<Math.max(160,dkm*.5))tauN*=Math.min(1,Math.abs(km-g)/Math.max(160,dkm*.5))*.1;
+   out[0]=tauN;out[1]=alb*(.8+.4*wave);out[2]=rgb;return 1
+  }
+  return 0
+ }
+ // ---- Per-pixel renderer: orthographic ray cast of an oblate spheroid (+ rings) in the body's IAU frame --------
+ const canvases=new Map();
+ const zone=[0,0,0],texOut=[0,0,0,0],clOut=[0],ntOut=[0,0,0,0];
+ function draw(c,p,x,y,r,view,days,opts={}){
+  if(!(r>0))return;
+  const id=p.id,b=BODY[id]||MOON[id],ring=RINGS[id]?.zones.length?RINGS[id]:null;
+  const ringOuter=ring?Math.max(...ring.zones.map(z=>z[1]+(z[6]||0)))/b.eq:1,atmo=b.atmo?1+b.atmo[3]*3:1;
+  const ext=Math.max(ringOuter*1.02,atmo*1.04);
+  const pos=helio(MOON[id]?MOON[id].parent:id,days),L=opts.front?camera(view).V:unit(pos.map(v=>-v));
+  if(r<1.6){
+   const t=texture(id,false),m=t.data;let s=[0,0,0];for(let k=0;k<3;k++)s[k]=m[4*(t.h>>1)*t.w+k]||.6;
+   const cam=camera(view),phase=(1+dot(L,cam.V))/2;
+   c.fillStyle='rgb('+s.map(v=>Math.round(255*clamp(v*(.35+.65*phase)))).join(',')+')';c.beginPath();c.arc(x,y,Math.max(.8,r),0,tau);c.fill();return
+  }
+  const dpr=Math.min(2,c.getTransform?.().a||1),cap=opts.moving?300:680;
+  const S=Math.max(8,Math.min(cap,Math.ceil(2*r*ext*dpr))),Rpx=S/(2*ext);
+  want(id,2*r);
+  const cam=camera(view),F=frame(id,days),E2=cross(F.N,F.M),toB=v=>[dot(v,F.M),dot(v,E2),dot(v,F.N)];
+  const hi=Rpx>40,tx=texture(id,hi),key=[id,S,cam.R,cam.Dn,F.M,L].flat().map(v=>typeof v==='number'?v.toFixed(5):v).join()+tx.source+tx.w;
+  let cv=canvases.get(id);
+  if(!cv||cv.key!==key){
+   if(!cv){cv=document.createElement('canvas');canvases.set(id,cv)}
+   if(cv.width!==S){cv.width=cv.height=S}
+   const t0=performance.now();
+   render(cv,id,b,ring,toB(cam.R),toB(cam.Dn),toB(cam.V),toB(L),S,Rpx,ext,tx);
+   cv.key=key;cv.ms=performance.now()-t0
+  }
+  c.drawImage(cv,x-r*ext,y-r*ext,2*r*ext,2*r*ext);
+  return cv
+ }
+ function render(cv,id,b,ring,R,Dn,V,L,S,Rpx,ext,t){
+  const g=cv.getContext('2d'),img=g.createImageData(S,S),o=img.data;
+  const bb=b.polar/b.eq,ib=1/bb,ib2=ib*ib,atmo=b.atmo,kind=b.kind;
+  const gas=['jupiter','saturn','uranus','neptune'].includes(kind),airless=['rock','moon','pluto','io','europa','ganymede','callisto'].includes(kind);
+  const Hh=unit([L[0]+V[0],L[1]+V[1],L[2]+V[2]]);
+  const vz=V[2],Lz=L[2],avz=Math.max(Math.abs(vz),.02),aLz=Math.abs(Lz);
+  const drho=1/(Rpx*avz);
+  // Ring segment illumination (single scattering in a thin slab; lit face when Sun and viewer share a side).
+  const sameSide=Lz*vz>0;
+  for(let j=0;j<S;j++){
+   const sy=(j+.5-S/2)/Rpx;
+   for(let i=0;i<S;i++){
+    const sx=(i+.5-S/2)/Rpx,q=4*(j*S+i);
+    const ox=sx*R[0]+sy*Dn[0],oy=sx*R[1]+sy*Dn[1],oz=sx*R[2]+sy*Dn[2];
+    // Ray o + s V (larger s = nearer the viewer), spheroid x^2+y^2+(z/bb)^2=1.
+    const Ax=V[0],Ay=V[1],Az=V[2]*ib,Px=ox,Py=oy,Pz=oz*ib;
+    const a2=Ax*Ax+Ay*Ay+Az*Az,b2=Px*Ax+Py*Ay+Pz*Az,c2=Px*Px+Py*Py+Pz*Pz-1,disc=b2*b2-a2*c2;
+    let sp=-Infinity,cr=0,cg=0,cb=0,ca=0;
+    if(disc>=0){
+     sp=(-b2+Math.sqrt(disc))/a2;
+     const hx=ox+sp*V[0],hy=oy+sp*V[1],hz=oz+sp*V[2];
+     let nx=hx,ny=hy,nz=hz*ib2;const nl=Math.hypot(nx,ny,nz);nx/=nl;ny/=nl;nz/=nl;
+     const mu0=nx*L[0]+ny*L[1]+nz*L[2],mu=Math.max(1e-4,nx*V[0]+ny*V[1]+nz*V[2]);
+     const lon=Math.atan2(hy,hx),lat=Math.asin(clamp(nz,-1,1));
+     const u=(lon+Math.PI)/tau,v=.5-lat/Math.PI;
+     sample(t,u,v,texOut);let sr=texOut[0],sg=texOut[1],sbb=texOut[2],water=texOut[3];
+     let shade;
+     if(airless)shade=mu0>0?2*mu0/(mu0+mu)*.9:0;
+     else if(gas)shade=mu0>0?Math.pow(mu0,.92)*Math.pow(mu,-.08):0;
+     else shade=Math.max(0,mu0);
+     if(atmo&&!gas)shade=.92*Math.max(0,mu0)+.08*smooth(-.1,.15,mu0);
+     // Ring shadow on the planet.
+     if(ring&&mu0>0&&Math.abs(Lz)>1e-4){const tt=-hz/Lz;if(tt>0){const rx=hx+tt*L[0],ry=hy+tt*L[1];if(ringAt(id,Math.hypot(rx,ry),b.eq,drho,zone))shade*=Math.exp(-zone[0]/Math.max(aLz,.02))}}
+     let cloud=0;
+     if(t.clouds)cloud=t.clouds[(Math.floor(v*t.h)%t.h)*t.w+Math.floor(u*t.w)%t.w];
+     else if(t.cl){sample(t.cl,u,v,ntOut,4);cloud=ntOut[0]}
+     if(kind==='earth'&&t.source==='map'&&!t.spec)water=sbb>sr*1.25&&sbb>sg*1.05?1:0;
+     else if(t.spec){sample(t.spec,u,v,ntOut,4);water=ntOut[0]}
+     sr=mix(sr,.96,cloud);sg=mix(sg,.97,cloud);sbb=mix(sbb,.99,cloud);
+     cr=sr*shade;cg=sg*shade;cb=sbb*shade;
+     if(water>0&&mu0>0){const ndh=Math.max(0,nx*Hh[0]+ny*Hh[1]+nz*Hh[2]),gl=water*(1-cloud)*(.32*Math.pow(ndh,400)+.06*Math.pow(ndh,40))*smooth(0,.1,mu0);cr+=gl;cg+=gl*.95;cb+=gl*.85}
+     if(t.night&&mu0<.05){sample(t.night,u,v,ntOut,4);const k=(1-smooth(-.12,.04,mu0))*(1-.7*cloud)*1.25;cr+=ntOut[0]*k;cg+=ntOut[1]*k;cb+=ntOut[2]*k}
+     if(atmo){const lim=Math.pow(1-mu,3)*smooth(-.15,.3,mu0)*.9;cr+=atmo[0]*lim;cg+=atmo[1]*lim;cb+=atmo[2]*lim}
+     ca=1
+    }else if(atmo){
+     // Limb haze outside the solid disk.
+     const rho=Math.hypot(sx,sy),hgt=rho-1;
+     if(hgt<atmo[3]*3){const nx=ox/rho,ny=oy/rho,nz=oz/rho,mu0=nx*L[0]+ny*L[1]+nz*L[2],k=Math.exp(-hgt/atmo[3])*smooth(-.25,.35,mu0)*.85;cr=atmo[0]*k;cg=atmo[1]*k;cb=atmo[2]*k;ca=Math.min(1,k)}
+    }
+    // Rings: plane z=0 of the body frame.
+    if(ring&&Math.abs(vz)>1e-5){
+     const sr=-oz/vz;
+     if(sr>sp){
+      const rx=ox+sr*V[0],ry=oy+sr*V[1],rho=Math.hypot(rx,ry);
+      if(ringAt(id,rho,b.eq,drho,zone)){
+       const tauN=zone[0],alb=zone[1],rgb=zone[2],mu=avz,m0=Math.max(aLz,.005);
+       let IF;
+       if(sameSide)IF=alb*m0/(m0+mu)*(1-Math.exp(-tauN*(1/m0+1/mu)));
+       else IF=alb*m0/Math.max(1e-3,Math.abs(m0-mu))*Math.abs(Math.exp(-tauN/m0)-Math.exp(-tauN/mu));
+       // Planet shadow on the rings.
+       const Qx=rx,Qy=ry,Qz=0,qa=L[0]*L[0]+L[1]*L[1]+L[2]*L[2]*ib2,qb=Qx*L[0]+Qy*L[1],qc=Qx*Qx+Qy*Qy-1,qd=qb*qb-qa*qc;
+       if(qd>0&&qb<0)IF*=.03;
+       const alpha=1-Math.exp(-tauN/mu),k=IF*4.2;
+       cr=cr*(1-alpha)+rgb[0]*k;cg=cg*(1-alpha)+rgb[1]*k;cb=cb*(1-alpha)+rgb[2]*k;ca=Math.max(ca,Math.min(1,alpha+k))
+      }
+     }
+    }
+    if(ca>0){o[q]=255*Math.sqrt(clamp(cr))**1.25;o[q+1]=255*Math.sqrt(clamp(cg))**1.25;o[q+2]=255*Math.sqrt(clamp(cb))**1.25;o[q+3]=255*clamp(ca)}
+   }
+  }
+  g.putImageData(img,0,0)
+ }
+ // ---- Card facts for a body: every value labelled with its kind and source ----------------------------------
+ const nice=(x,d=4)=>Number(x.toPrecision(d)).toLocaleString('en-US',{maximumSignificantDigits:d});
+ function facts(p,days){
+  if(p.star)return [['Radius','695,700 km · 1 R☉'],['Effective temperature','5772 K'],['Spectral type','G2 V'],['Sidereal rotation','609.12 h at 16° latitude']];
+  const b=BODY[p.id]||MOON[p.id],F=frame(p.id,days),rows=[];
+  rows.push(['Equatorial radius',nice(b.eq,6)+' km · '+nice(b.eq/EARTH_KM,3)+' R⊕']);
+  if(b.polar!==b.eq)rows.push(['Polar radius',nice(b.polar,6)+' km (oblate)']);
+  if(b.mass)rows.push(['Mass',nice(b.mass)+' × 10²⁴ kg · '+nice(b.mass/EARTH_KG,3)+' M⊕']);
+  if(b.rot){const iau=360/Math.abs(b.pole[5])*24;rows.push(['Sidereal rotation',nice(Math.abs(b.rot),6)+' h'+(b.rot<0?' · retrograde':'')+(Math.abs(iau-Math.abs(b.rot))/Math.abs(b.rot)>2e-3?' (IAU 2015 rate: '+iau.toFixed(3)+' h)':'')])}
+  if(b.obl!=null)rows.push(['Axial tilt',b.obl+'° (fact sheet) · '+obliquity(p.id,days).toFixed(1)+'° from IAU pole']);
+  rows.push(['Spin pole (IAU 2015)','RA '+F.ra.toFixed(2)+'°, Dec '+F.dec.toFixed(2)+'°']);
+  if(MOON[p.id])rows.push(['Orbits',BODY[b.parent].name]);
+  else{
+   const h=helio(p.id,days);
+   rows.push(['Orbital period',nice(b.period,5)+' days'],['Semimajor axis',nice(b.dist*1e6/AU,4)+' AU'],['Eccentricity',String(b.e)],['Inclination',b.i+'° to the ecliptic'],
+    ['Distance now',Math.hypot(...h).toFixed(3)+' AU (ephemeris)'],['Mean temperature',b.tc+' °C'],['Moons',String(b.moons)+(b.rings?' · ring system':'')])
+  }
+  const s=surface(p.id);
+  rows.push(['Surface',s.kind==='map'?(s.credit||'Spacecraft map'):'Procedural illustration']);
+  return rows
+ }
+ function sources(p){
+  const b=p.star?{page:'sunfact.html'}:BODY[p.id]||MOON[p.id];
+  return [{label:'NASA Planetary Fact Sheet',url:FACT+b.page},{label:'IAU WGCCRE 2015 rotation elements',url:IAU},{label:'Positions: Astronomy Engine (astro.js)',url:'https://github.com/cosinekitty/astronomy'}]
+ }
+ function caption(p){
+  if(p.star)return 'The Sun (G2 V, 5772 K, NASA fact sheet). Granulation and spots are illustrative, not today\u2019s sunspot number.';
+  const b=BODY[p.id]||MOON[p.id],s=surface(p.id),ring=RINGS[p.id]?.note;
+  return 'Measured: position for this date (astro.js ephemeris), radius, oblateness and spin pole (IAU 2015). '+
+   (s.kind==='map'?'Surface: '+(s.credit||'spacecraft map')+(p.id==='venus'?' (radar, not visible light). ':'. '):'Surface: procedural illustration, no spacecraft map loaded. ')+
+   (ring?ring+'. ':'')+(b.kind==='jupiter'||b.kind==='saturn'?'Clouds turn at the IAU System III rate. ':'')+'Lighting follows the real Sun direction.'
+ }
+ const dateLabel=days=>time(days).toISOString().slice(0,16).replace('T',' ')+' UTC';
+ return {model,host,match,position,helio,frame,camera,obliquity,path,overlay,draw,facts,sources,caption,dateLabel,surface,ringAt,
+  BODY,MOON,RINGS,COMPARE,AU,FACT,IAU,PCK,
+  get epoch(){return epoch},set epoch(v){if(Number.isFinite(v))epoch=v;paths.clear()},
+  set onMap(f){onMap=f},release(){maps.clear();for(const k of [...tex.keys()])if(k.startsWith('m:'))tex.delete(k);canvases.clear();if(typeof SolMaps!=='undefined')SolMaps.release?.()},
+  canvas:id=>canvases.get(id),procedural}
+})();
