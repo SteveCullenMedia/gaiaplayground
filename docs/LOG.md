@@ -20,3 +20,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-21 08:37 UTC · task 016 Fix stellar spin orientation (axis along orbit normal, prograde) with regression test · opus / medium · cost $6 est · **merged** · gate pass · handoff `sessions/016.md`
 - 2026-12-21 08:50 UTC · task 018 Studio you can trust: repeatable export with sound, always-on provenance, credits, autosave and undo · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/018.md`
 - 2026-12-21 09:02 UTC · task 019 Wire sourced host and planet parameters into StellarClass and the details panels, with evidence badges · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/019.md`
+- 2026-12-21 09:21 UTC · task 020 GPU star classes: Roche-flattened rapid rotators, giant convection, flaring M dwarfs, compact objects, pulsators · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/020.md`

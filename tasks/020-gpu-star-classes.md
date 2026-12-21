@@ -1,7 +1,7 @@
 ---
 id: 020
 title: GPU star classes: Roche-flattened rapid rotators, giant convection, flaring M dwarfs, compact objects, pulsators
-status: doing
+status: done
 gate: 4
 model: opus
 effort: high

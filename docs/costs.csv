@@ -19,3 +19,4 @@ date_utc,task,attempt,model,effort,minutes,cost_usd,gate,note
 2026-12-21 09:02,019,,sonnet,high,,5,pass,est
 2026-12-21,019,sonnet,4.16,actual (get_session usage at 08:54; merge step after)
 2026-12-21,020,opus,7.63,actual (get_session usage at 08:34; merge step pending)
+2026-12-21 09:21,020,,opus,high,,8,pass,est
