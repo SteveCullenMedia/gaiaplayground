@@ -8,7 +8,8 @@ const SpaceOrbits=(()=>{
  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
  const ramp=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
  function position(p,days){
-  if(p.star||!(p.a>0))return [0,0,0];
+  if(p.star)return typeof Binary!=='undefined'?Binary.offset(p,days):[0,0,0];
+  if(!(p.a>0))return [0,0,0];
   if(typeof SpaceEphemeris!=='undefined')return SpaceEphemeris.position(p,days);
   const [x,z]=Orbits.position(p,p.period>0?(days%p.period+p.period)%p.period:0);
   return [x,0,z]
@@ -120,7 +121,9 @@ const SpaceOrbits=(()=>{
   // the star is behind the camera. The shader expects the outward angle.
   const angle=(q,v)=>atan2(v[1]*q[2]-q[1]*v[2],v[0]*q[2]-q[0]*v[2]);
   const objects=[];
-  for(const p of [model.star,...model.plotted]){
+  // A measured companion star (binary.js) joins the host; planets are unchanged.
+  const suns=typeof Binary!=='undefined'?Binary.stars(model):[model.star];
+  for(const p of [...(suns.length?suns:[model.star]),...model.plotted]){
    const xyz=position(p,days),v=sub(xyz,eye),q=cam(v),z=q[2];
    if(z<=near)continue;
    const x=cx+q[0]*scale/z,y=cy+q[1]*scale/z;
@@ -254,7 +257,7 @@ const SpaceOrbits=(()=>{
    if(!p.radius&&trueSize)return;
    if(rad<.12||rad>8*max(w,h))return;
    if(x+rad*5<0||x-rad*5>w||y+rad*5<0||y-rad*5>h)return;
-   if(p.star){Tours.sun(c,p,x,y,rad,seconds,{eye,f,r,u,model});return}
+   if(p.star){(p.companion?Binary.sun:Tours.sun)(c,p,x,y,rad,seconds,{eye,f,r,u,model});return}
    const phase=max(-1,min(1,dot(xyz,sub(xyz,eye))/(o.depth*hypot(...xyz))));
    const light=angle(q,cam(xyz)),cycle=period(p),t=cycle>0?days/cycle:0;
    const local=PlanetPhysics.local(p,xyz);

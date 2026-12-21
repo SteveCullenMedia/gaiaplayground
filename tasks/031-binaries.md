@@ -1,7 +1,7 @@
 ---
 id: 031
 title: Binary and multiple host stars
-status: todo
+status: done
 gate: 3
 model: opus
 effort: high
