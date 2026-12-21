@@ -48,44 +48,81 @@
    "star": "star.rs, star.ms, star.ts = planet-row rs, ms, ts of any planet of the host (archive values)"
   },
   "fields009": {
-   "file": "dist/explorer/host-params.json (task 009; logical names, map to 009 short codes at merge)",
+   "file": "dist/explorer/host-params-hosts.json (hosts) and dist/explorer/host-params-planets.json (planets), task 019. Names below are the packed field codes documented in scripts/pack-host-params.py; each value is [value, err+, err-, ref] and is read with HostParams (dist/explorer/host-params.js).",
    "host": [
-    "h9.spt",
-    "h9.teff",
-    "h9.logg",
-    "h9.rad",
-    "h9.mass",
-    "h9.lum",
-    "h9.met",
-    "h9.age",
-    "h9.vsini",
-    "h9.prot",
-    "h9.snum",
-    "h9.gaia.teff",
-    "h9.gaia.logg",
-    "h9.gaia.radius",
-    "h9.gaia.lum",
-    "h9.gaia.spt_esphs",
-    "h9.gaia.pWD",
-    "h9.gaia.pBin",
-    "h9.gaia.vbroad",
-    "h9.gaia.ruwe",
-    "h9.gaia.nss",
-    "h9.gaia.varflag",
-    "h9.gaia.varclass",
+    "h9.sp",
+    "h9.te",
+    "h9.lg",
+    "h9.rs",
+    "h9.ms",
+    "h9.lu",
+    "h9.mh",
+    "h9.ag",
+    "h9.vs",
+    "h9.rp",
+    "h9.ns",
+    "h9.g.tg",
+    "h9.g.lg",
+    "h9.g.rg",
+    "h9.g.lf",
+    "h9.g.st",
+    "h9.g.cp1",
+    "h9.g.cp2",
+    "h9.g.vb",
+    "h9.g.ru",
+    "h9.g.ns",
+    "h9.g.pv",
+    "h9.g.vc",
     "h9.class",
     "h9.classBasis"
    ],
    "planet": [
-    "p9.dens",
-    "p9.eqt",
-    "p9.insol",
-    "p9.incl",
-    "p9.trandep",
-    "p9.ratror",
-    "p9.imppar",
-    "p9.obliq"
+    "p9.de",
+    "p9.eq",
+    "p9.in",
+    "p9.ic",
+    "p9.td",
+    "p9.rr",
+    "p9.ib",
+    "p9.po"
    ],
+   "logicalToCode": {
+    "h9.spt": "sp",
+    "h9.teff": "te",
+    "h9.logg": "lg",
+    "h9.rad": "rs",
+    "h9.mass": "ms",
+    "h9.lum": "lu",
+    "h9.met": "mh",
+    "h9.age": "ag",
+    "h9.vsini": "vs",
+    "h9.prot": "rp",
+    "h9.snum": "ns",
+    "h9.gaia.teff": "g.tg",
+    "h9.gaia.logg": "g.lg",
+    "h9.gaia.radius": "g.rg",
+    "h9.gaia.lum": "g.lf",
+    "h9.gaia.spt_esphs": "g.st",
+    "h9.gaia.pWD": "g.cp[1]",
+    "h9.gaia.pBin": "g.cp[2]",
+    "h9.gaia.vbroad": "g.vb",
+    "h9.gaia.ruwe": "g.ru",
+    "h9.gaia.nss": "g.ns",
+    "h9.gaia.varflag": "g.pv",
+    "h9.gaia.varclass": "g.vc",
+    "h9.class": "class",
+    "h9.classBasis": "classBasis",
+    "p9.dens": "de",
+    "p9.eqt": "eq",
+    "p9.insol": "in",
+    "p9.incl": "ic",
+    "p9.trandep": "td",
+    "p9.ratror": "rr",
+    "p9.imppar": "ib",
+    "p9.obliq": "po"
+   },
+   "units": "h9.te K; h9.lg log10(cm/s^2); h9.rs R_sun; h9.ms M_sun; h9.lu log10(L/L_sun) (NASA convention; NOT linear); h9.g.lf L_sun (linear); h9.mh dex; h9.ag Gyr; h9.vs km/s (v sin i); h9.rp days; h9.g.cp1 and h9.g.cp2 are the DSC-Combmod white-dwarf and binary-star probabilities, element 1 and 2 of g.cp; h9.g.ns is present only when > 0; h9.g.pv is present only when VARIABLE; p9.de g/cm^3; p9.eq K; p9.in Earth flux; p9.ic deg; p9.td percent; p9.ib impact parameter; p9.po projected obliquity lambda in degrees.",
+   "notes": "A missing code means the field was not measured or not published: the condition is false. Class hints (h9.class, h9.classBasis) are derived from the archive spectral type, log g margin or pulsar timing; Teff and colour never set them. NASA h9.lg (st_logg) can differ from Gaia h9.g.lg (GSP-Phot, photometric and biased for hot, cool and binary stars).",
    "varclassValues": "Gaia DR3 vari_classifier_result.best_class_name, e.g. DSCT|GDOR|SXPHE, BCEP, SPB, ACV|CP|MCP|ROAM|ROT|SXARI, BE|GCAS|SDOR|WR, ECL, ELL, LPV, YSO, SOLAR_LIKE, RS (confirm against 009 output)",
    "sources": [
     "https://arxiv.org/abs/2206.06416",
@@ -121,10 +158,10 @@
    ],
    "requiresAny": [
     [
-     "h9.spt startsWith O"
+     "h9.sp startsWith O"
     ],
     [
-     "h9.spt matches ^B[0-2]"
+     "h9.sp matches ^B[0-2]"
     ]
    ],
    "excludes": [
@@ -181,10 +218,10 @@
    ],
    "requiresAny": [
     [
-     "h9.spt matches ^B.*e"
+     "h9.sp matches ^B.*e"
     ],
     [
-     "h9.gaia.varclass == BE|GCAS|SDOR|WR"
+     "h9.g.vc == BE|GCAS|SDOR|WR"
     ]
    ],
    "evidence": "observed",
@@ -281,7 +318,7 @@
    "kind": "star",
    "section": "1.3",
    "requires": [
-    "h9.vsini >= 0.5 * derived.v_crit"
+    "h9.vs >= 0.5 * derived.v_crit"
    ],
    "evidence": "inferred",
    "needs009": true,
@@ -313,10 +350,10 @@
    ],
    "requiresAny": [
     [
-     "h9.spt matches (Ap|Bp|p Si|p Sr|p Cr|p Eu)"
+     "h9.sp matches (Ap|Bp|p Si|p Sr|p Cr|p Eu)"
     ],
     [
-     "h9.gaia.varclass == ACV|CP|MCP|ROAM|ROT|SXARI"
+     "h9.g.vc == ACV|CP|MCP|ROAM|ROT|SXARI"
     ]
    ],
    "evidence": "inferred",
@@ -354,7 +391,7 @@
    "requires": [],
    "requiresAny": [
     [
-     "h9.gaia.varclass in [DSCT|GDOR|SXPHE, BCEP, SPB]"
+     "h9.g.vc in [DSCT|GDOR|SXPHE, BCEP, SPB]"
     ]
    ],
    "curated": [
@@ -508,10 +545,10 @@
    ],
    "requiresAny": [
     [
-     "h9.prot < 10"
+     "h9.rp < 10"
     ],
     [
-     "h9.gaia.varflag == VARIABLE"
+     "h9.g.pv == VARIABLE"
     ]
    ],
    "curated": [
@@ -599,7 +636,7 @@
    ],
    "requiresAny": [
     [
-     "h9.spt matches ^[LTY]"
+     "h9.sp matches ^[LTY]"
     ]
    ],
    "evidence": "inferred",
@@ -644,10 +681,10 @@
    "requires": [],
    "requiresAny": [
     [
-     "h9.age < 0.02"
+     "h9.ag < 0.02"
     ],
     [
-     "h9.gaia.varclass == YSO"
+     "h9.g.vc == YSO"
     ]
    ],
    "curated": [
@@ -803,10 +840,10 @@
      "star.rs >= 100"
     ],
     [
-     "h9.spt matches I(ab|b)?$"
+     "h9.sp matches I(ab|b)?$"
     ],
     [
-     "h9.gaia.varclass == LPV"
+     "h9.g.vc == LPV"
     ]
    ],
    "evidence": "observed for curated, else inferred",
@@ -886,7 +923,7 @@
    "requires": [],
    "requiresAny": [
     [
-     "h9.spt matches ^W[RCN]"
+     "h9.sp matches ^W[RCN]"
     ]
    ],
    "evidence": "inferred",
@@ -927,7 +964,7 @@
      "host.name startsWith WD"
     ],
     [
-     "h9.gaia.pWD > 0.5"
+     "h9.g.cp1 > 0.5"
     ]
    ],
    "curated": [
@@ -1034,13 +1071,13 @@
    "requires": [],
    "requiresAny": [
     [
-     "h9.snum >= 2"
+     "h9.ns >= 2"
     ],
     [
-     "h9.gaia.nss present"
+     "h9.g.ns present"
     ],
     [
-     "h9.gaia.varclass in [ECL, ELL]"
+     "h9.g.vc in [ECL, ELL]"
     ],
     [
      "planet.method == Eclipse Timing Variations"
@@ -1082,7 +1119,7 @@
     "HYG Algol"
    ],
    "notEnough": [
-    "h9.gaia.ruwe > 1.4 alone"
+    "h9.g.ru > 1.4 alone"
    ]
   },
   {
@@ -1661,7 +1698,7 @@
    "requires": [],
    "requiresAny": [
     [
-     "h9.snum >= 2"
+     "h9.ns >= 2"
     ]
    ],
    "curated": [
