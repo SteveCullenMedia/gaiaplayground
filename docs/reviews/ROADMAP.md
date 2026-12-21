@@ -63,7 +63,7 @@ Coordinator synthesis of reviews 001–006 plus the visual taxonomy (007). Writt
   - Planets show what is known: hot spots, tidal shapes, escaping atmospheres (observed cases first), dust tails.
 - **Evidence.** 001 measured the orientation errors. 007 lists 41 rules with about 125 resolved sources. 009 provides log g, vsini, spectral type and Gaia DR3 parameters.
 - **Tasks.**
-  - 016 spin fix (running).
+  - 016 spin fix (merged).
   - GPU star classes, per taxonomy §4 items 3, 4, 6 and 7.
   - Wire `host-params.json`: split, lazy load, map h9 field names to 009 codes, evidence badges.
   - Planet effects.
