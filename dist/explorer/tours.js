@@ -34,7 +34,7 @@ const Tours=(()=>{
    keys.push(Cinema.key((i+1)/n,74+i*75,9,Math.min(32,Math.max(5,h.d*.09)),56,3,0,h.p))
   });
   prepare(names);
-  return {id:-3,name:n===1?names[0]+' · Flyby':names.join('|')===extremes.join('|')?'Extreme worlds':'Worlds around other suns',caption:'',keys,route:names.slice(),subject,fx:{Paths:true,Tracks:true,Gas:true,Text:true,Closeup:true,...fx},duration:n===1?15:n<4?30:n<6?45:60,portrait,square,titles:true,color:0,light:.9,size:1,hosts:false,trails:false}
+  return {id:-3,name:n===1?names[0]+' · Flyby':names.join('|')===extremes.join('|')?'Extreme worlds':'Worlds around other suns',caption:'',keys,route:names.slice(),subject,fx:{Paths:true,Tracks:true,Gas:true,Text:true,Closeup:true,Field:!!(typeof Activity!=='undefined'&&Activity.overlay),...fx},duration:n===1?15:n<4?30:n<6?45:60,portrait,square,titles:true,color:0,light:.9,size:1,hosts:false,trails:false}
  }
  const ramp=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
  const fade=x=>{x=clamp(x,0,1);return x*x*x*(10+x*(6*x-15))};

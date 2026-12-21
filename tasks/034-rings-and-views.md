@@ -1,7 +1,7 @@
 ---
 id: 034
 title: Rings tilt with the planet; planet frame in Space and films; Studio saves the field switch
-status: todo
+status: done
 gate: 3
 model: sonnet
 effort: high
