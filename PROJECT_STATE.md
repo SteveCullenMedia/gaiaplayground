@@ -35,7 +35,7 @@ Wave 1 caps: 001 $8 · 002 $8 · 003 $8 · 004 $8 · 005 $5 · 006 $4 = $41 est.
 Merged: 006 Studio review, 009 host parameters (07:30).
 
 Merged: 008 GPU star renderer (?gl=1), 007 visual taxonomy (07:40). 011 conflicted with 008 in the shell patch: sent back to its worker to merge and repush.
-Wave 4 (07:42): 015 GPU planets + hot-Jupiter day-night/offset + tidal shape.
+Wave 4 (07:34): 015 session_01QN8A2asTqpRBFvMMK7CMUV GPU planets + hot-Jupiter day-night/offset + tidal shape.
 Next graphics after 010 merges: GPU star classes per VISUAL-TAXONOMY §4 items 3,4,6,7 (Roche shapes + ELR gravity darkening for interferometric stars, M-dwarf flares, compact objects, pulsators; granulation scale by log g). Then planet effects (escaping atmospheres observed-first, dust tails, eccentric flash), disks, binaries.
 007 found: tours.js TRAPPIST-1 flare DOI resolves to Allen 2026 JWST programme (check); eso1741 is pi1 Gru not Betelgeuse; map taxonomy-rules h9.* names to 009 codes in the wiring task.
 
