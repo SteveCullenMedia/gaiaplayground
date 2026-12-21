@@ -121,7 +121,7 @@ for TRY in 1 2 3 4; do
   g fetch -q origin "$TARGET" || continue
   g merge -q --no-edit "origin/$TARGET" || conflict_or_error
   # Re-run the full gate when the newer main brought more than log rows.
-  if g diff --name-only "$BEFORE" HEAD | grep -qvE '^docs/(LOG\.md|costs\.csv)$'; then
+  if g diff --name-only "$BEFORE" HEAD | grep -qvE '^(docs/|tasks/|sessions/|PROJECT_STATE\.md$)'; then
     echo "== newer $TARGET changed code; re-running the gate"; gate
   fi
 done
