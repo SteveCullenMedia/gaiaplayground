@@ -2,7 +2,7 @@ observatory=(()=>{
  const root=$('observatory'),canvas=$('obCanvas'),c=canvas.getContext('2d');
  const api={active:false,tick,close,system,open,layout,canvas,c};
  // Sourced parameters changed a star's class (host-params.js applies them at an idle frame): redraw once.
- if(typeof HostParams!=='undefined')HostParams.onChange((kind,phase)=>{if(phase==='applied'&&kind==='hosts'){disks.clear();needsDraw=true}});
+ if(typeof HostParams!=='undefined')HostParams.onChange((kind,phase)=>{if(phase==='applied'&&kind==='hosts'){disks.clear();needsDraw=true}else if(phase==='applied'&&kind==='planets')needsDraw=true});
  let scene=null,w=0,h=0,d=1,last=0,needsDraw=true,session=0;
  const pointers=new Map();
  let tap=null,retryFrame=false;
@@ -368,7 +368,7 @@ observatory=(()=>{
     note.textContent=kind.regime==='unknown'?'Temperature unknown: drawn as a neutral grey disk, not a Sun-like star.':
      kind.regime==='pulsar'?'Neutron star: shown as a marker, not to scale.':
      kind.compact?kind.caption+'.':
-     (kind.rapid?'Rapid rotation makes the poles brighter than the equator ('+kind.source.label.replace(/^.*· /,'')+'). ':kind.pulsator?'Observed '+kind.pulsator+' pulsator ('+kind.source.label.replace(/^.*· /,'')+'). ':'')+'Spin axis assumed aligned with the orbits. The moving brightness patterns are illustrative. Drag to rotate or press Play to animate.';
+     (kind.rapid?'Rapid rotation makes the poles brighter than the equator ('+kind.source.label.replace(/^.*· /,'')+'). ':kind.pulsator?'Observed '+kind.pulsator+' pulsator ('+kind.source.label.replace(/^.*· /,'')+'). ':'')+Tours.spinNote(p).text+' The moving brightness patterns are illustrative. Drag to rotate or press Play to animate.';
     card.append(note)
    }
   }

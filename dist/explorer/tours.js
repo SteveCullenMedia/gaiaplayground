@@ -340,11 +340,95 @@ const Tours=(()=>{
   }
   requestIdleCallback(next)
  }
+ // ---- Spin axis (task 023) ----------------------------------------------------
+ // The star's spin axis is the orbit normal of its reference planet (prograde,
+ // assumed aligned) unless the archive has a measured sky-projected spin-orbit
+ // angle λ for one of its plotted planets. λ is measured clockwise on the sky
+ // from the projected orbit normal to the projected spin axis, as seen from
+ // Earth (Fabrycky & Winn 2009, doi:10.1088/0004-637X/696/2/1230, eq. 1-2).
+ // The axis is then the orbit normal turned by λ about the line of sight, so
+ // its sky projection follows the measurement. The angle along the line of
+ // sight is not measured; it is kept at the orbit's, never reported as ψ.
+ // Nothing here touches photometry, radii, positions or orbital timing.
+ const vdot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ const vcross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ const vunit=a=>{const l=Math.hypot(a[0],a[1],a[2]);return l>0?[a[0]/l,a[1]/l,a[2]/l]:null};
+ // Rodrigues: v turned by th about the unit axis k (right-handed).
+ function vrot(v,k,th){
+  const c=cos(th),s=sin(th),d=vdot(k,v)*(1-c),x=vcross(k,v);
+  return [v[0]*c+x[0]*s+k[0]*d,v[1]*c+x[1]*s+k[1]*d,v[2]*c+x[2]*s+k[2]*d]
+ }
+ // Perifocal axes (A toward periapsis, B 90° ahead) and the orbit normal
+ // N = A×B of a plotted planet, read from the same ephemeris Space draws.
+ // World frame: the observer sits at -Z (SpaceEphemeris.sky: front is z<0).
+ function orbitBasis(p){
+  if(typeof SpaceEphemeris==='undefined')return null;
+  try{
+   const A=vunit(SpaceEphemeris.ellipse(p,0));
+   if(!A)return null;
+   const w=SpaceEphemeris.ellipse(p,Math.PI/2),k=vdot(w,A);
+   const B=vunit([w[0]-k*A[0],w[1]-k*A[1],w[2]-k*A[2]]);
+   return B?{A,B,N:vcross(A,B)}:null
+  }catch{return null}
+ }
+ const spins=new Map();
+ // {planet, lambda:{v,up,down,ref}|null, world:{pole}, plane:{pole}} for a host
+ // star. pole is body +Y in the native frame of the view (the direction the
+ // star's surface longitude advances against), i.e. minus the angular
+ // momentum. Space: world frame. Systems: orbital plane x, y, normal.
+ // Measured λ appears once the planets file is applied (HostParams.applied).
+ function spinOf(star){
+  const model=star?.name?system(star.name):null;
+  if(!model?.plotted.length)return null;
+  const measured=typeof HostParams!=='undefined'&&HostParams.applied('planets')?1:0;
+  const hit=spins.get(star.name);
+  if(hit&&hit.measured===measured)return hit.value;
+  let ref=model.plotted[0],lambda=null;
+  if(measured)for(const p of model.plotted){
+   const o=HostParams.obliquity(p.name);
+   if(o&&Number.isFinite(o.lambda)){ref=p;lambda={v:o.lambda,up:o.up,down:o.down,ref:o.ref};break}
+  }
+  const b=orbitBasis(ref);
+  let value={planet:ref.name,lambda,world:null,plane:null};
+  if(b){
+   const d=[0,0,-1],nd=vdot(b.N,d);
+   // F&W: λ is clockwise on the sky when the orbit's angular momentum points
+   // toward the observer (a counterclockwise orbit). (i, λ) and (180° − i, −λ)
+   // are the same observation. The ephemeris draws the i < 90° orbit
+   // clockwise (nd > 0 here), which is that partner: λ turns counterclockwise.
+   // Arithmetic rotation about d = (0, 0, −1) is clockwise on the screen.
+   const th=lambda?-(nd<0?-1:1)*lambda.v*Math.PI/180:0;
+   const world=vrot(b.N,d,th);
+   // The same line of sight in the Systems plane: perifocal components of d,
+   // turned by that planet's plane angle (Orbits.ellipse).
+   const a=ref.angle||0,u=vdot(b.A,d),w=vdot(b.B,d);
+   const dp=[u*cos(a)-w*sin(a),u*sin(a)+w*cos(a),nd],plane=vrot([0,0,1],vunit(dp),th);
+   value={planet:ref.name,lambda,world:{pole:world.map(x=>-x)},plane:{pole:plane.map(x=>-x)}}
+  }
+  spins.set(star.name,{measured,value});
+  return value
+ }
+ // Caption for the star card in Systems and the Space HUD. One source of
+ // text so both views say the same thing.
+ function spinNote(star){
+  const s=spinOf(star),l=s?.lambda;
+  if(!l)return {text:'Spin axis assumed aligned with the orbits.',lambda:null,ref:null};
+  const fmt=x=>typeof HostParams!=='undefined'?HostParams.fmt(x):String(x.v);
+  return {text:'λ = '+fmt({v:l.v,up:l.up,down:l.down})+'° measured ('+l.ref.label+'); the tilt along the line of sight is not measured.',lambda:l,ref:l.ref,planet:s.planet}
+ }
  // A stellar disk uses right, down, near coordinates. The camera moves
  // around a fixed star. Its illustrative spin axis belongs to the object,
  // independent of the view and of the time-lapse activity clock.
- function starFrame(view,tilt){
+ // pole (optional, from spinOf) is body +Y in the view's native frame.
+ function starFrame(view,tilt,pole){
   let m;
+  const arc=(from,to)=>{
+   // Shortest turn of the body basis that takes `from` onto `to`.
+   const k=vcross(from,to),s=Math.hypot(...k),c=vdot(from,to);
+   if(s<1e-12)return c>0?v=>v:v=>{const o=Math.abs(from[0])<.9?[1,0,0]:[0,1,0],q=vunit(vcross(from,o));return vrot(v,q,Math.PI)};
+   const q=vunit(k),th=Math.atan2(s,c);
+   return v=>vrot(v,q,th)
+  };
   if(view?.eye){
    const {r,u,f,eye}=view,d=Math.hypot(...eye);
    if(!(d>0))return starFrame(null,tilt);
@@ -359,16 +443,26 @@ const Tours=(()=>{
     return a.map((v,i)=>v-k*(n[i]-f[i]))
    };
    const x=tangent(r),y=tangent(u);
-   // Body +Y, the spin axis, is world +Y: the orbit normal of an edge-on
-   // ephemeris orbit. Surface longitude decreases with time, so this turns
-   // the star in the same sense as its planets.
-   m=[-x[0],x[1],-x[2], y[0],-y[1],y[2], -n[0],n[1],-n[2]]
+   // Without a pole, body +Y, the spin axis, is world +Y: the orbit normal
+   // of an edge-on ephemeris orbit. Surface longitude decreases with time,
+   // so this turns the star in the same sense as its planets. With a pole
+   // the whole body basis turns by the shortest arc from +Y onto it.
+   let B=[[-1,0,0],[0,1,0],[0,0,-1]];
+   if(pole){const t=arc([0,1,0],pole);B=B.map(t)}
+   m=[0,0,0,0,0,0,0,0,0];
+   B.forEach((b,j)=>{m[j]=vdot(b,x);m[3+j]=-vdot(b,y);m[6+j]=vdot(b,n)})
   }else if(view){
    // Same projection as the orbital plane in Systems and guided tours,
    // with the spin axis along the orbit normal (body +Y to orbital -Z).
    const a=view.rotation||0,b=view.tilt||0;
    const ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b);
-   m=[ca,0,-sa, sa*cb,sb,ca*cb, sa*sb,-cb,ca*sb]
+   if(pole){
+    const P=[[ca,sa*cb,sa*sb],[-sa,ca*cb,ca*sb],[0,-sb,cb]];
+    let B=[[1,0,0],[0,0,-1],[0,1,0]];
+    const t=arc([0,0,-1],pole);B=B.map(t);
+    m=[0,0,0,0,0,0,0,0,0];
+    B.forEach((q,j)=>{for(let i=0;i<3;i++)m[3*i+j]=q[0]*P[0][i]+q[1]*P[1][i]+q[2]*P[2][i]})
+   }else m=[ca,0,-sa, sa*cb,sb,ca*cb, sa*sb,-cb,ca*sb]
   }else m=[-1,0,0, 0,-1,0, 0,0,1]
   const a=cos(tilt),b=sin(tilt);
   for(let i=0;i<9;i+=3){
@@ -732,7 +826,10 @@ const Tours=(()=>{
   if(kind.regime==='unknown'||kind.regime==='pulsar'){placeholder(c,kind,x,y,r);return}
   const color=tints[kind.colourBand];
   const star=surface(p,true).photosphere;
-  const frame=starFrame(view,star.tilt);
+  // Space draws pass an eye, Systems and tours a plane rotation. Both put
+  // the axis on the orbit normal (or the measured λ tilt) via spinOf.
+  const spin=view&&(view.eye||view.rotation!==undefined)?spinOf(p):null;
+  const frame=starFrame(view,star.tilt,view?.eye?spin?.world?.pole:spin?.plane?.pole);
   c.save();c.translate(x,y);c.globalCompositeOperation='lighter';c.shadowBlur=0;
   c.lineCap='round';c.lineJoin='round';
   atmosphere(c,star,r,t,color,frame);
@@ -897,5 +994,5 @@ const Tours=(()=>{
   }
   c.restore()
  }
- return {starFrame,hotSurface,ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
+ return {starFrame,spinOf,spinNote,hotSurface,ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
 })();

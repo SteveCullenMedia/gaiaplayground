@@ -3,6 +3,8 @@
 const SpaceHUD=(()=>{
  const eph=SpaceEphemeris;
  let root,controls={},last={},act,expanded=false;
+ // The measured spin-orbit angle arrives with the planets file: redraw the star caption once.
+ if(typeof HostParams!=='undefined')HostParams.onChange((kind,phase)=>{if(kind==='planets'&&phase==='applied')last.star=undefined});
  function chart(p,days){
   const c=eph.curve(p,days);if(!c)return;
   const g=controls.graph.getContext('2d'),points=c.points;
@@ -220,7 +222,8 @@ const SpaceHUD=(()=>{
     text('fact',[b.name,kind.regime==='pulsar'?'pulsar':kind.temp?Math.round(kind.temp)+' K':'temperature unknown',b.rs?units(b.rs,'R☉'):''].filter(Boolean).join('  ·  '));
     // GPU path only: what the star-class renderer draws and from what.
     const gpu=typeof StarGL!=='undefined'&&StarGL.active()&&StarGL.caption(b);
-    text('scale',gpu?kind.caption+' · '+gpu.replace(/^GPU · /,''):kind.caption)
+    const spin=typeof Tours!=='undefined'&&kind.regime!=='unknown'&&kind.regime!=='pulsar'&&!kind.compact?' · '+Tours.spinNote(b).text:'';
+    text('scale',(gpu?kind.caption+' · '+gpu.replace(/^GPU · /,''):kind.caption)+spin)
    }else if(earth){
     text('fact',planet.name+' · Transit from Earth');text('scale','Modeled disk ratio · quiet-star flux');
     text('motion','At 1× the transit window takes 20 seconds. Drag the slider to inspect a moment. Only the selected planet contributes to the dip.');
