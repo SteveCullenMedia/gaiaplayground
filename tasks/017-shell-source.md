@@ -1,7 +1,7 @@
 ---
 id: 017
 title: Make the Explorer shell a source file, content-hash script versions, generated offline list
-status: todo
+status: done
 gate: 3
 model: opus
 effort: medium

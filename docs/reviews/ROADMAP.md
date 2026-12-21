@@ -46,7 +46,7 @@ Coordinator synthesis of reviews 001–006 plus the visual taxonomy (007). Writt
 | One-tap save, target-first Studio, clipped units, first-run card, search, touch targets | 005 | 011 | **merged** |
 | First load 20.2 MB to 6.3 MB; export pacing | 003 | 014 | **merged** |
 | Export with sound is not repeatable; provenance tag; credits; autosave; undo; versioned projects | 006 | 018 | running |
-| Shell patch and cache-version conflicts; 7 scripts without `?v=`; SW timeout | 004, 003 | 017 | briefed; after 016 |
+| Shell patch and cache-version conflicts; 7 scripts without `?v=`; SW timeout | 004, 003 | 017 | **merged** |
 | Deep links rewrite to `?scene=systems`; case-sensitive `?system=`; four URL parsers | 004 | — | queued (URL correctness) |
 | GPU star renderer at parity, `?gl=1` | — | 008 | **merged** |
 | GPU planets; HD 189733 b and 55 Cnc e hot spots; WASP-12 b tidal ellipsoid; ultra-hot daysides | 007 | 015 | **merged** (`?gl=1`) |

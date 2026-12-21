@@ -18,7 +18,7 @@ Try [Orion](https://gaia-playground.thecullenstudios.com/explorer/?constellation
 - The host archive distance and the 3D Gaia distance can differ. In this snapshot the maximum difference among matched hosts is about 9%. The HYG overlap test uses angular proximity and distance tolerance. Multiple stars can have ambiguous matches. Stellar surfaces, atmosphere, spin and orbit compression in Studio are illustrative. The GJ 436 b tail represents observed UV absorption in false color.
 - After a graphics reset, Explorer starts from the small sample. Larger samples are available again under Advanced after graphics recovery.
 
-Run `node scripts/orbit-test.mjs` for the Explorer and shared rendering tests, `node scripts/studio-test.mjs --explorer` for full-frame mock encoding, and `node scripts/lab-test.mjs` for research checks. The full production sample verification is `node scripts/check.mjs`. Regenerate shared shells with `python3 scripts/explorer.py` using the system patch utility.
+Run `node scripts/orbit-test.mjs` for the Explorer and shared rendering tests, `node scripts/studio-test.mjs --explorer` for full-frame mock encoding, and `node scripts/lab-test.mjs` for research checks. The full production sample verification is `node scripts/check.mjs`. The Explorer shell is a hand-edited source: after changing it or any script or stylesheet, run `node scripts/stamp-versions.mjs` (see `docs/design/SHELL.md`).
 
 ## Local device checks for Gaia Explorer
 
@@ -88,7 +88,7 @@ Select a host in Systems and open **Star details** to inspect its planets. Resea
 
 ### Checks
 
-Run `python scripts/explorer.py` to regenerate the Explorer shell and Studio script after editing their source, including `scripts/studio-controls.js`. Run `node scripts/studio-test.mjs --explorer` for all three export formats with an encoder double. Run `node scripts/lab-test.mjs` for the Gaia fit, rotated FITS, motion across RA zero, variable period, forecast and TESS stacking. The DOM tests use simulated viewport sizes and canvas drawing. Physical iPad and Mac validation, real camera calibration, and independent scientific checks remain open.
+Edit `dist/explorer/index.html` and `dist/explorer/studio.js` directly, then run `node scripts/stamp-versions.mjs`. Run `node scripts/studio-test.mjs --explorer` for all three export formats with an encoder double. Run `node scripts/lab-test.mjs` for the Gaia fit, rotated FITS, motion across RA zero, variable period, forecast and TESS stacking. The DOM tests use simulated viewport sizes and canvas drawing. Physical iPad and Mac validation, real camera calibration, and independent scientific checks remain open.
 
 Run node scripts/orbit-test.mjs to include scripts/research-test.mjs. The optional node scripts/research-dom.cjs uses the same test modules as explorer-dom.cjs and exercises planning, virtual capture, FITS remeasurement and local logs. Validate with actual equipment and known calibration fields before relying on measurements.
 
@@ -105,9 +105,9 @@ Run node scripts/orbit-test.mjs to include scripts/research-test.mjs. The option
 
 ### Explorer maintenance and limits
 
-Run `python scripts/explorer.py` to regenerate Explorer HTML and the Studio adapter after changes to their sources. Run `node scripts/orbit-test.mjs` for integration, solar and offline checks and `node scripts/check.mjs` for full catalog validation. The optional `node scripts/scale-test.mjs` repeats real group bounds to estimate CPU scheduling at larger counts. It does not create or render any extra sources. The 50M and 100M scenarios would require an estimated 1,856 MB and 3,656 MB of star buffers before browser overhead. The 30M level remains the largest real local selection.
+Run `node scripts/shell-drift.mjs` to see whether Playground's shell or Studio changed since Explorer was last reconciled with them. Run `node scripts/orbit-test.mjs` for integration, solar and offline checks and `node scripts/check.mjs` for full catalog validation. The optional `node scripts/scale-test.mjs` repeats real group bounds to estimate CPU scheduling at larger counts. It does not create or render any extra sources. The 50M and 100M scenarios would require an estimated 1,856 MB and 3,656 MB of star buffers before browser overhead. The 30M level remains the largest real local selection.
 
-For optional simulated-viewport tests, install linkedom 0.18.12 and @napi-rs/canvas 0.1.100 in a temporary Node environment. Run `node scripts/explorer-dom.cjs` from the repository root with those modules on NODE_PATH. The harness exercises DOM handlers and the 2D renderer.
+For optional simulated-viewport tests, install linkedom 0.18.12 and @napi-rs/canvas 0.1.100 in a temporary Node environment. Run `node scripts/explorer-dom.cjs` and `node scripts/research-dom.cjs` from the repository root with those modules on NODE_PATH. The harnesses exercise DOM handlers and the 2D renderer. `tools/check.sh` installs both into `${TMPDIR:-/tmp}/gaia-testdeps` with `npm install --no-save` when they are missing and runs the harnesses.
 
 Before wider distribution, check Safari on physical iPad and iPhone, macOS Safari and Windows Chromium. Verify touch, tab suspension, offline relaunch, hardware encoding, orientation, screen readers and recovery after memory pressure. Measurements from desktop tests do not establish device frame rates.
 
