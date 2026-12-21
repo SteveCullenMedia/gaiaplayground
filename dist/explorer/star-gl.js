@@ -18,6 +18,17 @@
 // smooth compact stars and period-scaled pulsation. Shapes are drawn about
 // the catalog radius as the volume-equivalent radius; photometry, radii,
 // positions and timing never read anything from here.
+//
+// Task 021: quality tiers and measured inputs. high is the task 020
+// output; medium and low draw at 0.75x and 0.5x resolution and drop noise
+// samples (see the detail uniform), never a physical effect.
+// The tier comes from the star's on-screen size and a rolling frame-time
+// governor with hysteresis (the only clock read in this file); ?glq=high,
+// medium or low forces one, and while Studio is open (preview and export)
+// it is always high, so films repeat exactly. Where HostParams (task 019)
+// has a value for Teff, radius, mass, v sin i or rotation period, the class
+// features use it ahead of the catalog and the StellarClass tables, and the
+// notes name which source each input came from.
 const StarGL=(()=>{
  const tau=Math.PI*2,{sqrt,max,min,cos,sin,abs,ceil,log2}=Math;
  const clamp=(x,a,b)=>min(b,max(a,x));
@@ -30,6 +41,10 @@ const StarGL=(()=>{
  try{wanted||=localStorage.getItem('gaia.gl')==='1'}catch{}
  let state=wanted?'idle':'off',reason=wanted?'':'flag off',gl=null,canvas=null,program=null,slot=null,checked=false;
  const textures=new Map();
+ const TIERS=Object.freeze({high:Object.freeze({scale:1,detail:2}),medium:Object.freeze({scale:.75,detail:1}),low:Object.freeze({scale:.5,detail:0})});
+ const ORDER=['low','medium','high'];
+ let forced=null,lastDraw=null;
+ try{const q=new URLSearchParams(location.search).get('glq');if(q in TIERS)forced=q}catch{}
  const VERTEX=`#version 300 es
 void main(){
  vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
@@ -61,6 +76,14 @@ uniform float spots;
 uniform vec4 flare;
 uniform float flareSize;
 uniform vec4 pulse;
+// Task 021 quality tier: 2 high (task 020 output), 1 medium, 0 low. Lower
+// tiers only drop texture taps and Worley neighbours (fine granule detail);
+// shape, limb darkening, gravity darkening, colour, the large spots and
+// flare timing never read it.
+uniform int detail;
+// Buffer size over on-screen size (1 at high): granule fading follows the
+// star's size on screen, so a coarser buffer does not dim the granules.
+uniform float scale;
 out vec4 colour;
 const float TAU=6.283185307179586,PI=3.141592653589793;
 vec2 texel(vec3 q,float spin){
@@ -77,6 +100,11 @@ vec4 blurred(vec3 q){
 // stays within 2.3x of the equator's everywhere (no polar pinch).
 vec4 fieldAt(vec3 q){
  float w=smoothstep(.72,.9,abs(q.y));
+ if(detail<2){
+  // Medium and low: one tap per copy instead of the four-tap blur.
+  vec4 a=w<1.?texture(field,texel(q,0.)):vec4(0.);
+  return w>0.?mix(a,texture(field,texel(vec3(q.x,q.z,-q.y),0.)),w):a;
+ }
  vec4 a=w<1.?blurred(q):vec4(0.);
  return w>0.?mix(a,blurred(vec3(q.x,q.z,-q.y)),w):a;
 }
@@ -88,9 +116,14 @@ uvec3 pcg3d(uvec3 v){
  return v;
 }
 // Worley cells in 3D on the unit sphere: (F1, F2, cell id).
+// The low tier searches the 2x2x2 cells nearest the point instead of 3x3x3
+// (feature points are jittered within .1-.9 of a cell, so F1 is almost
+// always among them; F2 is approximate).
 vec3 cells(vec3 p){
  vec3 i=floor(p),f=p-i;float d1=9.,d2=9.,id=0.;
- for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+ ivec3 lo=ivec3(-1),hi=ivec3(1);
+ if(detail==0){lo=ivec3(step(.5,f))-1;hi=lo+1;}
+ for(int z=lo.z;z<=hi.z;z++)for(int y=lo.y;y<=hi.y;y++)for(int x=lo.x;x<=hi.x;x++){
   vec3 g=vec3(x,y,z);uvec3 h=pcg3d(uvec3(ivec3(i+g)+4096));
   vec3 r=g+.1+.8*vec3(h&65535u)/65535.-f;float d=dot(r,r);
   if(d<d1){d2=d1;d1=d;id=float(h.x>>16u)/65535.;}else if(d<d2)d2=d;
@@ -195,7 +228,7 @@ void main(){
    vec3 k=cells(qs*gran.x*.5);
    float lane=smoothstep(0.,.22,k.y-k.x);
    float g=lane*(1.15-k.x)*(.7+.3*cos(gran.z*.8+k.z*TAU))-.55;
-   float fade=clamp((size/(E*gran.x)-1.5)/3.,0.,1.);
+   float fade=clamp((size/scale/(E*gran.x)-1.5)/3.,0.,1.);
    grain=gran.w*fieldAt(qs).r+gran.y*g*fade;
   }
   if(spots>0.){
@@ -243,7 +276,7 @@ void main(){
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'link');
   gl.useProgram(program);
   slot={};
-  for(const n of ['field','wave','frame','map','size','turn','cycle','tint','look','waves','mode','shaped','shape','gd','kelvin','gran','spots','flare','flareSize','pulse'])slot[n]=gl.getUniformLocation(program,n);
+  for(const n of ['field','wave','frame','map','size','turn','cycle','tint','look','waves','mode','shaped','shape','gd','kelvin','gran','spots','flare','flareSize','pulse','detail','scale'])slot[n]=gl.getUniformLocation(program,n);
   gl.uniform1i(slot.field,0);gl.uniform1i(slot.wave,1);
   gl.bindVertexArray(gl.createVertexArray());
   gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
@@ -371,6 +404,14 @@ void main(){
    for(let i=0;i<60;i++){const r=(lo+hi)/2;(1/r+a*r*r>1?lo=r:hi=r)}
    return shape.omegaCrit*sqrt(8/27)*((lo+hi)/2)**1.5
   }
+  // Rotation period with the radius gives the equatorial speed without
+  // an inclination: v_eq = 2π R_eq / P (R☉ = 695,700 km, so 50.59 km/s
+  // per R☉/day). Rejected when it would exceed critical rotation.
+  if(shape.prot>0&&shape.ms&&shape.rs){
+   const v=r=>50.59*shape.rs*r/shape.prot;let w=v(1)/(SOLAR_V*sqrt(shape.ms/shape.rs));
+   for(let i=0;i<8&&w<.99;i++){const eq=roche(w).eq;w=v(eq)/(SOLAR_V*sqrt(shape.ms/(shape.rs*eq)))}
+   if(w<.99)return w
+  }
   if(shape.vsini&&shape.incl&&shape.ms&&shape.rs){
    const v=shape.vsini/sin(shape.incl*deg);let w=v/(SOLAR_V*sqrt(shape.ms/shape.rs));
    for(let i=0;i<8;i++)w=v/(SOLAR_V*sqrt(shape.ms/(shape.rs*roche(w).eq)));
@@ -461,19 +502,44 @@ void main(){
  function features(body){
   if(!body||typeof StellarClass==='undefined')return null;
   const kind=StellarClass.of(body),name=body.name||'';
-  const key=[name,kind.temp,kind.logg,body.rs].join('|');
+  // Measured inputs (task 021): HostParams values ahead of the catalog and
+  // the class tables. StellarClass already prefers the parameter log g.
+  const par=typeof StellarClass.params==='function'?StellarClass.params(name):null;
+  const has=x=>Number.isFinite(x)&&x>0;
+  const pick=(v,alt,from)=>has(v)?{v,from:'parameters'}:has(alt)?{v:alt,from}:null;
+  const inputs={teff:pick(par?.teff,kind.temp,'catalog'),rs:pick(par?.rs,body.rs,'catalog'),
+   logg:kind.logg!=null?{v:kind.logg,from:kind.basis.includes('log g (parameters)')?'parameters':'catalog M and R'}:null,
+   ms:pick(par?.ms,body.ms,'catalog'),vsini:pick(par?.vsini,null),prot:pick(par?.prot,null)};
+  const temp=inputs.teff?inputs.teff.v:kind.temp,rs=inputs.rs?.v;
+  const key=[name,kind.temp,kind.logg,body.rs,par?.teff,par?.rs,par?.ms,par?.vsini,par?.prot].join('|');
   if(featureCache.has(key))return featureCache.get(key);
-  const out={kind:kind.kind,regime:kind.regime,temp:kind.temp,notes:[]};
+  const out={kind:kind.kind,regime:kind.regime,temp,inputs,notes:[]};
   const rapid=StellarClass.RAPID[name],puls=StellarClass.PULSATORS[name],active=StellarClass.ACTIVE[name];
   const doi=d=>'https://doi.org/'+d;
   if(rapid?.shape){
-   const w=omega(rapid.shape),R=roche(w);
+   // A shape measured as Ω/Ω_crit or R_eq/R_pol is the paper's own result
+   // and is kept. A v sin i shape takes HostParams M, R and v sin i, and a
+   // measured rotation period replaces v sin i / sin i (no table
+   // inclination needed). Inclination and λ always come from the table.
+   const s0=rapid.shape,sh={...s0},used=[];
+   if(s0.vsini){
+    if(inputs.ms?.from==='parameters'){sh.ms=inputs.ms.v;used.push('M '+fmt3(sh.ms)+' M☉')}
+    if(inputs.rs?.from==='parameters'){sh.rs=inputs.rs.v;used.push('R '+fmt3(sh.rs)+' R☉')}
+    // A period faster than critical (wrong period, or a spot alias) is
+    // rejected and v sin i is used instead.
+    if(inputs.prot&&omega({...sh,prot:inputs.prot.v,vsini:0})!=null){sh.prot=inputs.prot.v;sh.vsini=0;used.push('P_rot '+fmt3(sh.prot)+' d')}
+    else if(inputs.vsini){sh.vsini=inputs.vsini.v;used.push('v sin i '+fmt3(sh.vsini)+' km/s')}
+   }
+   const w=omega(sh),R=roche(w);
+   out.omegaFrom=sh.prot?'rotation period (parameters)':s0.vsini?(inputs.vsini?'v sin i (parameters)':'v sin i ('+rapid.cite+')'):rapid.cite;
+   if(used.length)out.notes.push({effect:'Measured rotation inputs',evidence:'observed',credit:'NASA Exoplanet Archive',source:'https://exoplanetarchive.ipac.caltech.edu/',
+    text:'ω = '+w.toFixed(3)+' from '+used.join(', ')+' (host parameters, see Measured values); inclination '+s0.incl+'° from '+rapid.cite+'.'});
    // Drawn as the spheroid through the Roche model's equator and poles.
    // The Roche surface lies slightly inside it at mid-latitudes, so the
    // silhouette at the measured inclination differs by < 1 % (tested).
    const incl=rapid.shape.incl,ratio=projected(w,incl),axis=R.pole;
    out.shape={...R,axis,incl,lambda:rapid.shape.lambda||0,projected:ratio,
-    vRatio:planckV(kind.temp*R.gd[0])/planckV(kind.temp*R.gd[32]),teRatio:R.gd[32]/R.gd[0]};
+    vRatio:planckV(temp*R.gd[0])/planckV(temp*R.gd[32]),teRatio:R.gd[32]/R.gd[0]};
    out.notes.push({effect:'Roche shape and gravity darkening',evidence:'observed',credit:rapid.cite,source:doi(rapid.doi),
     text:'Shape and pole-to-equator temperature from the Roche model and Espinosa Lara & Rieutord (2011) at '+rapid.shape.basis+'. Drawn about the catalog radius as the volume-equivalent radius; the light curve keeps the sphere. Position angle illustrative; colours tone-mapped.'})
   }else if(rapid){
@@ -481,10 +547,10 @@ void main(){
     text:'Gravity darkening is measured in this star’s transit, but its rotation rate and inclination are not wired in, so the GPU view draws a round star without it.'})
   }
   if(kind.regime==='convective'){
-   const g=granulation(kind.logg,body.rs,kind.temp);
+   const g=granulation(kind.logg,rs,temp);
    out.granulation=g;
    out.notes.push({effect:'Granule size from surface gravity',evidence:g.cells?'inferred':'illustrative',credit:'Schwarzschild 1975',source:doi('10.1086/153313'),
-    text:g.cells?'About '+fmt(g.cells)+' granules would span the disk (scale ∝ T/g from log g '+kind.logg.toFixed(2)+'); '+(g.factor>1.05?'drawn '+fmt(g.shown)+' across, enlarged '+fmt(g.factor)+'×.':'drawn at that count.'):'Surface gravity unknown: granule size illustrative.'})
+    text:g.cells?'About '+fmt(g.cells)+' granules would span the disk (scale ∝ T/g from log g '+kind.logg.toFixed(2)+' ('+inputs.logg.from+'), R '+fmt3(rs)+' R☉ ('+inputs.rs.from+'), Teff '+Math.round(temp)+' K ('+inputs.teff.from+')); '+(g.factor>1.05?'drawn '+fmt(g.shown)+' across, enlarged '+fmt(g.factor)+'×.':'drawn at that count.'):'Surface gravity unknown: granule size illustrative.'})
   }
   if(active?.flares){
    const fl=active.flares;
@@ -505,6 +571,7 @@ void main(){
    text:'A smooth, limb-darkened disk with no granulation. Earth-sized or smaller: not to scale at system view.'});
   featureCache.set(key,out);return out
  }
+ const fmt3=x=>String(Number(x.toPrecision(3)));
  const fmt=x=>x>=100?String(Math.round(x/10)*10):x>=10?String(Math.round(x)):x.toFixed(1);
  function caption(body){
   const f=features(body);if(!f)return '';
@@ -536,7 +603,8 @@ void main(){
  // Uniforms for mode 1, derived from features(). Exposed for tests.
  function classes(o){
   const f=features(o.body)||{},t=o.t||0,still=!!o.still;
-  const temp=o.temp||5600,shape=f.shape;
+  // Teff: HostParams ahead of the catalog (features), else the caller's.
+  const temp=f.temp||o.temp||5600,shape=f.shape;
   const u={shaped:!!shape,shape:shape?[shape.eq,shape.axis,shape.eq]:[1,1,1],gd:shape?shape.gd:new Float32Array(33).fill(1),
    frame:shape?orient(o.frame,shape.incl,shape.lambda):o.frame,kelvin:temp,
    gran:[0,0,0,0],spots:0,flare:[0,0,0,0],flareSize:.12,pulse:[0,0,0,0],extent:shape?shape.eq:1};
@@ -546,6 +614,58 @@ void main(){
   if(fl)u.flare=[...fl.dir,fl.light],u.flareSize=.07+.05*fl.amp;
   if(f.pulse)u.pulse=[f.pulse.amp,still?.25:((t/4)%1+1)%1,0,f.pulse.ell];
   return u
+ }
+ // ---- Task 021: quality tiers ----
+ // Frame-time governor, a pure state machine fed (interval ms, disk
+ // diameter in device px) once per drawn frame; exposed for tests. Frame
+ // time is the interval between frames that draw a star (the whole frame,
+ // not only this shader: no GPU readback, which would stall). Rules:
+ //  - disks under SMALL px always draw high (few fragments, and a coarser
+ //    buffer would show); hysteresis band SMALL_IN..SMALL_OUT.
+ //  - step down one tier when the rolling mean exceeds budget*1.15;
+ //  - step up only when the mean, scaled by the higher tier's extra
+ //    fragments, would still fit in budget*.8 (so a step up never lands
+ //    straight back over budget);
+ //  - at least WARM samples after any change before the next decision.
+ // Gaps over 250 ms (paused tab, seek) are ignored.
+ const BUDGET=1000/45,SMALL_IN=144,SMALL_OUT=176,WARM=90;
+ function governor(o={}){
+  const budget=o.budget||BUDGET;
+  let tier=2,mean=0,n=0,small=true;
+  return {
+   step(dt,px){
+    if(small?px>SMALL_OUT:px<SMALL_IN)small=!small;
+    if(dt>0&&dt<250){mean=n?mean+(dt-mean)/Math.min(n+1,30):dt;n++}
+    if(n>=WARM){
+     const up=tier<2&&mean*(TIERS[ORDER[tier+1]].scale/TIERS[ORDER[tier]].scale)**2<budget*.8;
+     if(mean>budget*1.15&&tier>0){tier--;n=0}
+     else if(up){tier++;n=0}
+    }
+    return small?'high':ORDER[tier]
+   },
+   get state(){return {tier:ORDER[tier],mean,samples:n,small}}
+  }
+ }
+ const live=governor();
+ let lastFrame=0,lastTier='high';
+ // Studio (Explorer and Playground) uses one #studio root; while it is
+ // shown, preview and export frames are always drawn at high.
+ function studioOpen(){
+  try{const el=typeof document!=='undefined'&&document.getElementById?.('studio');return !!el&&!el.hidden}catch{return false}
+ }
+ function tierFor(o,px){
+  if(o.quality in TIERS)return o.quality;
+  if(studioOpen())return 'high';
+  if(forced)return forced;
+  if(o.size>0)return 'high';
+  let dt=0;
+  try{
+   const now=performance.now();
+   // Two stars in one frame (binaries) count once.
+   if(now-lastFrame>4){dt=lastFrame?now-lastFrame:0;lastFrame=now}
+   else return lastTier
+  }catch{}
+  return lastTier=live.step(dt,px)
  }
  // The one WebGL2 context, shared with planet-gl.js (Safari limits how many
  // contexts can be live). Null when the flag is off or the context failed.
@@ -564,9 +684,12 @@ void main(){
    const map=o.map,star=map?.photosphere;
    if(!star||!o.frame||o.frame.length!==9)return null;
    const plain=!!o.plain||!o.body,k=plain?null:classes(o),extent=k?k.extent:1;
-   const size=o.size>0?clamp(Math.round(o.size),SMALLEST,LARGEST):bucket(pixels(o.radius*extent,o.context));
+   // The parity port (mode 0) is always drawn at high.
+   const px=o.size>0?o.size:pixels(o.radius*extent,o.context),tier=plain?'high':tierFor(o,px),q=TIERS[tier];
+   const size=o.size>0?clamp(Math.round(o.size*q.scale),SMALLEST,LARGEST):bucket(px*q.scale);
+   lastDraw=tier;
    if(canvas.width!==size){canvas.width=canvas.height=size}
-   const entry=upload(o.key,map),u=uniforms(o);
+   const entry=upload(o.key,map),u=uniforms(k?{...o,temp:k.kelvin}:o);
    // The caller draws the buffer over ±radius·starExtent.
    canvas.starExtent=extent;
    gl.viewport(0,0,size,size);
@@ -578,7 +701,8 @@ void main(){
    if(k){
     gl.uniform1i(slot.shaped,k.shaped?1:0);gl.uniform3fv(slot.shape,[k.shape[0],k.shape[1],extent]);
     gl.uniform1fv(slot.gd,k.gd);gl.uniform1f(slot.kelvin,k.kelvin);gl.uniform4fv(slot.gran,k.gran);
-    gl.uniform1f(slot.spots,k.spots);gl.uniform4fv(slot.flare,k.flare);gl.uniform1f(slot.flareSize,k.flareSize);gl.uniform4fv(slot.pulse,k.pulse)
+    gl.uniform1f(slot.spots,k.spots);gl.uniform4fv(slot.flare,k.flare);gl.uniform1f(slot.flareSize,k.flareSize);gl.uniform4fv(slot.pulse,k.pulse);
+    gl.uniform1i(slot.detail,q.detail);gl.uniform1f(slot.scale,q.scale)
    }
    gl.uniform2f(slot.map,map.width,map.height);
    gl.uniform1f(slot.size,size);gl.uniform1f(slot.turn,u.turn);
@@ -596,8 +720,9 @@ void main(){
  }
  return {
   active:()=>state==='idle'||state==='ready',
-  status:()=>({state,reason,textures:textures.size,size:canvas?.width||0}),
+  status:()=>({state,reason,textures:textures.size,size:canvas?.width||0,tier:lastDraw,forced,governor:live.state}),
   disk,pixels,bucket,uniforms,uv,release,shared,
-  features,classes,caption,notes:b=>features(b)?.notes||[],roche,rocheRadius,elr,elrRatio,omega,projected,granulation,flareAt,density,orient,planckV
+  features,classes,caption,notes:b=>features(b)?.notes||[],roche,rocheRadius,elr,elrRatio,omega,projected,granulation,flareAt,density,orient,planckV,
+  governor,TIERS,studioOpen,inputs:b=>features(b)?.inputs||null
  }
 })();

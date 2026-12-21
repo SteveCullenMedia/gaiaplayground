@@ -182,5 +182,8 @@ const StellarClass=(()=>{
   if(typeof body==='object')cache.set(body,{key,value});
   return value
  }
- return {of,use,band,fromColourIndex,RAPID,PULSATORS,ACTIVE,COMPACT,SOURCES}
+ // Flat HostParams record for a name, or null until loaded and applied
+ // (task 021: StarGL reads measured Teff, R, M, v sin i and P_rot here).
+ const params=name=>name&&paramLookup?paramLookup(name)||null:null;
+ return {of,use,params,band,fromColourIndex,RAPID,PULSATORS,ACTIVE,COMPACT,SOURCES}
 })();

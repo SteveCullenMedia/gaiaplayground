@@ -66,7 +66,8 @@ async function browserChecks(browser){
   if(!file.startsWith(dist)||!fs.existsSync(file))return route.fulfill({status:404,body:''});
   route.fulfill({contentType:name.endsWith('.js')?'text/javascript':'application/json',body:fs.readFileSync(file)})
  });
- await page.goto('http://gaia.test/test.html?gl=1');
+ // glq=high: the StarGL frame-time governor (task 021) must not change tiers mid-test.
+ await page.goto('http://gaia.test/test.html?gl=1&glq=high');
  await page.evaluate(()=>Tours.ready());
  assert(await page.evaluate(()=>PlanetGL.active()),'?gl=1 enables the GPU planet path');
  const jobs=[];

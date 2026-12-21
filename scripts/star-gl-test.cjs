@@ -118,6 +118,78 @@ for(let r=1;r<700;r+=.5){
 assert.equal(G.bucket(5000),1024);assert.equal(G.bucket(0),16);
 console.log('StarGL UV maths matches starUV()+spin in '+frames+' frames (max texel offset '+worst.toExponential(1)+'), incl. drags, reverse drags and zoom.');
 
+// ---- Part 1b (task 021): tier governor and measured inputs (Node) ----
+{
+ // Hysteresis: 200 frames sitting on each threshold never reverse a
+ // decision (no high-medium-high flicker), and a closed loop where the
+ // frame cost follows the tier settles once and stays.
+ const budget=1000/45;
+ const run=(dts,pxs)=>{const g=G.governor(),out=[];for(let i=0;i<dts.length;i++)out.push(g.step(dts[i],pxs[i]));return out};
+ const rank={low:0,medium:1,high:2};
+ const reversals=seq=>{let r=0,dir=0;for(let i=1;i<seq.length;i++){const d=Math.sign(rank[seq[i]]-rank[seq[i-1]]);if(d&&dir&&d!==dir)r++;if(d)dir=d}return r};
+ const changes=seq=>seq.filter((x,i)=>i&&x!==seq[i-1]).length;
+ let s=11;const jit=a=>{s=(Math.imul(s,1103515245)+12345)>>>0;return (s/4294967296-.5)*2*a};
+ const N=200,cases={
+  'down threshold':[Array.from({length:N},()=>budget*1.15+jit(.3)),Array(N).fill(600)],
+  'up threshold (from medium)':[Array.from({length:N},(_,i)=>i<100?budget*1.3:budget*.8/1.7778+jit(.2)),Array(N).fill(600)],
+  'size SMALL_OUT':[Array(N).fill(40),Array.from({length:N},()=>176+jit(1.5))],
+  'size SMALL_IN':[Array(N).fill(40),Array.from({length:N},(_,i)=>i<20?400:144+jit(1.5))]
+ };
+ for(const [label,[d,p]] of Object.entries(cases)){
+  const seq=run(d,p);
+  assert.equal(reversals(seq),0,'governor never reverses at the '+label+': '+seq.join(','));
+  assert(changes(seq)<=2,'governor at the '+label+' changes at most twice in 200 frames ('+changes(seq)+')');
+ }
+ // Closed loop: 4 ms of other work plus a star costing 1.2 budgets at high.
+ {
+  const g=G.governor();let tier='high';const seq=[];
+  for(let i=0;i<2000;i++){const sc=G.TIERS[tier].scale;tier=g.step(4+1.2*budget*sc*sc+jit(1),600);seq.push(tier)}
+  assert.equal(reversals(seq),0,'closed loop settles without flicker');
+  assert.equal(seq.at(-1),'medium','closed loop settles at medium');
+  assert(changes(seq)===1,'closed loop changes tier once in 2000 frames');
+ }
+ // Small disks are always high, whatever the frame time.
+ {const g=G.governor();for(let i=0;i<300;i++)assert.equal(g.step(80,100),'high','small disks stay high')}
+ console.log('StarGL governor: 200 frames on each threshold (down, up, size in/out) with no reversal; a closed loop at 1.2x budget settles at medium in one change over 2000 frames; disks under 144 px stay high.');
+
+ // Measured inputs: HostParams values reach the class uniforms ahead of
+ // the catalog and the StellarClass tables; without them, the tables.
+ const S=Function(read('explorer/stellar-class.js')+';return StellarClass')();
+ const H=Function('StellarClass','document',read('explorer/star-gl.js')+';return StarGL')(S,document);
+ const I=[1,0,0,0,1,0,0,0,1];
+ const body={name:'WASP-189',star:true,temp:8000,rs:2.36,ms:2.03};
+ const k0=H.classes({body,frame:I,t:0,temp:8000}),f0=H.features(body);
+ assert.equal(k0.kelvin,8000);assert.equal(f0.omegaFrom,'v sin i (Lendl et al. 2020)');
+ let params={teff:7777,rs:2.5,ms:2.1,vsini:90};
+ S.use({params:n=>n==='WASP-189'?params:null});
+ const k1=H.classes({body,frame:I,t:0,temp:8000}),f1=H.features(body);
+ assert.equal(k1.kelvin,7777,'parameter Teff reaches the kelvin uniform');
+ assert.equal(f1.inputs.rs.from,'parameters');assert.equal(f1.omegaFrom,'v sin i (parameters)');
+ assert.notEqual(k1.shape[0],k0.shape[0],'parameter v sin i, M and R change the Roche shape uniform');
+ const wv=H.omega({...StellarClassShape(S),vsini:90,ms:2.1,rs:2.5});
+ assert(Math.abs(f1.shape.omega-wv)<1e-6,"ω from the parameter v sin i, M and R: "+f1.shape.omega+" vs "+wv);
+ params={...params,prot:1.198};S.use({params:n=>n==='WASP-189'?params:null});
+ const f2=H.features(body);
+ assert.equal(f2.omegaFrom,'rotation period (parameters)');
+ // v_eq = 2πR_eq/P, ω = v_eq / sqrt(GM/R_eq): check the fixed point.
+ const veq=50.59*2.5*f2.shape.eq/1.198,want=veq/(436.8*Math.sqrt(2.1/(2.5*f2.shape.eq)));
+ assert(Math.abs(f2.shape.omega-want)<1e-3,'ω from the rotation period: '+f2.shape.omega+' vs '+want);
+ assert(f2.notes.some(n=>/P_rot 1.2 d/.test(n.text)),'notes name the measured period');
+ params={...params,prot:.05};S.use({params:n=>n==='WASP-189'?params:null});
+ assert.equal(H.features(body).omegaFrom,'v sin i (parameters)','a super-critical period is rejected');
+ // kap And's interferometric Ω/Ω_crit is the paper's own result: kept.
+ S.use({params:n=>n==='kap And'?{teff:11327,vsini:142,rs:2.109,ms:2.8}:null});
+ const ka=H.features({name:'kap And',star:true,temp:11327,rs:2.29});
+ assert.equal(ka.omegaFrom,'Jones et al. 2016');assert.equal(ka.inputs.rs.from,'parameters');
+ // Granulation reads the parameter radius and Teff.
+ S.use({params:n=>n==='TRAPPIST-1'?{teff:2566,rs:.1192,logg:5.2396}:null});
+ const tr=H.features({name:'TRAPPIST-1',star:true,temp:2550,rs:.12});
+ assert.equal(tr.inputs.teff.v,2566);assert.equal(tr.inputs.logg.from,'parameters');
+ assert(Math.abs(tr.granulation.cells-H.granulation(5.2396,.1192,2566).cells)<1e-9,'granules from parameter log g, R and Teff');
+ console.log('StarGL measured inputs: HostParams Teff reaches the kelvin uniform; R, M, v sin i and P_rot set ω (P_rot first, super-critical rejected); kap And keeps its interferometric Ω/Ω_crit; granules use parameter log g, R, Teff.');
+}
+function StellarClassShape(S){return S.RAPID['WASP-189'].shape}
+
 // ---- Part 2: CPU vs GPU in Chromium (software WebGL) ----
 let playwright;
 try{playwright=require('playwright')}catch{
@@ -138,14 +210,16 @@ async function browserChecks(browser){
  const errors=[];
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  page.on('pageerror',e=>errors.push(String(e)));
- await page.route('http://gaia.test/**',route=>{
+ const serve=route=>{
   const name=new URL(route.request().url()).pathname.slice(1);
   if(name==='test.html')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><body><script>const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));const get=n=>fetch(n).then(r=>r.json());</script><script src="orbits.js"></script><script src="explorer/stellar-class.js"></script><script src="explorer/star-gl.js"></script><script src="explorer/tours.js"></script></body>'});
   const file=path.join(dist,name);
   if(!file.startsWith(dist)||!fs.existsSync(file))return route.fulfill({status:404,body:''});
   route.fulfill({contentType:name.endsWith('.js')?'text/javascript':'application/json',body:fs.readFileSync(file)})
- });
- await page.goto('http://gaia.test/test.html?gl=1');
+ };
+ await page.route('http://gaia.test/**',serve);
+ // glq=high: the frame-time governor must not change tiers mid-test.
+ await page.goto('http://gaia.test/test.html?gl=1&glq=high');
  await page.evaluate(()=>Tours.ready());
  assert(await page.evaluate(()=>StarGL.active()),'?gl=1 enables the GPU path');
  // Frames for the comparison, computed by the CPU code in Node.
@@ -273,6 +347,9 @@ async function browserChecks(browser){
  });
  console.log('StarGL timing, headless Chromium + SwiftShader, not device numbers (ms per frame, disk + drawImage, CPU/GPU): '+[40,120,300].map(r=>'r='+r+' '+timing['cpu'+r].toFixed(1)+'/'+timing['gpu'+r].toFixed(1)).join(', ')+'.');
 
+ await tierChecks(page,browser,serve);
+ assert.deepEqual(errors,[],'no console errors in tier checks');
+
  // Context loss: the session falls back to the CPU path without throwing.
  const loss=await page.evaluate(async()=>{
   const p=Tours.system('KELT-9').star,tile=Tours.disk(p,100,0,true);
@@ -287,4 +364,94 @@ async function browserChecks(browser){
 }
 async function catalogStar(page,name){
  return page.evaluate(n=>{const s=Tours.system(n).star;return {star:true,name:s.name,temp:s.temp,rs:s.rs}},name)
+}
+
+// ---- Task 021: quality tiers in Chromium (software WebGL) ----
+async function tierChecks(page,browser,serve){
+ // Medium and low against high: area-averaged to 64 px (texture and
+ // granule detail) and to 8 px (limb darkening, gravity darkening,
+ // colour: these must not move), silhouette coverage, same flare.
+ const stars=['kap And','KELT-9','TRAPPIST-1','8 UMi','WD 1856+534','WASP-33','HD 189733'];
+ const cmp=await page.evaluate(stars=>{
+  const N=384,out=[];
+  const grab=(tile)=>{const c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(tile,0,0,N,N);return g.getImageData(0,0,N,N).data};
+  const down=(d,M)=>{const s=new Float64Array(M*M*4),f=N/M;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=4*(y*N+x),k=4*(Math.floor(y/f)*M+Math.floor(x/f));for(let c=0;c<4;c++)s[k+c]+=d[i+c]}return s.map(v=>v/(f*f))};
+  const diff=(a,b,M)=>{let sum=0,n=0,max=0;const h=[];for(let k=0;k<M*M;k++){if(a[4*k+3]<250||b[4*k+3]<250)continue;for(let c=0;c<3;c++){const d=Math.abs(a[4*k+c]-b[4*k+c]);sum+=d;n++;max=Math.max(max,d);h.push(d)}}h.sort((x,y)=>x-y);return {mean:sum/n,p99:h[Math.floor(.99*(h.length-1))],max}};
+  for(const name of stars){
+   const p=Tours.system(name).star;
+   for(const t of [0,7.3]){
+    const shots={};
+    for(const q of ['high','medium','low']){
+     const real=StarGL.disk;let used=null;
+     StarGL.disk=o=>{const r=real({...o,size:N,quality:q});used=StarGL.status().size;return r};
+     try{shots[q]={d:grab(Tours.disk(p,N/2,t,true)),size:used,tier:StarGL.status().tier}}finally{StarGL.disk=real}
+    }
+    const cover=d=>{let a=0;for(let i=3;i<d.length;i+=4)a+=d[i];return a/255};
+    for(const q of ['medium','low']){
+     out.push({name,t,q,size:shots[q].size,tier:shots[q].tier,fine:diff(down(shots.high.d,64),down(shots[q].d,64),64),coarse:diff(down(shots.high.d,8),down(shots[q].d,8),8),
+      cover:cover(shots[q].d)/cover(shots.high.d)-1})
+    }
+   }
+  }
+  return out
+ },stars);
+ for(const c of cmp){
+  assert.equal(c.size,c.q==='medium'?288:192,c.name+' '+c.q+' buffer scale');assert.equal(c.tier,c.q);
+  // Tolerances (8-bit levels): the 8 px averages hold limb darkening,
+  // gravity darkening, colour and the large spots: mean <= 0.6 levels,
+  // every 48 px block within 10 (measured worst 8.7: a TRAPPIST-1 block
+  // where a flare sits on a spot edge). The 64 px averages carry granules:
+  // mean <= 2, p99 <= 16. Measured (task 021): resolution alone, without
+  // the tier's sample cuts, gives 1.4 levels mean at 8 px for granulated
+  // stars before granule fading was tied to the on-screen size.
+  assert(c.coarse.mean<=.6&&c.coarse.max<=10,'tier keeps large-scale light: '+JSON.stringify(c));
+  assert(c.fine.mean<=2&&c.fine.p99<=16,'tier detail within tolerance: '+JSON.stringify(c));
+  assert(Math.abs(c.cover)<.01,'tier keeps the silhouette: '+JSON.stringify(c));
+ }
+ const worst=q=>{const r=cmp.filter(c=>c.q===q);return 'mean <= '+Math.max(...r.map(c=>c.fine.mean)).toFixed(2)+', p99 <= '+Math.max(...r.map(c=>c.fine.p99)).toFixed(1)+' (64 px); mean <= '+Math.max(...r.map(c=>c.coarse.mean)).toFixed(2)+', max '+Math.max(...r.map(c=>c.coarse.max)).toFixed(2)+' (8 px); coverage '+Math.max(...r.map(c=>Math.abs(c.cover)*100)).toFixed(2)+' %'};
+ console.log('StarGL tiers vs high, '+stars.length+' stars x 2 times at 384 px: medium '+worst('medium')+'; low '+worst('low')+'.');
+
+ // A HostParams value reaches the GL uniform (spy on uniform1f).
+ const spied=await page.evaluate(()=>{
+  const real=WebGL2RenderingContext.prototype.uniform1f,seen=[];
+  WebGL2RenderingContext.prototype.uniform1f=function(l,v){seen.push(v);return real.call(this,l,v)};
+  const prev=StellarClass.params;
+  StellarClass.use({params:n=>n==='WASP-189'?{teff:7123,rs:2.36,ms:2.03,vsini:93.1}:null});
+  try{Tours.disk(Tours.system('WASP-189').star,120,0,true)}finally{WebGL2RenderingContext.prototype.uniform1f=real;StellarClass.use({params:typeof HostParams!=='undefined'?HostParams.peek:null})}
+  return seen
+ });
+ assert(spied.includes(7123),'parameter Teff reaches the kelvin uniform in WebGL');
+ console.log('StarGL: a HostParams Teff (7123 K test value) reaches the kelvin uniform in WebGL.');
+
+ // Timing per tier (SwiftShader, NOT device numbers).
+ const timing=await page.evaluate(()=>{
+  const p=Tours.system('TRAPPIST-1').star,out={};
+  const target=document.createElement('canvas');target.width=target.height=1300;const g=target.getContext('2d');
+  for(const r of [150,300,600])for(const q of ['high','medium','low']){
+   const real=StarGL.disk;StarGL.disk=o=>real({...o,quality:q});
+   try{
+    g.drawImage(Tours.disk(p,r,0,true),0,0,2*r,2*r);g.getImageData(0,0,1,1);
+    const t0=performance.now(),k=6;
+    for(let i=1;i<=k;i++)g.drawImage(Tours.disk(p,r,i*.1,true),0,0,2*r,2*r);
+    g.getImageData(0,0,1,1);out[q+r]=(performance.now()-t0)/k
+   }finally{StarGL.disk=real}
+  }
+  return out
+ });
+ console.log('StarGL tier timing, TRAPPIST-1, SwiftShader, not device (ms per frame high/medium/low): '+[150,300,600].map(r=>'r='+r+' '+['high','medium','low'].map(q=>timing[q+r].toFixed(1)).join('/')).join(', ')+'.');
+
+ // Studio open: always high, even under ?glq=low; ?glq forces otherwise.
+ const p2=await browser.newPage();
+ await p2.route('http://gaia.test/**',serve);
+ await p2.goto('http://gaia.test/test.html?gl=1&glq=low');
+ await p2.evaluate(()=>Tours.ready());
+ const studio=await p2.evaluate(()=>{
+  const el=document.createElement('div');el.id='studio';document.body.append(el);
+  const p=Tours.system('TRAPPIST-1').star;Tours.disk(p,200,0,true);const open=StarGL.status().tier;
+  el.hidden=true;Tours.disk(p,200,0,true);const closed=StarGL.status().tier;el.remove();
+  return {open,closed,forced:StarGL.status().forced}
+ });
+ await p2.close();
+ assert.deepEqual(studio,{open:'high',closed:'low',forced:'low'},'Studio open draws high even under ?glq=low; closed, ?glq forces');
+ console.log('StarGL: Studio open draws high under ?glq=low; with Studio hidden ?glq=low applies.');
 }
