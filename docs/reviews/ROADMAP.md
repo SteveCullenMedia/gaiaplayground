@@ -49,7 +49,7 @@ Coordinator synthesis of reviews 001–006 plus the visual taxonomy (007). Writt
 | Shell patch and cache-version conflicts; 7 scripts without `?v=`; SW timeout | 004, 003 | 017 | briefed; after 016 |
 | Deep links rewrite to `?scene=systems`; case-sensitive `?system=`; four URL parsers | 004 | — | queued (URL correctness) |
 | GPU star renderer at parity, `?gl=1` | — | 008 | **merged** |
-| GPU planets; HD 189733 b and 55 Cnc e hot spots; WASP-12 b tidal ellipsoid; ultra-hot daysides | 007 | 015 | done, in merge queue |
+| GPU planets; HD 189733 b and 55 Cnc e hot spots; WASP-12 b tidal ellipsoid; ultra-hot daysides | 007 | 015 | **merged** (`?gl=1`) |
 | Sourced host and planet parameters (3,333 hosts, 4,513 planets) | — | 009 | **merged**, not yet wired in |
 | Target spine across workspaces, Systems rail tabs, naming, honest observer setup, accessibility landmarks | 005 | — | queued after 017 |
 | iPad tier memory guard; streamed export blobs; settle-frame hitch | 003 | — | waits for Steve's device checklist (003 §3a) |
