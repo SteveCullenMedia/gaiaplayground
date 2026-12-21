@@ -14,7 +14,7 @@ function download(name,body,type='text/plain'){
 }
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copied')}catch{prompt('Copy this text',t)}}
 const safe=n=>n.replace(/[^a-zA-Z0-9.+-]/g,'-');
-const sites={'Columbus, OH':[39.9612,-82.9988,'America/New_York'],'Mesa, AZ':[33.415,-111.832,'America/Phoenix'],'Prescott Valley, AZ':[34.61,-112.32,'America/Phoenix'],'Mauna Kea':[19.82,-155.47,'Pacific/Honolulu'],'Dublin, Ireland':[53.35,-6.26,'Europe/Dublin'],'Greenwich':[51.4779,0,'Europe/London'],'Atacama':[-23.02,-67.75,'America/Santiago'],'Cape Town':[-33.92,18.42,'Africa/Johannesburg'],'Sydney':[-33.87,151.21,'Australia/Sydney'],'Tokyo':[35.68,139.65,'Asia/Tokyo']};
+const sites=Site.places;
 const scopes={'Seestar S50':[50,.73,1.29,20],'Seestar S30':[30,1.22,2.16,20],'100 mm refractor':[100,1.2,.8,30],'200 mm reflector':[200,.65,.45,45],'Custom':[50,.73,1.29,20]};
 const params={ap:['Aperture (mm)',10,2000],sec:['Exposure (s)',1,600],width:['Field width (°)',.02,12],height:['Field height (°)',.02,12],pad:['Baseline each side (min)',30,180],cut:['Minimum altitude (°)',5,85],noise:['Reference scatter (%)',.1,15]};
 function options(id,labels){for(const t of labels){let o=node('option',t);o.value=t;$(id).append(o)}}
@@ -23,10 +23,11 @@ for(const [id,[t,low,high]] of Object.entries(params)){
  const l=node('label',t),i=document.createElement('input');i.id=id;i.type='number';i.min=low;i.max=high;i.step='any';i.required=true;l.append(i);$('params').append(l)
 }
 const defaults={city:'Columbus, OH',lat:39.9612,lon:-82.9988,zone:'America/New_York',scope:'Seestar S50',ap:50,width:.73,height:1.29,sec:20,pad:45,cut:25,noise:1.5};
-let s=read('site',defaults),catalog=[],hosts=new Set(),events=[],e,tab='plan',data=[],origin='',kind='',userSeries,partner,fields,stars=[],logs=read('logs',[]);
+let s=read('site',null)||{...defaults,sample:true},dateTouched=false,catalog=[],hosts=new Set(),events=[],e,tab='plan',data=[],origin='',kind='',userSeries,partner,fields,stars=[],logs=read('logs',[]);
 let picked=null,allView=false,now=Date.now(),allPlanets={},allSystems=[];
 const url=new URL(location.href),q=url.searchParams;
 const time=(t,opt={hour:'2-digit',minute:'2-digit'})=>new Intl.DateTimeFormat('en-US',{timeZone:s.zone,...opt}).format(t);
+const clock=t=>time(t)+' '+Site.offset(t,s.zone);
 const dayname=t=>time(t,{weekday:'short',month:'short',day:'numeric'});
 const iso=t=>new Date(t).toISOString();
 const nights=t=>Lab.relative(t,s);
@@ -38,21 +39,42 @@ $('scope').onchange=()=>['ap','width','height','sec'].forEach((id,i)=>$(id).valu
 for(const k of ['ap','width','height'])$(k).oninput=()=>$('scope').value='Custom';
 $('setup').onclick=()=>{for(const k of Object.keys(defaults))$(k).value=s[k];put('fix','');$('settings').showModal()};
 $('cancel').onclick=()=>$('settings').close();
-$('locate').onclick=()=>{
- if(!navigator.geolocation)return put('fix','Location unavailable. Enter coordinates.');
- put('fix','Locating…');navigator.geolocation.getCurrentPosition(({coords})=>{
- $('city').value='Custom';setSite([+coords.latitude.toFixed(5),+coords.longitude.toFixed(5),Intl.DateTimeFormat().resolvedOptions().timeZone]);put('fix','Check your local time zone.')
- },()=>put('fix','Location unavailable. Enter coordinates.'),{timeout:12000})
+// The browser is asked for a location only from a tap on one of these buttons, never on load.
+function locate(done,say){
+ if(!navigator.geolocation)return say('Location unavailable. Type a place or coordinates.');
+ say('Locating…');navigator.geolocation.getCurrentPosition(({coords})=>done([+coords.latitude.toFixed(5),+coords.longitude.toFixed(5),Intl.DateTimeFormat().resolvedOptions().timeZone]),()=>say('Location unavailable. Type a place or coordinates.'),{timeout:12000})
+}
+$('locate').onclick=()=>locate(a=>{$('city').value='Custom';setSite(a);put('fix','Check your local time zone.')},t=>put('fix',t));
+function chooseSite(x,message){
+ if(!canSwitch())return false;
+ s={...defaults,...s,...x};dateTouched=false;
+ $('siteCard').hidden=true;put('siteHint',s.sample?'Sample site and telescope · set your own site below':'Your site · stored on this device only');
+ if(!store('site',s))toast('Settings apply until you leave this page.');
+ else if(message)toast(message);
+ if(picked&&!picked.practice)picked=Lab.event(picked.p,picked.n,s);
+ resetDate();refresh(true);return true
+}
+$('useGeo').onclick=()=>locate(a=>chooseSite({city:'Custom',lat:a[0],lon:a[1],zone:a[2],sample:false},'Using your location. Check the time zone in Observing setup.'),t=>put('placeNote',t));
+$('useSample').onclick=()=>chooseSite({...defaults,sample:true});
+$('placeForm').onsubmit=a=>{
+ a.preventDefault();
+ const r=Site.parsePlace($('place').value,Intl.DateTimeFormat().resolvedOptions().timeZone);
+ if(r.error)return put('placeNote',r.error);
+ put('placeNote',r.note);
+ chooseSite({city:r.city,lat:r.lat,lon:r.lon,zone:r.zone,sample:false})
 };
+for(const name of Object.keys(sites)){const o=document.createElement('option');o.value=name;$('placeList').append(o)}
 $('config').onsubmit=a=>{
  a.preventDefault();const x={};
  for(const k in defaults)x[k]=typeof defaults[k]==='string'?$(k).value.trim():+$(k).value;
  try{Lab.noon('2026-12-19',x.zone)}catch{return put('fix','Use an IANA zone such as America/New_York.')}
  if(!canSwitch())return;
- s=x;$('siteHint').hidden=true;if(!store('site',s))toast('Settings apply until you leave this page.');
- $('settings').close();if(picked&&!picked.practice)picked=Lab.event(picked.p,picked.n,s);refresh(true)
+ const moved=Math.abs(x.lat-s.lat)>1e-6||Math.abs(x.lon-s.lon)>1e-6||x.zone!==s.zone;
+ x.sample=!!s.sample&&!moved;
+ s=x;$('siteCard').hidden=true;put('siteHint',s.sample?'Sample site and telescope · set your own site below':'Your site · stored on this device only');if(moved)dateTouched=false;if(!store('site',s))toast('Settings apply until you leave this page.');
+ $('settings').close();if(picked&&!picked.practice)picked=Lab.event(picked.p,picked.n,s);if(!dateTouched)resetDate();refresh(true)
 };
-function resetDate(){const t=Date.now();$('date').value=nights(t-(+time(t,{hour:'2-digit',hourCycle:'h23'})<8?day:0))}
+function resetDate(){$('date').value=Site.tonight(Date.now(),s.zone);dateTouched=false}
 function canSwitch(){return !busy&&!watcher||(!busy&&confirm('Stop watching this folder and change sessions?')&&(stopWatch(),true))}
 const planKeys={lost:'lostPct',sky:'skyFactor',ext:'planExt',overhead:'overhead',floor:'noiseFloor'};
 let scenario={};
@@ -72,7 +94,7 @@ $('applyNight').onclick=()=>{
 function refresh(force=false,first=false){
  activeNight="";
  if(!catalog.length)return;
- put('locationName',s.city==='Custom'?fmt(s.lat,2)+'°, '+fmt(s.lon,2)+'°':s.city);put('rig',s.scope);
+ put('locationName',(s.city==='Custom'?fmt(s.lat,2)+'°, '+fmt(s.lon,2)+'°':s.city)+(s.sample?' · sample site':''));put('rig',s.scope);
  if(!$('date').value||!$('date').checkValidity())resetDate();
  const from=Lab.noon($('date').value,s.zone),to=Lab.noon(nights(from+ +$('days').value*day),s.zone);
  now=Date.now();
@@ -93,35 +115,45 @@ function refresh(force=false,first=false){
  if(picked){
   const match=events.find(v=>same(v,picked));
   if(match)picked.score=match.score;
-  events=[picked,...events.filter(v=>!same(v,picked))]
+  else if(!picked.practice){const f=Workbench.forecast(picked,s,scenario);picked.score=(f.power==null?0:f.snr)*Math.min(1,picked.moon/45)*Math.sin(picked.alt*Math.PI/180)/(1+picked.err/10)}
  }
  if(!events.length&&specify&&matched.length){
   events=matched.map(p=>Lab.event(p,Math.ceil((Lab.bjd(from,p,s)-p.epoch)/p.period),s));allView=true
  }
+ // Presentation only: windows that clear your limits come first. The pinned target stays listed, badged, after them.
+ events=Site.arrange(events,picked);
  const current=force||first||picked?null:events.find(v=>same(v,e));
  show('workspace',!!events.length);if(!events.length){
   pauseSim();stopBlink();
   $('navExplore').href='../?explore=1';$('navStudio').href='../?studio=1'
  }
- if(events.length)select(current||events[0],force);
+ if(events.length)select(current||picked||events[0],force);
  else{calendarStrip();put('total','No matches');const trial=node('a','Practice with HD 189733 b →');trial.href='./?target=HD%20189733%20b&tab=simulator';$('results').replaceChildren(node('p','No qualifying events. Try more nights, a different altitude limit or an exact target name.'),trial)}
  show('reset',!!term||!!picked||!events.length)
 }
+// "Tonight" is the first night of the range for the site; any other night is named as such.
+function badge(v){
+ const t=Lab.noon(Site.tonight(now,s.zone),s.zone);
+ return 'Not observable from your site '+(v.mid>=t&&v.mid<t+day?'tonight':'that night')
+}
+const practiceOnly=a=>a.length&&a.every(v=>v.practice);
 function list(){
  calendarStrip();
  const start=activeNight&&Lab.noon(activeNight,s.zone),end=start&&Lab.noon(nights(start+day),s.zone);
  const visible=activeNight?events.filter(v=>v.ok&&v.mid>=start&&v.mid<end):events;
- put('total',allView?'Next known events':visible.length+' events');
+ const blocked=visible.filter(v=>!v.practice&&!v.ok).length,clear=visible.filter(v=>!v.practice&&v.ok).length;
+ put('total',allView?'Next known events':practiceOnly(visible)?'Practice only':clear+' observable events'+(blocked?' · '+blocked+' not observable':''));
  const out=$('results');out.replaceChildren();
  for(const v of visible){
   const b=button('',()=>{if(canSwitch()){if(e?.practice&&!v.practice)tab='plan';select(v);if(innerWidth<791)$('workspace').scrollIntoView({block:'start'})}});
   b.setAttribute('aria-current',String(same(e,v)));
-  b.append(node('b',v.p.name),node('span',fmt(v.p.depth,2)+'%'),node('small',v.practice?'Practice only · artificial timing':dayname(v.mid)+' · '+time(v.mid)+' · '+(v.end<now?'Past':v.start<now?'Started':v.ok?'↑ '+fmt(v.alt,0)+'° min':'Check window')));
+  b.append(node('b',v.p.name),node('span',fmt(v.p.depth,2)+'%'),node('small',v.practice?'Practice only · artificial timing':dayname(v.mid)+' · '+clock(v.mid)+' · '+(v.end<now?'Past':v.start<now?'Started':v.ok?'↑ '+fmt(v.alt,0)+'° min':'Not observable')));
+  if(!v.practice&&!v.ok){const m=node('small',badge(v)+'. '+Site.why(v,s.cut).join('; ').replace(/^./,c=>c.toUpperCase())+'.');m.className='unobservable';b.append(m)}
   out.append(b)
  }
 }
 function filter(first){if(!canSwitch())return;picked=null;refresh(false,first===true)}
-for(const id of ['order','date','days'])$(id).onchange=filter;
+for(const id of ['order','date','days'])$(id).onchange=()=>{if(id==='date')dateTouched=true;filter()};
 let searchTimer;$('query').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(filter,290)};
 $('reset').onclick=()=>{if(canSwitch()){$('query').value='';$('days').value=7;resetDate();filter()}};
 const pages={plan:'Window',finder:'Finder',simulator:'Telescope',light:'Light curve',frames:'Frames',series:'Multi-night',other:'Astrometry',log:'Sessions',team:'Campaign'};
@@ -133,7 +165,7 @@ for(const [name,tools] of Object.entries(groups)){
  b.id='group'+name;$('groups').append(b)
 }
 $('siteHint').after($('setup'));
-$('siteHint').hidden=!!read('site',null);
+put('siteHint',s.sample?'Sample site and telescope · set your own site below':'Your site · stored on this device only');$('siteCard').hidden=!!read('site',null);
 function memo(){
  if(!catalog.length)return;
  if(e&&$('notes').value!==(logs.find(l=>l.name===e.p.name&&l.n===e.n)?.notes||''))store('draft.'+e.p.name+'.'+e.n,$('notes').value.slice(0,8000));
@@ -174,15 +206,15 @@ function select(v,force=false){
  $('csv').parentElement.hidden=!!v.practice;
  if(v.practice&&!['simulator','light','other'].includes(tab))tab='simulator';
  e=v;list();const p=e.p;if(!v.practice)predict();
- put('night',dayname(e.mid)+' '+time(e.mid,{year:'numeric'})+' · '+time(e.mid)+' midpoint');put('planet',p.name);
- put('summary',p.band+' '+fmt(p.mag,2)+'   ·   '+fmt(p.period,3)+' day orbit   ·   '+(e.ok?'Full window above '+s.cut+'°':'Window outside limits'));
+ put('night',dayname(e.mid)+' '+time(e.mid,{year:'numeric'})+' · '+clock(e.mid)+' midpoint');put('planet',p.name);
+ put('summary',p.band+' '+fmt(p.mag,2)+'   ·   '+fmt(p.period,3)+' day orbit   ·   '+(e.ok?'Full window above '+s.cut+'°':badge(e)));
  show('visit',!!allPlanets[p.name]);show('makeFilm',!!Workbench.template(p,allPlanets[p.name]));
 
 
  pairs('stats',[[p.estimate?'Estimated depth':'Published depth',fmt(p.depth,2)+'%'],['Transit length',fmt(e.half*2,0)+' min'],['Timing ±1σ',fmt(e.err,1)+' min'],['Min. altitude',e.alt===-90?'—':fmt(e.alt,0)+'°']]);
  pairs('timing',[['Start session',e.start],['Ingress',e.mid-e.half*min],['Egress',e.mid+e.half*min],['End session',e.end]].map(([t,x])=>[t+' · '+time(x,{day:'numeric',month:'short'}),time(x)]));
- put('zoneLabel',s.zone);put('sky','Moon '+fmt(e.moon,0)+'° away at midpoint · '+s.pad+' min baseline per side');
- const issues=[e.end<now?'Past event.':e.start<now?'Session has already started.':'',e.sun>-12?'Twilight or daylight overlaps the session.':'',e.alt<s.cut?'Target falls below your altitude limit.':'',e.err>10?'Large timing uncertainty. Check current predictions.':'',e.moon<30?'Nearby Moon.':'',p.depth<Lab.scatter(p,s)?'Modeled single-frame scatter exceeds the dip. Inspect the simulation.':''].filter(Boolean);
+ put('zoneLabel',s.zone+' · '+Site.offset(e.mid,s.zone));put('sky','Moon '+fmt(e.moon,0)+'° away at midpoint · '+s.pad+' min baseline per side');
+ const issues=[!e.practice&&!e.ok?badge(e)+': '+(Site.why(e,s.cut).join('; ')||'outside your limits')+'.':'',e.end<now?'Past event.':e.start<now?'Session has already started.':'',e.sun>-12?'Twilight or daylight overlaps the session.':'',e.alt<s.cut?'Target falls below your altitude limit.':'',e.err>10?'Large timing uncertainty. Check current predictions.':'',e.moon<30?'Nearby Moon.':'',p.depth<Lab.scatter(p,s)?'Modeled single-frame scatter exceeds the dip. Inspect the simulation.':''].filter(Boolean);
  put('warning',issues.join(' ')||'Clear of the selected horizon and twilight limits. Check weather and detector saturation.');
  put('coords','Copy RA '+fmt(p.ra,5)+'°  Dec '+fmt(p.dec,5)+'°');
  $('coords').onclick=()=>copy(p.ra+', '+p.dec);
@@ -832,7 +864,8 @@ function predict(){
  put('bestReason',(rank>=0?'Rank '+(rank+1)+' among upcoming windows · ':'')+'Minimum altitude '+fmt(e.alt,0)+'° · Moon separation '+fmt(e.moon,0)+'° · modeled scatter '+fmt(f.noise,2)+'% per frame. '+(s.sec>f.limit?'Bright target for this setup. Check peak counts before capture.':''));
 
  pairs('power', [['Modeled ≥3σ chance',f.power==null?'Unavailable':f.power>.995?'>99%':f.power<.005?'<1%':fmt(100*f.power,0)+'%'],['Depth S/N',f.power==null?'—':fmt(f.snr)],['Trial exposure',f.suggestion+' s'],['Trial cadence',(f.suggestion+f.overhead)+' s']]);
- put('powerHint',e.ok?'At '+s.sec+' s, the model expects '+f.inside+' in-transit and '+f.outside+' baseline samples after '+scenario.lost+'% losses and '+f.overhead+' s readout. Trial settings require a saturation check.':'The entire observing window must clear your altitude and twilight limits.');
+ const unavailable=f.power!=null?'':e.ok?'Unavailable: fewer than 6 in-transit or baseline frames at '+s.sec+' s with '+f.overhead+' s readout. ':'Unavailable: '+(Site.why(e,s.cut).join('; ')||'the window is outside your limits')+'. ';
+ put('powerHint',unavailable+(e.ok?'At '+s.sec+' s, the model expects '+f.inside+' in-transit and '+f.outside+' baseline samples after '+scenario.lost+'% losses and '+f.overhead+' s readout. Trial settings require a saturation check.':'The entire observing window must clear your altitude and twilight limits.')+(Site.moonNote(e)?' '+Site.moonNote(e):''));
  $('trySetup').onclick=()=>{$('setup').onclick();$('sec').value=f.suggestion}
 }
 async function stackVisits(){
@@ -1053,7 +1086,7 @@ async function init(){
  put('credit','NASA Exoplanet Archive · '+catalog.length+' selected planets · '+archive.date+'   /   ESA Gaia DR3 · Astronomy Engine');
  resetDate();
  let savedPlan;try{savedPlan=JSON.parse(sessionStorage.getItem('gx.plan'))}catch{}
- if(savedPlan)for(const key of ['date','days','query','order'])$(key).value=savedPlan[key];
+ if(savedPlan){dateTouched=savedPlan.date!==$('date').value;for(const key of ['date','days','query','order'])$(key).value=savedPlan[key]}
  allSystems=systemList;
  [allPlanets,fields]=await Promise.all([fetch('/planets.json').then(r=>r.json()).catch(()=>({})),Promise.all(['field-index.json','fields.bin'].map(async f=>{const r=await fetch(f);if(!r.ok)throw Error();return f.endsWith('bin')?r.arrayBuffer():r.json()})).catch(()=>null)]);
  const names=[...new Set([...catalog.map(a=>a.name),...Object.keys(allPlanets)])].sort();

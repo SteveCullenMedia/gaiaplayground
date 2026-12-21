@@ -3,7 +3,7 @@
 <head><script>if(!new URLSearchParams(location.search).has('embedded')&&window.top===window)location.replace('/explorer/?research='+encodeURIComponent(location.search))</script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#060b15"><title>Research · Gaia Explorer</title>
-<link rel="manifest" href="../app.webmanifest"><link rel="stylesheet" href="research.css?v=979d15f8">
+<link rel="manifest" href="../app.webmanifest"><link rel="stylesheet" href="research.css?v=ea54289f">
 <link rel="stylesheet" href="../inspector.css?v=52378b20"></head>
 <body>
 <header><a class="brand" href="./"><svg width="36" height="36" viewBox="-22 -22 44 44" fill="none" stroke="currentColor"><circle r="14.5" stroke-width="1.6"/><ellipse rx="21" ry="6.4" transform="rotate(-36)" stroke-width="1.5"/><path d="M0 -8Q1 -1 8 0Q1 1 0 8Q-1 1 -8 0Q-1 -1 0 -8" fill="currentColor" stroke="none"/><circle cx="10" cy="-11" r="2.7" fill="currentColor"/></svg><strong>Gaia <span>Explorer</span></strong></a>
@@ -13,7 +13,8 @@
 <main>
 <aside>
 <div class="cap">Transit planner</div><div id="siteHint">Sample site and telescope</div>
-<h1 id="locationName">Columbus, OH</h1>
+<h1 id="locationName">Columbus, OH · sample site</h1>
+
 <div class="line"><input id="date" type="date" min="2018-01-01" max="2035-12-31" aria-label="Starting night"><select id="days" aria-label="Nights"><option value="1">1 night</option><option value="3">3 nights</option><option value="7" selected>7 nights</option><option value="14">14 nights</option><option value="30">30 nights</option></select></div>
 <div id="shortcuts" class="line"><button id="tonight">Tonight</button><button id="fortnight">Next 14 nights</button></div>
 <details id="conditions"><summary>Observing assumptions</summary>
@@ -27,6 +28,10 @@
 </div><button id="applyNight">Update ranking</button></details>
 <details id="gloss"><summary>How are events ranked?</summary><p>Best fit favors stronger signals, higher altitude, darker skies away from the Moon and lower timing uncertainty. Signal-to-noise estimates how clearly the dip stands out above noise. Set your telescope and site to personalize the results.</p></details><div id="nights" aria-label="Full observing windows by night"></div>
 <button id="browse" hidden>Browse TESS transits ↗</button>
+<section id="siteCard" aria-labelledby="siteTitle" hidden><strong id="siteTitle">Where will you observe from?</strong>
+<div class="actions"><button type="button" id="useGeo" class="go">Use my location</button><button type="button" id="useSample">Use sample site</button></div>
+<details id="placeBox"><summary>Type a place or coordinates</summary><form id="placeForm"><label>Place from the list, or latitude, longitude<input id="place" list="placeList" autocomplete="off" inputmode="text" placeholder="Sydney, or 39.96, -82.99"></label><datalist id="placeList"></datalist><button type="submit">Use this place</button></form></details>
+<span id="placeNote" role="status">Stored on this device only. Location is requested only when you tap.</span></section>
 <input type="search" id="query" placeholder="Filter events by star or planet" aria-label="Find a planet or host">
 <div class="line"><span id="total" class="sub" aria-live="polite"></span><select id="order" aria-label="Sort events"><option value="score">Best fit</option><option value="time">Earliest</option><option value="deep">Deepest</option></select></div>
 <div id="results"></div>
@@ -189,5 +194,5 @@
 <div class="grid" id="params"></div><p>Use measured noise at magnitude 10 for a 50 mm aperture and 20 s exposure, or leave the illustrative default. Coordinates and settings stay in this browser.</p>
 <button class="go" type="submit">Apply to planner</button></form>
 </dialog>
-<script src="../astro.js?v=f41139a8"></script><script src="science.js?v=3cbaf049"></script><script src="fits.js?v=3764d5ca"></script><script src="camera.js?v=fb891388"></script><script src="transits.js?v=f40e27ec"></script><script src="../../orbits.js?v=43898892"></script><script src="../orbit-correction.js?v=6c4cab31"></script><script src="../../sightlines.js?v=af521209"></script><script src="../../geometry.js?v=491d6ae8"></script><script src="../../sight.js?v=bb334634"></script><script src="../../photometry.js?v=f41a29b3"></script><script src="astrometry.js?v=2c9c3615"></script><script src="workbench.js?v=45d8aecc"></script><script src="../evidence.js?v=c52f7088"></script><script src="../signals.js?v=fa13b8f5"></script><script src="../inspector.js?v=1fbaed69"></script><script src="research.js?v=a4f62754"></script>
+<script src="../astro.js?v=f41139a8"></script><script src="site.js?v=88095636"></script><script src="science.js?v=3cbaf049"></script><script src="fits.js?v=3764d5ca"></script><script src="camera.js?v=fb891388"></script><script src="transits.js?v=f40e27ec"></script><script src="../../orbits.js?v=43898892"></script><script src="../orbit-correction.js?v=6c4cab31"></script><script src="../../sightlines.js?v=af521209"></script><script src="../../geometry.js?v=491d6ae8"></script><script src="../../sight.js?v=bb334634"></script><script src="../../photometry.js?v=f41a29b3"></script><script src="astrometry.js?v=2c9c3615"></script><script src="workbench.js?v=45d8aecc"></script><script src="../evidence.js?v=c52f7088"></script><script src="../signals.js?v=fa13b8f5"></script><script src="../inspector.js?v=1fbaed69"></script><script src="research.js?v=5d209a23"></script>
 </body></html>
