@@ -28,7 +28,32 @@ How: `tours.js stellarMap` draws all task 020 regions first (same random order, 
 
 Class default (illustrative, labelled): task 020 sizes, about 1–2 % coverage (TRAPPIST-1 1.9 %, Proxima Cen 2.3 %, eps Eri 1.4 %, HD 189733 1.0 %). Hot stars (radiative envelopes) and white dwarfs: no spots.
 
-## Not done in this task (status partial)
+## Task 033: contrast, field model, more stars
+
+Every number below was read from the paper's abstract on 2026-12-21 (arXiv listing of the published paper).
+
+| Host | Measured | Used for | Source |
+|---|---|---|---|
+| AU Mic | spots 3000 ± 70 K on a 4000 ± 15 K photosphere | umbra brightness | Waalkes et al. 2024, https://doi.org/10.3847/1538-4357/ad0bed |
+| AU Mic | ZDI: field 475 G, mainly poloidal and axisymmetric; dipole 450 G tilted 19° to the rotation axis | field overlay | Klein et al. 2021, MNRAS 502, 188, https://doi.org/10.1093/mnras/staa3702 |
+| Proxima Cen | ZDI: large-scale field ≈ 200 G; dipole 135 G tilted 51°; P_rot 89.8 ± 4.0 d | field overlay | Klein et al. 2021, MNRAS 500, 1844, https://doi.org/10.1093/mnras/staa3396 |
+| eps Eri | Zeeman broadening B = 1.90 ± 0.13 kG, magnetic filling factor 12.5 ± 1.7 %; weak, mostly axisymmetric, toroidal-dominated large-scale field | note only (no dipole tilt or strength given) | Petit et al. 2021, A&A 648, A55, https://doi.org/10.1051/0004-6361/202040027 |
+| TRAPPIST-1 | 2400 K photosphere, ~35 % at 3000 K, < 3 % at ~5800 K (hotter than the photosphere) | note only, not drawn | Wakeford et al. 2019, AJ 157, 11, https://doi.org/10.3847/1538-3881/aaf04d |
+| TRAPPIST-1 | alternative: a few cold high-latitude spots, or a few small 3500–4000 K faculae | why not drawn | Ducrot et al. 2018, AJ 156, 218, https://doi.org/10.3847/1538-3881/aade94 |
+
+**Spot contrast.** `Activity.contrast` is the monochromatic Planck ratio at 550 nm (hc/λk = 26160 K, the same constant as `star-gl.js planckV`): AU Mic 3000/4000 K gives 0.113 (bolometric would be 0.32; the visual band is what the disk draws). `Activity.floor` turns it into the darkest umbra field value for the shared shading law (disk-centre intensity 1 + activity in the umbra, 0.8504 for the photosphere after the soft shoulder), applied once after the bake, so CPU and `?gl=1` agree. Only stars with a measured T_spot get a floor; all other maps are unchanged (`activity-test.cjs`). AU Mic's spots were near black (≈ 0.07, the 0.06 intensity floor); now 0.113.
+
+**Spot coverage for TRAPPIST-1, Proxima Cen, eps Eri: not drawn as measured.** No primary spot filling factor was found for Proxima Cen or eps Eri in this pass (eps Eri's 12.5 % is a *magnetic* filling factor, not dark-spot coverage). TRAPPIST-1's published heterogeneity is bright (hotter) regions and is model dependent. **Decision for Steve:** (a) keep TRAPPIST-1 as class default with the reported, not-drawn note (current, recommended until two analyses agree); (b) draw Wakeford et al.'s 35 % hot component as faculae at its Planck contrast (≈ 8.8× the photosphere at 550 nm, a large visual change to a flagship target).
+
+**Faculae.** Task 020's plage already brightens toward the limb (`facula ∝ 60 + 185·(1 − μ)` in both renderers); 033 labels it illustrative on non-flaring stars (no fitted contrast law).
+
+**Off-limb plasma.** Task 020's arcades and limb threads are already rooted in the same footpoint pairs as the spots, emissive and additive, and scale with activity strength (1 on flaring M dwarfs, 0.5–0.75 on Sun-like stars). No loop height is measured for any catalog host, so they are labelled illustrative (`Coronal loops and prominences` note); no pixel change.
+
+**"Magnetic field (model)" overlay** (Systems switch `#sysField`, off by default; `Activity.drawField`, two calls in `tours.js sun()` around the photosphere, so CPU and GPU stars share it). Dipole field lines r = L sin²θ on shells L = 1.45–3.6 (low tier below 44 px: 2 shells × 6 lines), tilted by the ZDI dipole tilt where published (AU Mic 19°, Proxima Cen 51°), else aligned and labelled illustrative; opacity grows with log dipole strength. Loops join each drawn spot pair. The magnetic pole's longitude is illustrative (0, turning with the star). The canvas carries "Magnetic field · model" (and the ZDI values) so stills and films are labelled. Deterministic in t; repeat-tested. Headless Chromium + SwiftShader (not device), AU Mic at 120 px: CPU star 17.8 ms/frame off vs 16.3 on, `?gl=1` 19.6 vs 20.1 (within noise; one stroke per colour).
+
+Goldens: new `systems-au-mic-field` (CPU) and `systems-proxima-field-gl` (GPU); changed `systems-au-mic-star` 0.55 % and `systems-au-mic-star-gl` 1.46 % (spots at the measured contrast instead of black).
+
+## Not done in task 029 (superseded by the task 033 section above where done)
 
 - More measured coverages: TRAPPIST-1, Proxima Cen, eps Eri, young K/M hosts need a primary measurement chosen (filling factor vs photometric amplitude vs Doppler map are different quantities; Rackham et al. 2018 is a model range, not a measurement).
 - Spot contrast from the measured spot temperature (AU Mic: 3000 vs 4000 K is ≈ 0.32 bolometric; drawn darker by the 020 look).

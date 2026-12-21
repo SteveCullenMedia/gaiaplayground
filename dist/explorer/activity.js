@@ -158,15 +158,15 @@ const Activity=(()=>{
   c.save();c.lineCap='round';
   const trace=(pts)=>{
    // Split where the line passes behind the sky plane; draw this side only.
-   let open=false;c.beginPath();
+   let open=false;
    for(let k=0;k<pts.length;k++){
     const [x,y,z]=project(frame,pts[k][0],pts[k][1],pts[k][2]);
     if(z*side<0){open=false;continue}
     if(open)c.lineTo(x*r,y*r);else{c.moveTo(x*r,y*r);open=true}
    }
-   c.stroke()
   };
-  c.strokeStyle='rgba(120,205,255,'+(.5*strength)+')';c.lineWidth=Math.max(.6,r*.006);
+  // One path and one stroke per colour (software rasterisers pay per stroke).
+  c.strokeStyle='rgba(120,205,255,'+(.5*strength)+')';c.lineWidth=Math.max(.6,r*.006);c.beginPath();
   for(const L of shells){
    const t0=Math.asin(Math.sqrt(1/L));
    for(let a=0;a<arms;a++){
@@ -179,7 +179,8 @@ const Activity=(()=>{
    }
   }
   // Loops tied to the drawn spot pairs (the same footpoints as tours.js).
-  c.strokeStyle='rgba(170,230,255,'+(.62*strength)+')';c.lineWidth=Math.max(.5,r*.0045);
+  c.stroke();
+  c.strokeStyle='rgba(170,230,255,'+(.62*strength)+')';c.lineWidth=Math.max(.5,r*.0045);c.beginPath();
   for(const g of star.regions||[]){
    const lon=g.lon-turn,feet=[-1,1].map(side=>{
     const q=Math.cos(g.spread),b=side*Math.sin(g.spread);
@@ -196,6 +197,7 @@ const Activity=(()=>{
    }
    trace(pts)
   }
+  c.stroke();
   if(side>0&&r>=44){
    // On-canvas label so stills and films carry "model" with the lines.
    c.globalCompositeOperation='source-over';
