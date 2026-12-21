@@ -9,3 +9,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-21 07:23 UTC · task 006 Review: Studio films, export determinism and cinematic quality · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/006.md`
 - 2026-12-21 07:26 UTC · task 009 Data: pack sourced stellar and planetary parameters for hosts (class-aware rendering input) · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/009.md`
 - 2026-12-21 07:28 UTC · task 008 GPU stellar surface renderer (WebGL2), behind a flag, at parity with the CPU path · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/008.md`
+- 2026-12-21 07:31 UTC · task 007 Design spec: science-sourced visual taxonomy for every class of star and planet · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/007.md`
