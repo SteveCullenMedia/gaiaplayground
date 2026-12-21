@@ -11,6 +11,9 @@ module.exports=[
  {name:'space-orion',url:'/explorer/?constellation=Orion',controls:deck,gl:true},
  {name:'systems-wasp12b-orbit',url:'/explorer/?system=WASP-12%20b',controls:[...deck,'#sysPlay','#sysSeek']},
  {name:'systems-wasp12b-transit',url:'/explorer/?system=WASP-12%20b&transit=1',controls:[...deck,'#sysPlay','#sysSeek']},
+ // Escaping atmospheres and a dust tail (task 025), Systems orbit view with the default effects.
+ ...[['wasp69b','WASP-69%20b'],['gj436b','GJ%20436%20b'],['k2-22b','K2-22%20b']].map(([n,p])=>
+  ({name:'systems-'+n+'-escape',url:'/explorer/?system='+p,controls:[...deck,'#sysPlay','#sysSeek']})),
  {name:'systems-kap-and-star',url:'/explorer/?system=kap%20And%20b&star=1&close=1',controls:[...deck,'#sysPlay']},
  // GPU star classes (task 020, ?gl=1): Systems star close-ups. Reduced motion freezes flares and pulsation.
  ...[['kap-and','kap%20And%20b'],['kelt9','KELT-9%20b'],['trappist1','TRAPPIST-1%20b'],['8umi','8%20UMi%20b'],['wd1856','WD%201856%2B534%20b']].map(([n,p])=>
