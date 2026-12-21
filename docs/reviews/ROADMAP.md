@@ -37,7 +37,7 @@ Coordinator synthesis of reviews 001–006 plus the visual taxonomy (007). Writt
 
 | Finding | Source | Task | State |
 |---|---|---|---|
-| Spin axis 90° off, retrograde spin, screen-fixed jets | 001 | 016 | running |
+| Spin axis 90° off, retrograde spin, screen-fixed jets | 001 | 016 | **merged** |
 | DOMException returning to Sky | 001 | — | root cause confirmed (0×0 canvas); a1ea358 guard is the fix; 11-min soak clean. No action. |
 | Single star classifier, unknown temperature stays unknown, cited rapid rotators, pulsars and white dwarfs | 002 | 010 | **merged** |
 | One transit geometry; Claret (2017) limb darkening | 002 | 012 | **merged** |
