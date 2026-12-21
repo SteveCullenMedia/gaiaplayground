@@ -40,8 +40,8 @@ const FlightStory=(()=>{
  const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
  // Soft sensor bloom at the unresolved end of the shot. Both this and
  // the surface shader use the same projected center and illustrative tint.
- function pointLight(c,x,y,r,temp){
-  const color=temp>7200?'156,205,255':temp&&temp<4600?'255,157,92':'255,226,191';
+ function pointLight(c,x,y,r,band){
+  const color=band==='blue'?'156,205,255':band==='red'?'255,157,92':'255,226,191';
   const size=6*r+7,g=c.createRadialGradient(x,y,0,x,y,size);
   for(const [at,a] of [[0,1],[.12,.82],[.24,.26],[.5,.08],[1,0]])g.addColorStop(at,'rgba('+color+','+a+')');
   c.save();c.globalCompositeOperation='lighter';
@@ -69,16 +69,16 @@ const FlightStory=(()=>{
   if(x>=-5*r&&y>=-5*r&&x<=w+5*r&&y<=h+5*r){
    // HYG B-V selects an illustrative palette only. Temperatures printed
    // in the film always come from the catalog.
-   const color=point.colorIndex;
-   const palette=color==null?0:color<0?18000:color<.4?9000:color<.9?5700:color<1.4?4400:3200;
-   const temp=point.temp||palette;
+   const palette=StellarClass.fromColourIndex(point.colorIndex);
+   const body=point.temp?{star:true,name:point.name,temp:point.temp}:palette?{star:true,name:point.name,temp:palette,tempFrom:'B-V colour'}:{star:true,name:point.name};
+   const kind=StellarClass.of(body);
    if(resolved<1){
     c.globalAlpha=1-resolved;
-    pointLight(c,x,y,r,temp)
+    pointLight(c,x,y,r,kind.colourBand)
    }
    if(resolved>0){
     c.globalAlpha=resolved;
-    Tours.sun(c,{star:true,name:point.name,temp},x,y,r,t*15,{eye:add(eye,p,-1),f,r:right,u})
+    Tours.sun(c,body,x,y,r,t*15,{eye:add(eye,p,-1),f,r:right,u})
    }
    if(titles&&t<.25){
     const alpha=1-ease((t-.13)/.12),sol=project([0,0,0]);
@@ -89,7 +89,8 @@ const FlightStory=(()=>{
     c.globalAlpha=ease((t-.32)/.085);c.textAlign='left';c.fillStyle='#efffff';c.shadowColor='#000';c.shadowBlur=9;
     c.font='bold 27px Inter,system-ui';c.fillText(point.name,46,h-123,w-92);
     c.font='17px Inter,system-ui';c.fillStyle='#bae8e5';
-    c.fillText((point.temp?Math.round(point.temp).toLocaleString('en-US')+' K  ·  ':'')+'Illustrated surface  ·  Radius enlarged',46,h-93,w-92)
+    c.fillText(kind.regime==='pulsar'?'Neutron star  ·  Marker, not to scale':kind.regime==='unknown'?'Temperature unknown  ·  Neutral placeholder disk  ·  Radius enlarged':
+     (point.temp?Math.round(point.temp).toLocaleString('en-US')+' K  ·  ':kind.tempEstimated?'Colour from B−V  ·  ':'')+'Illustrated surface  ·  Radius enlarged',46,h-93,w-92)
    }
   }
   if(point.ref.catalog==='hyg'){

@@ -1,7 +1,7 @@
 ---
 id: 010
 title: StellarClass: one evidence-based star classifier used by every renderer and caption
-status: doing
+status: done
 gate: 2
 model: opus
 effort: medium

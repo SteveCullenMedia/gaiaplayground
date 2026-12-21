@@ -14,7 +14,7 @@ const document={createElement(){
  return {getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}})}
 }};
 const tours=read('explorer/tours.js').replace('return {hotSurface,','return {starUV,starFrame,sphere,surface,hotSurface,');
-const T=Function('document','get','clamp',read('orbits.js')+'\n'+tours+';return Tours')(document,async n=>JSON.parse(read(n)),clamp);
+const T=Function('document','get','clamp',read('orbits.js')+'\n'+read('explorer/stellar-class.js')+'\n'+tours+';return Tours')(document,async n=>JSON.parse(read(n)),clamp);
 const G=Function('document',read('explorer/star-gl.js')+';return StarGL')(document);
 assert.equal(G.active(),false,'Default remains the CPU path');
 assert.equal(G.disk({}),null,'Disabled renderer declines without throwing');
@@ -140,7 +140,7 @@ async function browserChecks(browser){
  page.on('pageerror',e=>errors.push(String(e)));
  await page.route('http://gaia.test/**',route=>{
   const name=new URL(route.request().url()).pathname.slice(1);
-  if(name==='test.html')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><body><script>const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));const get=n=>fetch(n).then(r=>r.json());</script><script src="orbits.js"></script><script src="explorer/star-gl.js"></script><script src="explorer/tours.js"></script></body>'});
+  if(name==='test.html')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><body><script>const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));const get=n=>fetch(n).then(r=>r.json());</script><script src="orbits.js"></script><script src="explorer/stellar-class.js"></script><script src="explorer/star-gl.js"></script><script src="explorer/tours.js"></script></body>'});
   const file=path.join(dist,name);
   if(!file.startsWith(dist)||!fs.existsSync(file))return route.fulfill({status:404,body:''});
   route.fulfill({contentType:name.endsWith('.js')?'text/javascript':'application/json',body:fs.readFileSync(file)})

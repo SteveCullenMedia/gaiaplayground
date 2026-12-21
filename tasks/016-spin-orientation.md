@@ -1,7 +1,7 @@
 ---
 id: 016
 title: Fix stellar spin orientation (axis along orbit normal, prograde) with regression test
-status: todo
+status: doing
 gate: 3
 model: opus
 effort: medium
