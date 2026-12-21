@@ -105,6 +105,7 @@ let starCache=null;
 function compactPage(p){
  if(!p.gpu||p.start<keepVertices||!p.raw)return;
  visibility.indexPage(p);
+ window.HostPopulation?.capture(p);
  const stride=Math.max(1,Math.floor(p.n/160)),n=Math.floor(p.n/stride);
  const a=new Uint8Array(n*28);
  for(let j=0;j<n;j++)a.set(p.raw.subarray(28*j*stride,28*(j*stride+1)),j*28);
@@ -186,11 +187,12 @@ function fetchHosts(){
 function updateHosts(){
  hostAtEpoch=year===0;
  const group=hostData.filter(h=>h.d<=hostRadius&&h.planets.length>=hostMin);
- hostSubset=hostAtEpoch?group:group.filter(h=>h.v);
+ hostSubset=window.HostPopulation?.filter(group)??(hostAtEpoch?group:group.filter(h=>h.v));
  hostHits=[];hostRects=[];
  const nc=fmtN(hostSubset.length),np=fmtN(hostSubset.reduce((a,h)=>a+h.planets.length,0));
  put('hostSummary',hostData.length?nc+(hostSubset.length===1?' host · ':' hosts · ')+np+(np==='1'?' planet':' planets'):'Loading hosts…');
- if(!hostAtEpoch&&hostData.length){const tip=document.createElement('small');tip.textContent='Motion matches only · '+(group.length-hostSubset.length)+' hidden';$('hostSummary').append(tip)}
+ if(hostMode&&population&&window.HostPopulation)window.HostPopulation.summary();
+ else if(!hostAtEpoch&&hostData.length){const tip=document.createElement('small');tip.textContent='Motion matches only · '+(group.length-hostSubset.length)+' hidden';$('hostSummary').append(tip)}
  $('hostRange').value=hostRadius;$('hostMin').value=hostMin;fill($('hostMin'));put('minHostVal',hostMin);
  badges7.forEach((b,i)=>b.style.opacity=i+1>=hostMin?1:.32);
  $('hostsBox').hidden=!hostMode;on('hosts3',hostMode);on('hostsOnly',hostSolo);
@@ -1001,7 +1003,7 @@ function proj3(){
  return {f,r,u,eye,scale,project}
 }
 function draw3(){
- if(hostMode&&hostAtEpoch!==(year===0))updateHosts();
+ if(hostMode&&(hostAtEpoch!==(year===0)||window.HostPopulation?.stale()))updateHosts();
  trackCenter();visibility.begin();
  if(!starCount){put('where','Loading local stars…');return}
  if(science&&!cinema?.active)science.refresh();

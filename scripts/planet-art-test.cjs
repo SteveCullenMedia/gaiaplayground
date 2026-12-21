@@ -33,6 +33,21 @@ function mean(rgb,channel,side=()=>true){
  assert(mean(image(frozen),2)>mean(image(frozen),0),'Cold palette');
  assert(mean(image(lava,-1),0)>mean(image(rock,-1),0)*3,'Enhanced thermal emission');
  assert(mean(image(lava,1),0)>mean(image(lava,1),2)*2,'Warm dayside');
+ // The same terrain and camera receive light from different hosts. Only
+ // the illumination changes. The cache includes the host and AU distance.
+ const neutral={temp:5772,radius:.00465},dwarf={...neutral,temp:2566},hot={...neutral,temp:9500};
+ const lit=(p,host,d,phase=0)=>T.disk(p,110,.09,false,phase,0,undefined,host,d).pixels.slice();
+ const point=lit(rock,neutral,1),large=lit(rock,neutral,.016);
+ const dusk=(x,y)=>x>.025&&x<.095&&Math.abs(y)<.5;
+ const night=(x,y)=>x>.45&&x*x+y*y<.9;
+ assert(mean(large,null,dusk)>mean(point,null,dusk)*4,'Wide nearby star illuminates beyond the point-light horizon');
+ assert.equal(mean(large,null,night),mean(point,null,night),'No leakage into deep night');
+ assert.deepEqual(point,lit(rock,neutral,1),'Seeking away from the star restores the terminator');
+ assert.deepEqual(lit(rock,null,1),lit(rock,{},1),'Missing parameters leave neutral point-source lighting');
+ assert.deepEqual(lit(rock,neutral,.002),lit(rock,{},1),'Invalid geometry cannot broaden the terminator');
+ const warm=lit(rock,dwarf,1),cool=lit(rock,hot,1);
+ assert(mean(warm,0)>mean(cool,0)&&mean(warm,2)<mean(cool,2),'Cool hosts shift reflected light towards red');
+ assert.equal(mean(lit(lava,dwarf,1,-1),0,night),mean(lit(lava,hot,1,-1),0,night),'Host tint does not recolor thermal emission in darkness');
  for(const p of [rock,gas,frozen,blue]){
   const first=image(p,.42,.68,-.25);
   assert.notDeepEqual(first,image(p,.42,.68,.21),'Rotating sphere');

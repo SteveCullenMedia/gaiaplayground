@@ -231,3 +231,6 @@ await import('./stellar-test.cjs')
 await import('./flight-director-test.cjs')
 await import('./studio-sound-test.cjs')
 await import('./studio-mux-test.cjs')
+
+await import('./host-population-test.cjs')
+await import('./observed-film-test.cjs')

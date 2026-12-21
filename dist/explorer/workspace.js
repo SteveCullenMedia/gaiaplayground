@@ -131,19 +131,20 @@ window.Desk=(()=>{
    else{leave();await X.go(a.kind,a,null,false)}
   }finally{restoring=false;paint();capture()}
  }
- async function movie(host,planet,style='auto'){
+ async function movie(host,planet,style='auto',cycle=null){
   if($('drawer').open)$('drawer').close();
   const draft=cinema.active?X.snapshot():X.last.get('studio');
   if(draft&&!Journeys.protect(draft)){note('Save or export your current draft first. The Library is unavailable or full.');return}
   let film=false;
   try{
-   if(planet&&style!=='flyby'){await Documentary.catalog();film=!!Documentary.scene(planet)}
+   if(cycle!=null){await Documentary.visit(planet,cycle);film=true}
+   else if(planet&&style!=='flyby'){await Documentary.catalog();film=!!Documentary.scene(planet)}
    if(!film){
     await Tours.ready();
     if(host&&(!Tours.system(host)?.plotted.length||planet&&!Tours.system(host).plotted.some(p=>p.name===planet)))return note('No orbit available for this target.')
    }
-  }catch{note('Could not load the film catalog. Please reconnect and try again.');return}
-  await X.go('studio',null,film?{film:planet}:{subject:planet,tour:host?[host]:['GJ 436','TRAPPIST-1','55 Cnc']})
+  }catch{note(cycle!=null?'TESS visit unavailable. Reconnect and retry.':'Could not load the film catalog. Please reconnect and try again.');return}
+  await X.go('studio',null,film?{film:planet,cycle}:{subject:planet,tour:host?[host]:['GJ 436','TRAPPIST-1','55 Cnc']})
  }
  function system(n,params){
   $('changing').hidden=false;put('changing','Opening '+n+'…');
@@ -207,14 +208,14 @@ window.Desk=(()=>{
  function active(){
   if(researching){
    const a=frame?.contentWindow?.activeTarget?.();
-   return a?.host?{ref:{catalog:'host',key:a.host},planet:a.planet}:{}
+   return a?.host?{ref:{catalog:'host',key:a.host},planet:a.planet,cycle:a.cycle}:{}
   }
   if(cinema.active){
    const p=cinema.project(false),ref=projectStar(p);
-   return {ref,planet:p.documentary||(p.route?Tours.featured(p,Math.min(p.route.length-1,Math.floor(p.playhead*p.route.length)))?.name:p.subject)}
+   return {ref,cycle:p.cycle,planet:p.documentary||(p.route?Tours.featured(p,Math.min(p.route.length-1,Math.floor(p.playhead*p.route.length)))?.name:p.subject)}
   }
   const ref=StarLink.source(),a=observatory.active?observatory.snapshot():{};
-  return {ref,planet:a.kind==='systems'&&a.body!==a.host?a.body:window.SpaceFlight?.planet?.name||null}
+  return {ref,cycle:a.cycle,planet:a.kind==='systems'&&a.body!==a.host?a.body:window.SpaceFlight?.planet?.name||null}
  }
  $('filmInSpace').onclick=async()=>{
   await X.ready();
@@ -230,28 +231,38 @@ window.Desk=(()=>{
  }
  $('goOrion').onclick=()=>constellation('Orion');
  $('studioTab').onclick=async()=>{
-  if(researching&&cinema.active){capture();leave();after();return}
+  if(researching&&cinema.active){
+   const a=active(),p=cinema.project(false);
+   const resume=()=>{capture();leave();after()};
+   if(a.cycle==null||a.planet===p.documentary&&p.cycle===a.cycle)return resume();
+   return offer('Open Studio',[['Resume '+p.name,resume],['Film '+a.planet+' · cycle '+a.cycle,()=>movie(a.ref.key,a.planet,'auto',a.cycle)]])
+  }
   if(cinema.active)return;
-  const saved=X.last.get('studio'),{ref,planet}=active(),resume=()=>X.go('studio',saved);
+  const saved=X.last.get('studio'),{ref,planet,cycle}=active(),resume=()=>X.go('studio',saved);
   if(!ref)return saved?resume():movie();
-  const create=()=>ref.catalog==='host'?movie(ref.key,planet,window.SpaceFlight?.planet&&!researching?'flyby':'auto'):flyby(ref);
+  const create=()=>ref.catalog==='host'?movie(ref.key,planet,window.SpaceFlight?.planet&&!researching?'flyby':'auto',cycle):flyby(ref);
   if(!saved)return create();
-  if(StarLink.same(ref,projectStar(saved.project))&&(!planet||planet===saved.project.documentary||planet===saved.project.subject))return resume();
+  if((cycle==null||saved.project.cycle===cycle)&&StarLink.same(ref,projectStar(saved.project))&&(!planet||planet===saved.project.documentary||planet===saved.project.subject))return resume();
   const o=await StarLink.resolve(ref);
   if(!o)return resume();
   offer('Open Studio',[
    ['Resume '+saved.project.name,resume],
-   ['Make a film about '+(planet||centerName(o)),create]
+   ['Make a film about '+(planet||centerName(o))+(cycle!=null?' · cycle '+cycle:''),create]
   ])
  };
  $('researchLink').onclick=async()=>{
   if(researching||record)return;
   await X.ready().catch(()=>{});
-  const {ref,planet}=active();
+  const {ref,planet,cycle}=active();
   const h=ref?.catalog==='host'?hostData.find(h=>h.name===ref.key):ref?.catalog==='gaia'?hostLookup.get(ref.key):null;
   if(!h)return research();
   const current=frame?.contentWindow?.activeTarget?.();
-  if(current?.host===h.name&&(!planet||current.planet===planet))return research();
+  if(current?.host===h.name&&(!planet||current.planet===planet)&&(cycle==null||current.cycle===cycle))return research();
+  if(cycle!=null&&planet){
+   const open=()=>target(planet,'&cycle='+cycle+'&tab=light&archive=1');
+   if(current)return offer('Open Research',[['Continue '+current.planet,()=>research()],['Analyze '+planet+' · cycle '+cycle,open]]);
+   return open()
+  }
   // Prefer planets with timed observations. Other catalog planets open
   // the existing practice simulator with its estimated-depth notice.
   const targets=await get('explorer/research/targets.json').catch(()=>null);
@@ -265,9 +276,9 @@ window.Desk=(()=>{
   }else target(n)
  };
  $('xBack').onclick=back;$('obClose').onclick=back;$('csExit').onclick=back;
- $('filmObject').onclick=()=>{const a=X.snapshot();movie(a.host,a.host===a.body?null:a.body,a.view===3?'auto':'flyby')};
+ $('filmObject').onclick=()=>{const a=X.snapshot();movie(a.host,a.host===a.body?null:a.body,a.view===3?'auto':'flyby',a.cycle)};
  function planetName(){const a=X.snapshot();return a.host!==a.body?a.body:hostData.find(h=>h.name===a.host)?.planets[0]}
- $('researchObject').onclick=()=>{const p=planetName();if(p)target(p)};
+ $('researchObject').onclick=()=>{const p=planetName();if(p){const n=X.snapshot().cycle;target(p,n==null?'':'&cycle='+n+'&tab=light&archive=1')}};
  $('practiceLink').onclick=()=>{const p=planetName();if(p)target(p,'&tab=simulator')};
  $('toVisit').onclick=e=>{e.preventDefault();research($('toVisit').getAttribute('href'))};
  $('openStudio').onclick=$('studioTab').onclick;

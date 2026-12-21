@@ -140,7 +140,7 @@ function memo(){
  try{sessionStorage.setItem('gx.plan',JSON.stringify({date:$('date').value,days:$('days').value,query:$('query').value,order:$('order').value,tab,activeNight,planet:(comparison?.previous||e)?.p.name,cycle:(comparison?.previous||e)?.n,scroll:$('results').scrollTop,observation:comparison?.name,visit:comparison?.cycle,top:scrollY,ref:overlay?.cycle}))}catch{}
 }
 window.canReplace=()=>canSwitch()&&(!['csv','fits','watch','sim'].includes(kind)||confirm('Changing targets replaces the current measurements. Save this session first if you need them. Continue?'));
-window.activeTarget=()=>e?.p?{planet:e.p.name,host:e.p.host}:null;
+window.activeTarget=()=>e?.p?{planet:e.p.name,host:e.p.host,cycle:filmCycle()}:null;
 window.savePlan=memo;addEventListener('pagehide',memo);setInterval(()=>{if(!document.hidden&&parent.Desk?.researching)memo()},1200);
 $('uncompare').onclick=()=>{
  const prior=comparison;comparison=null;show('comparison',false);
@@ -177,10 +177,8 @@ function select(v,force=false){
  put('night',dayname(e.mid)+' '+time(e.mid,{year:'numeric'})+' · '+time(e.mid)+' midpoint');put('planet',p.name);
  put('summary',p.band+' '+fmt(p.mag,2)+'   ·   '+fmt(p.period,3)+' day orbit   ·   '+(e.ok?'Full window above '+s.cut+'°':'Window outside limits'));
  show('visit',!!allPlanets[p.name]);show('makeFilm',!!Workbench.template(p,allPlanets[p.name]));
- $('makeFilm').href='../?film='+encodeURIComponent(p.name);
- $('visit').href='../?system='+encodeURIComponent(p.name)+'&transit=1'+(missionIndex[p.name]?.cycles?.includes(e.n)?'&tess=1&cycle='+e.n:'');
- $('navExplore').href=$('visit').hidden?'../?explore=1':$('visit').href;
- $('navStudio').href=$('makeFilm').hidden?'../?studio=1':$('makeFilm').href;
+
+
  pairs('stats',[[p.estimate?'Estimated depth':'Published depth',fmt(p.depth,2)+'%'],['Transit length',fmt(e.half*2,0)+' min'],['Timing ±1σ',fmt(e.err,1)+' min'],['Min. altitude',e.alt===-90?'—':fmt(e.alt,0)+'°']]);
  pairs('timing',[['Start session',e.start],['Ingress',e.mid-e.half*min],['Egress',e.mid+e.half*min],['End session',e.end]].map(([t,x])=>[t+' · '+time(x,{day:'numeric',month:'short'}),time(x)]));
  put('zoneLabel',s.zone);put('sky','Moon '+fmt(e.moon,0)+'° away at midpoint · '+s.pad+' min baseline per side');
@@ -200,7 +198,7 @@ function select(v,force=false){
  }else if(changed){
   referenceKey=0;requestSerial++;overlay=null;sourceInfo=null;origin='Simulation';kind='demo';$('practiceName').value='';data=Lab.simulate(e,s);partner=null;userSeries=null;clearFrames();$('correct').checked=true;put('join','');put('point','');stars=[];put('notes','');loadEntry();eclipse(p);
  }
- goto(tab)
+ visitLinks();goto(tab)
 }
 function eclipse(p){
  const c=$('eclipse'),ctx=c.getContext('2d'),w=c.width,h=c.height,img=ctx.createImageData(w,h),R=198;
@@ -680,6 +678,22 @@ function missionSource(p){
  const meta=missionIndex[p.name];
  return products[p.name]||meta
 }
+// A cycle number alone cannot identify a local import. Only reuse an
+// observation when its source is the packaged MAST product for this planet.
+function filmCycle(){
+ const meta=missionIndex[e.p.name];
+ const info=overlay?.info??(kind==='tess'?sourceInfo:null);
+ const n=overlay?.cycle??e.n;
+ return meta?.key&&meta.key===info?.key&&meta.cycles?.includes(n)?n:null
+}
+function visitLinks(){
+ const n=filmCycle(),name=encodeURIComponent(e.p.name);
+ $('makeFilm').href='../?film='+name+(n==null?'':'&cycle='+n);
+ put('makeFilm',n==null?'Make model film':'Film TESS visit');
+ $('visit').href='../?system='+name+'&transit=1'+(n==null?'':'&tess=1&cycle='+n);
+ $('navExplore').href=$('visit').hidden?'../?explore=1':$('visit').href;
+ $('navStudio').href=$('makeFilm').hidden?'../?studio=1':$('makeFilm').href
+}
 function displayMission(){
  show('refTools',!e.practice);show('saveCurve',!e.practice);
  const meta=missionSource(e.p);
@@ -687,7 +701,7 @@ function displayMission(){
  put('openArchive',meta?.cycles?'TESS · '+meta.cycles.length+' visits':'Browse TESS');
  show('openArchive',Object.keys(missionIndex).length>0);
  show('clearRef',!!overlay);put('clearRef',overlay?'Remove '+overlay.label:'Remove comparison');
- $('visit').href='../?system='+encodeURIComponent(e.p.name)+'&transit=1'+(overlay?.cycle!=null||kind==='tess'?'&tess=1&cycle='+(overlay?.cycle??e.n):'');show('refLegend',!!overlay);
+ visitLinks();show('refLegend',!!overlay);
  put('refLegend',overlay?' ● '+overlay.label:'');
  const info=sourceInfo||overlay?.info;
  show('mission',!!info);
@@ -783,7 +797,7 @@ $('overlay').onclick=()=>{
 $('clearRef').onclick=()=>{overlay=null;light()};
 $('slope').onchange=light;
 $('goSim').onclick=()=>{
- if(kind==='tess')overlay={rows:normalized().a.map(v=>[v.x,v.y]),label:'TESS · cycle '+e.n,info:sourceInfo};
+ if(kind==='tess')overlay={cycle:e.n,rows:normalized().a.map(v=>[v.x,v.y]),label:'TESS · cycle '+e.n,info:sourceInfo};
  goto('simulator');$('simulator').scrollIntoView?.()
 };
 $('tessFile').onchange=async ev=>{
@@ -1090,7 +1104,7 @@ async function init(){
  if(innerWidth<791&&q.has('target'))$('workspace').scrollIntoView();
  if(parent!==window&&parent.Desk){
   $('visit').onclick=ev=>{ev.preventDefault();memo();const params=new URL($('visit').href).searchParams;parent.Desk.system(e.p.name,params)};
-  $('makeFilm').onclick=ev=>{ev.preventDefault();memo();parent.Desk.movie(e.p.host,e.p.name)};
+  $('makeFilm').onclick=ev=>{ev.preventDefault();memo();parent.Desk.movie(e.p.host,e.p.name,'auto',filmCycle())};
   window.addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='k'){ev.preventDefault();parent.document.getElementById('xSearch').click()}});
  }
  if(!p&&q.has('target')&&!picked)toast('Planet unavailable. Showing the planner instead.');

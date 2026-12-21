@@ -196,3 +196,40 @@ Use GAIA_TEST_FFMPEG=1 node scripts/studio-mux-test.cjs for additional
 media interoperability checks. Offline cache v21 adds the director and
 audio modules. Physical microphone, Safari codecs and iPad performance
 still require hardware verification.
+
+EXPLORER  /  20 December 2026  /  Gestures, stellar groups and observed films
+
+Try /explorer/?discover=4&hosts=2283&only=1 for the bright blue group.
+The first 150,000 Gaia sources include 681 verified local host matches.
+At the full host radius the bright blue preset returns kap And. The
+color and absolute G limits do not establish luminosity class. The UI
+reports unlinked and out-of-sample hosts separately. The chart remains
+a full-sample histogram. Gold rings and CSV rows identify matching hosts.
+The optional HostPopulation hooks in app.js and discovery.js run only
+in Explorer. The standalone Playground shell and data remain unchanged.
+
+Pinching no longer searches for a new host at screen center. Selecting a
+host and pinching can still approach it. Test an off-center pinch with a
+host marker under the center of the screen, then tap the marker on purpose.
+
+Open /explorer/?film=HD%20189733%20b&cycle=2621 and press Preview.
+At conjunction, compare the modeled silhouette with 114 normalized TESS
+samples. The Films panel selects a cycle or a model-only documentary.
+View transit and Analyze visit go to the same event. Research and Systems
+can send a bundled visit to Studio. Saved projects store the planet and
+cycle. The current snapshot has one archival product per supported planet.
+If adding a second product per planet, extend the project identifier with
+its product key and migrate old projects. Preserve zero and negative cycles.
+Local FITS, simulated frames and edited models are not embedded. The chart
+uses the default transit geometry and the original bundled normalized flux.
+
+The appearance model now uses available host temperature, apparent stellar
+radius and separation to light planets. Stellar surface contrast, loops,
+clouds, terrain shadows and night emission remain interpretations. Leave
+the photometric calculations independent of the illustration.
+
+Rebuild with python3 scripts/explorer.py. Run node scripts/orbit-test.mjs,
+node scripts/studio-test.mjs --explorer and the additional media check
+GAIA_TEST_FFMPEG=1 node scripts/studio-mux-test.cjs. Refresh the offline
+pack (v22). Test touch, voice recording and final exports on iPad Safari.
+The full usability review remains on hold.

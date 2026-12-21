@@ -39,6 +39,7 @@ const Journeys=(()=>{
    if('square' in p){flags(p,'square');check(!(p.square&&p.portrait))}
    if('portrait' in p)flags(p,'portrait');
    if(p.documentary!=null)check(word(p.documentary));
+   if(p.cycle!=null)check(!!p.documentary&&!p.route&&Number.isSafeInteger(p.cycle));
    if(p.annotation!=null)check(word(p.annotation)&&p.annotation.length<=62);
    check(word(p.name)&&Array.isArray(p.keys)&&range(p.keys.length,2,60)&&[6,10,15,20,30,45,60].includes(p.duration));
    check(int(a.tier,10)&&range(p.playhead,0,1));
@@ -69,6 +70,7 @@ const Journeys=(()=>{
    for(const key of ['effects','wide','ringsOn','assume','dual','limb'])if(a[key]!=null)check(typeof a[key]==='boolean');
    if(a.linearU!=null)check(range(a.linearU,0,1));
    if(a.planetPpm!=null)check(int(a.planetPpm,10000));
+   if(a.cycle!=null)check(a.view===3&&Number.isSafeInteger(a.cycle));
    if(a.visit!=null)check(a.visit===-1||int(a.visit,100));
    if(a.rate!=null)check([.05,.1,.25,.5,1,2,4].includes(a.rate));
    nums(a,'rotation tilt speed days');flags(a,'follow labels band');check(range(a.tilt,-1.55,1.55))

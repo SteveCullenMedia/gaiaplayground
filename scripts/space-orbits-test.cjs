@@ -12,6 +12,11 @@ const c={
  moveTo(x,y){finite(x,y);this.at=[x,y]},lineTo(x,y){finite(x,y);segments.push([...this.at,x,y])}
 };
 const world=(ctx,p,...nums)=>{
+ if(!p.star){
+  const [host,distance]=nums.splice(7,2);
+  assert(host?.star&&host.radius>=0,'Lighting uses host metadata');
+  assert(distance>=p.a*(1-p.ecc)-1e-8&&distance<=p.a*(1+p.ecc)+1e-8,'Lighting uses orbital distance in AU')
+ }
  depths.push(p.name);finite(...nums.filter(n=>n!=null));
  assert(nums[2]>0);
  if(!p.star)assert(Math.abs(nums[4])<=1)

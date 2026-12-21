@@ -59,6 +59,10 @@ cinema=(()=>{
   getEl('AnnotationBox').hidden=getEl('Details').hidden=!film.documentary;
   getEl('Annotation').value=film.annotation||'';
   if(film.documentary)getEl('Subject').value=film.documentary;
+  getEl('VisitActions').hidden=film.cycle==null;
+  write('FilmStatus',film.documentary?film.cycle==null?'Modeled transit · '+film.documentary:
+    'TESS cycle '+film.cycle+' · Archived flux and default transit model.':'Fly to a star, follow its orbits and watch the planet cross.');
+  updateVisits(film.cycle);
   getEl('Title').value=film.name;write('Name',film.name)
  }
  // Each key stores only the properties the director explicitly changed.
@@ -102,8 +106,18 @@ cinema=(()=>{
  }
  function choose(f,keepAudio=false){
   pause();film=clone(f);changed=false;
-  if(f.documentary&&!Documentary.scene(f.documentary)){
-   Documentary.catalog().then(()=>{dirty=true;if(!Documentary.scene(f.documentary))note('Transit unavailable for this planet.')}).catch(()=>note('Reconnect to open this film.'))
+  if(f.documentary&&!Documentary.scene(f.documentary,f.cycle)){
+   const project=film;
+   const request=f.cycle==null?Documentary.catalog():Documentary.visit(f.documentary,f.cycle);
+   request.then(()=>{
+    if(project!==film)return;
+    dirty=true;
+    if(!Documentary.scene(f.documentary,f.cycle))note('Transit unavailable for this planet.')
+   }).catch(()=>{
+    if(project!==film)return;
+    const msg=f.cycle==null?'Reconnect to open this film.':'TESS visit unavailable. Reconnect and reopen this film.';
+    write('FilmStatus',msg);note(msg)
+   })
   }
   if(film.id===-1||film.id===-3){
    square=!!film.square;portrait=!square&&!!film.portrait;titles=film.titles!==false;
@@ -249,23 +263,56 @@ cinema=(()=>{
    const v=knob.read(k);knob.input.value=v;fill(knob.input);knob.output.textContent=knob.format(v)
   }
  }
- async function loadDocumentary(name){
+ let visitIndex,visitTicket=0,filmTicket=0;
+ // Keep just the catalog reference in a project. The archived samples never
+ // enter local storage, share URLs, or an imported project's render context.
+ async function updateVisits(cycle){
+  const key=++visitTicket,subject=getEl('Subject').value.trim(),select=getEl('Visit');
+  getEl('VisitField').hidden=true;select.value='';
+  if(typeof Documentary==='undefined'||!subject)return;
   try{
-   await Documentary.catalog();
-   const a=Documentary.scene(name);
+   const index=await (visitIndex??=get('explorer/research/tess.json'));
+   if(key!==visitTicket)return;
+   const entry=index[subject];
+   if(!entry?.cycles?.length)return;
+   const option=(v,label)=>{const item=document.createElement('option');item.value=v;item.textContent=label;return item};
+   select.replaceChildren(option('','Model only'),...entry.cycles.map(n=>option(String(n),'TESS '+entry.sector+' · Cycle '+n)));
+   select.value=entry.cycles.includes(cycle)?String(cycle):'';
+   getEl('VisitField').hidden=false
+  }catch{visitIndex=null}
+ }
+ bind('VisitExplore',()=>{
+  if(film.cycle==null||rendering)return;
+  pause();Desk.system(film.documentary,new URLSearchParams({system:film.documentary,transit:'1',tess:'1',cycle:film.cycle}))
+ });
+ bind('VisitResearch',()=>{if(film.cycle!=null&&!rendering)$('researchLink').click()});
+ async function loadDocumentary(name,cycle=null){
+  const token=++filmTicket,prior=film;
+  try{
+   if(cycle==null)await Documentary.catalog();
+   const a=cycle==null?Documentary.scene(name):await Documentary.visit(name,cycle);
+   if(token!==filmTicket||prior!==film)return;
    if(!a)throw Error('Choose a planet with a modeled transit.');
    if(!state.active||rendering)return;
    pause();commit();snapshot();choose(Documentary.sequence(a,tiers[tier].radius,portrait,square));
-   write('FilmStatus','Sky flight, orbital view and transit · '+name);seek(.795)
-  }catch(err){write('FilmStatus',err.message)}
+   seek(.795)
+  }catch(err){
+   if(token!==filmTicket||prior!==film)return;
+   const message=cycle!=null?'TESS visit unavailable. Check the planet and cycle or reconnect.':err.message;
+   write('FilmStatus',message);note(message)
+  }
  }
- bind('Details',()=>{pause();TargetInspector.open(film.documentary)});
- bind('Story',()=>protect()&&loadDocumentary(getEl('Subject').value.trim()));
+ bind('Details',()=>{pause();TargetInspector.open(film.documentary,null,film.cycle)});
+ bind('Story',()=>{
+  const cycle=getEl('Visit').value;
+  if(protect())loadDocumentary(getEl('Subject').value.trim(),cycle===''?null:Number(cycle))
+ });
  getEl('Annotation').onchange=()=>{
   if(!film.documentary)return;
   const value=getEl('Annotation').value.trim();snapshot();own();film.annotation=value;storeCut();dirty=true
  };
  getEl('Subject').oninput=async()=>{
+  updateVisits(null);
   const value=getEl('Subject').value.trim().toLowerCase();
   try{
    const list=await Documentary.catalog(),matches=[];
@@ -278,7 +325,7 @@ cinema=(()=>{
    getEl('Subjects').replaceChildren(...matches)
   }catch{write('FilmStatus','Planet catalog unavailable.')}
  };
- if(deep.has('film'))requestAnimationFrame(()=>{if(!state.active)enter(0);loadDocumentary(deep.get('film'))});
+ if(deep.has('film'))requestAnimationFrame(()=>{if(!state.active)enter(0);loadDocumentary(deep.get('film'),deep.has('cycle')?(/^-?\d+$/.test(deep.get('cycle'))?Number(deep.get('cycle')):NaN):null)});
  // Paint the local system before the credits.
  function overlay(t,shot){
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
@@ -323,7 +370,7 @@ cinema=(()=>{
    }
   }
   if(film.documentary){
-   const scene=Documentary.scene(film.documentary);
+   const scene=Documentary.scene(film.documentary,film.cycle);
    if(scene)Documentary.render(ctx,W,H,scene,t,titles,film.annotation)
   }
   ctx.globalAlpha=1;credit(ctx,W,H);ctx.restore()
@@ -472,7 +519,7 @@ cinema=(()=>{
  getEl('Tier').onchange=e=>{pause();requestTier(+e.target.value)};
  $('launchStudio').onclick=$('openStudio').onclick=()=>enter();
  bind('Exit',exit);bind('Drawer',()=>drawer(!root.classList.contains('drawer')));
- bind('Watch',()=>{pause();if(film.route||film.point||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
+ bind('Watch',()=>{pause();if(film.route||film.point||film.documentary||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
  bind('Return',()=>{watching(false);pause()});bind('Play',play);
  bind('Loop',()=>{repeat=!repeat;press('Loop',repeat)});
  for(const format of ['Wide','Tall','Square'])bind(format,()=>{
@@ -622,7 +669,7 @@ cinema=(()=>{
   }
  }
  bind('Output',()=>{
-  if(film.documentary&&!Documentary.scene(film.documentary))return note('Transit unavailable. Check the planet catalog.');
+  if(film.documentary&&!Documentary.scene(film.documentary,film.cycle))return note(film.cycle!=null?'Wait for the selected TESS observation or reconnect.':'Transit unavailable. Check the planet catalog.');
   if(previewStars||requested!==tier)return note('Wait for the star sample to finish loading.');
   if(needsHosts()&&!hostData.length){fetchHosts();return note('Wait for the host catalog to load.')}
   pause();commit();drawer(false);section('Setup');write('Error','');

@@ -1,83 +1,192 @@
 --- a/studio.js
 +++ b/studio.js
-@@ -5,2 +5,4 @@
+@@ -4,4 +4,6 @@
+  const getEl=id=>$('cs'+id),write=(id,v)=>put('cs'+id,String(v)),press=(id,v)=>on('cs'+id,v);
   const bind=(id,fn)=>getEl(id).onclick=fn;
 + const sound=typeof StudioSound!=='undefined'?StudioSound:null;
 + const director=typeof FlightDirector!=='undefined'?FlightDirector:null;
   const root=$('studio'),stage=getEl('Stage'),viewport=getEl('Viewport'),desk=getEl('Layout');
-@@ -53,2 +55,3 @@
+  const state={active:false,playing:false,resize,tick,exit};
+@@ -52,4 +54,5 @@
+  function commit(){if(changed)saveKey()}
   function highlight(){
 +  renderList();
    all('#csFilms button').forEach((b,i)=>{b.classList.toggle('active',film.id===i);b.setAttribute('aria-pressed',String(film.id===i))});
-@@ -99,3 +102,3 @@
+   press('Mine',film.id===-1);getEl('Mine').disabled=!saved;
+@@ -57,4 +60,8 @@
+   getEl('Annotation').value=film.annotation||'';
+   if(film.documentary)getEl('Subject').value=film.documentary;
++  getEl('VisitActions').hidden=film.cycle==null;
++  write('FilmStatus',film.documentary?film.cycle==null?'Modeled transit · '+film.documentary:
++    'TESS cycle '+film.cycle+' · Archived flux and default transit model.':'Fly to a star, follow its orbits and watch the planet cross.');
++  updateVisits(film.cycle);
+   getEl('Title').value=film.name;write('Name',film.name)
+  }
+@@ -98,8 +105,18 @@
+   films=Cinema.films(tiers[tier].radius,trappist);shownTier=tier
   }
 - function choose(f){
 + function choose(f,keepAudio=false){
    pause();film=clone(f);changed=false;
-@@ -108,2 +111,3 @@
+-  if(f.documentary&&!Documentary.scene(f.documentary)){
+-   Documentary.catalog().then(()=>{dirty=true;if(!Documentary.scene(f.documentary))note('Transit unavailable for this planet.')}).catch(()=>note('Reconnect to open this film.'))
++  if(f.documentary&&!Documentary.scene(f.documentary,f.cycle)){
++   const project=film;
++   const request=f.cycle==null?Documentary.catalog():Documentary.visit(f.documentary,f.cycle);
++   request.then(()=>{
++    if(project!==film)return;
++    dirty=true;
++    if(!Documentary.scene(f.documentary,f.cycle))note('Transit unavailable for this planet.')
++   }).catch(()=>{
++    if(project!==film)return;
++    const msg=f.cycle==null?'Reconnect to open this film.':'TESS visit unavailable. Reconnect and reopen this film.';
++    write('FilmStatus',msg);note(msg)
++   })
+   }
+   if(film.id===-1||film.id===-3){
+@@ -107,7 +124,9 @@
+    getEl('Duration').value=film.duration||20;sec=+getEl('Duration').value||20
    }
 +  if(!keepAudio)sound?.load(film);
    lastKey=null;highlight();pins();seek(0);resize();drawer(false)
-@@ -111,2 +115,3 @@
+  }
   function build(type,fromExplore=false){
 +  if(!protect())return;
    pause();snapshot();
-@@ -148,3 +153,3 @@
+   const a=fromExplore?{...prev.pose,t:0}:capture(0);
+@@ -147,5 +166,5 @@
+   $('modeHint').hidden=true;ui.hidden=true;state.active=true;root.hidden=false;
    stage.append(buffer,cv);library();tab(0);setFree(false);
 -  write('Origin','Orbit '+origin+' using your Local 3D view. A new cut replaces My flight. Undo is available in Camera.');
 +  write('Origin','Orbit '+origin+' using your Local 3D view. Save named projects in the Library.');
    write('Target','Track uses '+origin+' as the pivot for 100,000 years.'+(!point?.v?' This pivot stays fixed in space.':''));
-@@ -165,3 +170,3 @@
+   getEl('Undo').disabled=!undo.length;
+@@ -164,5 +183,5 @@
+   if(!state.active)return;
    commit();storeCut();resume={film:clone({...film,square,portrait,titles,duration:sec}),t:nowAt};cancelExport();pause();watching(false);pointers.clear();
 -  root.hidden=true;state.active=false;ui.before(buffer,cv);ui.hidden=false;
 +  sound?.exit();root.hidden=true;state.active=false;ui.before(buffer,cv);ui.hidden=false;
    bank=0;lens=1;stillShot=false;perfLast=0;gestureUntil=0;size();
-@@ -182,3 +187,3 @@
+   if(!prev.mode)change(0);
+@@ -181,11 +200,11 @@
+   W=w;H=h;dpr=clamp(r*devicePixelRatio,.55,1.5);
    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
 -  press('Square',square);press('Wide',!portrait&&!square);press('Tall',portrait);dirty=true
 +  put('spec',sec+' s  ·  '+(square?'1:1':portrait?'9:16':'16:9'));press('Square',square);press('Wide',!portrait&&!square);press('Tall',portrait);dirty=true
   }
-@@ -187,4 +192,4 @@
+  function drawer(show){root.classList.toggle('drawer',show);resize()}
+  function tab(i){
    drawerTab=i;
 -  ['Flights','Camera','Look'].forEach((name,j)=>press(name,i===j));
 -  ['Library','Rig','Grade'].forEach((name,j)=>getEl(name).hidden=i!==j);
 +  ['Flights','Camera','Look','Audio'].forEach((name,j)=>press(name,i===j));
 +  ['Library','Rig','Grade','Sound'].forEach((name,j)=>getEl(name).hidden=i!==j);
    getEl('Scroll').scrollTop=0
-@@ -195,3 +200,3 @@
+  }
+@@ -194,5 +213,5 @@
+  }
   function pause(){
 -  state.playing=false;last=0;getEl('Play').innerHTML=icon('play');getEl('Play').title='Play';getEl('Play').setAttribute('aria-label','Play');dirty=true
 +  sound?.pause();state.playing=false;last=0;getEl('Play').innerHTML=icon('play');getEl('Play').title='Play';getEl('Play').setAttribute('aria-label','Play');dirty=true
   }
-@@ -201,2 +206,3 @@
+  function play(){
+@@ -200,4 +219,5 @@
+   if(needsHosts()&&!hostData.length){fetchHosts();note('Loading exoplanet hosts. Try Play again shortly.');return}
    commit();if(nowAt>=1)seek(0);
 +  sound?.play(nowAt,sec,+getEl('Speed').value);
    state.playing=true;last=0;perfLast=0;getEl('Play').innerHTML=icon('pause');
-@@ -209,3 +215,3 @@
+   getEl('Play').title='Pause';getEl('Play').setAttribute('aria-label','Pause');drawer(false)
+@@ -208,5 +228,5 @@
+   for(const [i,k] of film.keys.entries()){
     const b=document.createElement('button');b.style.left=k.t*100+'%';
 -   b.classList.toggle('graded',!!k.look);b.title='Key '+(i+1)+' · '+(k.t*sec).toFixed(2)+' seconds';b.setAttribute('aria-label',b.title);
 +   b.classList.toggle('graded',!!k.look);b.title=(film.route?(i===0?'Depart Sun':['Approach ','Orbit ','Depart '][(i-1)%3]+film.route[Math.floor((i-1)/3)]):'Key '+(i+1))+' · '+(k.t*sec).toFixed(2)+' seconds';b.setAttribute('aria-label',b.title);
     b.onclick=()=>{pause();commit();seek(k.t)};row.append(b)
-@@ -215,2 +221,6 @@
+   }
+@@ -214,4 +234,8 @@
+  }
   function sync(){
 +  if(film.route)syncStops();
 +  put('spec',sec+' s  ·  '+(square?'1:1':portrait?'9:16':'16:9'));
 +  if(film.route)all('#itinerary>div').forEach((b,i)=>b.classList.toggle('now',i===Math.min(film.route.length-1,Math.floor(nowAt*film.route.length))));
 +
    write('Clock',(nowAt*sec).toFixed(2).padStart(5,'0')+' s');
-@@ -252,3 +262,3 @@
-  bind('Details',()=>{pause();TargetInspector.open(film.documentary)});
+   const input=getEl('Seek');input.value=Math.round(nowAt*10000);fill(input);
+@@ -240,16 +264,48 @@
+   }
+  }
+- async function loadDocumentary(name){
++ let visitIndex,visitTicket=0,filmTicket=0;
++ // Keep just the catalog reference in a project. The archived samples never
++ // enter local storage, share URLs, or an imported project's render context.
++ async function updateVisits(cycle){
++  const key=++visitTicket,subject=getEl('Subject').value.trim(),select=getEl('Visit');
++  getEl('VisitField').hidden=true;select.value='';
++  if(typeof Documentary==='undefined'||!subject)return;
++  try{
++   const index=await (visitIndex??=get('explorer/research/tess.json'));
++   if(key!==visitTicket)return;
++   const entry=index[subject];
++   if(!entry?.cycles?.length)return;
++   const option=(v,label)=>{const item=document.createElement('option');item.value=v;item.textContent=label;return item};
++   select.replaceChildren(option('','Model only'),...entry.cycles.map(n=>option(String(n),'TESS '+entry.sector+' · Cycle '+n)));
++   select.value=entry.cycles.includes(cycle)?String(cycle):'';
++   getEl('VisitField').hidden=false
++  }catch{visitIndex=null}
++ }
++ bind('VisitExplore',()=>{
++  if(film.cycle==null||rendering)return;
++  pause();Desk.system(film.documentary,new URLSearchParams({system:film.documentary,transit:'1',tess:'1',cycle:film.cycle}))
++ });
++ bind('VisitResearch',()=>{if(film.cycle!=null&&!rendering)$('researchLink').click()});
++ async function loadDocumentary(name,cycle=null){
++  const token=++filmTicket,prior=film;
+   try{
+-   await Documentary.catalog();
+-   const a=Documentary.scene(name);
++   if(cycle==null)await Documentary.catalog();
++   const a=cycle==null?Documentary.scene(name):await Documentary.visit(name,cycle);
++   if(token!==filmTicket||prior!==film)return;
+    if(!a)throw Error('Choose a planet with a modeled transit.');
+    if(!state.active||rendering)return;
+    pause();commit();snapshot();choose(Documentary.sequence(a,tiers[tier].radius,portrait,square));
+-   write('FilmStatus','Sky flight, orbital view and transit · '+name);seek(.795)
+-  }catch(err){write('FilmStatus',err.message)}
++   seek(.795)
++  }catch(err){
++   if(token!==filmTicket||prior!==film)return;
++   const message=cycle!=null?'TESS visit unavailable. Check the planet and cycle or reconnect.':err.message;
++   write('FilmStatus',message);note(message)
++  }
+  }
+- bind('Details',()=>{pause();TargetInspector.open(film.documentary)});
 - bind('Story',()=>loadDocumentary(getEl('Subject').value.trim()));
-+ bind('Story',()=>protect()&&loadDocumentary(getEl('Subject').value.trim()));
++ bind('Details',()=>{pause();TargetInspector.open(film.documentary,null,film.cycle)});
++ bind('Story',()=>{
++  const cycle=getEl('Visit').value;
++  if(protect())loadDocumentary(getEl('Subject').value.trim(),cycle===''?null:Number(cycle))
++ });
   getEl('Annotation').onchange=()=>{
-@@ -271,4 +281,4 @@
-  if(deep.has('film'))requestAnimationFrame(()=>{if(!state.active)enter(0);loadDocumentary(deep.get('film'))});
+   if(!film.documentary)return;
+@@ -257,4 +313,5 @@
+  };
+  getEl('Subject').oninput=async()=>{
++  updateVisits(null);
+   const value=getEl('Subject').value.trim().toLowerCase();
+   try{
+@@ -269,7 +326,7 @@
+   }catch{write('FilmStatus','Planet catalog unavailable.')}
+  };
+- if(deep.has('film'))requestAnimationFrame(()=>{if(!state.active)enter(0);loadDocumentary(deep.get('film'))});
 -
 - function overlay(t){
++ if(deep.has('film'))requestAnimationFrame(()=>{if(!state.active)enter(0);loadDocumentary(deep.get('film'),deep.has('cycle')?(/^-?\d+$/.test(deep.get('cycle'))?Number(deep.get('cycle')):NaN):null)});
 + // Paint the local system before the credits.
 + function overlay(t,shot){
    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
-@@ -282,2 +292,8 @@
+   const x=46,anchor=H-(portrait?180:122);
+@@ -281,4 +338,10 @@
+    ctx.font=(bold?'700 ':'')+size+'px Inter, sans-serif';ctx.fillStyle=color;ctx.fillText(s,px,py,W-2*x)
    };
 +  if(film.point)FlightStory.render(ctx,W,H,film.point,t,titles);
 +  if(film.route){
@@ -86,12 +195,22 @@
 +   director?.fade(ctx,W,H,film,t);ctx.globalAlpha=1;credit(ctx,W,H);ctx.restore();return
 +  }
    if(titles){
-@@ -291,3 +307,3 @@
+    const fade=clamp((.31-t)*12,0,1);
+@@ -290,5 +353,5 @@
+     if(film.caption)line(film.caption,x,anchor+41,20,'#d5e1ee')
     }
 -   ctx.globalAlpha=film.documentary?0:clamp((t-.32)*15,0,1);
 +   ctx.globalAlpha=film.documentary||film.point?0:clamp((t-.32)*15,0,1);
     const y=anchor+26;
-@@ -314,3 +330,9 @@
+    if(film.id===1&&t>.65){
+@@ -308,10 +371,16 @@
+   }
+   if(film.documentary){
+-   const scene=Documentary.scene(film.documentary);
++   const scene=Documentary.scene(film.documentary,film.cycle);
+    if(scene)Documentary.render(ctx,W,H,scene,t,titles,film.annotation)
+   }
+   ctx.globalAlpha=1;credit(ctx,W,H);ctx.restore()
   }
 - function paint(t){apply(Cinema.sample(film.keys,t));lookSettings(t);draw();overlay(t)}
 + function sceneAt(t){
@@ -102,7 +221,9 @@
 + }
 + function paint(t){apply(Cinema.sample(film.keys,t));lookSettings(t);sceneAt(t)}
   function tick(now){
-@@ -324,5 +346,6 @@
+   if(rendering)return;
+@@ -323,12 +392,13 @@
+     const t=nowAt+(last?(now-last)*.001*Number(getEl('Speed').value)/sec:0);last=now;
      if(t>=1&&!repeat){pause();if(watch)watching(false)}
 -    seek(t>=1&&repeat?t%1:t)
 +    seek(t>=1&&repeat?t%1:t);
@@ -111,27 +232,36 @@
 -   if(dirty){draw();overlay(nowAt)}
 +   if(dirty)sceneAt(nowAt);
     if(+getEl('Tier').value!==requested)getEl('Tier').value=requested;
-@@ -331,3 +354,3 @@
+    const info=tiers[requested],loadingNow=previewStars||tier!==requested;
+    write('Budget',loadingNow?(loading?'Loading '+Math.floor(loaded*100/info.n)+'%':'Starter preview · select a sample to retry'):'Within '+fmtN(info.radius)+' ly · ~'+info.mb+' MB');
     write('Status',loadingNow?'Loading stars…':sampleTitle(starCount)+(fastDraw&&(detailFraction<1||quality<1)?' · Adaptive preview':' · Full detail'));
 -   getEl('Output').disabled=loadingNow
 +   getEl('Output').disabled=loadingNow||!!(film.route&&!Tours.system(film.route[0]))
    }catch(e){console.warn(e);if(gl)graphicsFallback();else{exit();note('The camera was interrupted. Please reopen Studio.')}}
-@@ -376,3 +399,3 @@
+  }
+@@ -375,5 +445,5 @@
+  stage.addEventListener('wheel',e=>{e.preventDefault();if(!watch&&!rendering)travel(-clamp(e.deltaY,-130,130)*.0025)},{passive:false});
   window.addEventListener('keydown',e=>{
 -  if(!state.active||$('targetInspector')?.open)return;
 +  if(!state.active||$('targetInspector')?.open||$('stops').open)return;
    if(e.key==='Escape'){
-@@ -445,3 +468,3 @@
+    if(!getEl('Shade').hidden)cancelExport();else if(watch){watching(false);pause()}
+@@ -444,5 +514,5 @@
+   const b=document.createElement('button');
    b.innerHTML=cover(i)+'<span><b>'+f.name+'</b><em>'+f.info+'</em></span>';
 -  b.onclick=()=>choose(films[i]);getEl('Films').append(b)
 +  b.onclick=()=>protect()&&choose(films[i]);getEl('Films').append(b)
   });
-@@ -451,3 +474,3 @@
+  getEl('Tier').innerHTML=tiers.map((t,i)=>'<option value="'+i+'">'+sampleTitle(t.n)+' · '+t.mb+' MB</option>').join('');
+@@ -450,5 +520,5 @@
+  $('launchStudio').onclick=$('openStudio').onclick=()=>enter();
   bind('Exit',exit);bind('Drawer',()=>drawer(!root.classList.contains('drawer')));
 - bind('Watch',()=>{pause();if(nowAt>=1)seek(0);play();if(state.playing)watching(true)});
-+ bind('Watch',()=>{pause();if(film.route||film.point||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
++ bind('Watch',()=>{pause();if(film.route||film.point||film.documentary||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
   bind('Return',()=>{watching(false);pause()});bind('Play',play);
-@@ -482,4 +505,8 @@
+  bind('Loop',()=>{repeat=!repeat;press('Loop',repeat)});
+@@ -481,6 +551,10 @@
+   if(saved){choose(saved);seek(t);storeCut()}else{try{localStorage.removeItem(slot)}catch{}choose(films[0])}
   });
 - ['Flights','Camera','Look'].forEach((id,i)=>bind(id,()=>tab(i)));
 - getEl('Duration').onchange=e=>{sec=+e.target.value;pins();sync();storeCut()};
@@ -142,7 +272,9 @@
 + }});
 + getEl('Duration').onchange=e=>{sec=+e.target.value;sound?.refresh();pins();sync();storeCut()};
   getEl('Seek').oninput=e=>{const t=e.target.value/10000;pause();commit();seek(t)};
-@@ -509,6 +536,9 @@
+  if(window.ResizeObserver)new ResizeObserver(resize).observe(viewport);
+@@ -508,8 +582,11 @@
+   const id=++probe,r=+getEl('Pixels').value,fps=+getEl('Rate').value;
    const width=W*r,height=H*r,bitrate=(r===1?18000000:30000000)*(sec>30?.75:1);
 -  recipe={width,height,bitrate,fps,r,seconds:sec};
 +  const audio=!!sound?.enabled()&&getEl('Mix').checked;
@@ -154,12 +286,16 @@
 +  if(id!==probe)return;
 +  if((!audio||aac)&&window.VideoEncoder&&window.VideoFrame){
     for(const codec of ['avc1.420028','avc1.4d0028','avc1.640028']){
-@@ -520,3 +550,3 @@
+     const encoder={codec,width,height,bitrate,framerate:fps,latencyMode:'realtime',avc:{format:'avc'}};
+@@ -519,5 +596,5 @@
+      if(can.supported){
        recipe.encoder=encoder;
 -      write('Support',fps*sec+' frames · Silent H.264 video. Each frame renders at full detail. Large samples can take several minutes.');
 +      write('Support',fps*sec+' frames · H.264 '+(audio?'with AAC soundtrack':'without sound')+'. Each frame renders at full detail.');
        write('Render','Render MP4');getEl('Render').disabled=false;return
-@@ -527,9 +557,9 @@
+      }
+@@ -526,18 +603,19 @@
+   }
    if(id!==probe)return;
 -  const type=window.MediaRecorder&&cv.captureStream&&['video/mp4','video/webm;codecs=vp9','video/webm'].find(s=>MediaRecorder.isTypeSupported(s));
 +  const type=window.MediaRecorder&&cv.captureStream&&(audio?['video/mp4','video/webm;codecs=vp9,opus','video/webm']:['video/mp4','video/webm;codecs=vp9','video/webm']).find(s=>MediaRecorder.isTypeSupported(s));
@@ -173,16 +309,18 @@
 - async function live(cfg,check){
 + async function live(cfg,check,audio){
    const stream=cv.captureStream(cfg.fps),parts=[];
-@@ -537,2 +567,3 @@
+   let rec,failed;
    try{
 +   if(audio)stream.addTrack(audio.track);
     rec=new MediaRecorder(stream,{mimeType:cfg.type,videoBitsPerSecond:cfg.bitrate});
-@@ -540,3 +571,3 @@
+    const done=new Promise(resolve=>{rec.onstop=resolve;rec.onerror=()=>{failed=true;resolve()}});
     rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
 -   paint(0);rec.start();const start=performance.now();
 +   paint(0);rec.start();audio?.start();const start=performance.now();
     for(;;){
-@@ -572,5 +603,6 @@
+     check();if(failed)throw Error('Recording stopped');
+@@ -571,7 +649,8 @@
+   const id=++job;
    const check=()=>{if(id!==job||!state.active)throw Error('Cancelled')};
 -  const cfg=recipe;
 +  const cfg=recipe;let audio;
@@ -190,13 +328,15 @@
    try{
 +   if(!still&&cfg.audio&&!cfg.encoder){audio=await sound.stream(sec);check()}
     await document.fonts?.ready;check();
-@@ -581,3 +613,4 @@
+    dpr=cfg.r;cv.width=cfg.width;cv.height=cfg.height;
+@@ -580,26 +659,205 @@
+     if(!b)throw Error('Empty frame');save(b,'png');section('Setup')
     }else{
 -    const blob=cfg.encoder?await Cinema.encode(cfg,cv,paint,check,progress):await live(cfg,check);
 +    let blob=cfg.encoder?await Cinema.encode(cfg,cv,paint,check,progress):await live(cfg,check,audio);
 +    if(cfg.audio&&cfg.encoder){check();write('Percent','Adding soundtrack…');blob=await StudioMux.add(blob,sound.mix(sec),check)}
      check();ready(blob)
-@@ -585,5 +618,5 @@
+    }
    }catch(e){
 -   if(id===job){console.warn(e);section('Setup');write('Error','Export interrupted. Try 720p or a smaller sample.')}
 +   if(id===job){console.warn(e);section('Setup');write('Error',cfg.audio?'Export interrupted. Try silent video and save the WAV separately under Sound.':'Export interrupted. Try 720p or a smaller sample.')}
@@ -204,7 +344,12 @@
 -   if(id===job){rendering=false;stillShot=false;resize();seek(nowAt)}
 +   audio?.stop();if(id===job){rendering=false;stillShot=false;resize();seek(nowAt)}
    }
-@@ -595,5 +628,6 @@
+  }
+  bind('Output',()=>{
+-  if(film.documentary&&!Documentary.scene(film.documentary))return note('Transit unavailable. Check the planet catalog.');
++  if(film.documentary&&!Documentary.scene(film.documentary,film.cycle))return note(film.cycle!=null?'Wait for the selected TESS observation or reconnect.':'Transit unavailable. Check the planet catalog.');
+   if(previewStars||requested!==tier)return note('Wait for the star sample to finish loading.');
+   if(needsHosts()&&!hostData.length){fetchHosts();return note('Wait for the host catalog to load.')}
    pause();commit();drawer(false);section('Setup');write('Error','');
 +  getEl('MixBox').hidden=!sound?.enabled();getEl('Mix').checked=!!sound?.enabled();
    modal.hidden=false;desk.inert=true;root.querySelector('.cs-top').inert=true;getEl('Close').focus();prepare()
@@ -212,7 +357,7 @@
 - getEl('Pixels').onchange=getEl('Rate').onchange=prepare;
 + getEl('Mix').onchange=getEl('Pixels').onchange=getEl('Rate').onchange=prepare;
   bind('Close',cancelExport);bind('Abort',cancelExport);bind('Render',()=>render());bind('Png',()=>render(true));
-@@ -601,4 +635,181 @@
+  bind('Share',async()=>{try{await navigator.share({files:[shareFile]})}catch(e){if(e.name!=='AbortError')write('Error','Sharing unavailable. Use Download.')}});
   if(deep.has('studio'))requestAnimationFrame(()=>enter(clamp(parseInt(deep.get('studio'))-1||0,0,4)));
 - state.project=()=>{commit();return clone({...film,playhead:nowAt,duration:sec,portrait,square,titles})};
 + state.project=(save=true)=>{if(save)commit();return clone({...film,playhead:nowAt,duration:sec,portrait,square,titles})};
@@ -395,3 +540,4 @@
 + $('newTrip').onclick=()=>{if(protect())route(['GJ 436','TRAPPIST-1','55 Cnc'])};
 + state.pause=pause;state.documentary=loadDocumentary;state.route=route;
   return state
+ })();

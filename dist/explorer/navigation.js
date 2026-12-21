@@ -151,7 +151,7 @@ const Explorer=(()=>{
    else if(k==='systems')await O.system(action?.host||center?.host?.name||'TRAPPIST-1',action?.link);
    else if(k==='studio'){
     $('launchStudio').click();
-    if(action?.film)await cinema.documentary(action.film);
+    if(action?.film)await cinema.documentary(action.film,action.cycle);
     if(action?.tour)await cinema.route(action.tour,action.subject);
 
    }

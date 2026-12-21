@@ -220,3 +220,9 @@ body:not([data-scene=space]) #arrival,#chrome:has(#inspector:not([hidden])) #arr
  #observatory .ob-head{grid-column:1/-1;right:calc(clamp(294px,27vw,365px) + 18px + env(safe-area-inset-right))}
 }
 @media(max-height:530px){#obScene #obStamp:has(#worldCue:not([hidden])){max-width:calc(100% - 238px)}}
+
+#studio #csVisitField {display:block;color:#c1d8e7;margin:6px 0 10px;font-size:13px}
+#studio #csVisit {display:block;width:100%;min-height:44px;margin:6px 0 0;border-radius:10px;background:#122638;color:#b1f3e7;padding:8px}
+#studio #csVisitActions {margin:0 0 12px;gap:6px}
+#studio #csVisitActions button {min-width:0;min-height:44px;flex:1;font-size:13px;color:var(--sea)}
+#studio #csVisitActions[hidden],#studio #csVisitField[hidden]{display:none}

@@ -282,8 +282,17 @@ window.SpaceFlight=(()=>{
   SpaceHUD.show({...s,distance:Math.hypot(...add(eye,pivot(),-1))})
  };
  let pinchHost=null;
- cv.addEventListener('pointerdown',()=>{
-  if(!fingers.size)pinchHost=!s&&enabled()?hostOf(picked):null
+ // Capture only an intentional selection before the first contact dismisses
+ // its inspector. The shared camera also consumes touches that close a panel.
+ cv.addEventListener('pointerdown',e=>{
+  if(!fingers.size)pinchHost=!s&&enabled()&&e.isPrimary!==false?hostOf(picked):null;
+  else tap=null
+ },true);
+ cv.addEventListener('pointerup',e=>{
+  if(e.isPrimary===false||fingers.size>1)tap=null
+ },true);
+ cv.addEventListener('lostpointercapture',e=>{
+  if(fingers.has(e.pointerId))endTouch(e)
  },true);
  const zoom=zoomAt,select=pick,shift=pan,changePivot=changeCenter;
  changeCenter=o=>{if(s)leave();changePivot(o)};
@@ -291,8 +300,14 @@ window.SpaceFlight=(()=>{
   if(!enabled()||record)return zoom(factor,x,y);
   if(!s){
    const h=hostOf(anim?.target||center);
-   if(factor<1){
-    const target=hostOf(picked)||(fingers.size===2&&pinchHost)||(!h&&hostMode&&hostOf(pickHost(x,y)));
+   if(factor<1&&fingers.size>=2){
+    // A pinch has no cursor. Its default (x,y) is the viewport center,
+    // which can coincide with an unrelated star or label.
+    if(pinchHost&&pinchHost!==h&&hostSubset.includes(pinchHost)){
+     flyTo({host:pinchHost});return
+    }
+   }else if(factor<1){
+    const target=hostOf(picked)||(!h&&hostMode&&hostOf(pickHost(x,y)));
     if(target&&target!==h){showHost(target);return}
    }
    zoom(h&&factor<1&&dist<=4?factor*factor:factor,x,y);

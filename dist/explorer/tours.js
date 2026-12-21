@@ -284,14 +284,15 @@ const Tours=(()=>{
   }
   requestIdleCallback(next)
  }
- function disk(p,r,t,stellar,phase=0,light=0,kelvin){
+ function disk(p,r,t,stellar,phase=0,light=0,kelvin,host,distance){
   const n=stellar?(r<58?96:384):r>55?256:r>29?144:r>12?72:32;
   const mesh=sphere(n),{image,normal,c,tile}=mesh,out=image.data;
-  if(mesh.last===p&&mesh.time===t&&mesh.phase===phase&&mesh.light===light&&mesh.kelvin===kelvin)return tile;
+  if(mesh.last===p&&mesh.time===t&&mesh.phase===phase&&mesh.light===light&&mesh.kelvin===kelvin&&mesh.host===host&&mesh.distance===distance)return tile;
+  mesh.host=host;mesh.distance=distance;
   mesh.last=p;mesh.time=t;mesh.phase=phase;mesh.light=light;mesh.kelvin=kelvin;
   const map=surface(p,stellar),{field,width,height,bands,offset}=map;
   const style=stellar?null:look(p,kelvin),gas=style?.gas;
-  if(map.art)return PlanetArt.paint(mesh,map,style,t,phase,light);
+  if(map.art)return PlanetArt.paint(mesh,map,style,t,phase,light,host,distance);
   // Artistic differential rotation. Bounded shear keeps adjacent cloud
   // belts coherent even after long simulations or a reverse seek.
   const {flow,invCos}=mesh;
@@ -310,7 +311,10 @@ const Tours=(()=>{
   const rimPower=gas?(94+style.fluff*68)*(1+.7*max(0,-phase)):0;
   const reflection=gas?1-.52*heat:1-.24*heat;
   const convection=stellar?1-.57*ramp((T-57)/30):1;
-  const darken=stellar?.68-.23*ramp((T-45)/55):0;
+  // Approximate broadband, quadratic limb darkening for the illustration.
+  // The chart uses its own photometric model and never samples this texture.
+  const darken=stellar?.48-.19*ramp((T-45)/55):0;
+  const warmth=1-ramp((T-38)/40);
   const ca=cos(t*2.45),cb=sin(t*2.45);
   const A=map.photosphere?.a,B=map.photosphere?.b;
   for(let row=0,i=0,k=0;row<n;row++){
@@ -327,12 +331,15 @@ const Tours=(()=>{
      const aa=A[j]+(A[q]-A[j])*fx,ab=A[j+width]+(A[q+width]-A[j+width])*fx;
      const ba=B[j]+(B[q]-B[j])*fx,bb=B[j+width]+(B[q+width]-B[j+width])*fx;
      const cycle=(aa+(ab-aa)*fy)*ca+(ba+(bb-ba)*fy)*cb;
-     const limb=1-z,l=(1-darken*limb)*max(.07,1+(grain+cycle)*convection);
-     const intensity=l-.69*max(0,l-.79),facula=max(0,l-.98)*104;
-     const warmth=1-ramp((T-38)/40);
+     const limb=1-z,activity=(grain+cycle)*convection;
+     const l=(1-(darken+.23*limb)*limb)*max(.06,1+activity);
+     // Bright faculae gain contrast towards the limb. A soft shoulder
+     // retains granular structure in the brightest parts of the disk.
+     const intensity=l-.68*max(0,l-.78),facula=max(0,activity-.13)*(60+185*limb);
+     const cool=max(0,-activity-.08);
      out[i]=red*intensity+facula;
-     out[i+1]=green*intensity*(1-(.13*limb+.10)*warmth)+facula;
-     out[i+2]=max(13,blue)*intensity*(1-(.29*limb+.22)*warmth)+facula
+     out[i+1]=green*intensity*(1-.085*limb-.21*cool-(.10+.1*limb)*warmth)+facula;
+     out[i+2]=max(13,blue)*intensity*max(0,1-.23*limb-.39*cool-(.18+.18*limb)*warmth)+facula
     }else{
      const incidence=x*lx+y*ly+z*phase,lit=max(0,incidence);
      const limb=1-z;
@@ -371,7 +378,7 @@ const Tours=(()=>{
   c.putImageData(image,0,0);
   return tile
  }
- function world(c,p,x,y,r,t=0,phase=0,light=0,kelvin){
+ function world(c,p,x,y,r,t=0,phase=0,light=0,kelvin,host,distance){
   if(!(r>0))return;
   const style=look(p,kelvin);
   c.save();c.translate(x,y);
@@ -387,7 +394,7 @@ const Tours=(()=>{
    haze.addColorStop(0,'rgba('+rgb+','+opacity+')');haze.addColorStop(.45,'rgba('+rgb+','+opacity*.45+')');haze.addColorStop(1,'rgba('+rgb+',0)');
    c.fillStyle=haze;c.fillRect(-r*1.24,-r*1.24,r*2.48,r*2.48);c.restore()
   }
-  c.drawImage(disk(p,r,t,false,phase,light,kelvin),-r,-r,2*r,2*r);c.restore()
+  c.drawImage(disk(p,r,t,false,phase,light,kelvin,host,distance),-r,-r,2*r,2*r);c.restore()
  }
  // Project an arcade of expanding magnetic arches from each bipolar region.
  // The same spin drives both the emitting strands and their surface anchors.
@@ -492,6 +499,31 @@ const Tours=(()=>{
   halo(c,0,0,r*4.2,color,[[0,.49],[.24,.21],[.34,.067],[.57,.018],[1,0]]);
   halo(c,0,0,r*1.6,color,[[0,.78],[.6,.50],[.64,.27],[.72,.066],[1,0]]);
   if(r<7||strength<.04)return;
+  // A stylized, exposure-enhanced inner corona. Draw faint radial
+  // threads above active regions as they approach the stellar limb.
+  // Their motion follows the same spin and tilt as the bright arcades.
+  if(r>=44)for(const g of star.regions){
+   const lon=g.lon-star.spin*t*tau,depth=cos(lon)*cos(g.lat);
+   if(Math.abs(depth)>.56)continue;
+   const base=Math.atan2(sin(g.lat),sin(lon)*cos(g.lat));
+   const edge=ramp(1-Math.abs(depth)/.56),bend=.17*g.skew+.025*sin(.7*t+g.phase);
+   const height=.15+.35*ramp(g.high*4.2);
+   for(let layer=0;layer<3;layer++){
+    c.beginPath();
+    for(let j=0;j<14;j++){
+     const i=j+layer*14,off=.17*sin(3.73*i+g.phase);
+     const length=height*(.64+.32*cos(i*5.3+g.phase)+.04*sin(t+i));
+     for(let k=0;k<=5;k++){
+      const u=k*.2,angle=base+off*(1-.68*u)+bend*u*u;
+      const rad=r*(.98+length*u);
+      const x=rad*cos(angle),y=rad*sin(angle);
+      if(k)c.lineTo(x,y);else c.moveTo(x,y)
+     }
+    }
+    c.lineWidth=max(.5,r*(.004+.012*layer));
+    c.strokeStyle='rgba('+color+','+(.089*strength*edge/(1+2*layer))+')';c.stroke()
+   }
+  }
   // Enhanced red chromospheric fringe and rapidly changing limb jets.
   halo(c,0,0,r*1.19,'255,30,20',[[0,.45],[.835,.56*strength],[.858,.29*strength],[.91,.064*strength],[1,0]]);
   const count=min(400,floor(r*2.3));
@@ -633,7 +665,7 @@ const Tours=(()=>{
      PlanetPhysics.trace(c,p,px,py,r,light,Math.atan2(prev[1]-py,prev[0]-px),u,local.ratio)
     }
     const phase=-z/max(.1,Math.hypot((px-x)/d,(py-y)/d,z));
-    world(c,p,px,py,r,u,phase,light,local.temp);
+    world(c,p,px,py,r,u,phase,light,local.temp,model.star,p.a/sqrt(local.ratio));
     if(fx.Text&&py-r>83&&py<h-175&&px>68&&px<w-68&&!used.some(([a,b])=>Math.abs(px-a)<138&&Math.abs(py-r-b)<31)){
      c.globalAlpha*=hero?1:ramp((opacity-.42)/.38);
      used.push([px,py-r]);

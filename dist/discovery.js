@@ -58,6 +58,7 @@ science=(()=>{
    g.fillRect(40+2.8*x,26+2.4*y,2.8,2.4)
   }
   g.globalAlpha=1;
+  window.HostPopulation?.plot(g);
   if(drag||population===8){
    const [l,b,t,u]=hrBounds(drag||hrBox);g.strokeStyle='#76ffdb';g.lineWidth=1.5;
    g.strokeRect(40+2.8*l,26+2.4*t,(b-l)*2.8,(u-t)*2.4)
@@ -69,15 +70,17 @@ science=(()=>{
  }
  function refresh(){
   if(box.hidden)return;
-  const key=[tier,previewStars,population,hrBox,!!index,starMode,hostMode,hostSolo].join('/');
+  const key=[tier,previewStars,population,hrBox,!!index,starMode,hostMode,hostSolo,window.HostPopulation?.revision].join('/');
   if(key===stamp)return;stamp=key;
   const r=compact();$('discMode').value=population;put('discOpen',population?name(population):'Discovery layers');
   $('discList').replaceChildren();put('discRule',population===8?rangeLabel():layers[population][1]);
   $('discCSV').disabled=!r;
+  window.HostPopulation?.sync();
   if(!r){put('discCount','Loading chart…');return}
   renderChart(r);
   const count=population===8?r.hist.reduce((n,v,i)=>n+(selected(8,i%80,i/80|0)?v:0),0):r.counts[population];
   put('discCount',fmtN(count)+' / '+sampleTitle(r.n)+' in sample');
+  if(window.HostPopulation?.list())return;
   const extra=hostMode?(hostSolo?' Hosts only hides this layer.':' Hosts are a separate overlay.'):'';
   put('discExplain',(population<5||population===8?'Chart shows the full sample in range. Color regions are approximate. No dust correction. ':'Chart shows the full sample in range. ')+(starMode===1?'Temperature view hides missing estimates. ':'')+extra);
   if(population===8)return;
@@ -92,11 +95,13 @@ science=(()=>{
  function framePopulation(){
   stop();wideOrbit=false;on('orbitAll',false);clearPick();changeCenter(null);
   dist=(population===7?25:population===6?Math.min(400,tiers[tier].radius):tiers[tier].radius)*2.48/3.26156;
+  if(window.HostPopulation&&hostsAlone()&&hostSubset.length)dist=Math.max(1,...hostSubset.map(h=>Math.hypot(...h.p)))*2.48;
   pitch=.4;yaw=.26;dirty=true
  }
  function select(i,fit=true){
   population=i;
-  if(i&&hostMode&&hostSolo){hostSolo=false;updateHosts()}
+  if(hostMode&&window.HostPopulation)updateHosts();
+  else if(i&&hostMode&&hostSolo){hostSolo=false;updateHosts()}
   if(i&&starMode===1)setStyle(0);
   clearPick();refresh();if(fit)framePopulation();dirty=true
  }

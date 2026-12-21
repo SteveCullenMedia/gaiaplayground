@@ -163,6 +163,7 @@ observatory=(()=>{
    function choose(i){
     const v=visits[i];archiveIndex=v?i:-1;select.value=String(archiveIndex);
     g.obs=v?.rows;g.cycle=v?.cycle;put('sampleRead','');
+    if(view===3)put('filmObject',v?'Film TESS visit':'Make model film');
     put('visitStatus',v?'Violet dots · normalized TESS flux near the predicted transit. Outliers outside the plot are clipped.':'Select an observation to compare.');
     $('toVisit').hidden=!v;
     if(v)$('toVisit').href='/explorer/research/?target='+encodeURIComponent(g.p.name)+'&cycle='+v.cycle+'&tab=light&archive=1';
@@ -507,7 +508,7 @@ observatory=(()=>{
   const ring=ringModel(p);
   if(ring&&r>0){r*=ring.radius/p.r;Sight.rings(c,x,y,r,ring,false)}
   if(detailed){
-   if(!p.star)Tours.world(c,p,x,y,r,p.period?days/p.period:0,phase,angle,local.temp)
+   if(!p.star)Tours.world(c,p,x,y,r,p.period?days/p.period:0,phase,angle,local.temp,model.star,p.a/Math.sqrt(local.ratio))
   }else if(r>0){c.save();c.translate(x,y);c.rotate(p.star?0:angle);c.drawImage(disk(p,r,phase),-r,-r,r*2,r*2);c.restore()}
   if(ring&&r>0){Sight.rings(c,x,y,r,ring,true);r*=ring.outer}
   if(!p.earth)hits.push({x,y,p,r});
@@ -634,13 +635,13 @@ observatory=(()=>{
   showPanel(false);needsDraw=true
  };
  api.kind=()=>scene===orbitScene?'systems':'earth';
- api.snapshot=()=>scene===orbitScene?{kind:'systems',host:host.name,body:body.name,rotation,tilt,zoom,days,speed,view,follow,band,labels,effects,phase,wide,assume,ringsOn,limb,dual,linearU,planetPpm,visit:archiveIndex,rate:+$('sysRate').value||1}:api.earthState();
+ api.snapshot=()=>scene===orbitScene?{kind:'systems',host:host.name,body:body.name,rotation,tilt,zoom,days,speed,view,follow,band,labels,effects,phase,wide,assume,ringsOn,limb,dual,linearU,planetPpm,visit:archiveIndex,cycle:view===3?sight?.cycle??requestedCycle:null,rate:+$('sysRate').value||1}:api.earthState();
  api.restore=a=>{
   const p=[model.star,...model.planets].find(p=>p.name===a.body);
   if(!p)return;
   running=false;labels=a.labels;band=a.band;effects=a.effects!==false;setView(a.view);select(p);
   ({rotation,tilt,zoom,days,speed,follow}=a);$('sysSpeed').value=speed;
-  linearU=a.linearU??.54;planetPpm=a.planetPpm??100;limb=a.limb!==false;dual=!!a.dual;archiveIndex=a.visit??-1;
+  linearU=a.linearU??.54;planetPpm=a.planetPpm??100;limb=a.limb!==false;dual=!!a.dual;archiveIndex=a.visit??-1;requestedCycle=a.cycle??null;
   ringsOn=!!(a.ringsOn&&Sight.ringFor(p));assume=!!a.assume;wide=!!a.wide;phase=a.phase??.5;
   $('sysRate').value=String(a.rate||1);
   if(view===3){follow=false;zoom=Math.min(9,zoom)}

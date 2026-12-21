@@ -7,8 +7,15 @@ const canvas=new Proxy({globalAlpha:1,createRadialGradient:gradient,createLinear
  measureText:t=>({width:t.length*7})},{get:(o,k)=>o[k]??noop});
 const elements=new Map(),controls={};
 function element(){
+ const captures={};
  return {style:{setProperty:noop},dataset:{},classList:{add:noop,remove:noop,toggle:noop,contains:()=>false},
-  setAttribute:noop,addEventListener:noop,getContext:()=>canvas,setPointerCapture:noop,firstChild:{after:noop},
+  setAttribute:noop,getContext:()=>canvas,setPointerCapture:noop,firstChild:{after:noop},
+  addEventListener(type,fn,capture){if(capture===true)(captures[type]??=[]).push(fn)},
+  touch(type,id,x,y){
+   const e={pointerId:id,pointerType:'touch',isPrimary:id===1,clientX:x,clientY:y};
+   for(const fn of captures[type]||[])fn(e);
+   this['on'+type]?.(e)
+  },
   value:'1',min:0,max:100,before:noop,after:noop,append:noop,replaceChildren:noop,focus:noop,
   click(){this.onclick?.()},querySelectorAll(selector){
    if(selector!=='[data-sh]')return [];
@@ -44,10 +51,40 @@ function tick(n=1,ms=80){
   if(hud)assert(hud.distance>0&&[hud.distance,hud.days].every(Number.isFinite))
  }
 }
+function gestures(host){
+ const cv=run('cv'),x=run('W/2'),y=run('H/2');
+ // A visible host at the camera center used to steal an off-center pinch.
+ run('hostHits=[{x:W/2,y:H/2,h:targetHost}];hostRects=[];clearPick()');
+ const start=run('dist');
+ function pinch(){
+  cv.touch('pointerdown',1,120,160);cv.touch('pointerdown',2,220,160);
+  cv.touch('pointermove',2,260,160);
+  cv.touch('pointerup',2,260,160);cv.touch('pointerup',1,120,160)
+ }
+ pinch();
+ assert(run('dist')<start,'pinch must zoom the star field');
+ assert(run('!picked&&!anim&&!center&&$("inspector").hidden'),'pinch must not select a host or fly to it');
+ // An initial contact can be consumed by hidden controls. Its companion
+ // must never turn into a new tap, even when released first.
+ run('ui.hidden=true');
+ cv.touch('pointerdown',1,120,160);cv.touch('pointerdown',2,x,y);
+ cv.touch('pointerup',2,x,y);cv.touch('pointerup',1,120,160);
+ assert(run('!picked&&$("inspector").hidden'));
+ cv.touch('pointerdown',1,x,y);cv.touch('lostpointercapture',1,x,y);
+ assert(run('!fingers.size&&!tap'));
+ cv.touch('pointerdown',1,x,y);cv.touch('pointerup',1,x,y);
+ assert.equal(run('picked?.host'),host,'single tap still selects');
+ assert(run('!$("inspector").hidden'));
+ pinch();
+ assert.equal(run('anim?.target.host'),host,'pinch can approach an explicitly selected host');
+ assert(run('$("inspector").hidden&&!picked&&!fingers.size'),'pinch must not reopen details');
+ run('arrive();reset()')
+}
 async function check(){
  await run('get("hosts7.json").then(h=>hostData=h)');
  run('mode=1;previewStars=false;starCount=150000;requested=tier;reset();hostMode=hostSolo=true;updateHosts()');
  const host=run('const targetHost=hostData.find(h=>h.name==="TRAPPIST-1");targetHost');
+ gestures(host);
  run('showHost(targetHost);advanceFlight(anim.t+1600)');
  tick();
  for(let i=0;i<14&&!hud;i++){

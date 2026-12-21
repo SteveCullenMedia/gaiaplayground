@@ -135,3 +135,47 @@ $('csSeek').oninput({target:{value:8000}});assert.ok(!hostMode);assert.equal(sta
 $('csExit').click();
 `,'look-keys')
 console.log('Look keys survive navigation, camera updates, reverse scrubbing and reopening.')
+if(explorer){
+ // Open the exact archived visit, rebuild its project in the editor and
+ // follow the same visit back to Systems. No flux array is saved in a film.
+ ctx.fetch=async name=>({ok:true,json:async()=>JSON.parse(read(name))})
+ for(const file of ['orbits.js','explorer/orbit-correction.js','sightlines.js','geometry.js','sight.js','photometry.js','explorer/documentary.js'])run(read(file),file)
+ run("$('launchStudio').click()")
+ await run("cinema.documentary('HD 189733 b',2621)")
+ await new Promise(setImmediate)
+ const project=run('cinema.project()')
+ assert.equal(project.cycle,2621)
+ assert.equal(project.documentary,'HD 189733 b')
+ assert.equal(el('csVisit').value,'2621')
+ assert.equal(el('csVisitActions').hidden,false)
+ assert.ok(!JSON.stringify(project).includes('rows'))
+ const lib=read('explorer/library.js')
+ const validate=run("(()=>{"+lib.slice(lib.indexOf(' const check='),lib.indexOf(' let bad='))+";return validate})()")
+ const view={kind:'studio',project,tier:0,title:project.name}
+ validate(view)
+ for(const cycle of ['2621',2.5,Infinity])assert.throws(()=>validate({...view,project:{...project,cycle}}))
+ let link
+ ctx.Desk={system:(name,params)=>link={name,params}}
+ run("$('csVisitExplore').click()")
+ assert.equal(link.params.get('system'),link.name)
+ assert.equal(link.params.get('cycle'),'2621')
+ assert.equal(link.params.get('transit'),'1')
+ assert.equal(link.params.get('tess'),'1')
+ await run("cinema.documentary('HD 189733 b',2631)")
+ assert.equal(run('cinema.project().cycle'),2621)
+ await run("cinema.documentary('HD 189733 b')")
+ assert.equal(run('cinema.project().cycle'),undefined)
+ assert.equal(el('csVisitActions').hidden,true)
+ run("cinema.openProject("+JSON.stringify(project)+")")
+ await new Promise(setImmediate)
+ assert.equal(el('csVisit').value,'2621')
+ assert.equal(run('cinema.project().cycle'),2621)
+ const research=read('explorer/research/research.js')
+ const cycleOf=Function('e','kind','sourceInfo','overlay','missionIndex',research.slice(research.indexOf('function filmCycle()'),research.indexOf('function visitLinks()'))+';return filmCycle()')
+ const index=JSON.parse(read('explorer/research/tess.json')),event={p:{name:project.documentary},n:2621},info=index[event.p.name]
+ assert.equal(cycleOf(event,'tess',info,null,index),2621)
+ assert.equal(cycleOf(event,'demo',null,{info,cycle:2622},index),2622)
+ assert.equal(cycleOf(event,'tess',{tic:info.tic,sector:info.sector},null,index),null)
+ assert.equal(cycleOf(event,'demo',null,null,index),null)
+ console.log('Research source identity, TESS project selection, model-only films and exact visit restoration passed.')
+}

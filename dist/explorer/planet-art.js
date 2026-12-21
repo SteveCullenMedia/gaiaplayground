@@ -69,6 +69,14 @@ const PlanetArt=(()=>{
     }
    }
   }
+  // Darken enclosed basins and give exposed ridges brighter mineral edges.
+  // Bake the local relief once. No extra texture or per-frame allocations.
+  if(!swirls)for(let y=2;y<h-2;y++)for(let k=y*w;k<(y+1)*w;k++){
+   const x=k%w,l=k+(x<2?w:0)-2,r=k-(x>=w-2?w:0)+2;
+   const relief=field[k]-.25*(field[l]+field[r]+field[k-2*w]+field[k+2*w]);
+   tone[k]=min(255,max(0,tone[k]+relief*318));
+   vein[k]*=.26+.74*ramp(.68-relief*5)
+  }
   // Hubble constrained the reflected colour of HD 189733 b to deep blue.
   // https://science.nasa.gov/universe/exoplanets/nasa-hubble-finds-a-true-blue-planet/
   // Its cloud shapes, like the drawn palette of other worlds, remain artwork.
@@ -91,16 +99,45 @@ const PlanetArt=(()=>{
   const mineral=[[75,61,58,227,194,159],[77,42,31,228,141,86],[50,52,61,199,183,170],[63,52,53,214,164,130]];
   return mineral[floor(v*4)].map((c,i)=>mix(c,[42,66,94,194,223,242][i],cold*(.56+.43*a)))
  }
- function paint(mesh,map,s,t,phase,light){
+ // Approximate the incident spectrum with three samples of a blackbody,
+ // relative to sunlight at the same wavelengths. Partially adapt to white
+ // and normalize exposure for screen display. Never use this artistic
+ // tint to compute temperature, measured colour or a transit depth.
+ function sunlight(temp){
+  if(!(temp>0&&Number.isFinite(temp)))return [1,1,1];
+  const T=min(50000,max(1500,temp));
+  const rgb=[620,540,460].map(nm=>{
+   const hc=14387769/nm;
+   return Math.expm1(hc/5772)/Math.expm1(hc/T)
+  });
+  const avg=.27*rgb[0]+.61*rgb[1]+.12*rgb[2];
+  return rgb.map(value=>.56+.44*sqrt(value/avg))
+ }
+ // Approximate the integral of clamped cosine over a uniform stellar
+ // disk. Width is sin(apparent angular radius) from AU geometry, never
+ // the enlarged screen symbols. The polynomial matches the two endpoints
+ // and the uniform-disk horizon value 2/(3π). No penumbra for missing data.
+ function direct(mu,width){
+  if(mu>=width)return mu;
+  if(mu<=-width)return 0;
+  const x=mu/width,a=1+x,b=1-x*x;
+  return width*(.25*a*a-.0377934092*b*b)
+ }
+ function paint(mesh,map,s,t,phase,light,host,distance){
   const {image,normal,c,tile,invCos}=mesh,out=image.data,n=tile.width;
   const {field,width:w,height:h,bands,offset,art}=map;
   const {tone,vein}=art;
   const [r,g,b,R,G,B]=palette(art,s);
+  const [red,green,blue]=sunlight(host?.temp);
+  const radius=host?.radius;
+  const width=radius>0&&distance>radius?radius/distance:0;
   const az=sqrt(max(0,1-phase*phase)),lx=-az*cos(light),ly=-az*sin(light);
   const gas=s.gas,heat=s.heat,hot=s.hot,white=s.white;
   const spin=t*(gas?.36:.22)*art.base;
   const frost=s.temp?ramp((320-s.temp)/143):0;
-  const rimPower=gas?(78+s.fluff*62)*(1+.76*max(0,-phase)):0;
+  const backlit=max(0,-phase);
+  const rimPower=gas?(78+s.fluff*62)*(1+.95*backlit*backlit):0;
+  const penumbra=.105+.12*s.fluff+width*.55;
   const extra=art.blue?.25:1;
   const motion=sin(2.7*t+art.phase);
   // Bilinearly sample the equirectangular layers. The upper haze changes
@@ -116,7 +153,7 @@ const PlanetArt=(()=>{
    for(;i<end;i+=4,k+=5){
     if(!out[i+3])continue;
     const x=normal[k],y=normal[k+1],z=normal[k+2],limb=1-z;
-    const incidence=x*lx+y*ly+z*phase,lit=max(0,incidence);
+    const incidence=x*lx+y*ly+z*phase,lit=direct(incidence,width);
     const u=(normal[k+3]+turn)*w,ix=floor(u),fx=u-ix;
     const j=off+ix%w,q=off+(ix+1)%w;
     const a=field[j],d=field[q],e=field[j+w],f=field[q+w];
@@ -124,27 +161,33 @@ const PlanetArt=(()=>{
     const hue=mix(mix(tone[j],tone[q],fx),mix(tone[j+w],tone[q+w],fx),fy)/255;
     const sample=u+drift,base=floor(sample),fraction=sample-base;
     const l=off+base%w,m=off+(base+1)%w;
-    const line=mix(mix(vein[l],vein[m],fraction),mix(vein[l+w],vein[m+w],fraction),fy)/255;
+    const v0=vein[l],v1=vein[m],v2=vein[l+w],v3=vein[m+w];
+    const top=mix(v0,v1,fraction),bottom=mix(v2,v3,fraction);
+    const line=mix(top,bottom,fy)/255;
     if(gas){
-     const haze=line*(.11+.08*art.accent);
-     const air=limb*limb*(.28+.72*limb*limb);
-     const rim=rimPower*air*ramp((incidence+.22)*3.85);
+     // Estimate the shadow of the wispy upper layer using its gradient
+     // in the tangent plane. Reuse the bilinear samples for this pass.
+     const rise=(z*lx-x*phase)*mix(v1-v0,v3-v2,fy)*min(2,sec)+(ly-y*incidence)*(bottom-top);
+     const shade=min(.37,max(0,rise)*sec*(.0018+.0016*s.fluff)/(.38+lit+.6*width));
+     const haze=line*(.14+.105*art.accent);
+     const air=limb*limb*(.22+.78*limb*limb);
+     const rim=rimPower*air*ramp((incidence+penumbra)/(penumbra+.09));
      const cloud=ramp((grain+.15)*3.15);
-     const amount=.015+(1-.43*heat)*sqrt(lit)*max(.16,.96+grain*.86+haze)*(1-.3*air);
-     const glint=(haze*91+cloud*21)*amount;
+     const amount=(1-.43*heat)*sqrt(lit)*max(.16,.96+grain*.86+haze)*(1-.3*air)*(1-shade);
+     const glint=(haze*105+cloud*21)*amount;
      const glow=extra*heat*(.12+white*.14+.77*ramp((incidence+.24)*.92))*(.82+grain*.67)*(.68+.32*z);
      const toneWeight=.16+.73*hue+.12*cloud;
-     out[i]=mix(r,R,toneWeight)*amount+glint*.85+(.45+.55*hot)*rim+206*glow;
-     out[i+1]=mix(g,G,toneWeight)*amount+glint+(.74-.08*hot)*rim+(64+114*white)*glow;
-     out[i+2]=mix(b,B,toneWeight)*amount+glint*1.33+(1-.57*hot)*rim+(15+119*white)*glow
+     out[i]=1+red*(mix(r,R,toneWeight)*amount+glint*.85+(.45+.55*hot)*rim)+206*glow;
+     out[i+1]=1+green*(mix(g,G,toneWeight)*amount+glint+(.74-.08*hot)*rim)+(64+114*white)*glow;
+     out[i+2]=2+blue*(mix(b,B,toneWeight)*amount+glint*1.33+(1-.57*hot)*rim)+(15+119*white)*glow
     }else{
      // Transform the stellar light into the terrain tangent plane. Relief
      // falls into shadow along the terminator rather than glowing in vacuum.
      const east=(z*lx-x*phase)*sec,south=(ly-y*incidence)*sec;
      const du=mix(d-a,f-e,fy)*min(2,sec),dv=mix(e-a,f-d,fx);
      const slope=1.74*(east*du+south*dv);
-     const rel=(.085*lit+.915*max(0,lit-slope))*ramp(lit*10);
-     const amount=.012+(1-.62*heat)*sqrt(rel)*max(.28,.94+grain*.95);
+     const rel=(.11*lit+.89*direct(incidence-slope,width))*ramp(lit*36);
+     const amount=(1-.62*heat)*sqrt(rel)*max(.28,.94+grain*.95);
      const basin=ramp(.34+grain*1.34+hue*.35);
      const hueWeight=.16+.42*hue+.42*basin;
      const cap=frost*ramp((abs(y)+.21*grain+.22*hue-.64)*4.1);
@@ -152,10 +195,10 @@ const PlanetArt=(()=>{
      const day=ramp((incidence+.15)*1.15);
      const melt=ramp((heat*.34-.13-.72*grain-.29*hue+.08*day)*3.8);
      const fissure=line*ramp(1.15-hue*.62+grain*.4);
-     const glow=heat*(.33+.88*day)*(.035+1.12*melt+1.84*fissure)*(.58+.42*z);
-     out[i]=mix(mix(r,R,hueWeight),212,ice)*amount+350*glow+heat*lit*27;
-     out[i+1]=mix(mix(g,G,hueWeight),232,ice)*amount+glow*(49+97*glow+24*white);
-     out[i+2]=mix(mix(b,B,hueWeight),245,ice)*amount+glow*(5+26*glow+40*white)
+     const glow=heat*(.28+.92*day)*(.026+1.13*melt+1.88*fissure)*(.58+.42*z);
+     out[i]=1+red*mix(mix(r,R,hueWeight),212,ice)*amount+350*glow+heat*lit*27;
+     out[i+1]=1+green*mix(mix(g,G,hueWeight),232,ice)*amount+glow*(49+97*glow+24*white);
+     out[i+2]=2+blue*mix(mix(b,B,hueWeight),245,ice)*amount+glow*(5+26*glow+40*white)
     }
    }
   }
