@@ -8,7 +8,7 @@ const document={createElement(){
  })};
  return canvas
 }};
-const source=['orbits.js','explorer/planet-physics.js','explorer/tours.js'].map(read).join('\n');
+const source=['orbits.js','explorer/planet-physics.js','explorer/stellar-class.js','explorer/tours.js'].map(read).join('\n');
 const api=Function('document','get','clamp',source+';return Tours')(document,async file=>JSON.parse(read(file)),(x,a,b)=>Math.min(b,Math.max(a,x)));
 const frame=(obj,phase,light,t=0,temp)=>api.disk(obj,118,t,!!obj.star,phase,light,temp).pixels.slice();
 function power(data,region=()=>true,channel=null){

@@ -9,7 +9,7 @@ const document={createElement(){
  })};
  return tile
 }};
-const source=['orbits.js','explorer/tours.js'].map(read).join('\n');
+const source=['orbits.js','explorer/stellar-class.js','explorer/tours.js'].map(read).join('\n');
 const T=Function('document','get','clamp',source+';return Tours')(document,async n=>JSON.parse(read(n)),(x,a,b)=>Math.min(b,Math.max(a,x)));
 function frame(star,t,r=180,view){
  const paths=[],halos=[];
