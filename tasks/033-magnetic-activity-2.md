@@ -1,7 +1,7 @@
 ---
 id: 033
 title: Magnetic activity, part 2: loops, prominences, field overlay, more measured stars
-status: todo
+status: done
 gate: 3
 model: opus
 effort: high
