@@ -40,7 +40,7 @@ module.exports=[
  {name:'systems-sol-overview',url:'/explorer/?system=Solar%20System&maps=0',controls:[...deck,'#sysPlay','#sysSeek']},
  {name:'systems-sol-saturn',url:'/explorer/?system=Saturn&close=1&maps=0',controls:[...deck,'#sysPlay','#sysSeek']},
  {name:'systems-sol-compare',url:'/explorer/?system=55%20Cnc',controls:[...deck,'#sysPlay','#sysSeek'],
-  after:async page=>{await page.click('#obOptions').catch(()=>{});await page.evaluate(()=>document.getElementById('sysSolar').click());await page.waitForTimeout(300)}},
+  after:async page=>{await page.evaluate(()=>document.getElementById('sysSolar').click());await page.waitForTimeout(300)}},
  {name:'earth-horizon',url:'/explorer/?scene=earth',controls:[...deck,'#earthPlay','#earthSeek']},
  {name:'studio-ui',url:'/explorer/?film=HD%20189733%20b',controls:['#exploreTab','#studioTab','#csPlay','#csSeek','#csWide'],gl:true,
   after:async page=>{
