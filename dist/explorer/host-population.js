@@ -162,7 +162,7 @@ window.HostPopulation=(()=>{
    fetchHosts()
   }
  };
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',open,{once:true});else open()
+ if(typeof ExplorerURL!=='undefined')open();else document.addEventListener('DOMContentLoaded',open,{once:true})
  return {capture,filter,stale,summary,sync,plot,list,get revision(){return revision}}
 })();
 if(hostMode)updateHosts();

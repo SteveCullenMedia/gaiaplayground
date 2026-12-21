@@ -518,5 +518,5 @@
  $('toEarth').onclick=()=>launch(!!data&&data===gaia);
  // navigation.js loads after this file, so the link is read once the whole page has loaded.
  const open=()=>{const route=ExplorerURL.launch;if(route.kind==='earth')ExplorerURL.hold(Promise.resolve(launch(route.gaia)))};
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',open,{once:true});else open()
+ if(typeof ExplorerURL!=='undefined')open();else document.addEventListener('DOMContentLoaded',open,{once:true})
 })();
