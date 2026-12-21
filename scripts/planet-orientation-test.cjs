@@ -192,5 +192,20 @@ async function checks(browser){
  assert(Math.abs(hd.LdotN)<1e-9&&Math.abs(hd.hotPole)<1e-9&&Math.abs(hd.hotAngle-16)<1e-6,'HD 189733 b hot spot 16° east about the orbit normal: '+JSON.stringify(hd));
  assert(w12.shape[0]===1&&[0,1,2].every(i=>Math.abs(w12.axes[3+i]-w12.n[i])<1e-9),'WASP-12 b tidal short axis on the orbit normal: '+JSON.stringify(w12));
  console.log('GPU geometry at 40° pitch, rotation -0.36: HD 189733 b hot spot 16.0° east of the substellar point about the orbit normal; WASP-12 b tidal pole axis on the orbit normal.');
+ // 6. Space and films (documentary.js) pass their camera too. Space: the
+ // eye frame puts the planet axis on world +Y, exactly the star's frame.
+ for(const f of ['space-orbits.js','documentary.js','observatory.js'])
+  for(const line of fs.readFileSync(path.join(dist,'explorer',f),'utf8').split('\n').filter(l=>/Tours\.world\(/.test(l)))
+   assert(/,\{(eye,f,r,u|rotation)[^}]*\}\);?\s*$/.test(line.trim())||/\{rotation,tilt\}\)$/.test(line.trim()),f+' passes a camera view to Tours.world: '+line.trim());
+ const space=await page.evaluate(()=>{
+  const n=v=>{const d=Math.hypot(...v);return v.map(x=>x/d)};
+  return [[0,3,.2],[2,1,1],[-1,.4,-2]].map(eye=>{
+   const f=n(eye.map(x=>-x)),r=n([f[2],0,-f[0]]),u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]],view={eye,f,r,u};
+   const m=Tours.planetFrame(view),s=Tours.starFrame(view,0),e=n(eye);
+   return {same:m.every((v,i)=>v===s[i]),toward:m[7],expect:e[1]}
+  })
+ });
+ for(const q of space)assert(q.same&&Math.abs(q.toward-q.expect)<1e-9,'Space planet axis = world +Y under the camera: '+JSON.stringify(q));
+ console.log('Space and films pass their camera to Tours.world; the Space planet frame equals the star frame (axis on world +Y) for 3 eye positions.');
  assert.deepEqual(errors,[],'no console errors');
 }

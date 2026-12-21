@@ -150,7 +150,9 @@ const Documentary=(()=>{
      PlanetPhysics.trace(c,p,x,y,r,angle,Math.atan2(prev[1]*scale*.51-y,prev[0]*scale-x),t,env.ratio)
     }
     const phase=-.86*y/Math.max(.0001,Math.hypot(x*.51,y));
-    Tours.world(c,p,x,y,r,t,phase,angle,env.temp,system.star,p.a/Math.sqrt(env.ratio));
+    // The orbit is drawn at a fixed .51 squash, i.e. the Systems projection
+    // with rotation 0 and cos(tilt) = .51; the spin axis follows it (task 032).
+    Tours.world(c,p,x,y,r,t,phase,angle,env.temp,system.star,p.a/Math.sqrt(env.ratio),{rotation:0,tilt:Math.acos(.51)});
     if(chosen){c.strokeStyle='#98f2df';c.lineWidth=1.5;c.beginPath();c.arc(x,y,r+4,0,tau);c.stroke()}
    };
    marks.filter(m=>m.y<0).forEach(draw);
