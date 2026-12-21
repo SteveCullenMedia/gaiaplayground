@@ -158,6 +158,10 @@ const Tours=(()=>{
   }
   // Paired magnetic footpoints on a sphere. The same positions drive the
   // baked umbrae, bright plage, three-dimensional arcs and flare kernels.
+  // Task 029: every random draw happens first, in the task 020 order, so
+  // the regions are unchanged; Activity then solves the spot size for a
+  // measured coverage (1 = class default) before anything is baked.
+  const feet=[];
   for(let i=0;i<18;i++){
    const anchor=i<2,band=i>=3&&i<=6,sign=i?1:-1;
    let lon=anchor?sign*(1.49+.12*noise()):i===2?.61*sin(seed):tau*noise();
@@ -171,25 +175,45 @@ const Tours=(()=>{
    const radius=(anchor?.048:i===2?.054:.017+.028*noise())*(.53+.5*strength);
    const region={lon,lat,angle,spread,high,radius,phase:noise()*tau,age:noise(),skew:noise()-.5};
    regions.push(region);
-   // Longitude wraps at the map seam. Use the stellar latitude to preserve
-   // angular size at higher latitudes, and break round edges with local noise.
    for(const side of [-1,1]){
     const q=cos(spread),b=side*sin(spread);
     const latitude=Math.asin(q*sin(lat)+b*cos(lat)*sin(angle));
     const longitude=lon+Math.atan2(b*cos(angle),q*cos(lat)-b*sin(lat)*sin(angle));
-    const centerX=(longitude/tau+.5)*width,centerY=(latitude/Math.PI+.5)*(height-1);
-    const size=radius*(.62+.55*noise())*width/tau,stretch=1/cos(latitude);
-    const X=3.3*size*stretch,Y=3.3*size;
+    feet.push({lat:latitude,lon:longitude,s:radius*(.62+.55*noise())})
+   }
+  }
+  const act=typeof Activity!=='undefined'?Activity.spots(body):null,mask=new Uint8Array(field.length);
+  // Longitude wraps at the map seam. Use the stellar latitude to preserve
+  // angular size at higher latitudes, and break round edges with local noise.
+  // into: the array painted (a scratch copy while sizing measured spots).
+  const paint=(grow,into)=>{
+   mask.fill(0);
+   for(const f of feet){
+    const centerX=(f.lon/tau+.5)*width,centerY=(f.lat/Math.PI+.5)*(height-1);
+    const size=f.s*grow*width/tau,stretch=1/cos(f.lat);
+    const X=grow>1?min(width/2,3.3*size*stretch):3.3*size*stretch,Y=3.3*size;
     for(let j=max(0,floor(centerY-Y));j<min(height,centerY+Y);j++)
      for(let k=floor(centerX-X);k<centerX+X;k++){
       const n=j*width+(k+width)%width;
-      const dx=(k-centerX)/stretch,dy=j-centerY,mottle=field[n];
+      const dx=(k-centerX)/stretch,dy=j-centerY,mottle=into[n];
       const d=sqrt(dx*dx+dy*dy)/size*(1+.8*mottle)+mottle*.78;
+      if(d<1.35)mask[n]=1;
       const patch=ramp(1.47-.54*d)*(.29+1.52*max(0,mottle))+.29*ramp(1-2*Math.abs(d-1.18));
-      field[n]+=strength*(patch-.64*ramp((1.35-d)*3)-.62*ramp((.78-d)*6))
+      into[n]+=strength*(patch-.64*ramp((1.35-d)*3)-.62*ramp((.78-d)*6))
      }
    }
+   return act?Activity.coverage(mask,width,height):0
+  };
+  let grow=1;
+  if(act?.fill>0){
+   // Start from the exact spherical-cap answer, then match the baked mask
+   // itself (mottled edges, seam stretch) by bisection. No random draws.
+   const g=Activity.solve(feet,act.fill);let lo=g*.7,hi=g*2;
+   const scratch=new Float32Array(field.length);
+   for(let n=0;n<9;n++){const m=(lo+hi)/2;scratch.set(field);if(paint(m,scratch)<act.fill)lo=m;else hi=m}
+   grow=(lo+hi)/2
   }
+  const drawn=paint(grow,field);
   // Weighted Voronoi granules, with cool intergranular lanes. Each cell
   // has a pair of phase coefficients so convection remains seekable.
   const near=new Float32Array(field.length).fill(200),far=near.slice();
@@ -212,7 +236,7 @@ const Tours=(()=>{
    a[i]*=weight;b[i]*=weight;
    field[i]+=.35*(cell-.44)+.09*(noise()-.5)
   }
-  return spinner(body,spin,{strength,tilt,regions,a,b,hot,active})
+  return spinner(body,spin,{strength,tilt,regions,a,b,hot,active,spotScale:grow,spotCoverage:act?drawn:null})
  }
  // ---- Visible rotation (task 026) --------------------------------------------
  // Star surfaces turn on the app's star clock (seconds, not simulated days).
