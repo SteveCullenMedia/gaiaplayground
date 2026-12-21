@@ -134,7 +134,9 @@ const Tours=(()=>{
   const kind=StellarClass.of(body),hot=kind.heat,active=kind.active;
   const strength=active?1:kind.temp?(.5+.25*noise())*(1-.97*hot):.31;
   const spin=(.006+.003*noise())*(active?1.25:1);
-  const tilt=(noise()-.5)*1.12;
+  // Spin axis assumed aligned with the orbit normal: no measured obliquity
+  // is applied yet. The draw is kept so every seeded surface stays the same.
+  noise();const tilt=0;
   const regions=[];
   if(kind.waves){
    // Gravity darkening only for rapid rotators with a measured, cited
@@ -353,13 +355,17 @@ const Tours=(()=>{
     return a.map((v,i)=>v-k*(n[i]-f[i]))
    };
    const x=tangent(r),y=tangent(u);
-   m=[x[0],-x[1],-x[2], -y[0],y[1],y[2], n[0],-n[1],-n[2]]
-  }else{
-   // Same projection as the orbital plane in Systems and guided tours.
-   const a=view?.rotation||0,b=view?.tilt||0;
+   // Body +Y, the spin axis, is world +Y: the orbit normal of an edge-on
+   // ephemeris orbit. Surface longitude decreases with time, so this turns
+   // the star in the same sense as its planets.
+   m=[-x[0],x[1],-x[2], y[0],-y[1],y[2], -n[0],n[1],-n[2]]
+  }else if(view){
+   // Same projection as the orbital plane in Systems and guided tours,
+   // with the spin axis along the orbit normal (body +Y to orbital -Z).
+   const a=view.rotation||0,b=view.tilt||0;
    const ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b);
-   m=[ca,-sa,0, sa*cb,ca*cb,-sb, sa*sb,ca*sb,cb]
-  }
+   m=[ca,0,-sa, sa*cb,sb,ca*cb, sa*sb,-cb,ca*sb]
+  }else m=[-1,0,0, 0,-1,0, 0,0,1]
   const a=cos(tilt),b=sin(tilt);
   for(let i=0;i<9;i+=3){
    const x=m[i],y=m[i+1];m[i]=x*a+y*b;m[i+1]=y*a-x*b
@@ -670,15 +676,22 @@ const Tours=(()=>{
   }
   // Enhanced red chromospheric fringe and rapidly changing limb jets.
   halo(c,0,0,r*1.19,'255,30,20',[[0,.45],[.835,.56*strength],[.858,.29*strength],[.91,.064*strength],[1,0]]);
-  const count=min(400,floor(r*2.3));
+  // Each jet is rooted at a fixed point on the star, turns with the
+  // surface about the spin axis and shows only near the visible limb, so
+  // camera moves and the activity clock both carry the fringe with the star.
+  const count=min(400,floor(r*2.3)),turn=star.spin*t*tau,m=frame;
   for(let j=0;j<3;j++){
    c.beginPath();
-   for(let i=0;i<count;i++){
-    const id=3*i+j,a=id*tau/(3*count)-t*star.spin;
+   for(let i=0;i<3*count;i++){
+    const id=3*i+j,h=1-2*(id+.5)/(9*count),q=sqrt(1-h*h);
+    const lon=id*2.39996-turn,X=sin(lon)*q,Z=cos(lon)*q;
+    const depth=m[6]*X+m[7]*h+m[8]*Z,edge=ramp(1-Math.abs(depth)/.36);
+    if(!edge)continue;
+    const px=m[0]*X+m[1]*h+m[2]*Z,py=m[3]*X+m[4]*h+m[5]*Z,a=Math.atan2(py,px);
     const x=cos(a)*r,y=sin(a)*r;
-    const d=sin(id*47.3),k=1.018+.012*sin(id*3.7+4*t)+.032*d**6;
+    const d=sin(id*47.3),k=1+edge*(.018+.012*sin(id*3.7+4*t)+.032*d**6);
     const tilt=.017*sin(4*a+1.1*t)+.008*cos(i*1.78);
-    c.moveTo(.989*x,.989*y);c.lineTo(k*x-y*tilt,k*y+x*tilt)
+    c.moveTo(.989*x,.989*y);c.lineTo(k*x-y*tilt*edge,k*y+x*tilt*edge)
    }
    c.lineWidth=max(.48,r*(.002+.0025*j));
    c.strokeStyle='rgba(255,91,26,'+strength*(.27-.077*j)+')';c.stroke()
@@ -878,5 +891,5 @@ const Tours=(()=>{
   }
   c.restore()
  }
- return {hotSurface,ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
+ return {starFrame,hotSurface,ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
 })();

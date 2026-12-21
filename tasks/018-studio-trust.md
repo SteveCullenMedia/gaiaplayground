@@ -1,7 +1,7 @@
 ---
 id: 018
 title: Studio you can trust: repeatable export with sound, always-on provenance, credits, autosave and undo
-status: doing
+status: done
 gate: 3
 model: sonnet
 effort: high

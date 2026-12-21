@@ -363,12 +363,12 @@ observatory=(()=>{
   const value=(x,u)=>x>0?fmt(x)+' '+u:'Unknown';
   if(p.star){fact('Radius',value(p.rs,'R☉'));fact('Mass',value(p.ms,'M☉'));fact('Temperature',value(p.temp,'K'));fact('Archive distance',value(host.d,'ly'));
    const kind=StellarClass.of(p);
-   if(view<2&&(kind.waves||kind.regime==='unknown'||kind.regime==='pulsar'||kind.compact)){
+   if(view<2){
     const note=document.createElement('p');
     note.textContent=kind.regime==='unknown'?'Temperature unknown: drawn as a neutral grey disk, not a Sun-like star.':
      kind.regime==='pulsar'?'Neutron star: shown as a marker, not to scale.':
      kind.compact?kind.caption+'.':
-     (kind.rapid?'Rapid rotation makes the poles brighter than the equator ('+kind.source.label.replace(/^.*· /,'')+'). ':kind.pulsator?'Observed '+kind.pulsator+' pulsator ('+kind.source.label.replace(/^.*· /,'')+'). ':'')+'The moving brightness patterns are illustrative. Drag to rotate or press Play to animate.';
+     (kind.rapid?'Rapid rotation makes the poles brighter than the equator ('+kind.source.label.replace(/^.*· /,'')+'). ':kind.pulsator?'Observed '+kind.pulsator+' pulsator ('+kind.source.label.replace(/^.*· /,'')+'). ':'')+'Spin axis assumed aligned with the orbits. The moving brightness patterns are illustrative. Drag to rotate or press Play to animate.';
     card.append(note)
    }
   }
