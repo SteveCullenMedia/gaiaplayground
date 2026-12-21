@@ -1,7 +1,7 @@
 ---
 id: 007
 title: Design spec: science-sourced visual taxonomy for every class of star and planet
-status: doing
+status: done
 gate: 1
 model: opus
 effort: high

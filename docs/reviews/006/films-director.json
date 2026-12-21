@@ -1,0 +1,25 @@
+{
+ "director-showcase": {
+  "title": "Light of other suns |  | route=-",
+  "err": [],
+  "frames": [
+   144,
+   144,
+   144
+  ],
+  "a_vs_b": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "a_vs_perturbed": {
+   "nA": 144,
+   "nB": 144,
+   "differing": 0,
+   "first": []
+  },
+  "distinctFrames": 143,
+  "sizeMB": 8.6
+ }
+}

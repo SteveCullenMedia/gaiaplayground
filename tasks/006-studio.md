@@ -1,7 +1,7 @@
 ---
 id: 006
 title: Review: Studio films, export determinism and cinematic quality
-status: doing
+status: done
 gate: 1
 model: sonnet
 effort: high

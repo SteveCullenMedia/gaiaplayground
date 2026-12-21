@@ -1,0 +1,28 @@
+{
+ "aacSupported": false,
+ "soundEnabled": true,
+ "liveA": {
+  "label": "Record live · MP4",
+  "support": "Live recording with audio. Slow frames can cause stutter. Try a smaller star sample.",
+  "err": "",
+  "size": "MP4 · 1920 × 1080 · 3.3 MB",
+  "name": "Gaia-Light-of-other-suns-1920x1080.mp4",
+  "maxWallGapMs": 104
+ },
+ "liveB": {
+  "label": "Record live · MP4",
+  "support": "Live recording with audio. Slow frames can cause stutter. Try a smaller star sample.",
+  "err": "",
+  "size": "MP4 · 1920 × 1080 · 3.8 MB",
+  "name": "Gaia-Light-of-other-suns-1920x1080.mp4",
+  "maxWallGapMs": 92
+ },
+ "silentOffline": {
+  "label": "Render MP4",
+  "support": "144 frames · H.264 without sound. Each frame renders at full detail.",
+  "err": "",
+  "size": "MP4 · 1920 × 1080 · 15.0 MB",
+  "name": "Gaia-Light-of-other-suns-1920x1080.mp4",
+  "maxWallGapMs": 107
+ }
+}
