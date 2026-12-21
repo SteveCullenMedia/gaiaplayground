@@ -44,6 +44,7 @@ Merged 011 UX (07:50), 010 StellarClass (07:52), 014 first load (07:56; perf-loa
 016 running session_01QN8A2cjsztBLnFtrLDtQE5 (07:53). Briefs ready: 016 spin orientation fix (start when 010 merged; obliquity default: aligned + caption, measured λ later). 017 shell as source + content-hash versions (start when 010, 011, 014, 016 merged; ends the shell conflicts).
 
 ## Queued follow-ups
+- From 022 (done 09:50, re-merging after 017): Studio film built before the Claret grid loads still uses u=0.54 (determinism: await grid like HostParams.settle) [priority]; Showman & Guillot 2002 credit unlinked/unverified; planet-gl 'inferred' notes shown as Derived (check wording); Systems/Space HUD don't show evidence notes; Research chart limb law unchecked; uncited notes hidden (tidal lock/false colour, 55 Cnc e atmosphere prose) need citations.
 - From 021 (done 09:43, awaiting 017): measured P_rot cannot drive visible spin without tours.js change (overlays share photosphere.spin); Studio quality detection uses #studio visibility, needs explicit hook in studio.js; Playground studio.js with ?gl=1 unchecked. SwiftShader TRAPPIST-1 high/med/low ms: r150 11.6/6.2/2.5, r300 42.8/23.6/8.6, r600 117/87/30.
 - Space view: spin axis at world +Y, 30° off kap And's ephemeris orbit normal (space-orbits.js) (016).
 - Polar pinch in equirectangular granulation (visible on TRAPPIST-1 after 016): fix in the GPU star-class task with 3D/sphere-sampled noise.
