@@ -7,6 +7,29 @@ const TargetInspector=(()=>{
  const load=()=>pending??=Promise.all(['planets.json','explorer/research/targets.json','explorer/research/tess.json','hosts7.json'].map(async path=>{
   const r=await fetch('/'+path);if(!r.ok)throw Error();return r.json()
  })).catch(error=>{pending=null;throw error});
+ // Reading notes for what the GPU planet renderer draws (planet-gl.js), shown in
+ // the planet's Inspector in the Measured values style. Collapsed; a planet with
+ // no cited note gets no panel. A note without a citation is never shown.
+ const TAGS={observed:['Observed','Measured for this planet and published.'],inferred:['Derived','Calculated from measured quantities or a published model, with assumptions stated in the note.'],illustrative:['Illustration','Artistic. It never changes a measured value.']};
+ const cls=(tag,c,t)=>{const e=make(tag,t);e.className=c;return e};
+ function evidenceNotes(planet){
+  if(typeof PlanetGL==='undefined')return [];
+  let notes;try{notes=PlanetGL.notes(planet)}catch{return []}
+  notes=notes.filter(n=>TAGS[n.evidence]&&n.credit&&/^https?:\/\//.test(n.source||''));
+  if(!notes.length)return [];
+  const box=cls('details','hp-panel ev-notes'),body=cls('div','hp-body');
+  box.append(make('summary','Evidence for the planet picture'),body);
+  for(const n of notes){
+   const row=cls('div','hp-row'),k=cls('span','hp-k',n.effect),v=cls('span','hp-v'),tags=cls('span','hp-tags');
+   const badge=cls('i','hp-badge hp-'+(n.evidence==='inferred'?'derived':n.evidence==='illustrative'?'illustrative':'observed'),TAGS[n.evidence][0]);badge.title=TAGS[n.evidence][1];
+   const a=cls('a','hp-ref','↗');a.href=n.source;a.target='_blank';a.rel='noopener noreferrer';
+   a.title=n.credit;a.setAttribute('aria-label','Reference: '+n.credit);
+   const who=cls('span','hp-k',n.credit);
+   tags.append(badge,a);v.append(who,tags);row.append(k,v);body.append(row)
+  }
+  body.append(cls('p','hp-note',(PlanetGL.active()?'The GPU renderer draws these effects.':'These effects are drawn only when the GPU renderer is on (?gl=1).')+' Observed, Derived and Illustration are labelled per note. The transit chart and light curve are not changed by any of them.'));
+  return [box]
+ }
  async function open(name,source,cycle){
   if(!name)return;
   const job=++token,close=make('button','Close'),section=make('section'),header=make('header'),heading=make('h2',name);
@@ -54,6 +77,7 @@ const TargetInspector=(()=>{
      const extra='&cycle='+n+'&tab=light&archive=1';
      act(()=>desk?desk.target(name,extra):location.assign('/explorer/research/?target='+encodeURIComponent(name)+extra))
     })
+    section.append(...evidenceNotes(planet))
    }
    if(parent)section.append(button('Host star · '+parent.name,()=>open(parent.name)));
    else if(record)pair('Host',record[1]);

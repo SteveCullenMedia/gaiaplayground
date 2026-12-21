@@ -2,15 +2,16 @@
 # Merge gate for Gaia Explorer / Playground. Prints CHECK_OK last on success.
 # FAST=1 skips the 30M-star catalog check (about a minute) for quick local loops; the merge never sets it.
 # The golden-image suite and the DOM harnesses run after the other steps and skip with a printed message when
-# Chromium or linkedom/@napi-rs/canvas are missing (FAST=1 does not skip them).
+# Chromium is missing or linkedom/@napi-rs/canvas cannot be installed (FAST=1 does not skip them).
 cd "$(dirname "$0")/.." || exit 1
 fail() { echo "CHECK_FAIL: $1"; exit 1; }
 for f in tools/*.sh; do bash -n "$f" || fail "bash -n $f"; done
 node --check dist/app.js || fail "node --check dist/app.js"
 for f in dist/explorer/*.js; do node --check "$f" >/dev/null 2>&1 || fail "node --check $f"; done
-# Generated Explorer shells must be reproducible from their sources and patches.
-python3 scripts/explorer.py >/dev/null || fail "scripts/explorer.py"
-git diff --quiet -- dist || { git diff --stat -- dist; fail "explorer.py regenerated different output: commit the regenerated files or fix the patches"; }
+# Explorer's shell and Studio are sources (docs/design/SHELL.md). Fail when Playground's shells change under them,
+# and when a ?v= stamp or the offline pack list in sw.js does not match the files' current content.
+node scripts/shell-drift.mjs || fail "shell-drift.mjs: port the Playground change into Explorer, then node scripts/shell-drift.mjs --accept"
+node scripts/stamp-versions.mjs --check || fail "stamp-versions: run node scripts/stamp-versions.mjs and commit the result"
 node scripts/orbit-test.mjs >/tmp/gaia-orbit.log 2>&1 || { tail -30 /tmp/gaia-orbit.log; fail "orbit-test.mjs"; }
 node scripts/studio-test.mjs --explorer >/tmp/gaia-studio.log 2>&1 || { tail -30 /tmp/gaia-studio.log; fail "studio-test.mjs --explorer"; }
 node scripts/host-params-test.cjs >/tmp/gaia-hp.log 2>&1 || { tail -20 /tmp/gaia-hp.log; fail "host-params-test.cjs"; }
@@ -24,11 +25,21 @@ fi
 tools/golden.sh >/tmp/gaia-golden.log 2>&1; rc=$?
 if [ "$rc" = 77 ]; then cat /tmp/gaia-golden.log; echo "CHECK_WARN: golden suite skipped, visible regressions are NOT guarded in this run"
 elif [ "$rc" != 0 ]; then tail -40 /tmp/gaia-golden.log; fail "tools/golden.sh (diff PNGs are in /tmp/golden-diff)"; fi
-# DOM harnesses need linkedom and @napi-rs/canvas on NODE_PATH (see README); each prints SKIP and exits 0 without them.
-if node -e "require('linkedom');require('@napi-rs/canvas')" 2>/dev/null; then
+# DOM harnesses need linkedom and @napi-rs/canvas (pinned, test-only, never in the repo). When they are not resolvable,
+# install them once into a cache outside the repository and put it on NODE_PATH. Only an install failure (offline) skips.
+DEPS="${TMPDIR:-/tmp}/gaia-testdeps"
+domdeps() { node -e "require('linkedom');require('@napi-rs/canvas')" 2>/dev/null; }
+if ! domdeps; then
+  export NODE_PATH="$DEPS/node_modules${NODE_PATH:+:$NODE_PATH}"
+  domdeps || npm install --no-save --no-audit --no-fund --no-package-lock --prefix "$DEPS" linkedom@0.18.12 @napi-rs/canvas@0.1.100 >/tmp/gaia-testdeps.log 2>&1
+fi
+if domdeps; then
   node scripts/explorer-dom.cjs >/tmp/gaia-explorer-dom.log 2>&1 || { tail -30 /tmp/gaia-explorer-dom.log; fail "explorer-dom.cjs"; }
+  grep -q '^SKIP' /tmp/gaia-explorer-dom.log && fail "explorer-dom.cjs skipped although its modules resolve"
   node scripts/research-dom.cjs >/tmp/gaia-research-dom.log 2>&1 || { tail -30 /tmp/gaia-research-dom.log; fail "research-dom.cjs"; }
+  grep -q '^SKIP' /tmp/gaia-research-dom.log && fail "research-dom.cjs skipped although its modules resolve"
 else
-  echo "CHECK_WARN: explorer-dom and research-dom skipped (linkedom and @napi-rs/canvas not on NODE_PATH)"
+  tail -5 /tmp/gaia-testdeps.log 2>/dev/null
+  echo "CHECK_WARN: explorer-dom and research-dom skipped (could not install linkedom 0.18.12 and @napi-rs/canvas 0.1.100 into $DEPS)"
 fi
 echo "CHECK_OK"
