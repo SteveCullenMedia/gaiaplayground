@@ -40,7 +40,7 @@ Coordinator synthesis of reviews 001–006 plus the visual taxonomy (007). Writt
 | Spin axis 90° off, retrograde spin, screen-fixed jets | 001 | 016 | running |
 | DOMException returning to Sky | 001 | — | root cause confirmed (0×0 canvas); a1ea358 guard is the fix; 11-min soak clean. No action. |
 | Single star classifier, unknown temperature stays unknown, cited rapid rotators, pulsars and white dwarfs | 002 | 010 | **merged** |
-| One transit geometry; Claret (2017) limb darkening | 002 | 012 | merging |
+| One transit geometry; Claret (2017) limb darkening | 002 | 012 | **merged** |
 | Systems/Research chart still uses linear u=0.54 | 012 | — | queued |
 | Golden-image and CSS smoke tests; repaired DOM harnesses | 004 | 013 | running |
 | One-tap save, target-first Studio, clipped units, first-run card, search, touch targets | 005 | 011 | **merged** |
