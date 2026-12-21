@@ -226,18 +226,24 @@ const Sol=window.Sol=(()=>{
   const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);const px=g.getImageData(0,0,w,h).data,out=new Float32Array(w*h*4);
   for(let i=0;i<px.length;i++)out[i]=px[i]/255;return {w,h,data:out}
  }
- let onMap=null;
+ let onMap=null,radar=false;
+ let asked=false;
+ // Venus: the map is Magellan radar (surface, not visible light). The default view is the (illustrative) cloud deck
+ // an eye would see; the radar surface is a separate, labelled view.
+ const mapped=id=>id!=='venus'||radar;
  function want(id,size){
-  if(!useMaps||typeof SolMaps==='undefined'||!SolMaps.has?.(id))return;
+  if(!useMaps||!mapped(id)||typeof SolMaps==='undefined')return;
+  // sol-maps.js loads after this file and fetches its manifest on first use: ask once, redraw when it is known.
+  if(!SolMaps.has?.(id)){if(!asked){asked=true;SolMaps.ready?.().then(()=>onMap?.('manifest'),()=>{})}return}
   const cur=maps.get(id);if(cur&&(cur.pending||cur.size>=size))return;
   const m={pending:true,size,layers:{}};maps.set(id,m);
   const layers=SolMaps.layers?.(id)||['color'];
-  Promise.all(layers.map(layer=>SolMaps.get(id,size,{layer}).then(img=>{if(img)m.layers[layer]=readImage(img,2048)}).catch(()=>{}))).then(()=>{
-   m.pending=false;if(m.layers.color){m.credit=SolMaps.credit?.(id)||null;tex.delete('m:'+id);onMap?.(id)}
+  Promise.all(layers.map(layer=>SolMaps.get(id,size,{layer,maxTier:2048}).then(img=>{if(img)m.layers[layer]=readImage(img,2048)}).catch(()=>{}))).then(()=>{
+   m.pending=false;if(m.layers.color){m.credit=layers.filter(l=>m.layers[l]).map(l=>SolMaps.credit?.(id,l)).filter(Boolean);tex.delete('m:'+id);onMap?.(id)}
   })
  }
  function texture(id,hi=true){
-  const m=maps.get(id);
+  const m=mapped(id)?maps.get(id):null;
   if(m?.layers?.color){
    const key='m:'+id;if(tex.has(key))return tex.get(key);
    const c=m.layers.color,t={w:c.w,h:c.h,data:c.data,source:'map',credit:m.credit,clouds:null,night:m.layers.night||null,spec:m.layers.specular||null,cl:m.layers.clouds||null};
@@ -245,7 +251,7 @@ const Sol=window.Sol=(()=>{
   }
   return procedural(id,hi)
  }
- function surface(id){const t=texture(id);return t.source==='map'?{kind:'map',credit:t.credit}:{kind:'illustration'}}
+ function surface(id){const t=texture(id,false);return t.source==='map'?{kind:'map',credit:t.credit||[]}:{kind:'illustration'}}
  // Bilinear sample at (u,v) in [0,1]; writes into out[0..3].
  function sample(t,u,v,out,ch=4,data=t.data){
   const W=t.w,H=t.h,x=u*W-.5,y=clamp(v*H-.5,0,H-1.001),i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j;
@@ -395,7 +401,8 @@ const Sol=window.Sol=(()=>{
     ['Distance now',Math.hypot(...h).toFixed(3)+' AU (ephemeris)'],['Mean temperature',b.tc+' °C'],['Moons',String(b.moons)+(b.rings?' · ring system':'')])
   }
   const s=surface(p.id);
-  rows.push(['Surface',s.kind==='map'?(s.credit||'Spacecraft map'):'Procedural illustration']);
+  if(s.kind==='map')s.credit.forEach((cr,i)=>rows.push([i?'':'Map credit',cr]));
+  else rows.push(['Surface',p.id==='venus'?'Cloud deck: procedural illustration':'Procedural illustration']);
   return rows
  }
  function sources(p){
@@ -406,12 +413,14 @@ const Sol=window.Sol=(()=>{
   if(p.star)return 'The Sun (G2 V, 5772 K, NASA fact sheet). Granulation and spots are illustrative, not today\u2019s sunspot number.';
   const b=BODY[p.id]||MOON[p.id],s=surface(p.id),ring=RINGS[p.id]?.note;
   return 'Measured: position for this date (astro.js ephemeris), radius, oblateness and spin pole (IAU 2015). '+
-   (s.kind==='map'?'Surface: '+(s.credit||'spacecraft map')+(p.id==='venus'?' (radar, not visible light). ':'. '):'Surface: procedural illustration, no spacecraft map loaded. ')+
+   (s.kind==='map'?'Surface: spacecraft map'+(p.id==='venus'?' from Magellan radar, the ground below the clouds, not visible light. ':p.id==='mercury'?', colour enhanced. ':p.id==='earth'?'; clouds are an art-directed composite, not today\u2019s weather; city lights from DMSP. ':'. '):
+    p.id==='venus'?'Surface: the cloud deck is a procedural illustration'+(typeof SolMaps!=='undefined'&&SolMaps.has?.('venus')?'; the radar surface is available below. ':'. '):'Surface: procedural illustration, no spacecraft map for this body. ')+
    (ring?ring+'. ':'')+(b.kind==='jupiter'||b.kind==='saturn'?'Clouds turn at the IAU System III rate. ':'')+'Lighting follows the real Sun direction.'
  }
  const dateLabel=days=>time(days).toISOString().slice(0,16).replace('T',' ')+' UTC';
  return {model,host,match,position,helio,frame,camera,obliquity,path,overlay,draw,facts,sources,caption,dateLabel,surface,ringAt,
   BODY,MOON,RINGS,COMPARE,AU,FACT,IAU,PCK,
+  get radar(){return radar},set radar(v){radar=!!v;canvases.clear()},
   get epoch(){return epoch},set epoch(v){if(Number.isFinite(v))epoch=v;paths.clear()},
   set onMap(f){onMap=f},release(){maps.clear();for(const k of [...tex.keys()])if(k.startsWith('m:'))tex.delete(k);canvases.clear();if(typeof SolMaps!=='undefined')SolMaps.release?.()},
   canvas:id=>canvases.get(id),procedural}

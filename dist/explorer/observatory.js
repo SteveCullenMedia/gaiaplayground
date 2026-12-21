@@ -378,7 +378,13 @@ observatory=(()=>{
    const note=document.createElement('p');note.textContent=Sol.caption(p);card.append(note);
    const links=document.createElement('p');links.className='sol-sources';
    for(const src of Sol.sources(p)){const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener';a.textContent=src.label+' ↗';links.append(a,' ')}
-   card.append(links)
+   card.append(links);
+   // Venus: the Magellan radar map shows the ground under the clouds; it is a separate, labelled view.
+   if(p.id==='venus'&&typeof SolMaps!=='undefined'&&SolMaps.has?.('venus')){
+    const b=document.createElement('button');b.className='earthWide';b.setAttribute('aria-pressed',String(Sol.radar));
+    b.textContent=Sol.radar?'Show the cloud deck (illustration)':'Show the surface (Magellan radar)';
+    b.onclick=()=>{Sol.radar=!Sol.radar;select(p);needsDraw=true};card.append(b)
+   }
   }
   else if(p.star){fact('Radius',value(p.rs,'R☉'));fact('Mass',value(p.ms,'M☉'));fact('Temperature',value(p.temp,'K'));fact('Archive distance',value(host.d,'ly'));
    const kind=StellarClass.of(p);
@@ -432,7 +438,8 @@ observatory=(()=>{
  }
  function setHost(h){
   requestedCycle=null;dual=false;archiveIndex=-1;ringsOn=false;assume=false;wide=false;host=h;days=0;
-  if(h.sol){Sol.epoch=Date.now();Sol.onMap=()=>needsDraw=true}
+  // A map or the map manifest arrived: redraw, and refresh the card so its credit line is current.
+  if(h.sol){Sol.epoch=Date.now();Sol.onMap=()=>{needsDraw=true;if(model?.sol&&body)select(body)}}
   model=h.sol?Sol.model():Orbits.system(h,catalog);
   for(const id of ['researchObject','filmObject','practiceLink','sysDetails','sysLocal','sysEye','sysField','worldExamples','sysSolar'])if($(id))$(id).style.display=h.sol?'none':'';
   const p=h.sol?model.planets[2]:PlanetPhysics.focus(model)||model.planets[0];body=p;

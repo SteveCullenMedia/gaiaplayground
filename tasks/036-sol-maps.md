@@ -1,7 +1,7 @@
 ---
 id: 036
 title: Real spacecraft surface maps for the Solar System, sized for iPad
-status: todo
+status: done
 gate: 3
 model: sonnet
 effort: high

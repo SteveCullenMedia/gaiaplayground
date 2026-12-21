@@ -36,3 +36,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-21 14:24 UTC · task 033 Magnetic activity, part 2: loops, prominences, field overlay, more measured stars · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/033.md`
 - 2026-12-21 14:39 UTC · task 032 Planets tilt with the camera (spin axis on the orbit normal, in 3D) · opus / medium · cost $6 est · **merged** · gate pass · handoff `sessions/032.md`
 - 2026-12-21 15:07 UTC · task 034 Rings tilt with the planet; planet frame in Space and films; Studio saves the field switch · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/034.md`
+- 2026-12-21 15:44 UTC · task 036 Real spacecraft surface maps for the Solar System, sized for iPad · sonnet / high · cost $6 est · **merged** · gate pass · handoff `sessions/036.md`
