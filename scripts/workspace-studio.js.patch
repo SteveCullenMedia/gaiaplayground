@@ -1,28 +1,41 @@
 --- a/studio.js
 +++ b/studio.js
-@@ -4,4 +4,6 @@
+@@ -3,6 +3,8 @@
+ cinema=(()=>{
   const getEl=id=>$('cs'+id),write=(id,v)=>put('cs'+id,String(v)),press=(id,v)=>on('cs'+id,v);
   const bind=(id,fn)=>getEl(id).onclick=fn;
 + const sound=typeof StudioSound!=='undefined'?StudioSound:null;
 + const director=typeof FlightDirector!=='undefined'?FlightDirector:null;
   const root=$('studio'),stage=getEl('Stage'),viewport=getEl('Viewport'),desk=getEl('Layout');
   const state={active:false,playing:false,resize,tick,exit};
-@@ -52,4 +54,5 @@
+  const slot='gaia.explorer.cut.1',pointers=new Map(),undo=[],deep=new URLSearchParams(location.search);
+@@ -51,11 +53,24 @@
+  }
   function commit(){if(changed)saveKey()}
   function highlight(){
 +  renderList();
    all('#csFilms button').forEach((b,i)=>{b.classList.toggle('active',film.id===i);b.setAttribute('aria-pressed',String(film.id===i))});
    press('Mine',film.id===-1);getEl('Mine').disabled=!saved;
-@@ -57,4 +60,8 @@
+   getEl('AnnotationBox').hidden=getEl('Details').hidden=!film.documentary;
    getEl('Annotation').value=film.annotation||'';
    if(film.documentary)getEl('Subject').value=film.documentary;
++  // A carried target (planet or star) leads the Films panel: its own film first and primary, generic tours collapsed below.
++  const carried=film.documentary||film.subject||'',lib=getEl('Library'),story=getEl('Story');
++  if(carried&&!film.documentary&&getEl('Subject').value!==carried)getEl('Subject').value=carried;
++  story.textContent=carried?'Film '+carried:'Build planet film';
++  lib.classList.toggle('has-target',!!carried);
++  if(carried){if(lib.firstElementChild!==$('docFilm'))lib.prepend($('docFilm'))}
++  else if($('director').nextElementSibling!==$('docFilm'))$('director').after($('docFilm'));
++  const more=$('moreFilms');if(more&&more.dataset.carried!==String(!!carried)){more.dataset.carried=String(!!carried);more.open=!carried}
 +  getEl('VisitActions').hidden=film.cycle==null;
 +  write('FilmStatus',film.documentary?film.cycle==null?'Modeled transit · '+film.documentary:
 +    'TESS cycle '+film.cycle+' · Archived flux and default transit model.':'Fly to a star, follow its orbits and watch the planet cross.');
 +  updateVisits(film.cycle);
    getEl('Title').value=film.name;write('Name',film.name)
   }
-@@ -98,8 +105,18 @@
+  // Each key stores only the properties the director explicitly changed.
+@@ -97,18 +112,30 @@
+   const trappist=hostData.find(h=>h.name==='TRAPPIST-1')?.p||[2.3762388229370117,6.4290666580200195,-10.414400100708008];
    films=Cinema.films(tiers[tier].radius,trappist);shownTier=tier
   }
 - function choose(f){
@@ -44,7 +57,7 @@
 +   })
    }
    if(film.id===-1||film.id===-3){
-@@ -107,7 +124,9 @@
+    square=!!film.square;portrait=!square&&!!film.portrait;titles=film.titles!==false;
     getEl('Duration').value=film.duration||20;sec=+getEl('Duration').value||20
    }
 +  if(!keepAudio)sound?.load(film);
@@ -54,21 +67,27 @@
 +  if(!protect())return;
    pause();snapshot();
    const a=fromExplore?{...prev.pose,t:0}:capture(0);
-@@ -147,5 +166,5 @@
+   if(type===2){
+@@ -146,7 +173,7 @@
+   clearPick();center=null;wideOrbit=false;intro=0;anim=null;gestureUntil=0;perfLast=0;
    $('modeHint').hidden=true;ui.hidden=true;state.active=true;root.hidden=false;
    stage.append(buffer,cv);library();tab(0);setFree(false);
 -  write('Origin','Orbit '+origin+' using your Local 3D view. A new cut replaces My flight. Undo is available in Camera.');
 +  write('Origin','Orbit '+origin+' using your Local 3D view. Save named projects in the Library.');
    write('Target','Track uses '+origin+' as the pivot for 100,000 years.'+(!point?.v?' This pivot stays fixed in space.':''));
    getEl('Undo').disabled=!undo.length;
-@@ -164,5 +183,5 @@
+   const sig=JSON.stringify([prev.mode,prev.pose,originalLook()]);
+@@ -163,7 +190,7 @@
+  function exit(){
    if(!state.active)return;
    commit();storeCut();resume={film:clone({...film,square,portrait,titles,duration:sec}),t:nowAt};cancelExport();pause();watching(false);pointers.clear();
 -  root.hidden=true;state.active=false;ui.before(buffer,cv);ui.hidden=false;
 +  sound?.exit();root.hidden=true;state.active=false;ui.before(buffer,cv);ui.hidden=false;
    bank=0;lens=1;stillShot=false;perfLast=0;gestureUntil=0;size();
    if(!prev.mode)change(0);
-@@ -181,11 +200,11 @@
+   ({population,hrBox,base,yaw,pitch,dist,year,starMode,starLight,starSize,trails,trailYears,trailOpacity,hostMode,hostSolo,hostMin,hostRadius,fieldLight,center,wideOrbit,orbitStart,tour,lon,lat,fov,roll}=prev);
+@@ -180,25 +207,26 @@
+   if(rendering)return;
    W=w;H=h;dpr=clamp(r*devicePixelRatio,.55,1.5);
    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
 -  press('Square',square);press('Wide',!portrait&&!square);press('Tall',portrait);dirty=true
@@ -83,27 +102,30 @@
 +  ['Library','Rig','Grade','Sound'].forEach((name,j)=>getEl(name).hidden=i!==j);
    getEl('Scroll').scrollTop=0
   }
-@@ -194,5 +213,5 @@
+  function watching(yes){
+   watch=yes;root.classList.toggle('watch',yes);getEl('Return').hidden=!yes;drawer(false)
   }
   function pause(){
 -  state.playing=false;last=0;getEl('Play').innerHTML=icon('play');getEl('Play').title='Play';getEl('Play').setAttribute('aria-label','Play');dirty=true
 +  sound?.pause();state.playing=false;last=0;getEl('Play').innerHTML=icon('play');getEl('Play').title='Play';getEl('Play').setAttribute('aria-label','Play');dirty=true
   }
   function play(){
-@@ -200,4 +219,5 @@
+   if(state.playing){pause();return}
    if(needsHosts()&&!hostData.length){fetchHosts();note('Loading exoplanet hosts. Try Play again shortly.');return}
    commit();if(nowAt>=1)seek(0);
 +  sound?.play(nowAt,sec,+getEl('Speed').value);
    state.playing=true;last=0;perfLast=0;getEl('Play').innerHTML=icon('pause');
    getEl('Play').title='Pause';getEl('Play').setAttribute('aria-label','Pause');drawer(false)
-@@ -208,5 +228,5 @@
+  }
+@@ -207,12 +235,16 @@
+   const row=getEl('Pins');row.replaceChildren();
    for(const [i,k] of film.keys.entries()){
     const b=document.createElement('button');b.style.left=k.t*100+'%';
 -   b.classList.toggle('graded',!!k.look);b.title='Key '+(i+1)+' · '+(k.t*sec).toFixed(2)+' seconds';b.setAttribute('aria-label',b.title);
 +   b.classList.toggle('graded',!!k.look);b.title=(film.route?(i===0?'Depart Sun':['Approach ','Orbit ','Depart '][(i-1)%3]+film.route[Math.floor((i-1)/3)]):'Key '+(i+1))+' · '+(k.t*sec).toFixed(2)+' seconds';b.setAttribute('aria-label',b.title);
     b.onclick=()=>{pause();commit();seek(k.t)};row.append(b)
    }
-@@ -214,4 +234,8 @@
+   getEl('Ticks').innerHTML=Array.from({length:5},(_,j)=>'<span>'+j*sec/4+'s</span>').join('')
   }
   function sync(){
 +  if(film.route)syncStops();
@@ -112,7 +134,9 @@
 +
    write('Clock',(nowAt*sec).toFixed(2).padStart(5,'0')+' s');
    const input=getEl('Seek');input.value=Math.round(nowAt*10000);fill(input);
-@@ -240,16 +264,48 @@
+   getEl('Needle').style.left=nowAt*100+'%';
+@@ -239,23 +271,56 @@
+    const v=knob.read(k);knob.input.value=v;fill(knob.input);knob.output.textContent=knob.format(v)
    }
   }
 - async function loadDocumentary(name){
@@ -168,13 +192,15 @@
 + });
   getEl('Annotation').onchange=()=>{
    if(!film.documentary)return;
-@@ -257,4 +313,5 @@
+   const value=getEl('Annotation').value.trim();snapshot();own();film.annotation=value;storeCut();dirty=true
   };
   getEl('Subject').oninput=async()=>{
 +  updateVisits(null);
    const value=getEl('Subject').value.trim().toLowerCase();
    try{
-@@ -269,7 +326,7 @@
+    const list=await Documentary.catalog(),matches=[];
+@@ -268,9 +333,9 @@
+    getEl('Subjects').replaceChildren(...matches)
    }catch{write('FilmStatus','Planet catalog unavailable.')}
   };
 - if(deep.has('film'))requestAnimationFrame(()=>{if(!state.active)enter(0);loadDocumentary(deep.get('film'))});
@@ -185,7 +211,9 @@
 + function overlay(t,shot){
    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
    const x=46,anchor=H-(portrait?180:122);
-@@ -281,4 +338,10 @@
+   const grad=ctx.createLinearGradient(0,H,0,H*.64);
+@@ -280,6 +345,12 @@
+   const line=(s,px,py,size,color='#fff',bold=false)=>{
     ctx.font=(bold?'700 ':'')+size+'px Inter, sans-serif';ctx.fillStyle=color;ctx.fillText(s,px,py,W-2*x)
    };
 +  if(film.point)FlightStory.render(ctx,W,H,film.point,t,titles);
@@ -196,14 +224,18 @@
 +  }
    if(titles){
     const fade=clamp((.31-t)*12,0,1);
-@@ -290,5 +353,5 @@
+    if(fade>0){
+@@ -289,7 +360,7 @@
+     line(film.name,x,anchor+10,portrait?37:43,'#f9fbff',true);
      if(film.caption)line(film.caption,x,anchor+41,20,'#d5e1ee')
     }
 -   ctx.globalAlpha=film.documentary?0:clamp((t-.32)*15,0,1);
 +   ctx.globalAlpha=film.documentary||film.point?0:clamp((t-.32)*15,0,1);
     const y=anchor+26;
     if(film.id===1&&t>.65){
-@@ -308,10 +371,16 @@
+     ctx.globalAlpha=clamp((t-.65)*12,0,1);
+@@ -307,12 +378,18 @@
+    }
    }
    if(film.documentary){
 -   const scene=Documentary.scene(film.documentary);
@@ -222,7 +254,9 @@
 + function paint(t){apply(Cinema.sample(film.keys,t));lookSettings(t);sceneAt(t)}
   function tick(now){
    if(rendering)return;
-@@ -323,12 +392,13 @@
+   try{
+@@ -322,14 +399,15 @@
+    if(state.playing){
      const t=nowAt+(last?(now-last)*.001*Number(getEl('Speed').value)/sec:0);last=now;
      if(t>=1&&!repeat){pause();if(watch)watching(false)}
 -    seek(t>=1&&repeat?t%1:t)
@@ -239,28 +273,34 @@
 +   getEl('Output').disabled=loadingNow||!!(film.route&&!Tours.system(film.route[0]))
    }catch(e){console.warn(e);if(gl)graphicsFallback();else{exit();note('The camera was interrupted. Please reopen Studio.')}}
   }
-@@ -375,5 +445,5 @@
+  // Camera controls. Free-look rotates around the eye instead of the pivot.
+@@ -374,7 +452,7 @@
+  stage.onpointerup=stage.onlostpointercapture=stage.onpointercancel=e=>pointers.delete(e.pointerId);
   stage.addEventListener('wheel',e=>{e.preventDefault();if(!watch&&!rendering)travel(-clamp(e.deltaY,-130,130)*.0025)},{passive:false});
   window.addEventListener('keydown',e=>{
 -  if(!state.active||$('targetInspector')?.open)return;
 +  if(!state.active||$('targetInspector')?.open||$('stops').open)return;
    if(e.key==='Escape'){
     if(!getEl('Shade').hidden)cancelExport();else if(watch){watching(false);pause()}
-@@ -444,5 +514,5 @@
+    else if(root.classList.contains('drawer'))drawer(false);else exit();return
+@@ -443,13 +521,13 @@
+  Cinema.films(326,[0,0,0]).forEach((f,i)=>{
    const b=document.createElement('button');
    b.innerHTML=cover(i)+'<span><b>'+f.name+'</b><em>'+f.info+'</em></span>';
 -  b.onclick=()=>choose(films[i]);getEl('Films').append(b)
 +  b.onclick=()=>protect()&&choose(films[i]);getEl('Films').append(b)
   });
   getEl('Tier').innerHTML=tiers.map((t,i)=>'<option value="'+i+'">'+sampleTitle(t.n)+' · '+t.mb+' MB</option>').join('');
-@@ -450,5 +520,5 @@
+  getEl('Tier').onchange=e=>{pause();requestTier(+e.target.value)};
   $('launchStudio').onclick=$('openStudio').onclick=()=>enter();
   bind('Exit',exit);bind('Drawer',()=>drawer(!root.classList.contains('drawer')));
 - bind('Watch',()=>{pause();if(nowAt>=1)seek(0);play();if(state.playing)watching(true)});
 + bind('Watch',()=>{pause();if(film.route||film.point||film.documentary||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
   bind('Return',()=>{watching(false);pause()});bind('Play',play);
   bind('Loop',()=>{repeat=!repeat;press('Loop',repeat)});
-@@ -481,6 +551,10 @@
+  for(const format of ['Wide','Tall','Square'])bind(format,()=>{
+@@ -480,8 +558,12 @@
+   const t=nowAt;saved=undo.pop();getEl('Undo').disabled=!undo.length;
    if(saved){choose(saved);seek(t);storeCut()}else{try{localStorage.removeItem(slot)}catch{}choose(films[0])}
   });
 - ['Flights','Camera','Look'].forEach((id,i)=>bind(id,()=>tab(i)));
@@ -273,7 +313,9 @@
 + getEl('Duration').onchange=e=>{sec=+e.target.value;sound?.refresh();pins();sync();storeCut()};
   getEl('Seek').oninput=e=>{const t=e.target.value/10000;pause();commit();seek(t)};
   if(window.ResizeObserver)new ResizeObserver(resize).observe(viewport);
-@@ -508,8 +582,11 @@
+  // Offline export samples the same eased path at fixed times. Display refresh,
+@@ -507,10 +589,13 @@
+  async function prepare(){
    const id=++probe,r=+getEl('Pixels').value,fps=+getEl('Rate').value;
    const width=W*r,height=H*r,bitrate=(r===1?18000000:30000000)*(sec>30?.75:1);
 -  recipe={width,height,bitrate,fps,r,seconds:sec};
@@ -287,14 +329,17 @@
 +  if((!audio||aac)&&window.VideoEncoder&&window.VideoFrame){
     for(const codec of ['avc1.420028','avc1.4d0028','avc1.640028']){
      const encoder={codec,width,height,bitrate,framerate:fps,latencyMode:'realtime',avc:{format:'avc'}};
-@@ -519,5 +596,5 @@
+     try{
+@@ -518,27 +603,28 @@
+      if(id!==probe)return;
       if(can.supported){
        recipe.encoder=encoder;
 -      write('Support',fps*sec+' frames · Silent H.264 video. Each frame renders at full detail. Large samples can take several minutes.');
 +      write('Support',fps*sec+' frames · H.264 '+(audio?'with AAC soundtrack':'without sound')+'. Each frame renders at full detail.');
        write('Render','Render MP4');getEl('Render').disabled=false;return
       }
-@@ -526,18 +603,19 @@
+     }catch{}
+    }
    }
    if(id!==probe)return;
 -  const type=window.MediaRecorder&&cv.captureStream&&['video/mp4','video/webm;codecs=vp9','video/webm'].find(s=>MediaRecorder.isTypeSupported(s));
@@ -319,7 +364,9 @@
 +   paint(0);rec.start();audio?.start();const start=performance.now();
     for(;;){
      check();if(failed)throw Error('Recording stopped');
-@@ -571,7 +649,8 @@
+     const elapsed=(performance.now()-start)/1000;
+@@ -570,36 +656,216 @@
+   if(rendering)return;
    const id=++job;
    const check=()=>{if(id!==job||!state.active)throw Error('Cancelled')};
 -  const cfg=recipe;
@@ -329,7 +376,8 @@
 +   if(!still&&cfg.audio&&!cfg.encoder){audio=await sound.stream(sec);check()}
     await document.fonts?.ready;check();
     dpr=cfg.r;cv.width=cfg.width;cv.height=cfg.height;
-@@ -580,26 +659,205 @@
+    if(still){
+     paint(nowAt);const b=await new Promise(resolve=>cv.toBlob(resolve,'image/png'));check();
      if(!b)throw Error('Empty frame');save(b,'png');section('Setup')
     }else{
 -    const blob=cfg.encoder?await Cinema.encode(cfg,cv,paint,check,progress):await live(cfg,check);
