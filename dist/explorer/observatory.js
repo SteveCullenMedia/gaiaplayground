@@ -240,7 +240,7 @@ observatory=(()=>{
   if(ring){
    put('ringNote',ring.demo?'Rings have been discussed as one possible explanation for low density. Try an illustrative ring with the same projected area. Its dimensions are assumed.':'One published alternative fits a smaller planet inside opaque rings. The ring interpretation is unconfirmed.');
    put('ringCitation',ring.author+' ↗');$('ringCitation').href=ring.url;
-   put('ringSize',fmt(ring.radius)+' R⊕ body · '+ring.inner+'–'+ring.outer+' planet radii · '+fmt(ring.tilt)+'° tilt to sky');
+   put('ringSize',fmt(ring.radius)+' R⊕ body · '+ring.inner+'–'+ring.outer+' planet radii · '+fmt(ring.tilt)+'° tilt to sky in the Earth view. In Systems and Space the rings lie in the planet’s equatorial plane, assumed to be its orbital plane.');
    put('sysRings',ringsOn?'Hide ring model':ring.demo?'Illustrate possible rings':'Show proposed rings');
    on('sysRings',ringsOn)
   }
@@ -547,8 +547,11 @@ observatory=(()=>{
    glow.addColorStop(0,tint+'eb');glow.addColorStop(.26,tint+'72');glow.addColorStop(.55,tint+'17');glow.addColorStop(1,tint+'00');
    c.fillStyle=glow;c.fillRect(x-size,y-size,2*size,2*size)
   }
-  const ring=ringModel(p);
-  if(ring&&r>0){r*=ring.radius/p.r;Sight.rings(c,x,y,r,ring,false)}
+  // Rings lie in the planet's equatorial plane and tilt with the camera like
+  // the planet (task 034, rings.js). The compare view has no camera: the
+  // published sky fit is drawn there.
+  const hypothesis=ringModel(p),ring=hypothesis&&detailed&&!p.star?Rings.systems(hypothesis,Tours.planetFrame({rotation,tilt})):hypothesis;
+  if(ring&&r>0){r*=hypothesis.radius/p.r;Sight.rings(c,x,y,r,ring,false)}
   if(detailed){
    // The planet's spin axis follows the camera like the star's (task 032).
    if(!p.star)Tours.world(c,p,x,y,r,p.period?days/p.period:0,phase,angle,local.temp,model.star,p.a/Math.sqrt(local.ratio),{rotation,tilt})
