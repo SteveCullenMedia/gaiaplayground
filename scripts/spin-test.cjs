@@ -1,0 +1,88 @@
+// Task 023: the star's spin axis sits on the orbit normal of its reference planet in Space and
+// Systems, and is turned by the archive's measured projected spin-orbit angle λ where one exists.
+// Node, no browser. Uses the shipped data files; HostParams is loaded the way the app loads it.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const read=n=>fs.readFileSync(path.join(__dirname,'../dist',n),'utf8');
+const document={addEventListener(){},createElement(){return {getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}})}}};
+const fetchStub=async url=>({ok:true,status:200,json:async()=>JSON.parse(read(url.replace(/^\//,'')))});
+const src=['sightlines.js','geometry.js','photometry.js','orbits.js','sight.js','explorer/stellar-class.js','explorer/host-params.js','explorer/tours.js','explorer/space-ephemeris.js'].map(read).join('\n');
+const [T,E,H]=Function('document','get','clamp','fetch',src+';return [Tours,SpaceEphemeris,HostParams]')(document,async n=>JSON.parse(read(n)),(x,a,b)=>Math.min(b,Math.max(a,x)),fetchStub);
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const unit=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)};
+const deg=Math.PI/180,angle=(a,b)=>Math.acos(Math.max(-1,Math.min(1,dot(unit(a),unit(b)))))/deg;
+// Orientation of v about the line of sight on the Earth-facing picture (X right, Y up): +1 counterclockwise.
+const turn=(a,b)=>Math.sign(a[0]*b[1]-a[1]*b[0]);
+const sky=v=>[v[0],v[1]];
+// Body +Y of a Space frame in world coordinates, for a camera with a tangent basis (front view: r=X, u=Y, n=-Z).
+const front={eye:[0,0,-4],f:[0,0,1],r:[1,0,0],u:[0,1,0]};
+const bodyY=m=>{const x=front.r,y=front.u,n=[0,0,-1];return [0,1,2].map(i=>m[1]*x[i]-m[4]*y[i]+m[7]*n[i])};
+(async()=>{
+ await T.ready();
+ // ---- Unmeasured: kap And has no λ. Space axis on the ephemeris orbit normal (30° from world +Y, since
+ // the inclination is unknown and the ephemeris draws it at an illustrative 60°). Same caption in both views.
+ const kap=T.system('kap And');
+ assert.equal(H.applied('planets'),false);
+ let s=T.spinOf(kap.star),lead=kap.plotted[0];
+ assert(s&&!s.lambda&&s.planet===lead.name);
+ const a0=E.ellipse(lead,0),a1=E.ellipse(lead,Math.PI/2),N=unit(cross(a0,a1));
+ assert(angle(s.world.pole,N.map(x=>-x))<1e-9,'Space spin axis is the ephemeris orbit normal (prograde)');
+ assert(Math.abs(angle(s.world.pole,[0,1,0])-30)<1e-6,'30° from world +Y for kap And b (illustrative inclination)');
+ assert(Math.abs(angle(bodyY(T.starFrame(front,0,s.world.pole)),s.world.pole))<1e-9,'Space frame body +Y is the pole');
+ assert(Math.abs(angle(bodyY(T.starFrame(front,0)),[0,1,0]))<1e-9,'Without a pole the old world +Y axis is unchanged');
+ // Prograde: surface longitude decreases with time, so body -Y is the angular velocity; it must match the planet's.
+ const p0=E.position(lead,1000),p1=E.position(lead,1000+lead.period*.01),L=cross(p0,p1.map((x,i)=>x-p0[i]));
+ assert(dot(unit(L),s.world.pole)<-Math.cos(1*deg),'Angular velocity (−pole) along the planet angular momentum');
+ // Systems: body +Y (pole) → orbital −Z. In the plane the axis is exactly the plane normal.
+ assert(Math.abs(angle(s.plane.pole,[0,0,-1]))<1e-9,'Systems unmeasured axis along the plane normal');
+ for(const [a,b] of [[0,0],[-.36,.88],[1.3,-.4],[2,1.5]]){
+  const m=T.starFrame({rotation:a,tilt:b},0,s.plane.pole),m0=T.starFrame({rotation:a,tilt:b},0);
+  assert(m.every((v,i)=>Math.abs(v-m0[i])<1e-12),'Aligned pole reproduces the 016 Systems frame');
+ }
+ let note=T.spinNote(kap.star);
+ assert.equal(note.text,'Spin axis assumed aligned with the orbits.');
+ // ---- Measured: load the planets file exactly as the app does, wait for the idle apply.
+ await H.ready('planets');
+ for(let i=0;i<200&&!H.applied('planets');i++)await new Promise(r=>setTimeout(r,5));
+ assert(H.applied('planets'));
+ assert.equal(T.spinNote(kap.star).text,'Spin axis assumed aligned with the orbits.','Still unmeasured after the file applies');
+ const file=JSON.parse(read('explorer/host-params-planets.json'));
+ const rows=[];
+ for(const [host,planet] of [['WASP-33','WASP-33 b'],['KELT-9','KELT-9 b'],['HAT-P-7','HAT-P-7 b'],['HD 189733','HD 189733 b']]){
+  const m=T.system(host),q=m.plotted.find(p=>p.name===planet),sp=T.spinOf(m.star);
+  const archive=file.planets[planet].po;
+  assert(Array.isArray(archive),planet+' has a packed λ');
+  const o=H.obliquity(planet);
+  assert.equal(o.lambda,archive[0],planet+': HostParams carries the archive value');
+  assert(sp.lambda&&sp.lambda.v===archive[0]&&sp.planet===planet,planet+': axis uses the archive λ');
+  assert(sp.lambda.ref&&/^https?:/.test(sp.lambda.ref.url),planet+': reference link');
+  const text=T.spinNote(m.star).text;
+  assert(/^λ = .*° measured \(.+\)/.test(text),planet+': caption "'+text+'"');
+  assert(text.includes(sp.lambda.ref.label),'caption names the reference');
+  assert(!/ψ|true obliquity/i.test(text),'ψ is never shown');
+  // Geometry on the Earth-facing sky: angle between the projected axis and the projected orbit normal is |λ|
+  // (mod 180° folding), with F&W's sense (see tours.js): λ clockwise for a counterclockwise orbit.
+  const b0=E.ellipse(q,0),b1=E.ellipse(q,Math.PI/2),Nq=unit(cross(b0,b1)),S=sp.world.pole.map(x=>-x);
+  const Sp=sky(S),Np=sky(Nq);
+  const shown=Math.atan2(Np[0]*Sp[1]-Np[1]*Sp[0],Np[0]*Sp[0]+Np[1]*Sp[1])/deg;   // counterclockwise on screen
+  const q0=E.position(q,1000),q1=E.position(q,1000+q.period*.002),orbit=turn(sky(q0),sky(q1).map((x,i)=>x-sky(q0)[i]));
+  // orbit +1 (counterclockwise on screen): clockwise λ ⇒ counterclockwise angle −λ; clockwise orbit: +λ.
+  const want=-orbit*archive[0],fold=x=>((x+180)%360+360)%360-180;
+  assert(Math.abs(fold(shown-want))<1e-6,planet+': projected axis at λ from the projected orbit normal; shown '+shown.toFixed(3)+' want '+fold(want).toFixed(3));
+  // The same tilt in Systems: angle between axis and plane normal equals the Space one.
+  assert(Math.abs(angle(sp.world.pole,Nq.map(x=>-x))-angle(sp.plane.pole,[0,0,-1]))<1e-9,planet+': same tilt from the orbit normal in both views');
+  rows.push([planet,archive[0],+angle(sp.world.pole,Nq.map(x=>-x)).toFixed(2)])
+ }
+ // Reference planet and caption are deterministic.
+ assert.equal(T.spinOf(T.system('KELT-9').star),T.spinOf(T.system('KELT-9').star));
+ // Aligned system: HD 189733 b λ is consistent with 0 (|λ| < 1°), so the axis is within a degree of the orbit normal.
+ assert(rows.find(r=>r[0]==='HD 189733 b')[2]<1,'HD 189733 b: aligned within 1°');
+ // KELT-9 b is near-polar on the sky: the projected axis is ~perpendicular to the projected orbit normal.
+ const kelt=rows.find(r=>r[0]==='KELT-9 b');assert(kelt[2]>80&&kelt[2]<95,'KELT-9 b near polar');
+ // The measured frame differs from the aligned one in the frame the star is drawn with.
+ const k9=T.spinOf(T.system('KELT-9').star);
+ assert(angle(bodyY(T.starFrame(front,0,k9.world.pole)),bodyY(T.starFrame(front,0)))>10);
+ // Both views take their caption from Tours.spinNote (one text source).
+ for(const f of ['explorer/observatory.js','explorer/space-hud.js'])assert(/Tours\.spinNote\(/.test(read(f)),f+' shows the spin caption');
+ console.log('Spin axis on the orbit normal (Space and Systems), measured λ tilt, captions in both views verified.');
+ console.log(rows.map(r=>r[0]+' λ='+r[1]+'° axis–normal '+r[2]+'°').join('\n'))
+})().catch(e=>{console.error(e);process.exitCode=1});

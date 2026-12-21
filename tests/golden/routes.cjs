@@ -3,6 +3,9 @@
 // entered Space or Studio, which is where app.js creates its WebGL2 context (Sky, Systems, Earth and
 // Research draw in 2D until then), so `gl` and `picker` must both be live. `after` runs once the route has settled.
 const deck=['#deck','#dest-sky','#dest-space','#dest-earth','#dest-systems','#xSearch'];
+// The Systems star card fetches the planets file (measured λ, task 023). Wait until it has applied so the star is
+// drawn with the same spin axis on every run.
+const measured=async page=>{await page.waitForFunction(()=>typeof HostParams!=='undefined'&&HostParams.applied('planets'),null,{timeout:15000})};
 const frame=page=>page.evaluate(()=>document.getElementById('space').toDataURL('image/png'));
 module.exports=[
  {name:'sky',url:'/explorer/',controls:deck,
@@ -14,10 +17,10 @@ module.exports=[
  // Escaping atmospheres and a dust tail (task 025), Systems orbit view with the default effects.
  ...[['wasp69b','WASP-69%20b'],['gj436b','GJ%20436%20b'],['k2-22b','K2-22%20b']].map(([n,p])=>
   ({name:'systems-'+n+'-escape',url:'/explorer/?system='+p,controls:[...deck,'#sysPlay','#sysSeek']})),
- {name:'systems-kap-and-star',url:'/explorer/?system=kap%20And%20b&star=1&close=1',controls:[...deck,'#sysPlay']},
+ {name:'systems-kap-and-star',url:'/explorer/?system=kap%20And%20b&star=1&close=1',controls:[...deck,'#sysPlay'],after:measured},
  // GPU star classes (task 020, ?gl=1): Systems star close-ups. Reduced motion freezes flares and pulsation.
  ...[['kap-and','kap%20And%20b'],['kelt9','KELT-9%20b'],['trappist1','TRAPPIST-1%20b'],['8umi','8%20UMi%20b'],['wd1856','WD%201856%2B534%20b']].map(([n,p])=>
-  ({name:'systems-'+n+'-star-gl',url:'/explorer/?system='+p+'&star=1&close=1&gl=1',controls:[...deck,'#sysPlay']})),
+  ({name:'systems-'+n+'-star-gl',url:'/explorer/?system='+p+'&star=1&close=1&gl=1',controls:[...deck,'#sysPlay'],after:measured})),
  {name:'earth-horizon',url:'/explorer/?scene=earth',controls:[...deck,'#earthPlay','#earthSeek']},
  {name:'studio-ui',url:'/explorer/?film=HD%20189733%20b',controls:['#exploreTab','#studioTab','#csPlay','#csSeek','#csWide'],gl:true,
   after:async page=>{
