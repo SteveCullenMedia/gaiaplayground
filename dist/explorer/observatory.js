@@ -2,7 +2,7 @@ observatory=(()=>{
  const root=$('observatory'),canvas=$('obCanvas'),c=canvas.getContext('2d');
  const api={active:false,tick,close,system,open,layout,canvas,c};
  // Sourced parameters changed a star's class (host-params.js applies them at an idle frame): redraw once.
- if(typeof HostParams!=='undefined')HostParams.onChange((kind,phase)=>{if(phase==='applied'&&kind==='hosts'){disks.clear();needsDraw=true}});
+ if(typeof HostParams!=='undefined')HostParams.onChange((kind,phase)=>{if(phase==='applied'&&kind==='hosts'){disks.clear();needsDraw=true}else if(phase==='applied'&&kind==='planets'){needsDraw=true;if(starNote)starNote.note.textContent=starNote.compose()}});
  let scene=null,w=0,h=0,d=1,last=0,needsDraw=true,session=0;
  const pointers=new Map();
  let tap=null,retryFrame=false;
@@ -100,7 +100,7 @@ observatory=(()=>{
   else if(e.key===' '&&!e.target.matches('button,select,input')){e.preventDefault();scene.play();needsDraw=true}
  });
  const fmt=x=>Number(x.toPrecision(4)).toLocaleString('en-US',{maximumSignificantDigits:4});
- let starSeconds=0,effects=true,catalog,local,host,model,body,running=false,days=0,speed=1,rotation=0,tilt=0,zoom=1,view=0,labels=true,band=false,follow=false,hits=[];
+ let starNote=null,starSeconds=0,effects=true,catalog,local,host,model,body,running=false,days=0,speed=1,rotation=0,tilt=0,zoom=1,view=0,labels=true,band=false,follow=false,hits=[];
  const tau=Orbits.tau,speeds=[.001,.01,.1,.25,1,3,10,30,100,365.25,3652.5,36525,365250,3652500];
   let sight,phase=.5,wide=false,assume=false,ringsOn=false,scrub=null,plotArea=null;
  const ringModel=p=>ringsOn&&body===p?Sight.ringFor(p):null;
@@ -356,7 +356,7 @@ observatory=(()=>{
   configureSight(p,changed);physical(p);
   put('sysDetails',p.star?'Star details':'Planet details');
   $('sysDetails').onclick=()=>TargetInspector.open(p.star?host.name:p.name,p.star?host:null,view===3?sight?.cycle??requestedCycle:null);
-  const card=$('sysCard');card.replaceChildren();
+  const card=$('sysCard');card.replaceChildren();starNote=null;
   const title=document.createElement('h2');title.textContent=p.star?hostName(host):p.name;card.append(title);
   const fact=(key,value)=>{
    const row=document.createElement('div'),b=document.createElement('b');row.className='ob-fact';
@@ -373,10 +373,13 @@ observatory=(()=>{
    const kind=StellarClass.of(p);
    if(view<2){
     const note=document.createElement('p');
-    note.textContent=kind.regime==='unknown'?'Temperature unknown: drawn as a neutral grey disk, not a Sun-like star.':
+    const compose=()=>kind.regime==='unknown'?'Temperature unknown: drawn as a neutral grey disk, not a Sun-like star.':
      kind.regime==='pulsar'?'Neutron star: shown as a marker, not to scale.':
      kind.compact?kind.caption+'.':
-     (kind.rapid?'Rapid rotation makes the poles brighter than the equator ('+kind.source.label.replace(/^.*· /,'')+'). ':kind.pulsator?'Observed '+kind.pulsator+' pulsator ('+kind.source.label.replace(/^.*· /,'')+'). ':'')+'Spin axis assumed aligned with the orbits. The moving brightness patterns are illustrative. Drag to rotate or press Play to animate.';
+     (kind.rapid?'Rapid rotation makes the poles brighter than the equator ('+kind.source.label.replace(/^.*· /,'')+'). ':kind.pulsator?'Observed '+kind.pulsator+' pulsator ('+kind.source.label.replace(/^.*· /,'')+'). ':'')+(n=>n.text+' '+(n.detail?n.detail+' ':''))(Tours.spinNote(p,model))+'The moving brightness patterns are illustrative. Drag to rotate or press Play to animate.';
+    note.textContent=compose();starNote={note,compose};
+    // The star card was opened: fetch the planets file once so a measured λ can replace the aligned default.
+    if(typeof HostParams!=='undefined'&&model.plotted[0])HostParams.want(null,model.plotted[0].name);
     card.append(note)
    }
   }
@@ -537,7 +540,7 @@ observatory=(()=>{
  function bodyAt(p,x,y,r,angle=0,phase=.6,local=null){
   if(x+r*4<0||x-r*4>w||y+r*4<0||y-r*4>h)return;
   const detailed=local&&r>0&&(p.star||r<2*Math.max(w,h));
-  if(detailed&&p.star)Tours.sun(c,p,x,y,r,starSeconds,{rotation,tilt});
+  if(detailed&&p.star)Tours.sun(c,p,x,y,r,starSeconds,{rotation,tilt,model});
   else if(p.star&&r>0){
    const size=Math.max(.01,4*r),glow=c.createRadialGradient(x,y,0,x,y,size);
    const tint={blue:'#76bdff',yellow:'#ffc164',red:'#ff632c',neutral:'#b9bec6'}[StellarClass.of(p).colourBand];
