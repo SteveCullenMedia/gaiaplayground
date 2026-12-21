@@ -36,8 +36,10 @@ const storage={
 }
 const source=read('explorer/sw.js')
 const base='https://example.org'
-const files=runInNewContext(source+';resources',{self:{addEventListener:(k,f)=>listeners[k]=f},caches:storage,Response,URL,location:{origin:base},
+let hang=false
+const files=runInNewContext(source+';resources',{self:{addEventListener:(k,f)=>listeners[k]=f},caches:storage,Response,URL,location:{origin:base},AbortController,setTimeout,clearTimeout,
  fetch:async path=>{
+  if(hang&&typeof path!=='string')return new Promise(()=>{})
   if(typeof path!=='string'||path===failed)throw Error('Offline')
   const key=path.endsWith('/')?path+'index.html':path
   const bytes=readFileSync(new URL('../dist'+key,import.meta.url))
@@ -60,5 +62,14 @@ for(const path of files){
  const answer=await pending
  assert.ok(answer.bytes.length>0,path)
 }
-console.log('Offline reload passed for '+files.length+' assets after a failed update.')
+// A network that never answers falls back to the offline pack after the worker's timeout instead of hanging.
+hang=true
+{
+ let pending;const t0=Date.now()
+ listeners.fetch({request:{url:base+'/app.js?v=t',method:'GET',mode:'no-cors'},respondWith:p=>pending=p})
+ const answer=await pending,waited=Date.now()-t0
+ assert.ok(answer.bytes.length>0&&waited>=3000&&waited<6000,'slow network fallback after '+waited+' ms')
+}
+hang=false
+console.log('Offline reload passed for '+files.length+' assets after a failed update; a stalled network falls back to the pack.')
 
