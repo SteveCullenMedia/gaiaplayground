@@ -18,3 +18,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-21 08:08 UTC · task 015 GPU planets on the StarGL foundation, then hot-Jupiter day-night, hotspot offset and tidal shape · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/015.md`
 - 2026-12-21 08:23 UTC · task 013 Test guardrails: golden-image + CSS smoke suite, repair the DOM harnesses, wire into the gate · sonnet / high · cost $3 est · **merged** · gate pass · handoff `sessions/013.md`
 - 2026-12-21 08:37 UTC · task 016 Fix stellar spin orientation (axis along orbit normal, prograde) with regression test · opus / medium · cost $6 est · **merged** · gate pass · handoff `sessions/016.md`
+- 2026-12-21 08:50 UTC · task 018 Studio you can trust: repeatable export with sound, always-on provenance, credits, autosave and undo · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/018.md`
