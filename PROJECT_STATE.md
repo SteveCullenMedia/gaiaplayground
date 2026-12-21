@@ -8,12 +8,15 @@ Wave 1: six parallel read-only review sessions (tasks 001-006). Each pushes `tas
 
 Wave 1b (started 07:10 UTC, Steve asked for maximum parallelism and the photoreal push): 007 taxonomy spec session_01QN8A2aoBPG4bEvMzhNw88q · 008 GPU star renderer session_01QN8A2aVeSB3YVJ9PP56igx · 009 host parameters session_01QN8A2aRj2xbfzxgaAQRyqo. At 009 merge: register scripts/host-params-test.cjs in orbit-test.mjs.
 
+Merged: 005 UX review, 002 science review (07:15 UTC).
+Wave 2 fixes (started ~07:20): 010 StellarClass · 011 UX quick fixes · 012 transit geometry + limb darkening. 008/010/011/012 all bump sw.js and the shell patch: expect small conflicts; the second to merge merges the integration branch in.
+
 ## Queued (write briefs when inputs land)
 - 010 GPU planets on the 008 foundation (needs 008 + 007).
 - 011 Star classes on GPU: rapid-rotator Roche shapes, giants/supergiant convection, M-dwarf flares, Be disks... (needs 008 + 007 + 009).
 - 012 Planet effects: escaping atmospheres for observed cases first, day-night/hotspots, lava worlds, dust tails, Roche-distorted WASP-12 b (needs 007 + 010).
 - 013 Wire host-params.json into the app with evidence badges (needs 009).
-- 014 UI/UX overhaul from 005 findings (needs 005). Default for hypothetical effects: shown with an Observed / Inferred / Illustrative badge, plus an "observed only" switch.
+- 014 UX structure from 005: target spine across workspaces (A), Systems rail tabs (#4), naming (#3), Research honest observer setup (#6), accessibility landmarks (#10). Wait for 004 architecture review (shared observatory code). Default for hypothetical effects: shown with an Observed / Inferred / Illustrative badge, plus an "observed only" switch.
 
 ## Next
 1. As each review finishes: read `sessions/NNN.md` and the report summary, merge with `tools/merge-task.sh NNN-slug`.
@@ -21,7 +24,7 @@ Wave 1b (started 07:10 UTC, Steve asked for maximum parallelism and the photorea
 3. Decisions for Steve go as options with a recommendation.
 
 ## Budget (estimates; cloud session costs are not reported back)
-Wave 1 caps: 001 $8 · 002 $8 · 003 $8 · 004 $8 · 005 $5 · 006 $4 = $41 est. Wave 1b: 007 $8 · 008 $8 · 009 $5 = $21 est. Running total $62 est.
+Wave 1 caps: 001 $8 · 002 $8 · 003 $8 · 004 $8 · 005 $5 · 006 $4 = $41 est. Wave 1b: 007 $8 · 008 $8 · 009 $5 = $21 est. Wave 2: 010 $8 · 011 $3 · 012 $8. Running total $81 est.
 
 ## Next coordinator prompt
 `You are the coordinator for Gaia Explorer. Read docs/COORDINATOR.md and PROJECT_STATE.md, then continue from "Next". Do not read docs/LOG.md or old handoffs unless the handbook tells you to.`
