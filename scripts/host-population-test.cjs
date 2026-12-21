@@ -37,6 +37,7 @@ async function test(){
  // With no Explorer extension the original Playground behavior remains intact.
  run(`selectLayer(1);assert.equal(hostSolo,false);assert.equal(hostSubset.length,3333);
   hostMode=false;hostRadius=100;selectLayer(4);location.search='?discover=4&hosts=2283&only=1'`);
+ run(require('./url-module.cjs').source,'explorer-url.js');
  run(read('explorer/host-population.js'),'host-population.js');
  run(`$('discOpen').click()`);
  await new Promise(setImmediate);
