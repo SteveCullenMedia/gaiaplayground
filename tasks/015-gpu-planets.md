@@ -1,7 +1,7 @@
 ---
 id: 015
 title: GPU planets on the StarGL foundation, then hot-Jupiter day-night, hotspot offset and tidal shape
-status: doing
+status: done
 gate: 3
 model: opus
 effort: high
