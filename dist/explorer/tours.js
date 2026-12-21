@@ -406,6 +406,8 @@ const Tours=(()=>{
    const a=ref.angle||0,u=vdot(b.A,d),w=vdot(b.B,d);
    const dp=[u*cos(a)-w*sin(a),u*sin(a)+w*cos(a),nd],plane=vrot([0,0,1],vunit(dp),th);
    value={planet:ref.name,lambda,world:{pole:world.map(x=>-x)},plane:{pole:plane.map(x=>-x)}}
+   // Aligned axis of the same planet (no λ), for renderers that carry their own.
+   value.aligned=lambda?{world:{pole:b.N.map(x=>-x)},plane:{pole:vrot([0,0,1],vunit(dp),0).map(x=>-x)}}:value
   }
   spins.set(model,{measured,value});
   return value
@@ -830,7 +832,10 @@ const Tours=(()=>{
   const star=surface(p,true).photosphere;
   // Space draws pass an eye, Systems and tours a plane rotation. Both put
   // the axis on the orbit normal (or the measured λ tilt) via spinOf.
-  const spin=view&&(view.eye||view.rotation!==undefined)?spinOf(p,view.model):null;
+  let spin=view&&(view.eye||view.rotation!==undefined)?spinOf(p,view.model):null;
+  // The GPU Roche shape (star-gl orient, task 020) applies its own cited λ on top of
+  // the frame, so it keeps the aligned frame; applying the archive λ too would count it twice.
+  if(spin&&typeof StarGL!=='undefined'&&StarGL.active()&&StellarClass.RAPID?.[p.name]?.shape)spin=spin.aligned;
   const frame=starFrame(view,star.tilt,view?.eye?spin?.world?.pole:spin?.plane?.pole);
   c.save();c.translate(x,y);c.globalCompositeOperation='lighter';c.shadowBlur=0;
   c.lineCap='round';c.lineJoin='round';
