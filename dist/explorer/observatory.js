@@ -106,7 +106,7 @@ observatory=(()=>{
  const ringModel=p=>ringsOn&&body===p?Sight.ringFor(p):null;
  let limb=true,dual=false,archiveIndex=-1;
  const sectors={};
- let stopAt=null,linearU=.54,planetPpm=100,requestedCycle=null;
+ let stopAt=null,linearU=null,planetPpm=100,requestedCycle=null;
  const contacts=['First contact','End of ingress','Conjunction','Start of egress','Last contact'];
  const phaseAt=(g,i)=>g.contacts[i]==null?null:.5+g.contacts[i]*g.duration/g.unit/g.span;
  $('stepContact').onclick=()=>{
@@ -117,7 +117,14 @@ observatory=(()=>{
   if(stopAt==null){phase=0;stopAt=stops[0]}
   running=true;needsDraw=true;updateClockUI();showPanel(false)
  };
+ // linearU null = the star's own Claret (2017) quadratic law, the same one the
+ // Signals TESS chart uses; a number is the user's linear override.
  $('linearU').oninput=()=>{linearU=+$('linearU').value;limb=true;refreshSight(false)};
+ const autoLaw=document.createElement('button');autoLaw.id='autoLaw';autoLaw.type='button';autoLaw.textContent='Use the star\u2019s tabulated law';autoLaw.hidden=true;
+ autoLaw.onclick=()=>{linearU=null;limb=true;refreshSight(false)};
+ $('linearU').closest('label').after(autoLaw);
+ // The per-star grid arrives after first paint; redraw once so the law switches from the assumed 0.54.
+ if(typeof Photometry.load==='function')Photometry.load('/explorer/limb-darkening.json').then(g=>{if(g&&linearU==null&&sight&&model&&body)refreshSight(false)}).catch(()=>{});
  $('planetPpm').onchange=()=>{
   const f=$('planetPpm');
   if(f.value===''||!Number.isInteger(+f.value)||+f.value<0||+f.value>10000){f.value=planetPpm;return}
@@ -137,9 +144,10 @@ observatory=(()=>{
  }
  function orbitGeometry(p){return Photometry.configure(Sight.geometry(model.star,p),0)}
  function buildLight(g){
-  Photometry.configure(g,limb && !ringsOn ? linearU : 0);
-  $('linearU').disabled=ringsOn;$('linearU').value=String(linearU);$('planetPpm').value=String(planetPpm);
-  put('uRead',linearU.toFixed(2));$('stepContact').hidden=!g.valid||!g.through;
+  Photometry.configure(g,limb && !ringsOn ? (linearU??undefined) : 0);
+  $('linearU').disabled=ringsOn;$('linearU').value=String(linearU??Math.min(1,Math.max(0,+g.u.toFixed(2))));$('planetPpm').value=String(planetPpm);
+  autoLaw.hidden=linearU==null;
+  put('uRead',linearU==null?(g.ld.linear?'assumed 0.54':'quadratic (star)'):linearU.toFixed(2));$('stepContact').hidden=!g.valid||!g.through;
   put('sampleRead','');$('toVisit').hidden=true;
   g.shadow=Photometry.eclipse(g);g.ppm=g.shadow==null?0:planetPpm;
   g.scene=model.planets.map(orbitGeometry);
@@ -155,7 +163,7 @@ observatory=(()=>{
    const b=$('jump'+name);b.disabled=g.contacts[i]==null;
    b.onclick=()=>{switchWindow(false);running=false;phase=.5+g.contacts[i]*g.duration/g.unit/g.span;needsDraw=true;updateClockUI();showPanel(false)}
   });
-  put('orbitNote',(g.e?'Eccentric · e '+g.e.toFixed(3)+' · ω '+OrbitData.angles[g.p.name]+'°':'Circular approximation')+(g.u?' · assumed linear u = '+linearU.toFixed(2):'')+
+  put('orbitNote',(g.e?'Eccentric · e '+g.e.toFixed(3)+' · ω '+OrbitData.angles[g.p.name]+'°':'Circular approximation')+(g.u?' · limb darkening: '+g.ld.label+(g.ld.linear||linearU!=null?'':' (doi:10.1051/0004-6361/201629705)'):'')+
    (g.pair?' · Approximate overlap from linear ephemerides. Aligned nodes, no timing variations.':'')+(wide&&g.shadow!=null?' · Illustrative planet light of '+planetPpm+' ppm.':''));
   const info=OrbitData.tess[body.name];
   $('tessBox').hidden=!info||wide||!!g.pair||!g.through;
@@ -672,7 +680,7 @@ observatory=(()=>{
   if(!p)return;
   running=false;labels=a.labels;band=a.band;effects=a.effects!==false;setView(a.view);select(p);
   ({rotation,tilt,zoom,days,speed,follow}=a);$('sysSpeed').value=speed;
-  linearU=a.linearU??.54;planetPpm=a.planetPpm??100;limb=a.limb!==false;dual=!!a.dual;archiveIndex=a.visit??-1;requestedCycle=a.cycle??null;
+  linearU=a.linearU??null;planetPpm=a.planetPpm??100;limb=a.limb!==false;dual=!!a.dual;archiveIndex=a.visit??-1;requestedCycle=a.cycle??null;
   ringsOn=!!(a.ringsOn&&Sight.ringFor(p));assume=!!a.assume;wide=!!a.wide;phase=a.phase??.5;
   $('sysRate').value=String(a.rate||1);
   if(view===3){follow=false;zoom=Math.min(9,zoom)}

@@ -64,3 +64,9 @@ dialog#targetInspector{width:min(94vw,480px);max-height:90dvh;overflow:auto;marg
 #targetInspector .hp-panel a.hp-ref:hover,.hp-panel a.hp-ref:hover{background:#98ecd922}
 .hp-panel .hp-note,.hp-panel .hp-credit{margin:10px 0 0;color:#a9bdd6;font-size:12px;line-height:1.45}
 @media(pointer:fine){#targetInspector .hp-panel a.hp-ref,.hp-panel a.hp-ref{min-height:28px;min-width:28px;margin:-4px -6px -4px 0}}
+
+/* Evidence notes for the planet picture (inspector.js): the effect first, its citation and tag beside it. */
+.ev-notes .hp-row{flex-direction:column;align-items:stretch}
+.ev-notes .hp-k{color:#dce8f8;font-size:13px}
+.ev-notes .hp-v{margin-left:0;justify-content:space-between;text-align:left}
+.ev-notes .hp-v .hp-k{color:#9fb5cf;font-size:12px}
