@@ -16,21 +16,48 @@ const StellarClass=(()=>{
  // doi:10.1086/149359) break where outer convection thins.
  const KRAFT=6250,G=5300,K=3900;
  // Rapid rotators with gravity darkening measured in their own data.
+ // shape: what the GPU path (star-gl.js, ?gl=1) needs to draw the Roche
+ // surface. incl is the angle between the spin axis and the line of sight
+ // (90 = equator-on); lambda is the sky-projected spin-orbit angle, used
+ // only to orient the drawn pole (position angle otherwise illustrative).
+ // Each number was read from the cited paper on 2026-12-21 (task 020).
  const RAPID=Object.freeze({
-  'kap And':{doi:'10.3847/2041-8205/822/1/L3',cite:'Jones et al. 2016',evidence:'interferometric rotation near 85 % of critical, i ≈ 30°'},
-  'KELT-9':{doi:'10.3847/1538-3881/ab8fa3',cite:'Ahlers et al. 2020',evidence:'gravity-darkened TESS transit'},
-  'WASP-189':{doi:'10.1051/0004-6361/202038677',cite:'Lendl et al. 2020',evidence:'gravity-darkened CHEOPS transit'},
+  'kap And':{doi:'10.3847/2041-8205/822/1/L3',cite:'Jones et al. 2016',evidence:'interferometric rotation near 85 % of critical, i ≈ 30°',
+   shape:{omegaCrit:.85,incl:30,basis:'Ω/Ω_crit ≈ 0.85 and i ≈ 30° (Jones et al. 2016)'}},
+  'KELT-9':{doi:'10.3847/1538-3881/ab8fa3',cite:'Ahlers et al. 2020',evidence:'gravity-darkened TESS transit',
+   // Ahlers et al. 2020: R_eq/R_pol = 1.089 ± 0.017, i★ = 52° measured
+   // from equator-on (their convention), so 38° from the line of sight;
+   // λ = −84.8° (Gaudi et al. 2017, doi:10.1038/nature22392, their Table 1).
+   shape:{flattening:1.089,incl:38,lambda:-84.8,basis:'R_eq/R_pol = 1.089 and i★ = 52° from equator-on (Ahlers et al. 2020)'}},
+  'WASP-189':{doi:'10.1051/0004-6361/202038677',cite:'Lendl et al. 2020',evidence:'gravity-darkened CHEOPS transit',
+   // Lendl et al. 2020 Table 2: I★ = 75.5°, v sin i = 93.1 km/s, M★ = 2.03,
+   // R★ = 2.36, λ = 86.4°. ω follows from v sin i / sin I★ (inferred).
+   shape:{incl:75.5,vsini:93.1,ms:2.03,rs:2.36,lambda:86.4,basis:'v sin i = 93.1 km/s and I★ = 75.5° (Lendl et al. 2020); rotation rate inferred'}},
+  // Gravity darkening measured, but ω and i are not wired yet: no shape.
   'KOI-13':{doi:'10.1088/0067-0049/197/1/10',also:'10.1088/0004-637X/805/1/28',cite:'Barnes et al. 2011; Masuda 2015',evidence:'gravity-darkened Kepler transit'}
  });
- // Hosts with observed pulsations.
+ // Hosts with observed pulsations. period (hours) only where a source
+ // gives the frequency: WASP-33 shows signals near 21 cycles per day with
+ // ~1 mmag semi-amplitude (Herrero et al. 2011, doi:10.1051/0004-6361/201015875).
  const PULSATORS=Object.freeze({
-  'WASP-33':{type:'δ Scuti',doi:'10.1111/j.1365-2966.2010.16922.x',cite:'Collier Cameron et al. 2010'},
+  'WASP-33':{type:'δ Scuti',doi:'10.1111/j.1365-2966.2010.16922.x',cite:'Collier Cameron et al. 2010',
+   period:24/21,mmag:1,periodDoi:'10.1051/0004-6361/201015875',periodCite:'Herrero et al. 2011'},
   'HR 8799':{type:'γ Doradus',doi:'10.1086/301134',cite:'Gray & Kaye 1999'}
  });
- // Flaring M dwarfs drawn with the strongest magnetic activity.
+ // Flaring M dwarfs drawn with the strongest magnetic activity. flares:
+ // the published count over the published monitoring time, the energy
+ // range and the power-law index of dN/dE ∝ E^−α. TRAPPIST-1: 42 flares in
+ // 100,337 K2 one-minute frames (≈68.3 d), 1.26e30–1.24e33 erg, α = 1.59
+ // (Vida et al. 2017). doi:10.3847/1538-3881/ae28cb, cited here before, is
+ // the JWST TRAPPIST-1 e/b programme paper (Allen et al. 2026), whose
+ // abstract reports no flares. Proxima: 24 flares of 10^30.6–10^33.5 erg in
+ // two years of Evryscope monitoring (Howard et al. 2018); α = 1.68 from
+ // MOST (Davenport et al. 2016, as quoted by Vida et al. 2017).
  const ACTIVE=Object.freeze({
-  'TRAPPIST-1':{label:'Flares on TRAPPIST-1 · NASA',url:'https://science.nasa.gov/astrophysics/programs/cosmic-origins/community/ir-stig-seminar-nov-06-2023/',doi:'10.3847/1538-3881/ae28cb'},
-  'Proxima Cen':{label:'Superflare · Howard et al. 2018',doi:'10.3847/2041-8213/aacaf3'}
+  'TRAPPIST-1':{label:'Flares on TRAPPIST-1 · NASA',url:'https://science.nasa.gov/astrophysics/programs/cosmic-origins/community/ir-stig-seminar-nov-06-2023/',doi:'10.3847/1538-4357/aa6f05',
+   flares:{count:42,days:68.3,emin:1.26e30,emax:1.24e33,alpha:1.59,cite:'Vida et al. 2017',basis:'42 flares in 68 days of K2 data'}},
+  'Proxima Cen':{label:'Superflare · Howard et al. 2018',doi:'10.3847/2041-8213/aacaf3',
+   flares:{count:24,days:730,emin:10**30.6,emax:10**33.5,alpha:1.68,cite:'Howard et al. 2018',basis:'24 large flares in two years of Evryscope monitoring'}}
  });
  // Compact hosts named without a catalog radius.
  const COMPACT=Object.freeze({

@@ -218,7 +218,9 @@ const SpaceHUD=(()=>{
     const b=model.star;
     const kind=StellarClass.of(b);
     text('fact',[b.name,kind.regime==='pulsar'?'pulsar':kind.temp?Math.round(kind.temp)+' K':'temperature unknown',b.rs?units(b.rs,'R☉'):''].filter(Boolean).join('  ·  '));
-    text('scale',kind.caption)
+    // GPU path only: what the star-class renderer draws and from what.
+    const gpu=typeof StarGL!=='undefined'&&StarGL.active()&&StarGL.caption(b);
+    text('scale',gpu?kind.caption+' · '+gpu.replace(/^GPU · /,''):kind.caption)
    }else if(earth){
     text('fact',planet.name+' · Transit from Earth');text('scale','Modeled disk ratio · quiet-star flux');
     text('motion','At 1× the transit window takes 20 seconds. Drag the slider to inspect a moment. Only the selected planet contributes to the dip.');

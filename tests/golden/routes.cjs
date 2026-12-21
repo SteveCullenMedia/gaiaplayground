@@ -12,6 +12,9 @@ module.exports=[
  {name:'systems-wasp12b-orbit',url:'/explorer/?system=WASP-12%20b',controls:[...deck,'#sysPlay','#sysSeek']},
  {name:'systems-wasp12b-transit',url:'/explorer/?system=WASP-12%20b&transit=1',controls:[...deck,'#sysPlay','#sysSeek']},
  {name:'systems-kap-and-star',url:'/explorer/?system=kap%20And%20b&star=1&close=1',controls:[...deck,'#sysPlay']},
+ // GPU star classes (task 020, ?gl=1): Systems star close-ups. Reduced motion freezes flares and pulsation.
+ ...[['kap-and','kap%20And%20b'],['kelt9','KELT-9%20b'],['trappist1','TRAPPIST-1%20b'],['8umi','8%20UMi%20b'],['wd1856','WD%201856%2B534%20b']].map(([n,p])=>
+  ({name:'systems-'+n+'-star-gl',url:'/explorer/?system='+p+'&star=1&close=1&gl=1',controls:[...deck,'#sysPlay']})),
  {name:'earth-horizon',url:'/explorer/?scene=earth',controls:[...deck,'#earthPlay','#earthSeek']},
  {name:'studio-ui',url:'/explorer/?film=HD%20189733%20b',controls:['#exploreTab','#studioTab','#csPlay','#csSeek','#csWide'],gl:true,
   after:async page=>{

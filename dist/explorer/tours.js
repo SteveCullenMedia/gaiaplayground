@@ -1,6 +1,10 @@
 // Positions of host stars are in parsecs. The separate planetary camera uses
 // Keplerian motion, a common illustrative plane and compressed orbit spacing.
 const Tours=(()=>{
+ // Reduced motion freezes the GPU path's flares and pulsation at a
+ // representative phase (star-gl.js); read once, so a session is stable.
+ let reducedMotion=false;
+ try{reducedMotion=!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches}catch{}
  let index,planets,loading;
  const position=(p,t)=>Orbits.position(p,p.period>0?(t%p.period+p.period)%p.period:t);
  const systems=new Map(),tau=Math.PI*2,cos=Math.cos,sin=Math.sin;
@@ -127,7 +131,7 @@ const Tours=(()=>{
   return {a,b,c,d}
  }
  // A time-lapse composite of the photosphere and normally faint layers.
- // TRAPPIST-1 has measured H-alpha flares (doi:10.3847/1538-3881/ae28cb).
+ // TRAPPIST-1 flares frequently in K2 data (Vida et al. 2017, doi:10.3847/1538-4357/aa6f05).
  // Temperature guides the palette and contrast. The magnetic geometry,
  // rotation rate, event times and spot sizes are illustrative throughout.
  function stellarMap(body,field,width,height,seed,noise){
@@ -395,7 +399,7 @@ const Tours=(()=>{
   // and this CPU path stays the default and the fallback.
   if(stellar&&typeof StarGL!=='undefined'&&StarGL.active()){
    const map=surface(p,true);
-   const tile=StarGL.disk({key:p.name+'/'+(p.temp||0),map,t,temp:StellarClass.of(p).temp||p.temp,radius:r,context,frame:frame||starFrame(null,map.photosphere.tilt)});
+   const tile=StarGL.disk({key:p.name+'/'+(p.temp||0),map,t,temp:StellarClass.of(p).temp||p.temp,radius:r,context,frame:frame||starFrame(null,map.photosphere.tilt),body:p,still:reducedMotion});
    if(tile)return tile
   }
   // Opt-in GPU planet surface (planet-gl.js) on the same context.
@@ -734,10 +738,12 @@ const Tours=(()=>{
   atmosphere(c,star,r,t,color,frame);
   arcades(c,star,r,t,-1,frame);
   c.globalCompositeOperation='source-over';
-  c.drawImage(disk(p,r,t,true,0,0,undefined,undefined,undefined,frame,c),-r,-r,r*2,r*2);
+  // A GPU Roche-shaped star spans ±R_eq (tile.starExtent catalog radii).
+  const tile=disk(p,r,t,true,0,0,undefined,undefined,undefined,frame,c),e=tile.starExtent||1;
+  c.drawImage(tile,-r*e,-r*e,r*2*e,r*2*e);
   c.globalCompositeOperation='lighter';
   arcades(c,star,r,t,1,frame);
-  if(r>=7){
+  if(r>=7&&e===1){
    c.beginPath();c.arc(0,0,r,0,tau);c.strokeStyle='rgba('+color+',.74)';c.lineWidth=max(.65,r*.006);c.stroke()
   }
   c.restore()

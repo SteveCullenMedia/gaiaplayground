@@ -3,7 +3,7 @@
 Makes visible regressions fail the gate (review 004, finding 1). Run with `tools/golden.sh`; `tools/check.sh` runs it after the other steps. Needs only Playwright and its Chromium (preinstalled in cloud sessions). About 40 s. Without Chromium it prints `SKIP` and exits 77, and `check.sh` warns.
 
 ## What runs
-Ten baselines from nine routes (`routes.cjs`): Sky, Space Orion, Systems WASP-12 b orbit, Systems WASP-12 b transit, Systems kap And star close-up, Earth horizon, Studio (page and the 1280x720 film frame at t = 0.5), Research plan tab, Playground root.
+Fifteen baselines from fourteen routes (`routes.cjs`): Sky, Space Orion, Systems WASP-12 b orbit, Systems WASP-12 b transit, Systems kap And star close-up, five `?gl=1` GPU star close-ups (kap And, KELT-9, TRAPPIST-1, 8 UMi, WD 1856+534; task 020), Earth horizon, Studio (page and the 1280x720 film frame at t = 0.5), Research plan tab, Playground root.
 
 Each route renders at 640x480, DPR 1, `reducedMotion: 'reduce'`, UTC, `en-US`, service worker blocked, with Playwright's clock frozen at `2026-12-21T04:00:00Z` and run for 8 s. Repeat renders measured 0.000 % differing pixels in software WebGL.
 
