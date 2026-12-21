@@ -32,6 +32,12 @@ Wave 1 caps: 001 $8 · 002 $8 · 003 $8 · 004 $8 · 005 $5 · 006 $4 = $41 est.
 ## Next coordinator prompt
 `You are the coordinator for Gaia Explorer. Read docs/COORDINATOR.md and PROJECT_STATE.md, then continue from "Next". Do not read docs/LOG.md or old handoffs unless the handbook tells you to.`
 
+Merged: 006 Studio review, 009 host parameters (07:30).
+
+## Queued from 006/009
+- Studio trust: offline export with soundtrack (no wall-clock live fallback), always-on provenance tag + closing source card, TESS film NASA archive credit, undo/autosave/versioned projects (006). Depends 011 (studio.js).
+- Wire host-params into StellarClass: split hosts/planets files, lazy load, sw.js, evidence badges (009 + 010). Depends 010.
+
 ## Queued from 003/004 (write briefs when inputs land)
 - 015 URL correctness: canonical address bar after deep link, case-insensitive ?system=, one URL parser (004 #2-#4). Depends 011 (workspace.js, navigation.js).
 - 016 Cache busting: content-hash ?v= in explorer.py, scripts missing ?v=, sw network timeout (004 #6, 003 #8). After 008/010/011/012 merge (all bump sw.js).
