@@ -1,0 +1,33 @@
+{
+ "cancel": {
+  "framesAtAbort": 49,
+  "framesAfter2s": 49,
+  "shadeHidden": true,
+  "canvas": "704x396",
+  "stillShot": false,
+  "rendering": true
+ },
+ "afterCancelExport": {
+  "frames": 144,
+  "err": ""
+ },
+ "encoderThrow": {
+  "err": "Export interrupted. Try 720p or a smaller sample.",
+  "setupVisible": true,
+  "renderEnabled": true,
+  "canvas": "704x396"
+ },
+ "hiddenTab": {
+  "shadeHidden": true,
+  "frames": 21
+ },
+ "heap1080p10s": {
+  "baseMB": 74,
+  "peakMB": 238.4,
+  "blobMB": 37.3
+ },
+ "mixMs": {
+  "dawn_20s": "58 ms, 960000 samples",
+  "orbit_60s": "218 ms, 2880000 samples"
+ }
+}

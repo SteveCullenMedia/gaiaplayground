@@ -1,0 +1,14 @@
+{
+ "720p_10s": {
+  "baseMB": 15.7,
+  "peakMB": 37.6,
+  "endMB": 38.6,
+  "blobMB": 22.4
+ },
+ "1080p_10s": {
+  "baseMB": 35.2,
+  "peakMB": 51,
+  "endMB": 50.3,
+  "blobMB": 37.4
+ }
+}
