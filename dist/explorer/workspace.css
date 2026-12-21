@@ -227,3 +227,14 @@ body:not([data-scene=space]) #arrival,#chrome:has(#inspector:not([hidden])) #arr
 #studio #csVisitActions {margin:0 0 12px;gap:6px}
 #studio #csVisitActions button {min-width:0;min-height:44px;flex:1;font-size:13px;color:var(--sea)}
 #studio #csVisitActions[hidden],#studio #csVisitField[hidden]{display:none}
+/* Target chip: one target, named the same way in Explore, Research and Studio. It shrinks (with an ellipsis; the full text is in its title) instead of crowding the workspace tabs. */
+#deck #signature{min-width:0;overflow:hidden;gap:10px;justify-self:stretch}
+#xChip{display:flex;align-items:center;min-width:0;flex:0 1 auto;border:1px solid #96ffde40;border-radius:22px;background:#102a2dcc;overflow:hidden}
+#xChip[hidden]{display:none}
+#deck #xChip button{min-height:44px;background:none;border:0;color:#d4efe9;font-size:13px;white-space:nowrap}
+#deck #xChip #xTarget{display:block;min-width:0;padding:0 6px 0 14px;text-align:left;font-weight:600}
+#xTargetText{display:block;overflow:hidden;text-overflow:ellipsis}
+#deck #xChip #xTargetClear{flex:none;width:44px;min-width:44px;padding:0;font-size:20px;color:#9fb6c9}
+#deck #xChip button:hover:not(:disabled){background-color:#ffffff15}
+@media(max-width:1200px){#deck:has(#xChip:not([hidden])) #signature h1{display:none}}
+@media(max-width:610px){#deck:has(#xChip:not([hidden])) #signature .brand{display:none}}

@@ -66,6 +66,7 @@ window.Desk=(()=>{
   arrows();
   if(k!=='sky'||researching)$('begin').hidden=true;
   $('dest-discover').setAttribute('aria-label','Star groups');
+  paintChip()
  }
  function capture(){
   if(researching)frame?.contentWindow?.savePlan?.();
@@ -79,8 +80,73 @@ window.Desk=(()=>{
   const state=researching?{kind:'research',url:lastURL,title:frame?.contentWindow?.activeTarget?.()?.planet}:a;
   views.set(index,state);write(at(index),state);
   if(views.size>40)views.delete(views.keys().next().value);
-  U.sync(researching?{kind:'research'}:a)
+  U.sync(researching?{kind:'research'}:a);
+  // The chip is advisory: a failure here must never stop history capture.
+  try{follow();paintChip()}catch(e){console.warn('target chip',e)}
  }
+ // ---- Target spine: one target, named the same way in Explore, Research and Studio -------------------
+ // The target is read from whichever view is open (Systems, Space, the Research planner, a Studio planet film)
+ // and kept in this tab, so the chip survives a reload and every workspace says the same thing. Reloads and
+ // address-bar links reopen their view through ExplorerURL first; the chip then follows that view.
+ // "Clear" hides the chip until a different target is chosen or a view without a planet host is open.
+ let pin=read('target',null),cleared=read('cleared','');
+ const chip=$('xChip'),chipOpen=$('xTarget'),chipText=$('xTargetText');
+ // Spectral band from catalog Teff only (approximate Harvard bands). It names a temperature type, never a luminosity class.
+ const SPT=[[30000,'O'],[10000,'B'],[7300,'A'],[6000,'F'],[5300,'G'],[3900,'K'],[2300,'M']];
+ const band=t=>Number.isFinite(t)&&t>0?SPT.find(([min])=>t>=min)?.[1]||null:null;
+ function hostOf(name){
+  if(!name||!hostData.length)return null;
+  return hostData.find(h=>h.name===name)||hostData.find(h=>h.planets.includes(name))||null
+ }
+ // The target of the open view as {host, planet}; planet is null when the view only names a star.
+ function viewTarget(){
+  let h=null,planet=null;
+  if(researching){
+   const a=frame?.contentWindow?.activeTarget?.();
+   h=hostOf(a?.host);planet=a?.planet
+  }else if(cinema.active){
+   const p=cinema.project(false),n=p?.documentary||p?.subject;
+   h=hostOf(n);planet=n
+  }else{
+   const a=active(),ref=a.ref;
+   h=ref?.catalog==='host'?hostOf(ref.key):ref?.catalog==='gaia'?hostLookup.get(ref.key)||null:null;
+   planet=a.planet
+  }
+  if(!h)return null;
+  if(!planet||!h.planets.includes(planet))planet=h.planets.length===1?h.planets[0]:null;
+  return {host:h.name,planet}
+ }
+ function follow(){
+  if(X.busy||record||restoring)return;
+  const t=viewTarget();
+  if(!t){cleared='';write('cleared','');return}
+  if(cleared===t.host)return;
+  if(cleared){cleared='';write('cleared','')}
+  // Same star, a view that names no planet: keep the planet already chosen.
+  if(!t.planet&&pin?.host===t.host)t.planet=pin.planet;
+  if(pin?.host!==t.host||pin?.planet!==t.planet){pin=t;write('target',pin)}
+ }
+ function targetLabel(t=pin){
+  const h=t&&hostOf(t.host);if(!h)return null;
+  const type=band(h.temp),ly=Number.isFinite(h.d)?Math.round(h.d).toLocaleString('en-US')+' ly':'';
+  const detail=[type?type+'-type host':'',ly].filter(Boolean).join(', ');
+  return {name:t.planet||hostName(h),detail,title:(t.planet||hostName(h))+(type?' · '+type+'-type host (catalog Teff '+Math.round(h.temp)+' K; luminosity class not established)':'')+(ly?' · '+ly+' (NASA Exoplanet Archive distance)':'')}
+ }
+ function paintChip(){
+  const l=targetLabel();
+  chip.hidden=!l;
+  if(!l)return;
+  const text=l.name+(l.detail?' · '+l.detail:'');
+  if(chipText.textContent!==text){chipText.textContent=text;chipOpen.title=l.title+'. Open its card.';chipOpen.setAttribute('aria-label','Target: '+text+'. Open its card.')}
+ }
+ chipOpen.onclick=()=>{
+  if(!pin||record||restoring)return;
+  const h=hostOf(pin.host);if(!h)return;
+  if(pin.planet)TargetInspector.open(pin.planet);else TargetInspector.open(h.name,h)
+ };
+ $('xTargetClear').onclick=()=>{
+  cleared=pin?.host||'';write('cleared',cleared);pin=null;write('target',null);paintChip()
+ };
  function inertScenes(value){
   for(const el of [ui,$('observatory'),$('studio'),$('space')])el.inert=value;
  }
@@ -173,6 +239,7 @@ window.Desk=(()=>{
   }catch{put('sirius','Retry Sirius');note('Bright-star supplement unavailable. Reconnect to try again.')}
  };
  function welcome(){ $('layers').classList.add('closed');$('begin').hidden=false }
+ $('signature').append?.(chip);
  $('begin').onclick=dismiss;
  $('skip').onclick=dismiss;
  $('goStar').onclick=()=>X.go('space',null,{host:'TRAPPIST-1',depart:true});
@@ -239,7 +306,10 @@ window.Desk=(()=>{
    return offer('Open Studio',[['Resume '+p.name,resume],['Film '+a.planet+' · cycle '+a.cycle,()=>movie(a.ref.key,a.planet,'auto',a.cycle)]])
   }
   if(cinema.active)return;
-  const saved=X.last.get('studio'),{ref,planet,cycle}=active(),resume=()=>X.go('studio',saved);
+  const saved=X.last.get('studio'),now=active(),{ref,cycle}=now,resume=()=>X.go('studio',saved);
+  // A star with one catalog planet carries that planet, the same name the target chip shows.
+  let planet=now.planet;
+  if(!planet&&ref?.catalog==='host'){const t=viewTarget();if(t?.host===ref.key)planet=t.planet}
   if(!ref)return saved?resume():movie();
   const create=()=>ref.catalog==='host'?movie(ref.key,planet,window.SpaceFlight?.planet&&!researching?'flyby':'auto',cycle):flyby(ref);
   if(!saved)return create();
@@ -248,7 +318,7 @@ window.Desk=(()=>{
   if(!o)return resume();
   offer('Open Studio',[
    ['Resume '+saved.project.name,resume],
-   ['Make a film about '+(planet||centerName(o))+(cycle!=null?' · cycle '+cycle:''),create]
+   ['Film '+(planet||centerName(o))+(cycle!=null?' · cycle '+cycle:''),create]
   ])
  };
  $('researchLink').onclick=async()=>{
@@ -272,7 +342,7 @@ window.Desk=(()=>{
   if(current&&current.planet!==n){
    offer('Open Research',[
     ['Continue '+current.planet,()=>research()],
-    ['Research '+n,()=>target(n)]
+    ['Observe '+n,()=>target(n)]
    ])
   }else target(n)
  };
