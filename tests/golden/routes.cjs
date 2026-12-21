@@ -35,6 +35,12 @@ module.exports=[
  // CPU star, Proxima Cen (135 G, 51°, Klein et al. 2021) on the GPU star. Off by default, so every other golden is unchanged.
  {name:'systems-au-mic-field',url:'/explorer/?system=AU%20Mic%20b&star=1&close=1',controls:[...deck,'#sysPlay'],after:field},
  {name:'systems-proxima-field-gl',url:'/explorer/?system=Proxima%20Cen%20b&star=1&close=1&gl=1',controls:[...deck,'#sysPlay'],after:field},
+ // Our Solar System (task 035) at the frozen CLOCK, real ephemeris; maps=0 keeps the procedural surfaces so the
+ // goldens do not depend on 036's spacecraft maps or their decode timing.
+ {name:'systems-sol-overview',url:'/explorer/?system=Solar%20System&maps=0',controls:[...deck,'#sysPlay','#sysSeek']},
+ {name:'systems-sol-saturn',url:'/explorer/?system=Saturn&close=1&maps=0',controls:[...deck,'#sysPlay','#sysSeek']},
+ {name:'systems-sol-compare',url:'/explorer/?system=55%20Cnc',controls:[...deck,'#sysPlay','#sysSeek'],
+  after:async page=>{await page.evaluate(()=>document.getElementById('sysSolar').click());await page.waitForTimeout(300)}},
  {name:'earth-horizon',url:'/explorer/?scene=earth',controls:[...deck,'#earthPlay','#earthSeek']},
  {name:'studio-ui',url:'/explorer/?film=HD%20189733%20b',controls:['#exploreTab','#studioTab','#csPlay','#csSeek','#csWide'],gl:true,
   after:async page=>{

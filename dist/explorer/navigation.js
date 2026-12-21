@@ -23,6 +23,9 @@ const ExplorerURL=window.ExplorerURL=(()=>{
  function resolve(list,input){
   const raw=String(input??'').trim();
   if(!raw||!Array.isArray(list))return null;
+  // Our Solar System (task 035) is not in the host catalog: Sun, Sol, Solar System and the planet names open it,
+  // only when resolving against the host list (system links), never for flybys or films.
+  if(typeof Sol!=='undefined'&&typeof hostData!=='undefined'&&list===hostData){const sol=Sol.match(raw);if(sol)return sol}
   const tiers=[n=>n===raw,n=>String(n).toLowerCase()===raw.toLowerCase(),(n,k)=>k&&norm(n)===k];
   const key=norm(raw);
   for(const same of tiers){
@@ -481,6 +484,11 @@ const Explorer=(()=>{
     const choice=btn(label,fn);choice.setAttribute('aria-label',label+' · '+title);buttons.append(choice)
    }
    if(q&&norm(title)===q){buttons.hidden=false;main.setAttribute('aria-expanded','true')}
+  }
+  // Our Solar System (task 035): the Sun, Sol and every planet open the real-ephemeris system in Systems.
+  if(q&&typeof Sol!=='undefined'){
+   const sol=Sol.match($('xTerm').value)||(['sun','sol','solarsystem','oursolarsystem'].some(n=>n.startsWith(q)&&q.length>1)?{host:Sol.host,planet:null}:null);
+   if(sol)entry(sol.planet||'Solar System',sol.planet?'Solar System · real ephemeris and measured data':'The Sun and its planets · real ephemeris',[['System',()=>go('systems',null,{host:sol.planet||'Solar System'})]])
   }
   const bright=(i,n)=>entry(n,'Star · Bright sky',[
    ['Space',()=>go('space',null,{target:{catalog:'hyg',key:+i}})],['Earth',()=>go('earth',null,{star:+i})],['Film',()=>Desk.flyby({catalog:'hyg',key:+i})]
