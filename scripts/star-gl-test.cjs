@@ -150,7 +150,10 @@ async function browserChecks(browser){
  assert(await page.evaluate(()=>StarGL.active()),'?gl=1 enables the GPU path');
  // Frames for the comparison, computed by the CPU code in Node.
  const views=[null,{rotation:-.36,tilt:.88},{rotation:2.1,tilt:-.41},{eye:[0,0,4],f:[0,0,-1],r:[-1,0,0],u:[0,1,0]},camera()];
- const stars=['kap And','KELT-9','TRAPPIST-1'].map(n=>({name:n,catalog:true})).concat([{name:'Sun-like control',temp:5772}]);
+ // Parity runs the plain port (mode 0); rapid rotators now differ from the
+ // CPU on purpose (task 020 drops the fixed gravity term), so the wave
+ // stars here are pulsators without it.
+ const stars=['WASP-33','HR 8799','TRAPPIST-1'].map(n=>({name:n,catalog:true})).concat([{name:'Sun-like control',temp:5772}]);
  const jobs=[];
  for(const s of stars)for(const [i,v] of views.entries())for(const [t,r] of [[0,192],[3.6,192],[13,40]]){
   const body=s.catalog?null:{star:true,name:s.name,temp:s.temp};
@@ -166,7 +169,7 @@ async function browserChecks(browser){
    const p=j.body||Tours.system(j.name).star,n=j.r<58?96:384;
    StarGL.active=()=>false;
    const cpu=pixels(Tours.disk(p,j.r,j.t,true,0,0,undefined,undefined,undefined,j.frame),n);
-   StarGL.active=active;StarGL.disk=o=>real({...o,size:n});
+   StarGL.active=active;StarGL.disk=o=>real({...o,size:n,plain:true});
    const tile=Tours.disk(p,j.r,j.t,true,0,0,undefined,undefined,undefined,j.frame);
    StarGL.disk=real;
    const gpu=tile.width===n?pixels(tile,n):null;
@@ -189,7 +192,7 @@ async function browserChecks(browser){
  // on a facula or spot threshold can flip by a few levels, hence the max.
  for(const [i,g] of grid.entries())assert(g.mean<.1&&g.p99<=1&&g.max<=8&&g.alpha<=1,'GPU matches CPU: '+report[i]);
  const means=grid.map(g=>g.mean),p99s=grid.map(g=>g.p99),maxes=grid.map(g=>g.max);
- console.log('StarGL parity, same grid, '+grid.length+' renders (kap And, KELT-9, TRAPPIST-1, Sun-like control; 5 poses; t=0, 3.6 at 384 px, t=13 at 96 px): mean |diff| '+Math.min(...means).toFixed(3)+'-'+Math.max(...means).toFixed(3)+' levels, p99 <= '+Math.max(...p99s)+', max '+Math.max(...maxes)+'.');
+ console.log('StarGL parity (plain port), same grid, '+grid.length+' renders (WASP-33, HR 8799, TRAPPIST-1, Sun-like control; 5 poses; t=0, 3.6 at 384 px, t=13 at 96 px): mean |diff| '+Math.min(...means).toFixed(3)+'-'+Math.max(...means).toFixed(3)+' levels, p99 <= '+Math.max(...p99s)+', max '+Math.max(...maxes)+'.');
 
  // Native size: the GPU follows the radius (no 96/384 step), so its grid
  // differs from the CPU's. Point-sampling one grid at the other's centres
@@ -209,7 +212,7 @@ async function browserChecks(browser){
    return {sum,count,opaque}
   };
   const render=(gpu,size)=>{
-   const disk=StarGL.disk;StarGL.active=gpu?real:()=>false;if(size)StarGL.disk=o=>disk({...o,size});
+   const disk=StarGL.disk;StarGL.active=gpu?real:()=>false;StarGL.disk=o=>disk({...o,size,plain:true});
    try{return raw(Tours.disk(p,j.r,j.t,true,0,0,undefined,undefined,undefined,j.frame))}finally{StarGL.disk=disk;StarGL.active=real}
   };
   const cpu=render(false),gpu=render(true);
@@ -244,12 +247,12 @@ async function browserChecks(browser){
   let same=true,changed=0;for(let i=0;i<first.length;i++){if(first[i]!==back[i])same=false;if(first[i]!==moved[i])changed++}
   for(let f=0;f<60;f++)draw(5+f/30,view);
   draw(5,view);const replay=shot();let repeat=true;for(let i=0;i<first.length;i++)if(first[i]!==replay[i])repeat=false;
-  return {same,repeat,changed,status:StarGL.status(),sizes:[...sizes]}
+  return {same,repeat,changed,status:StarGL.status(),sizes:[...sizes],extent:StarGL.features(star).shape.eq}
  });
  assert(motion.same,'reverse drag restores the frame exactly');
  assert(motion.repeat,'playback then seek back repeats the frame exactly');
  assert(motion.changed>1000,'drag reveals new surface');
- assert.equal(motion.status.state,'ready');assert.deepEqual(motion.sizes,[G.bucket(480)],'dpr 2: 2*120*2 px rounded up to a bucket');
+ assert.equal(motion.status.state,'ready');assert.deepEqual(motion.sizes,[G.bucket(480*motion.extent)],'dpr 2: 2*120*2 px times the Roche extent, rounded up to a bucket');
  assert.deepEqual(errors,[],'no console errors');
  console.log('StarGL paused drag, reverse drag, 60-frame playback and seek back: exact repeats, no console errors ('+motion.status.textures+' textures cached, '+motion.status.size+' px buffer).');
 

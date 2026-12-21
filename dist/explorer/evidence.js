@@ -164,6 +164,33 @@ const Evidence=(()=>{
   }
  };
  for(const [name,note] of Object.entries(visual))stories[name].visual=Object.freeze(note);
+ // Stellar reading notes for the GPU star classes (star-gl.js, ?gl=1, task
+ // 020), keyed by host name. Non-enumerable so the planet stories above
+ // stay the only entries. Measured numbers live in stellar-class.js.
+ const stars={
+  'kap And':{title:'A star flattened by its spin',
+   observation:'CHARA interferometry shows kappa Andromedae turning at about 85% of the speed that would tear it apart, with its pole about 30° from our line of sight.',
+   interpretation:'A Roche model at that rate makes the equator about 17% wider than the pole. The gravity-darkening model of Espinosa Lara & Rieutord gives an equator about 14% cooler than the poles.',
+   art:'The drawn outline and colours follow that model at the measured rate and tilt; the surface ripples are artwork. The light curve keeps the catalog sphere.',
+   source:doi('10.3847/2041-8205/822/1/L3'),credit:'Jones et al. (2016)',evidence:'observed',short:'Spinning so fast its equator bulges'},
+  'KELT-9':{title:'Hot poles, cooler waist',
+   observation:'TESS transits of KELT-9 b are lopsided. Fitting them gives an equator 1.089 times the polar radius and a pole tilted 52° from edge-on.',
+   interpretation:'The planet crosses from a hot pole toward the cooler equator, so the dip deepens unevenly.',
+   art:'Shape and temperatures follow the measured flattening and tilt. The transit chart keeps the published spherical fit.',
+   source:doi('10.3847/1538-3881/ab8fa3'),credit:'Ahlers et al. (2020)',evidence:'observed',short:'A lopsided transit reveals a flattened star'},
+  'TRAPPIST-1':{title:'A star that flares every day or two',
+   observation:'Kepler’s K2 mission caught 42 flares from TRAPPIST-1 in about 68 days.',
+   interpretation:'Flares this frequent could keep changing the planets’ atmospheres.',
+   art:'Flares appear at that rate, sped up, with energies drawn from the measured distribution. When and where each flare happens is illustrative, as are the large spots.',
+   source:doi('10.3847/1538-4357/aa6f05'),credit:'Vida et al. (2017)',evidence:'observed',short:'42 flares in 68 days'},
+  'WASP-33':{title:'A pulsating host',
+   observation:'The star’s brightness wobbles by about a thousandth of a magnitude, near 21 cycles a day.',
+   interpretation:'These are δ Scuti pulsations: sound waves ringing through the star.',
+   art:'The surface pattern is illustrative. Its period is the measured one, slowed and brightened to be seen.',
+   source:doi('10.1051/0004-6361/201015875'),credit:'Herrero et al. (2011)',evidence:'observed',short:'A star that rings every 69 minutes'}
+ };
+ Object.values(stars).forEach(Object.freeze);
+ Object.defineProperty(stories,'stars',{value:Object.freeze(stars),enumerable:false});
  Object.values(stories).forEach(Object.freeze);
  return Object.freeze(stories)
 })();
