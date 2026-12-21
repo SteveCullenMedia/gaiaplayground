@@ -15,6 +15,7 @@ node scripts/orbit-test.mjs >/tmp/gaia-orbit.log 2>&1 || { tail -30 /tmp/gaia-or
 node scripts/studio-test.mjs --explorer >/tmp/gaia-studio.log 2>&1 || { tail -30 /tmp/gaia-studio.log; fail "studio-test.mjs --explorer"; }
 node scripts/host-params-test.cjs >/tmp/gaia-hp.log 2>&1 || { tail -20 /tmp/gaia-hp.log; fail "host-params-test.cjs"; }
 node scripts/perf-load-test.cjs >/tmp/gaia-perf.log 2>&1 || { tail -20 /tmp/gaia-perf.log; fail "perf-load-test.cjs"; }
+node scripts/studio-params-test.cjs >/tmp/gaia-sp.log 2>&1 || { tail -20 /tmp/gaia-sp.log; fail "studio-params-test.cjs"; }
 if [ "${FAST:-0}" != 1 ]; then
   node scripts/check.mjs >/tmp/gaia-check.log 2>&1 || { tail -30 /tmp/gaia-check.log; fail "check.mjs"; }
 fi

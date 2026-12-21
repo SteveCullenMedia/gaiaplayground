@@ -37,6 +37,8 @@ const TargetInspector=(()=>{
      for(const [label,path] of [['Earth sky','journey='],['System','system=']]){
       const a=make('a',label);a.href='/explorer/?'+path+encodeURIComponent(host.name)+(label==='System'?'&star=1':'');nav.append(a)
      }
+     // Sourced stellar values (first host selection loads the hosts file).
+     if(typeof HostParams!=='undefined')section.append(HostParams.panel(host.name,{gaiaId:host.id}));
      section.append(make('p','Choose a planet for Research, telescope practice or a Studio film.'),nav);
      for(const child of host.planets)nav.append(button(child,()=>open(child)))
     }
@@ -97,6 +99,7 @@ const TargetInspector=(()=>{
    }
    if(record||p)link('Telescope',research+'&tab=simulator');
    link('NASA data','https://exoplanetarchive.ipac.caltech.edu/overview/'+q);
+   if(typeof HostParams!=='undefined'&&p)section.append(HostParams.panel(parent?.name,{planet:name,gaiaId:parent?.id}));
    section.append(note,links)
   }catch{if(job===token)section.append(make('p','Catalog unavailable. Reconnect or refresh your offline pack.'))}
  }

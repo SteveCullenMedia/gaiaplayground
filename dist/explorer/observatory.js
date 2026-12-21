@@ -1,6 +1,8 @@
 observatory=(()=>{
  const root=$('observatory'),canvas=$('obCanvas'),c=canvas.getContext('2d');
  const api={active:false,tick,close,system,open,layout,canvas,c};
+ // Sourced parameters changed a star's class (host-params.js applies them at an idle frame): redraw once.
+ if(typeof HostParams!=='undefined')HostParams.onChange((kind,phase)=>{if(phase==='applied'&&kind==='hosts'){disks.clear();needsDraw=true}});
  let scene=null,w=0,h=0,d=1,last=0,needsDraw=true,session=0;
  const pointers=new Map();
  let tap=null,retryFrame=false;

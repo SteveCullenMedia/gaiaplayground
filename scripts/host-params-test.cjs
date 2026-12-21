@@ -1,14 +1,18 @@
-// Checks dist/explorer/host-params.json against hosts7.json / planets.json. Node, no dependencies.
-// Not registered in orbit-test.mjs (the coordinator registers it at merge).
+// Checks dist/explorer/host-params-hosts.json and host-params-planets.json against hosts7.json / planets.json.
+// Node, no dependencies. Run by tools/check.sh.
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const dist = path.join(__dirname, '..', 'dist');
-const file = path.join(dist, 'explorer', 'host-params.json');
-const text = fs.readFileSync(file, 'utf8');
-const doc = JSON.parse(text);
+const readText = n => fs.readFileSync(path.join(dist, 'explorer', n), 'utf8');
+const hostsText = readText('host-params-hosts.json'), planetsText = readText('host-params-planets.json');
+const text = hostsText + planetsText;
+const hostsDoc = JSON.parse(hostsText), planetsDoc = JSON.parse(planetsText);
+const ok0 = !fs.existsSync(path.join(dist, 'explorer', 'host-params.json'));
+const doc = { meta: hostsDoc.meta, hosts: hostsDoc.hosts, planets: planetsDoc.planets };
 const hosts7 = JSON.parse(fs.readFileSync(path.join(dist, 'hosts7.json'), 'utf8'));
 const planets = JSON.parse(fs.readFileSync(path.join(dist, 'planets.json'), 'utf8'));
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
+ok(ok0, 'combined host-params.json is removed');
 const HOST_NUM = ['te', 'lg', 'rs', 'ms', 'lu', 'mh', 'ag', 'vs', 'rp'];
 const PL_NUM = ['de', 'eq', 'in', 'ic', 'td', 'rr', 'ib', 'po', 'to'];
 
@@ -18,7 +22,13 @@ ok(m && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(m.generated_utc), 'meta.generat
 ok(m.credit.some(c => /NASA Exoplanet Archive/.test(c)) && m.credit.some(c => /ESA/.test(c) && /Gaia/.test(c) && /DPAC/.test(c)), 'credit lines present');
 ok(m.queries.length >= 5 && m.queries.every(q => q.service && q.adql), 'query text recorded');
 ok(m.tables.length === 2, 'tables listed');
-ok(Array.isArray(m.refs) && m.refs.length > 0 && m.refs.every(r => Array.isArray(r) && typeof r[0] === 'string' && typeof r[1] === 'string'), 'refs table shape');
+const pm = planetsDoc.meta;
+for (const [label, mm] of [['hosts', m], ['planets', pm]]) {
+  ok(Array.isArray(mm.refs) && mm.refs.length > 0 && mm.refs.every(r => Array.isArray(r) && typeof r[0] === 'string' && typeof r[1] === 'string'), label + ' refs table shape');
+  ok(mm.credit.some(c => /NASA Exoplanet Archive/.test(c)), label + ' file carries the NASA credit line');
+  ok(/^\d{4}-\d\d-\d\dT/.test(mm.generated_utc), label + ' file has a timestamp');
+}
+ok(hostsDoc.meta.generated_utc === pm.generated_utc, 'both files come from the same query');
 ok(m.classBasisKey && typeof m.classBasisKey === 'object', 'classBasisKey documented');
 
 // keys match the shipped catalogs
@@ -46,7 +56,7 @@ for (const [n, h] of Object.entries(doc.hosts)) {
 }
 
 // value arrays and refs
-const nref = m.refs.length;
+let nref = m.refs.length;
 function checkVal(where, v, dflt) {
   ok(Array.isArray(v) && typeof v[0] === 'number', where + ' value array starts with a number');
   if (!Array.isArray(v)) return;
@@ -61,7 +71,7 @@ const cnt = {};
 for (const [n, h] of Object.entries(doc.hosts)) {
   if ('r' in h) ok(Number.isInteger(h.r) && h.r >= 0 && h.r < nref, n + ' r');
   for (const c of HOST_NUM) if (c in h) { checkVal(n + '.' + c, h[c], h.r); cnt['h.' + c] = (cnt['h.' + c] || 0) + 1; }
-  if ('sp' in h) { ok(typeof h.sp[0] === 'string' && h.sp[0].length > 0, n + '.sp string'); cnt['h.sp'] = (cnt['h.sp'] || 0) + 1; }
+  if ('sp' in h) { ok(typeof h.sp[0] === 'string' && h.sp[0].length > 0, n + '.sp string'); cnt['h.sp'] = (cnt['h.sp'] || 0) + 1; if (h.sp.length === 2) ok(Number.isInteger(h.sp[1]) && h.sp[1] >= -1 && h.sp[1] < nref, n + '.sp ref index'); }
   if ('te' in h) ok(h.te[0] > 500 && h.te[0] < 100000, n + ' te plausible');
   if ('lg' in h) ok(h.lg[0] > -1 && h.lg[0] < 10, n + ' lg plausible');
   if ('rs' in h) ok(h.rs[0] > 0, n + ' rs > 0');
@@ -81,6 +91,7 @@ for (const [n, h] of Object.entries(doc.hosts)) {
     ok(!/^te/.test(h.classBasis) && h.classBasis.indexOf('teff') < 0, n + ' classBasis uses temperature');
   } else ok(!('classBasis' in h), n + ' classBasis without class');
 }
+nref = pm.refs.length;
 for (const [n, p] of Object.entries(doc.planets)) {
   if ('r' in p) ok(Number.isInteger(p.r) && p.r >= 0 && p.r < nref, n + ' r');
   for (const c of PL_NUM) if (c in p) { checkVal(n + '.' + c, p[c], p.r); cnt['p.' + c] = (cnt['p.' + c] || 0) + 1; }
@@ -98,9 +109,11 @@ ok(h['kap And'].g && h['kap And'].g.ru > 1.4 && /ruwe/.test(h['kap And'].mult ||
 ok(Object.values(h).filter(x => x.class === 'pulsar').length >= 1, 'a pulsar host is classed');
 ok(Object.values(h).filter(x => x.class === 'WD').length >= 1, 'a white-dwarf host is classed');
 const raw = Buffer.byteLength(text), gz = zlib.gzipSync(text, { level: 9 }).length;
+console.log('hosts file', Buffer.byteLength(hostsText), 'B raw,', zlib.gzipSync(hostsText, { level: 9 }).length, 'B gzip; planets file', Buffer.byteLength(planetsText), 'B raw,', zlib.gzipSync(planetsText, { level: 9 }).length, 'B gzip');
+ok(Buffer.byteLength(hostsText) < 1.5e6 && Buffer.byteLength(planetsText) < 1e6, 'each file stays under its raw budget (hosts 1.5 MB, planets 1 MB)');
 console.log('hosts', Object.keys(h).length, 'planets', Object.keys(doc.planets).length, 'refs', nref);
 console.log('counts', JSON.stringify(cnt));
 console.log('size raw', raw, 'bytes, gzip', gz, 'bytes');
-ok(raw < 3e6, 'raw size sanity (< 3 MB); brief target is 400 KB, see sessions/009.md');
+ok(raw < 3e6, 'combined raw size sanity (< 3 MB); see sessions/009.md and docs/DECISIONS.md');
 if (fails) { console.log(fails + ' failure(s)'); process.exit(1); }
 console.log('HOST_PARAMS_OK');
