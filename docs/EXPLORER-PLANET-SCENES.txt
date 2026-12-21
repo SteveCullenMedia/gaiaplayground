@@ -233,3 +233,26 @@ node scripts/studio-test.mjs --explorer and the additional media check
 GAIA_TEST_FFMPEG=1 node scripts/studio-mux-test.cjs. Refresh the offline
 pack (v22). Test touch, voice recording and final exports on iPad Safari.
 The full usability review remains on hold.
+
+21 December 2026    Stellar surfaces and camera motion    Explorer only
+
+Open /explorer/?system=kap%20And&star=1&close=1 to test the paused star.
+Drag horizontally and vertically. Press Play for a separate visual clock.
+Also try /explorer/?space=kap%20And&view=star and a TRAPPIST-1 flyby.
+The orbital plane, spin axis, activity, speed and surface patterns are
+illustrations. Keep stellar radii, timing and photometry independent.
+
+Tours.starFrame (internal to tours.js) transforms the same stellar surface,
+arches and streamers for Systems, Space and Studio. Earth transit stays
+fixed. Static thumbnails use a fixed pose. The wave treatment starts at
+7800 K with compact-object exclusions. This is an artistic transition.
+It assigns no luminosity class. The kap And treatment illustrates gravity
+darkening on the same spherical disk. No inferred oblateness, alignment,
+resolved feature or measured pulsation is passed to the scientific model.
+
+Jones et al. 2016   https://doi.org/10.3847/2041-8205/822/1/L3
+Bowman et al. 2019  https://doi.org/10.1038/s41550-019-0768-1
+Cantiello and Braithwaite 2019   https://doi.org/10.3847/1538-4357/ab3924
+
+Run node scripts/stellar-test.cjs and node scripts/space-orbits-test.cjs.
+Refresh the optional offline pack to v23. Retest on physical iPad Safari.

@@ -339,7 +339,13 @@ observatory=(()=>{
    row.textContent=key;b.textContent=value;row.append(b);card.append(row)
   };
   const value=(x,u)=>x>0?fmt(x)+' '+u:'Unknown';
-  if(p.star){fact('Radius',value(p.rs,'R☉'));fact('Mass',value(p.ms,'M☉'));fact('Temperature',value(p.temp,'K'));fact('Archive distance',value(host.d,'ly'))}
+  if(p.star){fact('Radius',value(p.rs,'R☉'));fact('Mass',value(p.ms,'M☉'));fact('Temperature',value(p.temp,'K'));fact('Archive distance',value(host.d,'ly'));
+   if(view<2&&Tours.hotSurface(p)){
+    const note=document.createElement('p');
+    note.textContent=(p.name==='kap And'?'Rapid rotation makes the poles brighter than the equator. ':'')+'The moving brightness patterns are illustrative. Drag to rotate or press Play to animate.';
+    card.append(note)
+   }
+  }
   else{
    if(Sight.ringFor(p))fact('Rings','Hypothesis only');
    fact(ringsOn?'Catalog radius':'Radius',value(p.r,'R⊕')+(p.estimated?' · estimated':''));
@@ -400,8 +406,8 @@ observatory=(()=>{
    const requested=model.planets.find(p=>p.name.toLowerCase()===name.toLowerCase());
    if(requested)select(requested);
    const params=link||new URLSearchParams(location.search);
-   if(h&&params.get('system')===name&&params.get('close')==='1'&&!params.has('transit')&&body.radius){layout();$('closeOrbit').click()}
    if(h&&params.get('system')===name&&params.has('star'))select(model.star);
+   if(h&&params.get('system')===name&&params.get('close')==='1'&&!params.has('transit')&&body.radius){layout();$('closeOrbit').click()}
    if(h&&params.get('system')===name&&params.get('transit')==='1'){
     requestedCycle=params.has('cycle')?Number(params.get('cycle')):null;archiveIndex=params.has('tess')?0:-1;dual=params.has('overlap');setView(3);if(Sight.ringFor(body)&&params.get('rings')==='1'){ringsOn=true;select(body)}
    }
@@ -487,18 +493,15 @@ observatory=(()=>{
  api.filmDisk=(p,r,z)=>disk(p,r,z);api.suspend=()=>{running=false;approach=null;needsDraw=true};
  api.portrait=(name,temp)=>{
   const tile=document.createElement('canvas');tile.width=392;tile.height=192;
-  const ctx=tile.getContext('2d'),g=ctx.createRadialGradient(196,96,62,196,96,168);
-  g.addColorStop(0,temp>7000?'#619effae':temp>4600?'#ffce83af':'#fa6728ae');g.addColorStop(1,'#090f1a00');
-  ctx.fillStyle=g;ctx.fillRect(0,0,tile.width,tile.height);
-  ctx.drawImage(disk({star:true,temp,name},80,1),120,20,152,152);
+  Tours.sun(tile.getContext('2d'),{star:true,name,temp},196,96,76,0);
   tile.setAttribute('aria-label','Illustrative stellar surface at '+temp+' K');
   return tile
  };
  const circle=(x,y,r)=>{c.beginPath();c.arc(x,y,r,0,tau)};
  function bodyAt(p,x,y,r,angle=0,phase=.6,local=null){
   if(x+r*4<0||x-r*4>w||y+r*4<0||y-r*4>h)return;
-  const detailed=local&&r>0&&r<2*Math.max(w,h);
-  if(detailed&&p.star)Tours.sun(c,p,x,y,r,starSeconds);
+  const detailed=local&&r>0&&(p.star||r<2*Math.max(w,h));
+  if(detailed&&p.star)Tours.sun(c,p,x,y,r,starSeconds,{rotation,tilt});
   else if(p.star&&r>0){
    const size=Math.max(.01,4*r),glow=c.createRadialGradient(x,y,0,x,y,size);
    const tint=p.temp>7000?'#76bdff':p.temp>4600?'#ffc164':'#ff632c';
@@ -540,7 +543,7 @@ observatory=(()=>{
   const unit=.32*Math.min(dx,dy)/Math.max(...bodies.map(p=>p.radius));
   bodies.forEach((p,i)=>{
    const x=10+dx*(i%cols+.5),y=65+dy*(Math.floor(i/cols)+.45);
-   bodyAt(p,x,y,p.radius*unit);
+   bodyAt(p,x,y,p.radius*unit,0,.6,p.star?{}:null);
    textLine(dx<120&&!p.earth&&!p.star?p.name.split(' ').at(-1):p.name,x,y+dy*.36,p===body?'#9affed':'#eef7ff','center',12);
    textLine(fmt(ringModel(p)?.radius||p.radius/Orbits.earth)+' R⊕'+(ringModel(p)?' model':p.estimated?'*':''),x,y+dy*.36+17,'#b9c9dc','center',12)
   });

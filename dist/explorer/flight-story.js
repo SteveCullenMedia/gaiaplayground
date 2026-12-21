@@ -59,7 +59,7 @@ const FlightStory=(()=>{
   c.restore()
  }
  function render(c,w,h,point,t,titles){
-  const p=add(point.p,point.v,year),{project,eye,scale}=proj3(),[x,y]=project(p);
+  const p=add(point.p,point.v,year),{project,eye,scale,f,r:right,u}=proj3(),[x,y]=project(p);
   const d=Math.hypot(...add(p,eye,-1)),short=Math.min(w,h);
   // A smooth angular-size limit keeps the surface legible even on close
   // custom passes. The radius is explicitly illustrative, not a measurement.
@@ -78,7 +78,7 @@ const FlightStory=(()=>{
    }
    if(resolved>0){
     c.globalAlpha=resolved;
-    Tours.sun(c,{star:true,name:point.name,temp},x,y,r,t*15)
+    Tours.sun(c,{star:true,name:point.name,temp},x,y,r,t*15,{eye:add(eye,p,-1),f,r:right,u})
    }
    if(titles&&t<.25){
     const alpha=1-ease((t-.13)/.12),sol=project([0,0,0]);

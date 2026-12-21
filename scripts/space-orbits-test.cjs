@@ -21,7 +21,10 @@ const world=(ctx,p,...nums)=>{
  assert(nums[2]>0);
  if(!p.star)assert(Math.abs(nums[4])<=1)
 };
-const {Orbits,S}=Function('Tours',source+';return {Orbits,S:SpaceOrbits}')({sun:world,world});
+const {Orbits,S}=Function('Tours',source+';return {Orbits,S:SpaceOrbits}')({sun(ctx,p,x,y,r,t,pose){
+ assert(pose);for(const k of ['eye','f','r','u'])finite(...pose[k]);
+ world(ctx,p,x,y,r,t)
+},world});
 const hosts=JSON.parse(read('hosts7.json')),catalog=JSON.parse(read('planets.json'));
 const get=name=>Orbits.system(hosts.find(h=>h.name===name),catalog);
 function view(m,yaw,pitch,distance=S.range(m),pivot=[0,0,0]){

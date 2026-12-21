@@ -88,6 +88,37 @@ const Tours=(()=>{
   const result={group,gas,small,temp,fluff,heat,white,tint,hot};
   cache.set(p,result);return result
  }
+ // A visual model for hot, radiative envelopes. Space photometry detects
+ // variability, not a resolved map. These traveling brightness patterns
+ // exaggerate contrast and speed. Temperature alone is not a giant class.
+ // Exclude compact remnants where identified in the catalog.
+ function hotSurface(body){
+  return body.temp>=7800&&!(body.rs>0&&body.rs<.3)&&!/^(WD |PSR |NN Ser$)/i.test(body.name)
+ }
+ function waveMap(field,width,height,noise){
+  // Two superposed wave fields with independent phases. Sample on a unit
+  // sphere so traveling fronts match across the seam and converge at poles.
+  // Bake the phase pairs once, then animate by rotating the pairs in time.
+  const a=new Float32Array(field.length),b=new Float32Array(field.length);
+  const c=new Int8Array(field.length),d=new Int8Array(field.length);
+  const phase=noise()*tau,phase2=noise()*tau;
+  const X=new Float32Array(width),Z=new Float32Array(width);
+  for(let i=0;i<width;i++){
+   const lon=(i/width-.5)*tau;X[i]=sin(lon);Z[i]=cos(lon)
+  }
+  for(let j=0;j<height;j++){
+   const lat=(j/(height-1)-.5)*Math.PI,y=sin(lat),span=cos(lat);
+   for(let i=0;i<width;i++){
+    const k=j*width+i,x=span*X[i],z=span*Z[i],warp=field[k]*span;
+    field[k]=warp+.085*(noise()-.5)*span;
+    const u=8*x+5*y-6*z+phase+warp*2,v=13*z-9*y-4*x+phase2-warp;
+    const s=23*y+12*x+9*z+2*sin(u)+warp*3,h=27*x-19*z+10*y+sin(v)+warp*5;
+    a[k]=.068*cos(u)+.045*cos(v);b[k]=.068*sin(u)+.045*sin(v);
+    c[k]=68*cos(s)+44*cos(h);d[k]=68*sin(s)+44*sin(h)
+   }
+  }
+  return {a,b,c,d}
+ }
  // A time-lapse composite of the photosphere and normally faint layers.
  // TRAPPIST-1 has measured H-alpha flares (doi:10.3847/1538-3881/ae28cb).
  // Temperature guides the palette and contrast. The magnetic geometry,
@@ -99,6 +130,13 @@ const Tours=(()=>{
   const spin=(.006+.003*noise())*(active?1.25:1);
   const tilt=(noise()-.5)*1.12;
   const regions=[];
+  if(hotSurface(body)){
+   // Jones et al. 2016, ApJL 822 L3 constrain rapid rotation for kap And.
+   // Show gravity darkening for that target only, preserving catalog radii.
+   const rapid=body.name==='kap And';
+   return {strength:0,spin:spin*(rapid?3.5:1.8),tilt,regions,hot,active,
+    rapid,waves:true,...waveMap(field,width,height,noise)}
+  }
   // Paired magnetic footpoints on a sphere. The same positions drive the
   // baked umbrae, bright plage, three-dimensional arcs and flare kernels.
   for(let i=0;i<18;i++){
@@ -159,7 +197,7 @@ const Tours=(()=>{
  }
  function surface(body,stellar){
   const style=stellar?null:look(body),gas=style?.gas;
-  const id=(stellar?'sun/':style.group+'/')+body.name+(stellar?'/'+(body.temp||0):'');
+  const id=(stellar?'sun/':style.group+'/')+body.name+(stellar?'/'+(body.temp||0)+(hotSurface(body)?'/wave':''):'');
   if(maps.has(id))return maps.get(id);
   const seed=Array.from(id).reduce((s,ch)=>Math.imul(s+ch.charCodeAt(0),1009),41);
   let photosphere;
@@ -249,7 +287,7 @@ const Tours=(()=>{
    const blend=ramp(j/(height*.065));
    for(let i=j*width;i<(j+1)*width;i++){
     field[i]*=blend;field[field.length-1-i]*=blend;
-    if(stellar){
+    if(stellar&&!photosphere.waves){
      photosphere.a[i]*=blend;photosphere.b[i]*=blend;
      photosphere.a[field.length-1-i]*=blend;photosphere.b[field.length-1-i]*=blend
     }
@@ -284,10 +322,62 @@ const Tours=(()=>{
   }
   requestIdleCallback(next)
  }
- function disk(p,r,t,stellar,phase=0,light=0,kelvin,host,distance){
+ // A stellar disk uses right, down, near coordinates. The camera moves
+ // around a fixed star. Its illustrative spin axis belongs to the object,
+ // independent of the view and of the time-lapse activity clock.
+ function starFrame(view,tilt){
+  let m;
+  if(view?.eye){
+   const {r,u,f,eye}=view,d=Math.hypot(...eye);
+   if(!(d>0))return starFrame(null,tilt);
+   // Rotate the camera basis onto the actual line of sight. Merely
+   // steering a stationary free camera must not expose a new hemisphere.
+   const n=eye.map(v=>v/d);
+   const dot=a=>a[0]*n[0]+a[1]*n[1]+a[2]*n[2];
+   const denom=1-dot(f);
+   if(denom<1e-8)return starFrame(null,tilt);
+   const tangent=a=>{
+    const k=dot(a)/denom;
+    return a.map((v,i)=>v-k*(n[i]-f[i]))
+   };
+   const x=tangent(r),y=tangent(u);
+   m=[x[0],-x[1],-x[2], -y[0],y[1],y[2], n[0],-n[1],-n[2]]
+  }else{
+   // Same projection as the orbital plane in Systems and guided tours.
+   const a=view?.rotation||0,b=view?.tilt||0;
+   const ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b);
+   m=[ca,-sa,0, sa*cb,ca*cb,-sb, sa*sb,ca*sb,cb]
+  }
+  const a=cos(tilt),b=sin(tilt);
+  for(let i=0;i<9;i+=3){
+   const x=m[i],y=m[i+1];m[i]=x*a+y*b;m[i+1]=y*a-x*b
+  }
+  return m
+ }
+ function projectStar(m,x,y,z){
+  return [m[0]*x+m[1]*y+m[2]*z,m[3]*x+m[4]*y+m[5]*z,m[6]*x+m[7]*y+m[8]*z]
+ }
+ // Invert the orthonormal frame at each visible normal. Cache the UVs
+ // between camera moves, even while the simulated star keeps spinning.
+ function starUV(mesh,m){
+  const {normal,image}=mesh;
+  if(mesh.axes?.every((a,i)=>a===m[i]))return false;
+  mesh.axes=m;
+  for(let i=3,k=0;i<image.data.length;i+=4,k+=5){
+   if(!image.data[i])continue;
+   const x=normal[k],y=normal[k+1],z=normal[k+2];
+   const a=m[0]*x+m[3]*y+m[6]*z,b=m[1]*x+m[4]*y+m[7]*z,d=m[2]*x+m[5]*y+m[8]*z;
+   normal[k+3]=Math.atan2(a,d)/tau+.5;
+   normal[k+4]=Math.asin(min(1,max(-1,b)))/Math.PI+.5
+  }
+  return true
+ }
+ function disk(p,r,t,stellar,phase=0,light=0,kelvin,host,distance,frame){
   const n=stellar?(r<58?96:384):r>55?256:r>29?144:r>12?72:32;
   const mesh=sphere(n),{image,normal,c,tile}=mesh,out=image.data;
-  if(mesh.last===p&&mesh.time===t&&mesh.phase===phase&&mesh.light===light&&mesh.kelvin===kelvin&&mesh.host===host&&mesh.distance===distance)return tile;
+  if(stellar&&!frame)frame=starFrame(null,surface(p,true).photosphere.tilt);
+  const changed=stellar&&starUV(mesh,frame);
+  if(!changed&&mesh.last===p&&mesh.time===t&&mesh.phase===phase&&mesh.light===light&&mesh.kelvin===kelvin&&mesh.host===host&&mesh.distance===distance)return tile;
   mesh.host=host;mesh.distance=distance;
   mesh.last=p;mesh.time=t;mesh.phase=phase;mesh.light=light;mesh.kelvin=kelvin;
   const map=surface(p,stellar),{field,width,height,bands,offset}=map;
@@ -315,7 +405,10 @@ const Tours=(()=>{
   // The chart uses its own photometric model and never samples this texture.
   const darken=stellar?.48-.19*ramp((T-45)/55):0;
   const warmth=1-ramp((T-38)/40);
-  const ca=cos(t*2.45),cb=sin(t*2.45);
+  const waves=map.photosphere?.waves,rate=waves?1.27:2.45;
+  const ca=cos(t*rate),cb=sin(t*rate);
+  const cc=cos(t*2.08)/1800,cd=sin(t*2.08)/1800;
+  const C=map.photosphere?.c,D=map.photosphere?.d;
   const A=map.photosphere?.a,B=map.photosphere?.b;
   for(let row=0,i=0,k=0;row<n;row++){
    const turn=flow[row],sec=invCos[row],end=(row+1)*n*4;
@@ -331,6 +424,22 @@ const Tours=(()=>{
      const aa=A[j]+(A[q]-A[j])*fx,ab=A[j+width]+(A[q+width]-A[j+width])*fx;
      const ba=B[j]+(B[q]-B[j])*fx,bb=B[j+width]+(B[q+width]-B[j+width])*fx;
      const cycle=(aa+(ab-aa)*fy)*ca+(ba+(bb-ba)*fy)*cb;
+     if(waves){
+      const c0=C[j]+(C[q]-C[j])*fx,c1=C[j+width]+(C[q+width]-C[j+width])*fx;
+      const d0=D[j]+(D[q]-D[j])*fx,d1=D[j+width]+(D[q+width]-D[j+width])*fx;
+      const ripple=cycle+(c0+(c1-c0)*fy)*cc+(d0+(d1-d0)*fy)*cd;
+      // The rotated latitude drives pole brightening. Limb darkening
+      // stays in the observer frame, independent of the spin axis.
+      const pole=frame[1]*x+frame[4]*y+frame[7]*z;
+      const gravity=map.photosphere.rapid?.32*(pole*pole-.33):0;
+      const limb=1-z,contrast=gravity+ripple+.58*grain;
+      const l=(1-(darken+.16*limb)*limb)*(1+contrast);
+      const light=l-.45*max(0,l-1),white=max(0,contrast)*118;
+      out[i]=red*light+white;
+      out[i+1]=green*light+.78*white;
+      out[i+2]=blue*(.47+.53*light-.07*limb)+.53*white;
+      continue
+     }
      const limb=1-z,activity=(grain+cycle)*convection;
      const l=(1-(darken+.23*limb)*limb)*max(.06,1+activity);
      // Bright faculae gain contrast towards the limb. A soft shoulder
@@ -400,7 +509,7 @@ const Tours=(()=>{
  // The same spin drives both the emitting strands and their surface anchors.
  // Each strand passes through the near or far hemisphere, so we draw the far
  // segments before the opaque photosphere and the near segments after it.
- function arcades(c,star,r,t,side){
+ function arcades(c,star,r,t,side,frame){
   const {spin,regions,strength,active}=star;
   if(r<16||strength<.04)return;
   const quality=r<44?0:r<100?1:2;
@@ -409,10 +518,10 @@ const Tours=(()=>{
   for(const [i,g] of regions.entries()){
    const lon=g.lon-spin*t*tau,sl=sin(lon),cl=cos(lon),sa=sin(g.lat),ca=cos(g.lat);
    const u=cos(g.angle),v=sin(g.angle);
-   const x=sl*ca,y=sa,z=cl*ca;
+   const [x,y,z]=projectStar(frame,sl*ca,sa,cl*ca);
    // Rotate the local east and south vectors into the footpoint baseline.
-   const bx=u*cl-v*sl*sa,by=v*ca,bz=-u*sl-v*sa*cl;
-   const nx=-v*cl-u*sl*sa,ny=u*ca,nz=v*sl-u*sa*cl;
+   const [bx,by,bz]=projectStar(frame,u*cl-v*sl*sa,v*ca,-u*sl-v*sa*cl);
+   const [nx,ny,nz]=projectStar(frame,-v*cl-u*sl*sa,u*ca,v*sl-u*sa*cl);
    const far=z*side;
    if(far<-(g.spread+.12)||z<-.8)continue;
    const edge=ramp((.62-Math.abs(z))*2);
@@ -494,18 +603,27 @@ const Tours=(()=>{
    }
   }
  }
- function atmosphere(c,star,r,t,color){
+ function atmosphere(c,star,r,t,color,frame){
   const strength=star.strength;
   halo(c,0,0,r*4.2,color,[[0,.49],[.24,.21],[.34,.067],[.57,.018],[1,0]]);
   halo(c,0,0,r*1.6,color,[[0,.78],[.6,.50],[.64,.27],[.72,.066],[1,0]]);
+  if(star.waves&&r>=7){
+   // Bloom at the bright limb, stronger near a rapid rotator's poles.
+   halo(c,0,0,r*1.34,'73,142,255',[[0,.12],[.746,.39],[.78,.14],[.86,.035],[1,0]]);
+   if(star.rapid)for(const sign of [-1,1]){
+    const x=sign*frame[1],y=sign*frame[4],edge=x*x+y*y;
+    halo(c,x*r*.88,y*r*.88,r*.77,'154,208,255',[[0,.47*edge],[.44,.14*edge],[1,0]])
+   }
+  }
   if(r<7||strength<.04)return;
   // A stylized, exposure-enhanced inner corona. Draw faint radial
   // threads above active regions as they approach the stellar limb.
   // Their motion follows the same spin and tilt as the bright arcades.
   if(r>=44)for(const g of star.regions){
-   const lon=g.lon-star.spin*t*tau,depth=cos(lon)*cos(g.lat);
+   const lon=g.lon-star.spin*t*tau;
+   const [px,py,depth]=projectStar(frame,sin(lon)*cos(g.lat),sin(g.lat),cos(lon)*cos(g.lat));
    if(Math.abs(depth)>.56)continue;
-   const base=Math.atan2(sin(g.lat),sin(lon)*cos(g.lat));
+   const base=Math.atan2(py,px);
    const edge=ramp(1-Math.abs(depth)/.56),bend=.17*g.skew+.025*sin(.7*t+g.phase);
    const height=.15+.35*ramp(g.high*4.2);
    for(let layer=0;layer<3;layer++){
@@ -540,18 +658,19 @@ const Tours=(()=>{
    c.strokeStyle='rgba(255,91,26,'+strength*(.27-.077*j)+')';c.stroke()
   }
  }
- function sun(c,p,x,y,r,t=0){
+ function sun(c,p,x,y,r,t=0,view){
   if(!(r>0))return;
   const color=!p.temp?'255,222,181':p.temp>7200?'150,201,255':p.temp>4600?'255,182,85':'255,75,34';
   const star=surface(p,true).photosphere;
-  c.save();c.translate(x,y);c.rotate(star.tilt);c.globalCompositeOperation='lighter';c.shadowBlur=0;
+  const frame=starFrame(view,star.tilt);
+  c.save();c.translate(x,y);c.globalCompositeOperation='lighter';c.shadowBlur=0;
   c.lineCap='round';c.lineJoin='round';
-  atmosphere(c,star,r,t,color);
-  arcades(c,star,r,t,-1);
+  atmosphere(c,star,r,t,color,frame);
+  arcades(c,star,r,t,-1,frame);
   c.globalCompositeOperation='source-over';
-  c.drawImage(disk(p,r,t,true),-r,-r,r*2,r*2);
+  c.drawImage(disk(p,r,t,true,0,0,undefined,undefined,undefined,frame),-r,-r,r*2,r*2);
   c.globalCompositeOperation='lighter';
-  arcades(c,star,r,t,1);
+  arcades(c,star,r,t,1,frame);
   if(r>=7){
    c.beginPath();c.arc(0,0,r,0,tau);c.strokeStyle='rgba('+color+',.74)';c.lineWidth=max(.65,r*.006);c.stroke()
   }
@@ -674,7 +793,7 @@ const Tours=(()=>{
    };
    planetsOnScreen.sort((a,b)=>a.pt[2]-b.pt[2]);
    planetsOnScreen.filter(o=>o.pt[2]<0).forEach(drawOrb);
-   c.globalAlpha=a;sun(c,model.star,x,y,rStar,u*(f.duration||15)/n);
+   c.globalAlpha=a;sun(c,model.star,x,y,rStar,u*(f.duration||15)/n,{rotation:angle,tilt:Math.acos(-tilt)});
    planetsOnScreen.filter(o=>o.pt[2]>=0).forEach(drawOrb)
   }
   c.globalAlpha=(i===0?1:fade(u/.135))*(i===n-1?1:fade((1-u)/.135));c.textAlign='left';
@@ -702,5 +821,5 @@ const Tours=(()=>{
   if(a>.02){c.globalAlpha=a;c.font='600 16px Inter';c.fillStyle='#cadaee';c.fillText('ILLUSTRATION   /   Enlarged bodies · compressed orbits'+(gas?' · '+meta.status+' · false color':''),34,38,w-68)}
   c.restore()
  }
- return {ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
+ return {hotSurface,ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
 })();

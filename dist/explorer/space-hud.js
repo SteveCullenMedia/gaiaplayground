@@ -196,7 +196,7 @@ const SpaceHUD=(()=>{
    if(star){
     const b=model.star;
     text('fact',[b.name,b.temp?Math.round(b.temp)+' K':'',b.rs?units(b.rs,'R☉'):''].filter(Boolean).join('  ·  '));
-    text('scale','Simulated chromosphere and magnetic activity')
+    text('scale',Tours.hotSurface(b)?(b.name==='kap And'?'Illustrative waves and brighter poles':'Illustrative surface waves'):'Simulated chromosphere and magnetic activity')
    }else if(earth){
     text('fact',planet.name+' · Transit from Earth');text('scale','Modeled disk ratio · quiet-star flux');
     text('motion','At 1× the transit window takes 20 seconds. Drag the slider to inspect a moment. Only the selected planet contributes to the dip.');
