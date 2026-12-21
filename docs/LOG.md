@@ -25,3 +25,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-21 10:04 UTC · task 022 One limb-darkening law everywhere; show the planet evidence notes · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/022.md`
 - 2026-12-21 10:17 UTC · task 021 StarGL quality knob and measured inputs from HostParams · opus / medium · cost $5 est · **merged** · gate pass · handoff `sessions/021.md`
 - 2026-12-21 10:24 UTC · task 023 Space view spin axis on the orbit normal; measured obliquity · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/023.md`
+- 2026-12-21 10:31 UTC · task 024 One URL parser, canonical links, case-insensitive system names · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/024.md`
