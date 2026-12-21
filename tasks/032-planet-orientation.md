@@ -1,7 +1,7 @@
 ---
 id: 032
 title: Planets tilt with the camera (spin axis on the orbit normal, in 3D)
-status: todo
+status: done
 gate: 3
 model: opus
 effort: medium

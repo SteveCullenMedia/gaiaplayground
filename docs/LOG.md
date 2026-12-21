@@ -34,3 +34,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-21 13:24 UTC · task 029 Starspots, faculae, coronal loops and prominences on active stars · opus / high · cost $9 est · **merged** · gate pass · handoff `sessions/029.md`
 - 2026-12-21 13:56 UTC · task 030 Debris and protoplanetary disks where they are imaged · opus / high · cost $7 est · **merged** · gate pass · handoff `sessions/030.md`
 - 2026-12-21 14:24 UTC · task 033 Magnetic activity, part 2: loops, prominences, field overlay, more measured stars · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/033.md`
+- 2026-12-21 14:39 UTC · task 032 Planets tilt with the camera (spin axis on the orbit normal, in 3D) · opus / medium · cost $6 est · **merged** · gate pass · handoff `sessions/032.md`
