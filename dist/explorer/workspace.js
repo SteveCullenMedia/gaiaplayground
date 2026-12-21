@@ -81,7 +81,8 @@ window.Desk=(()=>{
   views.set(index,state);write(at(index),state);
   if(views.size>40)views.delete(views.keys().next().value);
   U.sync(researching?{kind:'research'}:a);
-  follow();paintChip()
+  // The chip is advisory: a failure here must never stop history capture.
+  try{follow();paintChip()}catch(e){console.warn('target chip',e)}
  }
  // ---- Target spine: one target, named the same way in Explore, Research and Studio -------------------
  // The target is read from whichever view is open (Systems, Space, the Research planner, a Studio planet film)
@@ -238,7 +239,7 @@ window.Desk=(()=>{
   }catch{put('sirius','Retry Sirius');note('Bright-star supplement unavailable. Reconnect to try again.')}
  };
  function welcome(){ $('layers').classList.add('closed');$('begin').hidden=false }
- $('signature').append(chip);
+ $('signature').append?.(chip);
  $('begin').onclick=dismiss;
  $('skip').onclick=dismiss;
  $('goStar').onclick=()=>X.go('space',null,{host:'TRAPPIST-1',depart:true});
