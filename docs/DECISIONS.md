@@ -1,5 +1,7 @@
 # Decisions (newest first)
 
+- 2026-12-21 · Limb darkening (012): accepted Claret (2017) TESS quadratic coefficients per star even though 12 of 33 TESS targets fit slightly worse than u=0.54 (worst +5.4% RMS, WASP-8 b); with depth refit per target the worst is +1.3%, so the residual gap is catalog depth or dilution, not the law. Test asserts those bounds. Physically motivated, sourced coefficients beat a tuned constant. Systems/Research chart in observatory.js still uses linear 0.54: follow-up task.
+
 - 2026-12-21 · Stellar obliquity default (review 001 §6.1): drop the seeded random ±32° tilt; spin axis aligned with the orbit normal, captioned "assumed aligned"; measured projected obliquities (λ) from host-params.json applied later. Steve may override.
 - 2026-12-21 · Shell conflicts: every Explorer task edits the generated shell patch and the single sw.js cache number. Task 017 makes the shell a source with content-hash versions (review 004 option B) once the in-flight shell edits merge. Coordinator does not hand-resolve conflicts; workers merge the integration branch and repush.
 

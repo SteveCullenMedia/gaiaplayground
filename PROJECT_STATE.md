@@ -40,7 +40,7 @@ Next graphics after 010 merges: GPU star classes per VISUAL-TAXONOMY §4 items 3
 007 found: tours.js TRAPPIST-1 flare DOI resolves to Allen 2026 JWST programme (check); eso1741 is pi1 Gru not Betelgeuse; map taxonomy-rules h9.* names to 009 codes in the wiring task.
 
 Merged: 001 stellar review (07:45): ROOT CAUSES CONFIRMED. Spin axis lies in the orbital plane in Systems/tours/flybys (90°), stars spin backwards in Space and the transit view, TRAPPIST-1 jets screen-fixed. DOMException = 0x0 backdrop canvas in drawImage; a1ea358's size guard is the real fix (11-min soak clean).
-Conflicts, sent back to workers to merge integration in: 011, 010, 014 (shell patch, sw.js). Merge order: whichever repushes first.
+Merged 011 UX quick fixes (07:50). Sent back for conflicts: 010, 014, 012 (sw.js). 012 done otherwise: one shared transit geometry, Claret 2017 limb darkening (see DECISIONS); follow-up: observatory.js chart still linear u=0.54.
 Briefs ready: 016 spin orientation fix (start when 010 merged; obliquity default: aligned + caption, measured λ later). 017 shell as source + content-hash versions (start when 010, 011, 014, 016 merged; ends the shell conflicts).
 
 ## Queued from 006/009
