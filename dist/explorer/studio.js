@@ -64,9 +64,9 @@ cinema=(()=>{
   if(carried&&!film.documentary&&getEl('Subject').value!==carried)getEl('Subject').value=carried;
   story.textContent=carried?'Film '+carried:'Build planet film';
   lib.classList.toggle('has-target',!!carried);
-  if(carried){if(lib.firstElementChild!==$('docFilm'))lib.prepend($('docFilm'))}
-  else if($('director').nextElementSibling!==$('docFilm'))$('director').after($('docFilm'));
-  const more=$('moreFilms');if(more&&more.dataset.carried!==String(!!carried)){more.dataset.carried=String(!!carried);more.open=!carried}
+  if(carried){if(lib.firstElementChild!==$('docFilm'))lib.prepend?.($('docFilm'))}
+  else if($('director').nextElementSibling!==$('docFilm'))$('director').after?.($('docFilm'));
+  const more=$('moreFilms');if(more&&more.carried!==!!carried){more.carried=!!carried;more.open=!carried}
   getEl('VisitActions').hidden=film.cycle==null;
   write('FilmStatus',film.documentary?film.cycle==null?'Modeled transit · '+film.documentary:
     'TESS cycle '+film.cycle+' · Archived flux and default transit model.':'Fly to a star, follow its orbits and watch the planet cross.');
