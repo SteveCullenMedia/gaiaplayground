@@ -339,7 +339,8 @@ window.Desk=(()=>{
      const hit=U.resolve(list,route.name);
      if(!hit)return U.missing('system',route.name);
      const planet=hit.planet||(route.body?hit.host.planets.find(p=>U.norm(p)===U.norm(route.body)):null),name=planet||hit.host.name;
-     await X.go('systems',null,{host:name,link:U.link(route,name)},false);
+     // Saved as a new entry, as before: Back returns to the sky the link opened over.
+     await X.go('systems',null,{host:name,link:U.link(route,name)});
      if(route.view>0&&route.view<3&&X.top()==='systems')$(['sysOrbit','sysScale','sysCompare'][route.view]).click()
     }).catch(()=>note('Unable to load system.')));break;
    case 'target':
