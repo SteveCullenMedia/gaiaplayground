@@ -1,7 +1,7 @@
 ---
 id: 027
 title: One target spine across Explore, Research and Studio; one vocabulary
-status: todo
+status: done
 gate: 3
 model: sonnet
 effort: high
