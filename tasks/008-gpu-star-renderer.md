@@ -1,7 +1,7 @@
 ---
 id: 008
 title: GPU stellar surface renderer (WebGL2), behind a flag, at parity with the CPU path
-status: doing
+status: done
 gate: 1
 model: opus
 effort: high

@@ -1,7 +1,7 @@
 ---
 id: 011
 title: UX quick fixes: one-tap Studio save, target-first Studio, clipped units, first-run card, search hint, touch targets
-status: doing
+status: done
 gate: 2
 model: sonnet
 effort: medium

@@ -1,0 +1,1780 @@
+{
+ "meta": {
+  "task": "007",
+  "date": "2026-12-21",
+  "spec": "docs/design/VISUAL-TAXONOMY.md",
+  "semantics": "A rule matches when (a) the object name is in curated (curated entries carry a source in the spec), or (b) requires is non-empty, every entry holds, and, if requiresAny is present, at least one inner list holds entirely, or (c) requires is empty and some requiresAny list holds entirely. excludes vetoes any match. Curated lists are where an observation, not a catalog field, establishes the class. evidence is the level of the class assignment; each effect carries its own level. Missing fields make a condition false, never true.",
+  "conditionGrammar": "\"<field> <op> <value>\" with op one of >= <= > < == != in startsWith matches present; matches is a JS regular expression; in takes [a, b]; values are numbers or bare strings.",
+  "evidenceLevels": {
+   "observed": "measured for this object and published",
+   "inferred": "from catalog parameters through a published model, or measured for the class",
+   "illustrative": "artistic or hypothetical"
+  },
+  "fieldsToday": {
+   "host": {
+    "file": "dist/hosts7.json",
+    "fields": [
+     "name",
+     "d",
+     "p",
+     "temp",
+     "gi",
+     "v",
+     "rv",
+     "id",
+     "planets"
+    ]
+   },
+   "planet": {
+    "file": "dist/planets.json",
+    "fields": [
+     "a",
+     "period",
+     "r",
+     "mass",
+     "via",
+     "e",
+     "i",
+     "temp",
+     "flux",
+     "rs",
+     "ms",
+     "ts",
+     "discovery",
+     "method",
+     "estimated"
+    ]
+   },
+   "star": "star.rs, star.ms, star.ts = planet-row rs, ms, ts of any planet of the host (archive values)"
+  },
+  "fields009": {
+   "file": "dist/explorer/host-params.json (task 009; logical names, map to 009 short codes at merge)",
+   "host": [
+    "h9.spt",
+    "h9.teff",
+    "h9.logg",
+    "h9.rad",
+    "h9.mass",
+    "h9.lum",
+    "h9.met",
+    "h9.age",
+    "h9.vsini",
+    "h9.prot",
+    "h9.snum",
+    "h9.gaia.teff",
+    "h9.gaia.logg",
+    "h9.gaia.radius",
+    "h9.gaia.lum",
+    "h9.gaia.spt_esphs",
+    "h9.gaia.pWD",
+    "h9.gaia.pBin",
+    "h9.gaia.vbroad",
+    "h9.gaia.ruwe",
+    "h9.gaia.nss",
+    "h9.gaia.varflag",
+    "h9.gaia.varclass",
+    "h9.class",
+    "h9.classBasis"
+   ],
+   "planet": [
+    "p9.dens",
+    "p9.eqt",
+    "p9.insol",
+    "p9.incl",
+    "p9.trandep",
+    "p9.ratror",
+    "p9.imppar",
+    "p9.obliq"
+   ],
+   "varclassValues": "Gaia DR3 vari_classifier_result.best_class_name, e.g. DSCT|GDOR|SXPHE, BCEP, SPB, ACV|CP|MCP|ROAM|ROT|SXARI, BE|GCAS|SDOR|WR, ECL, ELL, LPV, YSO, SOLAR_LIKE, RS (confirm against 009 output)",
+   "sources": [
+    "https://arxiv.org/abs/2206.06416",
+    "https://arxiv.org/abs/2206.05864"
+   ]
+  },
+  "derived": {
+   "derived.logg_cat": "4.438 + log10(star.ms) - 2*log10(star.rs)  (cgs; inferred)",
+   "derived.L_cat": "star.rs^2 * (star.ts/5772)^4  (Lsun; inferred)",
+   "derived.density": "5.51 * planet.mass / planet.r^3  (g/cm3; only via == Mass and not estimated)",
+   "derived.rocheFill": "planet.r / R_L, R_L = a * 0.49 q^(2/3) / (0.6 q^(2/3) + ln(1 + q^(1/3))), q = planet.mass*3.003e-6/star.ms, a in Earth radii = planet.a*23455 (Eggleton 1983)",
+   "derived.v_crit": "437 km/s * sqrt(star.ms / (1.5*star.rs)) (approximation; catalog radius as polar radius)",
+   "derived.fluxSwing": "((1+planet.e)/(1-planet.e))^2"
+  },
+  "invariants": [
+   "Effects never change transit photometry, catalog radii, positions, orbital timing or measured flux.",
+   "Shape distortions preserve the catalog radius as the volume-equivalent radius.",
+   "Temperature or colour alone never sets a luminosity class.",
+   "Missing stays missing: no rule fires on an absent field."
+  ],
+  "ruleOrder": "Evaluate compact classes (star.pulsar, star.wd, star.sdb, star.bd) before Teff-band classes; a star can carry several classes (e.g. star.af + star.pulsator + star.rapid)."
+ },
+ "rules": [
+  {
+   "id": "star.ob",
+   "class": "O and early-B star",
+   "kind": "star",
+   "section": "1.1",
+   "requires": [
+    "host.temp >= 22000",
+    "star.rs >= 2.5",
+    "derived.logg_cat < 4.5"
+   ],
+   "requiresAny": [
+    [
+     "h9.spt startsWith O"
+    ],
+    [
+     "h9.spt matches ^B[0-2]"
+    ]
+   ],
+   "excludes": [
+    "class star.wd",
+    "class star.sdb"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "line-driven wind halo",
+     "evidence": "inferred",
+     "exaggeration": "opacity x20",
+     "disclose": "Wind made visible"
+    },
+    {
+     "name": "macroturbulent large-scale ripples",
+     "evidence": "inferred",
+     "exaggeration": "amplitude x30",
+     "timescale": "hours",
+     "disclose": "Ripples enlarged x30"
+    },
+    {
+     "name": "clump structure",
+     "evidence": "illustrative"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/0811.0487",
+    "https://arxiv.org/abs/1311.3360",
+    "https://arxiv.org/abs/1912.12300",
+    "https://arxiv.org/abs/1905.02120"
+   ],
+   "showcase": [
+    "HYG Mintaka",
+    "HYG Alnitak",
+    "HYG Hadar",
+    "HYG Mimosa"
+   ],
+   "notEnough": [
+    "host.temp alone: NN Ser, NY Vir and 2MASS J19383260+4603591 are compact",
+    "blue Gaia colour"
+   ]
+  },
+  {
+   "id": "star.be",
+   "class": "Classical Be star with decretion disk",
+   "kind": "star",
+   "section": "1.2",
+   "requires": [
+    "host.temp >= 10000",
+    "host.temp <= 30000"
+   ],
+   "requiresAny": [
+    [
+     "h9.spt matches ^B.*e"
+    ],
+    [
+     "h9.gaia.varclass == BE|GCAS|SDOR|WR"
+    ]
+   ],
+   "evidence": "observed",
+   "needs009": true,
+   "usableToday": false,
+   "effects": [
+    {
+     "name": "Keplerian gaseous decretion disk",
+     "evidence": "observed",
+     "exaggeration": "surface brightness x10",
+     "timescale": "months-decades",
+     "disclose": "Disk brightened x10"
+    },
+    {
+     "name": "rapid rotation shape",
+     "evidence": "inferred"
+    },
+    {
+     "name": "disk density waves",
+     "evidence": "illustrative"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1310.3962",
+    "https://arxiv.org/abs/astro-ph/0306277"
+   ],
+   "showcase": [
+    "HYG Achernar",
+    "HYG Cih (gam Cas)"
+   ],
+   "notEnough": [
+    "high vsini alone",
+    "emission lines alone (Herbig Ae/Be)"
+   ]
+  },
+  {
+   "id": "star.rapid",
+   "class": "Rapid rotator with interferometric shape",
+   "kind": "star",
+   "section": "1.3",
+   "requires": [],
+   "curated": [
+    "kap And",
+    "Altair",
+    "Vega",
+    "Regulus",
+    "Achernar"
+   ],
+   "evidence": "observed",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "Roche oblateness about catalog radius (volume-equivalent)",
+     "evidence": "observed",
+     "disclose": "Measured shape"
+    },
+    {
+     "name": "gravity darkening, ELR11 omega-model flux",
+     "evidence": "observed",
+     "disclose": "Colours tone-mapped"
+    },
+    {
+     "name": "intermediate-latitude temperature field",
+     "evidence": "inferred"
+    }
+   ],
+   "sources": [
+    "https://doi.org/10.1051/0004-6361/201117252",
+    "https://doi.org/10.1093/mnras/84.9.665",
+    "https://arxiv.org/abs/0706.0867",
+    "https://arxiv.org/abs/astro-ph/0603520",
+    "https://arxiv.org/abs/astro-ph/0603327",
+    "https://arxiv.org/abs/astro-ph/0501261",
+    "https://arxiv.org/abs/1105.0740",
+    "https://arxiv.org/abs/astro-ph/0306277",
+    "https://doi.org/10.3847/2041-8205/822/1/L3"
+   ],
+   "showcase": [
+    "kap And",
+    "HYG Altair",
+    "HYG Vega",
+    "HYG Regulus",
+    "HYG Achernar"
+   ],
+   "notEnough": [
+    "spectral type A/B alone",
+    "vsini without radius and mass"
+   ]
+  },
+  {
+   "id": "star.rapid.inferred",
+   "class": "Rapid rotator from vsini (shape is a lower bound)",
+   "kind": "star",
+   "section": "1.3",
+   "requires": [
+    "h9.vsini >= 0.5 * derived.v_crit"
+   ],
+   "evidence": "inferred",
+   "needs009": true,
+   "usableToday": false,
+   "effects": [
+    {
+     "name": "Roche oblateness, inclination unknown",
+     "evidence": "inferred",
+     "disclose": "Inclination unknown; shape is a lower bound"
+    },
+    {
+     "name": "gravity darkening",
+     "evidence": "inferred"
+    }
+   ],
+   "sources": [
+    "https://doi.org/10.1051/0004-6361/201117252"
+   ],
+   "showcase": []
+  },
+  {
+   "id": "star.apbp",
+   "class": "Ap/Bp chemically peculiar star",
+   "kind": "star",
+   "section": "1.4",
+   "requires": [
+    "host.temp >= 7000",
+    "host.temp <= 15000"
+   ],
+   "requiresAny": [
+    [
+     "h9.spt matches (Ap|Bp|p Si|p Sr|p Cr|p Eu)"
+    ],
+    [
+     "h9.gaia.varclass == ACV|CP|MCP|ROAM|ROT|SXARI"
+    ]
+   ],
+   "evidence": "inferred",
+   "needs009": true,
+   "usableToday": false,
+   "effects": [
+    {
+     "name": "stable abundance spots on oblique dipole",
+     "evidence": "observed for mapped stars, else inferred",
+     "exaggeration": "contrast x5-10",
+     "timescale": "rotation days",
+     "disclose": "Spot contrast x5-10"
+    },
+    {
+     "name": "spot colours",
+     "evidence": "illustrative"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1002.0025"
+   ],
+   "showcase": [
+    "HYG Cor Caroli",
+    "HYG Alioth"
+   ],
+   "notEnough": [
+    "rotational modulation alone"
+   ]
+  },
+  {
+   "id": "star.pulsator",
+   "class": "delta Scuti / gamma Dor / beta Cep / SPB pulsator",
+   "kind": "star",
+   "section": "1.5",
+   "requires": [],
+   "requiresAny": [
+    [
+     "h9.gaia.varclass in [DSCT|GDOR|SXPHE, BCEP, SPB]"
+    ]
+   ],
+   "curated": [
+    "WASP-33",
+    "bet Pic",
+    "HR 8799"
+   ],
+   "evidence": "observed",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "pulsation frequencies",
+     "evidence": "observed"
+    },
+    {
+     "name": "mode geometry Y_lm",
+     "evidence": "illustrative unless modes identified",
+     "exaggeration": "brightness x300",
+     "timescale": "0.5 h - 5 d",
+     "disclose": "Brightened x300 and slowed; real period shown"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1912.12300",
+    "https://arxiv.org/abs/1010.1173",
+    "https://arxiv.org/abs/1711.05604",
+    "https://doi.org/10.1086/301134"
+   ],
+   "showcase": [
+    "WASP-33",
+    "bet Pic",
+    "HR 8799",
+    "HYG Alfirk"
+   ],
+   "notEnough": [
+    "host.temp >= 7800 alone (current tours.js hotSurface rule)"
+   ]
+  },
+  {
+   "id": "star.af",
+   "class": "A/F main sequence, thin convection",
+   "kind": "star",
+   "section": "1.6",
+   "requires": [
+    "host.temp >= 6200",
+    "host.temp <= 9500",
+    "derived.logg_cat >= 3.9"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "weak fine granulation",
+     "evidence": "inferred",
+     "exaggeration": "contrast x3",
+     "disclose": "Granulation contrast x3 at hero scale"
+    },
+    {
+     "name": "weak limb darkening",
+     "evidence": "inferred"
+    },
+    {
+     "name": "fast rotation above Kraft break",
+     "evidence": "inferred"
+    }
+   ],
+   "sources": [
+    "https://doi.org/10.1086/149359",
+    "https://doi.org/10.1051/0004-6361/201116451"
+   ],
+   "showcase": [
+    "KELT-9",
+    "WASP-33",
+    "HAT-P-7",
+    "KOI-13"
+   ],
+   "notEnough": [
+    "host.temp alone"
+   ]
+  },
+  {
+   "id": "star.gk",
+   "class": "Solar-type G/K dwarf",
+   "kind": "star",
+   "section": "1.7",
+   "requires": [
+    "host.temp >= 3900",
+    "host.temp < 6200",
+    "derived.logg_cat >= 4.0"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "granulation ~1 Mm, 5-10 min",
+     "evidence": "inferred",
+     "exaggeration": "size x5-20",
+     "timescale": "5-10 min",
+     "disclose": "Granules enlarged x5-20"
+    },
+    {
+     "name": "sunspots in activity belts",
+     "evidence": "inferred",
+     "disclose": "Spot coverage at solar-maximum level unless sourced"
+    },
+    {
+     "name": "faculae brighter toward limb",
+     "evidence": "inferred"
+    },
+    {
+     "name": "coronal loops",
+     "evidence": "illustrative",
+     "disclose": "Loops are EUV/X-ray, shown in false colour"
+    },
+    {
+     "name": "flares",
+     "evidence": "inferred",
+     "disclose": "Flare geometry illustrative"
+    }
+   ],
+   "sources": [
+    "https://doi.org/10.12942/lrsp-2009-2",
+    "https://doi.org/10.1007/s00159-003-0018-4",
+    "https://doi.org/10.12942/lrsp-2014-4",
+    "https://doi.org/10.1007/s41116-016-0004-3",
+    "https://doi.org/10.1007/s00159-009-0020-6",
+    "https://arxiv.org/abs/1607.03494"
+   ],
+   "showcase": [
+    "eps Eri",
+    "HD 189733",
+    "51 Peg",
+    "Kepler-444"
+   ],
+   "notEnough": [
+    "host.temp alone (K giants)"
+   ]
+  },
+  {
+   "id": "star.mdwarf.active",
+   "class": "Active M dwarf",
+   "kind": "star",
+   "section": "1.8",
+   "requires": [
+    "host.temp < 3900",
+    "derived.logg_cat >= 4.5",
+    "star.ms >= 0.075"
+   ],
+   "requiresAny": [
+    [
+     "h9.prot < 10"
+    ],
+    [
+     "h9.gaia.varflag == VARIABLE"
+    ]
+   ],
+   "curated": [
+    "TRAPPIST-1",
+    "Proxima Cen",
+    "AU Mic",
+    "YZ Cet"
+   ],
+   "evidence": "observed",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "flares at published rate",
+     "evidence": "observed",
+     "exaggeration": "time x2000 (example)",
+     "timescale": "minutes",
+     "disclose": "Measured rate, sped up"
+    },
+    {
+     "name": "large cool spots",
+     "evidence": "illustrative"
+    },
+    {
+     "name": "flare times on screen",
+     "evidence": "illustrative (statistical)"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1703.10130",
+    "https://arxiv.org/abs/1804.02001",
+    "https://arxiv.org/abs/2104.09519",
+    "https://arxiv.org/abs/1901.00443",
+    "https://arxiv.org/abs/1607.03494"
+   ],
+   "showcase": [
+    "TRAPPIST-1",
+    "Proxima Cen",
+    "AU Mic",
+    "YZ Cet"
+   ],
+   "notEnough": [
+    "being an M dwarf (old M dwarfs are quiet)"
+   ]
+  },
+  {
+   "id": "star.mdwarf",
+   "class": "M dwarf (activity not established)",
+   "kind": "star",
+   "section": "1.8",
+   "requires": [
+    "host.temp < 3900",
+    "derived.logg_cat >= 4.5",
+    "star.ms >= 0.075"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "red photosphere, limb darkening",
+     "evidence": "inferred"
+    },
+    {
+     "name": "spots",
+     "evidence": "illustrative",
+     "disclose": "Off unless activity is sourced"
+    }
+   ],
+   "sources": [
+    "https://doi.org/10.1051/0004-6361/201116451"
+   ],
+   "showcase": [
+    "Barnard's star"
+   ]
+  },
+  {
+   "id": "star.bd",
+   "class": "Brown dwarf",
+   "kind": "star",
+   "section": "1.9",
+   "requires": [
+    "host.temp < 2300",
+    "star.ms < 0.075"
+   ],
+   "requiresAny": [
+    [
+     "h9.spt matches ^[LTY]"
+    ]
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "patchy clouds at L/T transition",
+     "evidence": "observed for Luhman 16B, else inferred"
+    },
+    {
+     "name": "zonal bands and planetary-scale waves",
+     "evidence": "inferred",
+     "disclose": "Band contrast x3; false-colour near-IR palette"
+    },
+    {
+     "name": "storm evolution",
+     "evidence": "illustrative",
+     "disclose": "days"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1401.8145",
+    "https://doi.org/10.1126/science.aam9848",
+    "https://arxiv.org/abs/2210.02464",
+    "https://arxiv.org/abs/2201.04711"
+   ],
+   "showcase": [
+    "WISEP J121756.91+162640.2 A",
+    "CFBDSIR J145829+101343",
+    "VHS 1256 b"
+   ],
+   "notEnough": [
+    "host.temp alone: TRAPPIST-1 (2566 K, 0.09 Msun) is a star"
+   ]
+  },
+  {
+   "id": "star.yso",
+   "class": "T Tauri / Herbig Ae/Be with disk",
+   "kind": "star",
+   "section": "1.10",
+   "requires": [],
+   "requiresAny": [
+    [
+     "h9.age < 0.02"
+    ],
+    [
+     "h9.gaia.varclass == YSO"
+    ]
+   ],
+   "curated": [
+    "PDS 70",
+    "HD 100546",
+    "AB Aur",
+    "HD 97048",
+    "HD 169142",
+    "HD 135344 A",
+    "V1298 Tau"
+   ],
+   "evidence": "observed for curated, else inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "protoplanetary disk rings and gaps",
+     "evidence": "observed for PDS 70, else illustrative",
+     "disclose": "Disk brightened x10"
+    },
+    {
+     "name": "magnetospheric accretion funnels and hot spots",
+     "evidence": "inferred",
+     "disclose": "Hot spots x3"
+    },
+    {
+     "name": "circumplanetary disk",
+     "evidence": "observed for PDS 70 c"
+    }
+   ],
+   "sources": [
+    "https://doi.org/10.1146/annurev-astro-081915-023347",
+    "https://arxiv.org/abs/1503.02649",
+    "https://arxiv.org/abs/1806.11568",
+    "https://arxiv.org/abs/1906.01486",
+    "https://arxiv.org/abs/2108.07123"
+   ],
+   "showcase": [
+    "PDS 70",
+    "V1298 Tau",
+    "HD 100546",
+    "AB Aur"
+   ],
+   "notEnough": [
+    "method == Imaging alone",
+    "HD 100546 b catalog radius is modelled, not puffy"
+   ]
+  },
+  {
+   "id": "star.subgiant",
+   "class": "Subgiant",
+   "kind": "star",
+   "section": "1.11",
+   "requires": [
+    "derived.logg_cat >= 3.5",
+    "derived.logg_cat < 3.9",
+    "host.temp >= 4800",
+    "host.temp <= 6500"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "slightly larger granulation (T/g)",
+     "evidence": "inferred"
+    }
+   ],
+   "sources": [
+    "https://doi.org/10.1086/153313"
+   ],
+   "showcase": [
+    "HD 38529",
+    "HD 27442",
+    "HD 11964"
+   ]
+  },
+  {
+   "id": "star.giant",
+   "class": "Red giant",
+   "kind": "star",
+   "section": "1.12",
+   "requires": [
+    "derived.logg_cat < 3.5",
+    "host.temp < 5500"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "giant granulation, cell count from T/g",
+     "evidence": "inferred",
+     "exaggeration": "contrast x2",
+     "disclose": "Contrast x2"
+    },
+    {
+     "name": "solar-like oscillations",
+     "evidence": "inferred",
+     "exaggeration": "x1000",
+     "timescale": "hours-days",
+     "disclose": "Brightness x1000 if shown"
+    }
+   ],
+   "sources": [
+    "https://doi.org/10.1086/153313",
+    "https://arxiv.org/abs/1109.1194",
+    "https://arxiv.org/abs/1103.5805"
+   ],
+   "showcase": [
+    "alf Tau",
+    "bet UMi",
+    "HD 18438"
+   ],
+   "notEnough": [
+    "host.temp alone (K dwarfs)"
+   ]
+  },
+  {
+   "id": "star.clump",
+   "class": "Red clump (core helium burning)",
+   "kind": "star",
+   "section": "1.12",
+   "requires": [],
+   "curated": [
+    "8 UMi"
+   ],
+   "evidence": "observed",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "core-He-burning label from asteroseismology",
+     "evidence": "observed"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1103.5805",
+    "https://arxiv.org/abs/2306.15877"
+   ],
+   "showcase": [
+    "8 UMi"
+   ]
+  },
+  {
+   "id": "star.agb_rsg",
+   "class": "AGB star or red supergiant",
+   "kind": "star",
+   "section": "1.13",
+   "requires": [],
+   "requiresAny": [
+    [
+     "star.rs >= 100"
+    ],
+    [
+     "h9.spt matches I(ab|b)?$"
+    ],
+    [
+     "h9.gaia.varclass == LPV"
+    ]
+   ],
+   "evidence": "observed for curated, else inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "few huge convection cells",
+     "evidence": "observed for pi1 Gru/Antares/Betelgeuse, else inferred",
+     "exaggeration": "time x1e6",
+     "timescale": "weeks-months",
+     "disclose": "Time-lapse x1e6"
+    },
+    {
+     "name": "dust veil episodes",
+     "evidence": "observed for Betelgeuse"
+    },
+    {
+     "name": "polar hot spot",
+     "evidence": "observed for Betelgeuse (ALMA)"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1702.05433",
+    "https://doi.org/10.1038/nature25001",
+    "https://arxiv.org/abs/1708.06372",
+    "https://arxiv.org/abs/1711.07983",
+    "https://doi.org/10.1038/s41586-021-03546-8",
+    "https://doi.org/10.1086/153313"
+   ],
+   "showcase": [
+    "HYG Betelgeuse",
+    "HYG Antares",
+    "HYG Mira"
+   ],
+   "notEnough": [
+    "rs 30-90 alone: catalog giants such as HD 18438 are not supergiants"
+   ]
+  },
+  {
+   "id": "star.bsg",
+   "class": "Blue supergiant",
+   "kind": "star",
+   "section": "1.14",
+   "requires": [
+    "host.temp > 10000",
+    "derived.logg_cat < 3"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "wind",
+     "evidence": "inferred"
+    },
+    {
+     "name": "stochastic low-frequency variability",
+     "evidence": "observed for class",
+     "disclose": "Pattern illustrative"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1905.02120",
+    "https://arxiv.org/abs/0811.0487"
+   ],
+   "showcase": [
+    "HYG Rigel",
+    "HYG Deneb"
+   ]
+  },
+  {
+   "id": "star.wr",
+   "class": "Wolf-Rayet star",
+   "kind": "star",
+   "section": "1.15",
+   "requires": [],
+   "requiresAny": [
+    [
+     "h9.spt matches ^W[RCN]"
+    ]
+   ],
+   "evidence": "inferred",
+   "needs009": true,
+   "usableToday": false,
+   "effects": [
+    {
+     "name": "optically thick wind as surface",
+     "evidence": "inferred"
+    },
+    {
+     "name": "colliding-wind dust spiral/shells",
+     "evidence": "observed for WR 104 / WR 140"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/astro-ph/0610356",
+    "https://doi.org/10.1038/19033",
+    "https://arxiv.org/abs/2210.06452"
+   ],
+   "showcase": [
+    "WR 140 (outside catalog)",
+    "WR 104 (outside catalog)"
+   ]
+  },
+  {
+   "id": "star.wd",
+   "class": "White dwarf",
+   "kind": "star",
+   "section": "1.16",
+   "requires": [],
+   "requiresAny": [
+    [
+     "star.rs < 0.03",
+     "derived.logg_cat > 7"
+    ],
+    [
+     "host.name startsWith WD"
+    ],
+    [
+     "h9.gaia.pWD > 0.5"
+    ]
+   ],
+   "curated": [
+    "NN Ser"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "Earth-sized smooth sphere",
+     "evidence": "inferred",
+     "disclose": "Not to scale: minimum symbol size"
+    },
+    {
+     "name": "magnetic spots",
+     "evidence": "illustrative (hypothesis)"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/2009.07282",
+    "https://arxiv.org/abs/0909.4307"
+   ],
+   "showcase": [
+    "WD 1856+534",
+    "WD 0806-661",
+    "NN Ser",
+    "DP Leo"
+   ],
+   "notEnough": [
+    "blue colour or high Teff"
+   ]
+  },
+  {
+   "id": "star.sdb",
+   "class": "Hot subdwarf (sdB/sdO)",
+   "kind": "star",
+   "section": "1.20",
+   "requires": [
+    "derived.logg_cat >= 5",
+    "derived.logg_cat <= 6.5",
+    "host.temp > 20000"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "compact smooth blue-white sphere",
+     "evidence": "inferred"
+    }
+   ],
+   "sources": [
+    "https://doi.org/10.1146/annurev.aa.11.090173.000333"
+   ],
+   "showcase": [
+    "2MASS J19383260+4603591",
+    "NY Vir"
+   ]
+  },
+  {
+   "id": "star.pulsar",
+   "class": "Neutron star / pulsar (marker)",
+   "kind": "star",
+   "section": "1.17",
+   "requires": [],
+   "requiresAny": [
+    [
+     "host.name startsWith PSR"
+    ],
+    [
+     "planet.method == Pulsar Timing"
+    ]
+   ],
+   "evidence": "observed",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "timing-based planets",
+     "evidence": "observed"
+    },
+    {
+     "name": "beam cones",
+     "evidence": "illustrative",
+     "disclose": "Beams illustrative"
+    }
+   ],
+   "sources": [
+    "https://doi.org/10.1038/355145a0",
+    "https://arxiv.org/abs/1712.04445"
+   ],
+   "showcase": [
+    "PSR B1257+12",
+    "PSR J2322-2650",
+    "PSR B0329+54"
+   ]
+  },
+  {
+   "id": "star.binary",
+   "class": "Eclipsing / ellipsoidal / contact binary",
+   "kind": "star",
+   "section": "1.18",
+   "requires": [],
+   "requiresAny": [
+    [
+     "h9.snum >= 2"
+    ],
+    [
+     "h9.gaia.nss present"
+    ],
+    [
+     "h9.gaia.varclass in [ECL, ELL]"
+    ],
+    [
+     "planet.method == Eclipse Timing Variations"
+    ]
+   ],
+   "curated": [
+    "Kepler-16",
+    "TOI-1338 A",
+    "NN Ser"
+   ],
+   "evidence": "observed for curated",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "eclipses at catalog ephemeris",
+     "evidence": "observed"
+    },
+    {
+     "name": "tidal elongation, reflection effect",
+     "evidence": "inferred"
+    },
+    {
+     "name": "common envelope in contact systems",
+     "evidence": "inferred"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1006.2815",
+    "https://doi.org/10.1086/149510",
+    "https://arxiv.org/abs/1109.3432",
+    "https://arxiv.org/abs/2004.07783",
+    "https://arxiv.org/abs/0909.4307"
+   ],
+   "showcase": [
+    "Kepler-16",
+    "TOI-1338 A",
+    "NN Ser",
+    "HYG Algol"
+   ],
+   "notEnough": [
+    "h9.gaia.ruwe > 1.4 alone"
+   ]
+  },
+  {
+   "id": "star.evolvedhost",
+   "class": "Evolved planet host",
+   "kind": "star",
+   "section": "1.19",
+   "requires": [
+    "derived.logg_cat < 3.5"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "large angular stellar disk in planet lighting",
+     "evidence": "inferred"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/2306.15877"
+   ],
+   "showcase": [
+    "8 UMi",
+    "alf Tau",
+    "bet UMi"
+   ]
+  },
+  {
+   "id": "planet.hj",
+   "class": "Hot Jupiter",
+   "kind": "planet",
+   "section": "2.1",
+   "requires": [
+    "planet.r >= 8",
+    "planet.temp >= 1000"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "tidal locking",
+     "evidence": "inferred"
+    },
+    {
+     "name": "day-night contrast",
+     "evidence": "observed for mapped planets, else inferred",
+     "disclose": "Night side lifted for visibility"
+    },
+    {
+     "name": "eastward hot-spot offset",
+     "evidence": "observed for HD 189733 b, else inferred",
+     "disclose": "Offset 20-40 deg from models unless measured"
+    },
+    {
+     "name": "cloud texture",
+     "evidence": "illustrative"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/0705.0993",
+    "https://arxiv.org/abs/astro-ph/0202236"
+   ],
+   "showcase": [
+    "HD 189733 b",
+    "HD 209458 b"
+   ],
+   "notEnough": [
+    "planet.period alone"
+   ]
+  },
+  {
+   "id": "planet.uhj",
+   "class": "Ultra-hot Jupiter",
+   "kind": "planet",
+   "section": "2.1",
+   "requires": [
+    "planet.r >= 8",
+    "planet.temp >= 2000"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "H2 dissociation/recombination heat transport",
+     "evidence": "inferred"
+    },
+    {
+     "name": "H- continuum flattened dayside",
+     "evidence": "inferred"
+    },
+    {
+     "name": "nightside iron condensation",
+     "evidence": "observed for WASP-76 b, else inferred"
+    },
+    {
+     "name": "star-like dayside glow",
+     "evidence": "inferred"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1802.07725",
+    "https://arxiv.org/abs/1801.02489",
+    "https://arxiv.org/abs/1805.00096",
+    "https://arxiv.org/abs/2003.05528",
+    "https://arxiv.org/abs/1706.06723"
+   ],
+   "showcase": [
+    "KELT-9 b",
+    "WASP-121 b",
+    "WASP-76 b",
+    "WASP-33 b"
+   ]
+  },
+  {
+   "id": "planet.blue",
+   "class": "Measured reflected colour",
+   "kind": "planet",
+   "section": "2.1",
+   "requires": [],
+   "curated": [
+    "HD 189733 b"
+   ],
+   "evidence": "observed",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "deep blue reflected colour",
+     "evidence": "observed"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1307.3239"
+   ],
+   "showcase": [
+    "HD 189733 b"
+   ]
+  },
+  {
+   "id": "planet.escape.observed",
+   "class": "Escaping atmosphere (detected)",
+   "kind": "planet",
+   "section": "2.2",
+   "requires": [],
+   "curated": [
+    "dist/explorer/planet-physics.js evidence map"
+   ],
+   "evidence": "observed",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "extended H/He envelope or tails",
+     "evidence": "observed (presence)",
+     "disclose": "Gas made visible; shape, reach and colour illustrative"
+    }
+   ],
+   "sources": [
+    "https://doi.org/10.1038/nature01448",
+    "https://arxiv.org/abs/1206.6274",
+    "https://arxiv.org/abs/1506.07541",
+    "https://arxiv.org/abs/1805.01298",
+    "https://arxiv.org/abs/1812.03119",
+    "https://arxiv.org/abs/2312.02381",
+    "https://arxiv.org/abs/1812.05119",
+    "https://arxiv.org/abs/2307.15024",
+    "https://arxiv.org/abs/1807.00869",
+    "https://arxiv.org/abs/2306.03913",
+    "https://arxiv.org/abs/2510.09809",
+    "https://arxiv.org/abs/1807.07609",
+    "https://arxiv.org/abs/1711.05269"
+   ],
+   "showcase": [
+    "HD 209458 b",
+    "HD 189733 b",
+    "GJ 436 b",
+    "WASP-107 b",
+    "WASP-69 b",
+    "GJ 3470 b",
+    "AU Mic b",
+    "KELT-9 b",
+    "HAT-P-32 b",
+    "WASP-121 b",
+    "WASP-12 b"
+   ]
+  },
+  {
+   "id": "planet.escape.possible",
+   "class": "Escaping atmosphere (possible)",
+   "kind": "planet",
+   "section": "2.2",
+   "requires": [
+    "planet.a <= 0.15",
+    "planet.r >= 3",
+    "planet.temp >= 1050",
+    "planet.flux >= 180"
+   ],
+   "evidence": "illustrative",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "hypothetical plume",
+     "evidence": "illustrative",
+     "disclose": "The plume is hypothetical; screening rule is not a loss rate"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1807.07609"
+   ],
+   "showcase": [
+    "WASP-76 b"
+   ],
+   "notEnough": [
+    "bolometric flux is not XUV"
+   ]
+  },
+  {
+   "id": "planet.tidal",
+   "class": "Tidally distorted giant (Roche-lobe filling)",
+   "kind": "planet",
+   "section": "2.3",
+   "requires": [
+    "planet.via == Mass",
+    "planet.estimated != true",
+    "derived.rocheFill >= 0.6"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "triaxial ellipsoid, volume-equivalent radius = catalog r",
+     "evidence": "observed for WASP-12 b (3.2 sigma), else inferred",
+     "disclose": "Elongation at most x2, disclosed"
+    },
+    {
+     "name": "stream toward star",
+     "evidence": "illustrative"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1002.4608",
+    "https://arxiv.org/abs/2402.10486",
+    "https://arxiv.org/abs/1911.09131",
+    "https://doi.org/10.1086/160960"
+   ],
+   "showcase": [
+    "WASP-12 b",
+    "WASP-19 b",
+    "WASP-103 b",
+    "WASP-121 b"
+   ]
+  },
+  {
+   "id": "planet.puffy",
+   "class": "Inflated / low-density planet",
+   "kind": "planet",
+   "section": "2.4",
+   "requires": [
+    "planet.via == Mass",
+    "planet.estimated != true",
+    "derived.density < 0.3"
+   ],
+   "excludes": [
+    "planet.method == Imaging"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "soft extended limb, forward scattering",
+     "evidence": "illustrative"
+    },
+    {
+     "name": "inflation mechanism",
+     "evidence": "inferred (debated)"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1110.6180",
+    "https://arxiv.org/abs/1101.5827",
+    "https://arxiv.org/abs/1709.04539",
+    "https://arxiv.org/abs/1910.12988",
+    "https://arxiv.org/abs/1401.2885"
+   ],
+   "showcase": [
+    "HAT-P-67 b",
+    "WASP-193 b",
+    "WASP-107 b"
+   ],
+   "notEnough": [
+    "radius alone",
+    "via Msini or M-R relationship",
+    "imaged planets (HD 100546 b)"
+   ]
+  },
+  {
+   "id": "planet.giant.temperate",
+   "class": "Warm or cold giant",
+   "kind": "planet",
+   "section": "2.5",
+   "requires": [
+    "planet.r >= 8",
+    "planet.temp < 1000"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "cloud class by temperature (Sudarsky)",
+     "evidence": "inferred"
+    },
+    {
+     "name": "bands and storms",
+     "evidence": "illustrative",
+     "disclose": "Band contrast x2"
+    },
+    {
+     "name": "rings",
+     "evidence": "illustrative (hypothesis), default off"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/astro-ph/9910504",
+    "https://arxiv.org/abs/1511.01083",
+    "https://arxiv.org/abs/1501.05652"
+   ],
+   "showcase": [
+    "HD 80606 b",
+    "Kepler-16 b",
+    "eps Ind A b",
+    "14 Her b"
+   ]
+  },
+  {
+   "id": "planet.subneptune",
+   "class": "Sub-Neptune / super-Earth (radius valley)",
+   "kind": "planet",
+   "section": "2.6",
+   "requires": [
+    "planet.r >= 1.0",
+    "planet.r <= 4.0"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "valley position label (1.5-2.0 Re)",
+     "evidence": "observed (population)"
+    },
+    {
+     "name": "composition alternatives: haze / water / gas-rich / magma",
+     "evidence": "inferred (competing)",
+     "disclose": "Possible worlds; default neutral envelope"
+    },
+    {
+     "name": "surfaces and oceans",
+     "evidence": "illustrative"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1703.10375",
+    "https://arxiv.org/abs/1705.10810",
+    "https://arxiv.org/abs/1708.01621",
+    "https://arxiv.org/abs/2209.03871",
+    "https://arxiv.org/abs/1906.04253",
+    "https://arxiv.org/abs/1401.0022",
+    "https://arxiv.org/abs/2305.06240",
+    "https://arxiv.org/abs/2309.05566",
+    "https://arxiv.org/abs/2401.11082",
+    "https://arxiv.org/abs/2401.05864"
+   ],
+   "showcase": [
+    "GJ 1214 b",
+    "K2-18 b",
+    "TOI-270 d",
+    "LTT 9779 b"
+   ]
+  },
+  {
+   "id": "planet.lava",
+   "class": "Lava world",
+   "kind": "planet",
+   "section": "2.7",
+   "requires": [
+    "planet.r < 2.0",
+    "planet.temp >= 1500"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "molten dayside possibility",
+     "evidence": "inferred"
+    },
+    {
+     "name": "hot-spot offset / day temperature",
+     "evidence": "observed for 55 Cnc e, K2-141 b"
+    },
+    {
+     "name": "magma texture",
+     "evidence": "illustrative"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1102.1629",
+    "https://arxiv.org/abs/1604.05725",
+    "https://arxiv.org/abs/2405.04744",
+    "https://arxiv.org/abs/2203.00370",
+    "https://arxiv.org/abs/1801.03502"
+   ],
+   "showcase": [
+    "55 Cnc e",
+    "K2-141 b",
+    "CoRoT-7 b"
+   ]
+  },
+  {
+   "id": "planet.barerock",
+   "class": "Hot bare rock (no thick atmosphere)",
+   "kind": "planet",
+   "section": "2.7",
+   "requires": [],
+   "curated": [
+    "LHS 3844 b",
+    "TRAPPIST-1 b",
+    "TRAPPIST-1 c"
+   ],
+   "evidence": "observed",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "no heat redistribution, cold nightside",
+     "evidence": "observed"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1908.06834",
+    "https://arxiv.org/abs/2303.14849",
+    "https://arxiv.org/abs/2306.10150"
+   ],
+   "showcase": [
+    "LHS 3844 b",
+    "TRAPPIST-1 b",
+    "TRAPPIST-1 c"
+   ]
+  },
+  {
+   "id": "planet.disintegrating",
+   "class": "Disintegrating rocky planet",
+   "kind": "planet",
+   "section": "2.8",
+   "requires": [],
+   "curated": [
+    "Kepler-1520 b",
+    "K2-22 b"
+   ],
+   "evidence": "observed",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "variable transit depth",
+     "evidence": "observed"
+    },
+    {
+     "name": "dust tail geometry",
+     "evidence": "inferred"
+    },
+    {
+     "name": "grain colour",
+     "evidence": "illustrative"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1201.2662",
+    "https://arxiv.org/abs/1208.2988",
+    "https://arxiv.org/abs/1504.04379"
+   ],
+   "showcase": [
+    "Kepler-1520 b",
+    "K2-22 b"
+   ]
+  },
+  {
+   "id": "planet.temperate.locked",
+   "class": "Tidally locked temperate world",
+   "kind": "planet",
+   "section": "2.9",
+   "requires": [
+    "planet.r < 1.6",
+    "planet.temp >= 180",
+    "planet.temp <= 320",
+    "star.ts < 4000"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "synchronous rotation, terminator",
+     "evidence": "inferred"
+    },
+    {
+     "name": "eyeball ocean",
+     "evidence": "illustrative (hypothesis), toggle"
+    },
+    {
+     "name": "substellar cloud deck",
+     "evidence": "illustrative (hypothesis), toggle"
+    },
+    {
+     "name": "airless alternative",
+     "evidence": "inferred"
+    }
+   ],
+   "sources": [
+    "https://doi.org/10.1006/icar.1997.5793",
+    "https://arxiv.org/abs/1307.0515",
+    "https://doi.org/10.1088/2041-8205/726/1/L8",
+    "https://arxiv.org/abs/2303.14849",
+    "https://arxiv.org/abs/2306.10150"
+   ],
+   "showcase": [
+    "TRAPPIST-1 e",
+    "TOI-700 d",
+    "Proxima Cen b",
+    "LHS 1140 b"
+   ]
+  },
+  {
+   "id": "planet.eccentric",
+   "class": "Eccentric heating flash",
+   "kind": "planet",
+   "section": "2.10",
+   "requires": [
+    "planet.e >= 0.25"
+   ],
+   "evidence": "inferred",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "flux swing ((1+e)/(1-e))^2",
+     "evidence": "inferred"
+    },
+    {
+     "name": "thermal response with lag",
+     "evidence": "observed for HD 80606 b, else none"
+    }
+   ],
+   "sources": [
+    "https://doi.org/10.1038/nature07649",
+    "https://arxiv.org/abs/1606.01105"
+   ],
+   "showcase": [
+    "HD 80606 b",
+    "HD 17156 b",
+    "HAT-P-2 b"
+   ]
+  },
+  {
+   "id": "planet.circumbinary",
+   "class": "Circumbinary planet",
+   "kind": "planet",
+   "section": "2.11",
+   "requires": [],
+   "requiresAny": [
+    [
+     "h9.snum >= 2"
+    ]
+   ],
+   "curated": [
+    "Kepler-16 b",
+    "TOI-1338 b",
+    "TOI-1338 c"
+   ],
+   "evidence": "observed",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "two suns, two shadows, varying light",
+     "evidence": "observed (system)"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1109.3432",
+    "https://arxiv.org/abs/2004.07783",
+    "https://arxiv.org/abs/1204.3955"
+   ],
+   "showcase": [
+    "Kepler-16 b",
+    "TOI-1338 b"
+   ]
+  },
+  {
+   "id": "system.debrisdisk",
+   "class": "Debris disk",
+   "kind": "planet",
+   "section": "2.12",
+   "requires": [],
+   "curated": [
+    "bet Pic",
+    "AU Mic",
+    "eps Eri",
+    "HR 8799"
+   ],
+   "evidence": "observed",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "disk geometry",
+     "evidence": "observed for bet Pic, AU Mic, Fomalhaut",
+     "disclose": "Brightness exaggerated"
+    },
+    {
+     "name": "moving features",
+     "evidence": "observed for AU Mic"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1802.04313",
+    "https://doi.org/10.1126/science.226.4681.1421",
+    "https://arxiv.org/abs/1803.05354",
+    "https://doi.org/10.1073/pnas.1912506117"
+   ],
+   "showcase": [
+    "bet Pic",
+    "AU Mic",
+    "eps Eri",
+    "HR 8799",
+    "HYG Fomalhaut"
+   ]
+  },
+  {
+   "id": "planet.aurora",
+   "class": "Aurora / magnetosphere",
+   "kind": "planet",
+   "section": "2.13",
+   "requires": [],
+   "evidence": "illustrative",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "aurora",
+     "evidence": "illustrative (hypothesis), default off"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/2012.07926",
+    "https://arxiv.org/abs/1907.09068"
+   ],
+   "showcase": []
+  },
+  {
+   "id": "planet.moonring",
+   "class": "Moons and rings",
+   "kind": "planet",
+   "section": "2.14",
+   "requires": [],
+   "evidence": "illustrative",
+   "needs009": false,
+   "usableToday": true,
+   "effects": [
+    {
+     "name": "moon",
+     "evidence": "illustrative (hypothesis), default off"
+    },
+    {
+     "name": "rings",
+     "evidence": "illustrative (hypothesis), default off"
+    }
+   ],
+   "sources": [
+    "https://arxiv.org/abs/1810.02362",
+    "https://arxiv.org/abs/1904.10618",
+    "https://arxiv.org/abs/1511.01083",
+    "https://arxiv.org/abs/1501.05652"
+   ],
+   "showcase": []
+  }
+ ]
+}
