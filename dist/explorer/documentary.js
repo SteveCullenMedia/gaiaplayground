@@ -183,6 +183,7 @@ const Documentary=(()=>{
    }
    if(tess){
     observedChart(c,w,h,a,u,flux,stage,dot,text);
+    c.globalAlpha=intro;text('Transit model: NASA Exoplanet Archive   /   Observed flux: TESS, MAST',46,h-38,14,'#9cafc4');
     c.restore();return
    }
    const left=wide&&!square?120:50,span=w-2*left,top=wide?532:880,height=wide?86:146;
