@@ -23,7 +23,8 @@ if [ "${FAST:-0}" != 1 ]; then
 fi
 # Golden images and CSS/WebGL smoke (tests/golden), about 40 s. Needs Playwright and Chromium.
 tools/golden.sh >/tmp/gaia-golden.log 2>&1; rc=$?
-if [ "$rc" = 77 ]; then cat /tmp/gaia-golden.log; echo "CHECK_WARN: golden suite skipped, visible regressions are NOT guarded in this run"
+if [ "$rc" = 77 ] && [ "${ALLOW_NO_GOLDEN:-0}" = 1 ]; then cat /tmp/gaia-golden.log; echo "CHECK_WARN: golden suite skipped (ALLOW_NO_GOLDEN=1), visible regressions are NOT guarded in this run"
+elif [ "$rc" = 77 ]; then cat /tmp/gaia-golden.log; fail "golden suite could not run (Playwright/Chromium not found). Cloud sessions have them preinstalled; set ALLOW_NO_GOLDEN=1 only where they truly are not"
 elif [ "$rc" != 0 ]; then tail -40 /tmp/gaia-golden.log; fail "tools/golden.sh (diff PNGs are in /tmp/golden-diff)"; fi
 # DOM harnesses need linkedom and @napi-rs/canvas (pinned, test-only, never in the repo). When they are not resolvable,
 # install them once into a cache outside the repository and put it on NODE_PATH. Only an install failure (offline) skips.
