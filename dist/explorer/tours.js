@@ -236,7 +236,10 @@ const Tours=(()=>{
    a[i]*=weight;b[i]*=weight;
    field[i]+=.35*(cell-.44)+.09*(noise()-.5)
   }
-  return spinner(body,spin,{strength,tilt,regions,a,b,hot,active,spotScale:grow,spotCoverage:act?drawn:null})
+  // Task 033: a measured T_spot sets the umbra's darkest value (Planck ratio, activity.js).
+  const spotFloor=act?.fill>0?Activity.floor(body):null;let clamped=0;
+  if(spotFloor!=null)for(let i=0;i<field.length;i++)if(field[i]<spotFloor){field[i]=spotFloor;clamped++}
+  return spinner(body,spin,{strength,tilt,regions,a,b,hot,active,spotScale:grow,spotCoverage:act?drawn:null,spotFloor,spotClamped:clamped})
  }
  // ---- Visible rotation (task 026) --------------------------------------------
  // Star surfaces turn on the app's star clock (seconds, not simulated days).
@@ -917,12 +920,15 @@ const Tours=(()=>{
   c.lineCap='round';c.lineJoin='round';
   atmosphere(c,star,r,t,color,frame);
   arcades(c,star,r,t,-1,frame);
+  const field=typeof Activity!=='undefined'&&Activity.overlay;   // task 033: "Magnetic field (model)", off by default
+  if(field)Activity.drawField(c,p,star,r,t,frame,-1,projectStar);
   c.globalCompositeOperation='source-over';
   // A GPU Roche-shaped star spans ±R_eq (tile.starExtent catalog radii).
   const tile=disk(p,r,t,true,0,0,undefined,undefined,undefined,frame,c),e=tile.starExtent||1;
   c.drawImage(tile,-r*e,-r*e,r*2*e,r*2*e);
   c.globalCompositeOperation='lighter';
   arcades(c,star,r,t,1,frame);
+  if(field)Activity.drawField(c,p,star,r,t,frame,1,projectStar);
   if(r>=7&&e===1){
    c.beginPath();c.arc(0,0,r,0,tau);c.strokeStyle='rgba('+color+',.74)';c.lineWidth=max(.65,r*.006);c.stroke()
   }

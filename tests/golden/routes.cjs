@@ -6,6 +6,7 @@ const deck=['#deck','#dest-sky','#dest-space','#dest-earth','#dest-systems','#xS
 // The Systems star card fetches the planets file (measured λ, task 023). Wait until it has applied so the star is
 // drawn with the same spin axis on every run.
 const measured=async page=>{await page.waitForFunction(()=>typeof HostParams!=='undefined'&&HostParams.applied('planets'),null,{timeout:15000})};
+const field=async page=>{await measured(page);await page.evaluate(()=>document.getElementById('sysField').click());await page.waitForTimeout(300)};
 const frame=page=>page.evaluate(()=>document.getElementById('space').toDataURL('image/png'));
 module.exports=[
  {name:'sky',url:'/explorer/',controls:deck,
@@ -30,6 +31,10 @@ module.exports=[
  // Task 029: AU Mic spots sized to the measured 39 % coverage (Waalkes et al. 2024), CPU and GPU.
  {name:'systems-au-mic-star',url:'/explorer/?system=AU%20Mic%20b&star=1&close=1',controls:[...deck,'#sysPlay'],after:measured},
  {name:'systems-au-mic-star-gl',url:'/explorer/?system=AU%20Mic%20b&star=1&close=1&gl=1',controls:[...deck,'#sysPlay'],after:measured},
+ // Task 033: "Magnetic field (model)" overlay switched on: AU Mic (ZDI dipole 450 G, 19°, Klein et al. 2021) on the
+ // CPU star, Proxima Cen (135 G, 51°, Klein et al. 2021) on the GPU star. Off by default, so every other golden is unchanged.
+ {name:'systems-au-mic-field',url:'/explorer/?system=AU%20Mic%20b&star=1&close=1',controls:[...deck,'#sysPlay'],after:field},
+ {name:'systems-proxima-field-gl',url:'/explorer/?system=Proxima%20Cen%20b&star=1&close=1&gl=1',controls:[...deck,'#sysPlay'],after:field},
  {name:'earth-horizon',url:'/explorer/?scene=earth',controls:[...deck,'#earthPlay','#earthSeek']},
  {name:'studio-ui',url:'/explorer/?film=HD%20189733%20b',controls:['#exploreTab','#studioTab','#csPlay','#csSeek','#csWide'],gl:true,
   after:async page=>{
