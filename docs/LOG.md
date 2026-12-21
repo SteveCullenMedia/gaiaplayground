@@ -3,3 +3,4 @@
 One line per merged task, newest last. `tools/merge-task.sh` appends it.
 
 - 2026-12-21 07:11 UTC · task 005 Review: user experience, continuity and feature gaps across Explore, Research, Studio · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/005.md`
+- 2026-12-21 07:14 UTC · task 002 Review: science accuracy and provenance across Explorer · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/002.md`

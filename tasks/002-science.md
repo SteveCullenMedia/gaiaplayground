@@ -1,7 +1,7 @@
 ---
 id: 002
 title: Review: science accuracy and provenance across Explorer
-status: doing
+status: done
 gate: 1
 model: opus
 effort: high
