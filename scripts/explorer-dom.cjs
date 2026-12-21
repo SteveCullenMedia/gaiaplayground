@@ -1,6 +1,9 @@
 // Optional integration test with linkedom 0.18.12 and @napi-rs/canvas 0.1.100.
 // Simulated viewports and real canvas methods. No CSS, GPU or browser engine.
-const {parseHTML}=require('linkedom'),{readFileSync}=require('fs'),{createContext,runInContext}=require('vm'),{createCanvas,Image}=require('@napi-rs/canvas'),assert=require('assert/strict');
+let parseHTML,createCanvas,Image;
+try{({parseHTML}=require('linkedom'));({createCanvas,Image}=require('@napi-rs/canvas'))}
+catch(e){console.log('SKIP explorer-dom: linkedom and @napi-rs/canvas are not installed (see README, set NODE_PATH to a temp install).');process.exit(0)}
+const {readFileSync}=require('fs'),{createContext,runInContext}=require('vm'),assert=require('assert/strict');
 const read=f=>readFileSync('dist/'+f,'utf8'),html=read('explorer/index.html');
 const sizes=[[1366,934],[834,1112],[390,800],[844,390],[1440,880]];
 async function main([w,h]){
@@ -17,8 +20,12 @@ async function main([w,h]){
   c.drawImage=(a,...args)=>draw(a.buf||a,...args);return c
  };
  el('drawer').showModal=function(){this.open=true};el('drawer').close=function(){this.open=false};
+ // Minimal session history: pushState/replaceState/back with an asynchronous popstate, as a browser delivers it.
+ const popListeners=[],stack=[{state:null}];let pos=0;
+ const history={get state(){return stack[pos].state},pushState(st){stack.length=pos+1;stack.push({state:st});pos++},replaceState(st){stack[pos]={state:st}},
+  back(){if(pos>0){pos--;const state=stack[pos].state;setTimeout(()=>popListeners.forEach(fn=>fn({state})),0)}}};
  const keyListeners=[],noop=()=>{},store=new Map(),location=new URL('https://localhost/explorer/');
- const ctx=createContext({document,Math,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout,clearTimeout,requestAnimationFrame:noop,addEventListener:(name,fn,capture)=>{if(name==='keydown'&&capture===true)keyListeners.push(fn)},MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync('dist/'+String(f).split('?')[0]))});
+ const ctx=createContext({document,Math,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history,navigator:{onLine:true},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout,clearTimeout,setInterval,clearInterval,queueMicrotask,requestAnimationFrame:noop,addEventListener:(name,fn,capture)=>{if(name==='keydown'&&capture===true)keyListeners.push(fn);if(name==='popstate')popListeners.push(fn)},MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync('dist/'+String(f).split('?')[0]))});
  ctx.window=ctx;ctx.self=ctx;
  const run=(s,f='test')=>runInContext(s,ctx,{filename:f,displayErrors:false});
  for(let a of document.querySelectorAll('script[src]')){const f=a.getAttribute('src').split('?')[0];run(read(f),f)}
@@ -41,10 +48,13 @@ async function main([w,h]){
  assert.ok(prevented&&!dialog.open);assert.equal(snap().kind,'systems')
  el('sysBodies').children[1].click()
  el('closeOrbit').click();tick();assert.equal(snap().view,1);
- await go('earth');tick();assert.equal(snap().track,'Moon');
+ // Continuity: leaving Systems carries its host star into Earth, which replaces the earlier Moon track.
+ await go('earth');tick();assert.equal(snap().pointing,'TRAPPIST-1');assert.equal(snap().track,'');
  await go('studio');const cut=snap();assert.equal(cut.kind,'studio');
  el('csSubject').value='HD 189733 b'
- await el('csStory').onclick();assert.equal(snap().project.documentary,'HD 189733 b')
+ // The Story handler no longer returns its promise, so poll until the documentary has loaded.
+ el('csStory').onclick();for(let i=0;i<100&&snap().project.documentary!=='HD 189733 b';i++)await wait(20)
+ assert.equal(snap().project.documentary,'HD 189733 b')
  run('cinema.tick(performance.now())')
  el('csAnnotation').value='A planetary shadow';el('csAnnotation').onchange()
  assert.equal(snap().project.annotation,'A planetary shadow')
@@ -131,4 +141,5 @@ async function main([w,h]){
  assert.ok(snap().ringsOn);assert.equal(snap().view,3)
  console.log(w,h,'Orbit paths, crossing, playback, occultation, ring and state checks passed')
 }
-(async()=>{for(const size of sizes)await main(size)})().catch(e=>{console.error(e.stack.slice(-1000));process.exit(1)})
+// The page's own setInterval timers keep the process alive, so exit explicitly once every size has passed.
+(async()=>{for(const size of sizes)await main(size);process.exit(0)})().catch(e=>{console.error(e.stack.slice(-1000));process.exit(1)})

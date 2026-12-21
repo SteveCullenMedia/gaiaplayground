@@ -1,6 +1,12 @@
 // Optional integration test with linkedom 0.18.12 and @napi-rs/canvas 0.1.100.
 // Simulated viewports and real canvas methods. No CSS, GPU or browser engine.
-const {parseHTML}=require('linkedom'),{readFileSync}=require('fs'),{createContext,runInContext}=require('vm'),{createCanvas,Image}=require('@napi-rs/canvas'),assert=require('assert/strict');
+let parseHTML,createCanvas,Image;
+try{({parseHTML}=require('linkedom'));({createCanvas,Image}=require('@napi-rs/canvas'))}
+catch(e){console.log('SKIP research-dom: linkedom and @napi-rs/canvas are not installed (see README, set NODE_PATH to a temp install).');process.exit(0)}
+const {readFileSync}=require('fs'),{createContext,runInContext}=require('vm'),assert=require('assert/strict');
+// Research picks tonight's target from the clock, so the page sees a fixed Date (same instant as the golden suite).
+const FIXED=Date.UTC(2026,11,21,4,0,0);
+class FixedDate extends Date{constructor(...a){a.length?super(...a):super(FIXED)}static now(){return FIXED}}
 const read=f=>readFileSync('dist/'+f,'utf8'),html=read('explorer/research/index.html');
 const sizes=[[1366,934],[834,1112],[390,800],[844,390],[1440,880]];
 async function main([w,h],route){
@@ -17,10 +23,11 @@ async function main([w,h],route){
   this.buf=createCanvas(width,height);const c=this.ctx=this.buf.getContext('2d'),draw=c.drawImage.bind(c);
   c.drawImage=(a,...args)=>draw(a.buf||a,...args);return c
  };
- el('settings').showModal=function(){this.open=true};el('settings').close=function(){this.open=false};
+ // linkedom has no HTMLDialogElement or scrollIntoView; the inspector creates its dialog at run time, so patch the prototype.
+ Object.assign(window.HTMLElement.prototype,{showModal(){this.open=true},close(){this.open=false},scrollIntoView(){}});
  const noop=()=>{},store=new Map(),location=new URL('https://localhost/explorer/research/'+route);
- const ctx=createContext({document,Math,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout:(fn,ms)=>ms===30000?0:setTimeout(fn,ms),clearTimeout,setInterval,clearInterval,requestAnimationFrame:noop,addEventListener:noop,MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync((f.startsWith("/")?"dist":"dist/explorer/research/")+String(f).split('?')[0]))});
- ctx.window=ctx;ctx.self=ctx;
+ const ctx=createContext({document,Math,Date:FixedDate,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout:(fn,ms)=>ms===30000?0:setTimeout(fn,ms),clearTimeout,setInterval,clearInterval,requestAnimationFrame:noop,addEventListener:noop,MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync((f.startsWith("/")?"dist":"dist/explorer/research/")+String(f).split('?')[0]))});
+ ctx.window=ctx;ctx.self=ctx;ctx.parent=ctx;ctx.scrollTo=noop;
  const downloads=[]
  ctx.URL=class extends URL{static createObjectURL(blob){downloads.push(blob);return 'blob:test'}}
  cv.toDataURL=function(){return this.buf.toDataURL('image/png')}
@@ -31,8 +38,7 @@ async function main([w,h],route){
  await wait(200)
  assert.equal(el('workspace').hidden,false,val('total'))
  if(route.includes('archive=1')){
-  el('archive').showModal=function(){this.open=true};el('archive').close=function(){this.open=false};
-  el('targetInspector').showModal=function(){this.open=true};await click('planetDetails')
+  await click('planetDetails')
   assert.match(val('targetInspector'),/11 visits/)
   assert.ok(el('makeFilm').href.includes('film=HD'))
   assert.match(val('power'),/Trial exposure/)
@@ -40,6 +46,9 @@ async function main([w,h],route){
   assert.match(el('navExplore').href,/cycle=2621/)
   el('lostPct').value='35';click('applyNight')
   assert.equal(JSON.parse(store.get('gx.research.assumptions')).lost,35)
+  // Re-planning picks the night's best event, which replaces the archive visit. Re-open cycle 2621 so the rest does not depend on that pick.
+  await click('browse');const visit2621=[...el('visitDate').children].find(o=>o.textContent.endsWith(' · 2621'));assert.ok(visit2621,'cycle 2621 listed');
+  el('visitDate').value=visit2621.value;el('visitDate').onchange();await click('useEvent');await wait(200)
   click('paper');const report=await downloads.at(-1).text()
   assert.match(report,/TIC 256364928/);assert.match(report,/Reference check/);assert.match(report,/data:image/)
   click('tab-series');await wait(100)
@@ -126,4 +135,5 @@ async function main([w,h],route){
  click('tab-log');click('record');assert.ok(store.has('gx.research.logs'))
  }
 }
-(async()=>{await main([705,245],'?target=HD%20189733%20b&cycle=2621&tab=light&archive=1');if(process.env.ARCHIVE_ONLY)return;await main([705,245],'?target=HD%20189733%20b&tab=simulator');await main([310,245],'?target=TRAPPIST-1%20b&tab=simulator');await main([600,245],'')})().catch(e=>{console.error(e);process.exit(1)})
+// The page's own timers keep the process alive, so exit explicitly once every route has passed.
+(async()=>{await main([705,245],'?target=HD%20189733%20b&cycle=2621&tab=light&archive=1');if(process.env.ARCHIVE_ONLY)process.exit(0);await main([705,245],'?target=HD%20189733%20b&tab=simulator');await main([310,245],'?target=TRAPPIST-1%20b&tab=simulator');await main([600,245],'');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)})
