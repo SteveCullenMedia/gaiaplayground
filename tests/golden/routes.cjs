@@ -30,6 +30,9 @@ module.exports=[
   }},
  {name:'studio-frame',same:'studio-ui',shot:frame},
  // /explorer/research/ opens the Research workbench in an iframe of the Explorer shell.
+ // Two suns (task 031): TOI-1338 A and B on their measured orbit around the barycentre, in Space and a flyby film.
+ {name:'flyby-toi1338-binary',url:'/explorer/?flyby=TOI-1338%20A',controls:['#exploreTab','#studioTab'],gl:true},
+ {name:'flyby-toi1338-frame',same:'flyby-toi1338-binary',shot:frame},
  {name:'research-plan',url:'/explorer/research/?tab=plan',controls:['#exploreTab','#researchLink','#studioTab'],frameControls:{match:'/research/',selectors:['#date','#tonight','#fortnight','#browse']}},
  {name:'playground-root',url:'/',controls:['#launchStudio','#search','#sky','#local','#plus']}
 ];
