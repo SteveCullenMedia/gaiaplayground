@@ -24,7 +24,7 @@
 // samples (see the detail uniform), never a physical effect.
 // The tier comes from the star's on-screen size and a rolling frame-time
 // governor with hysteresis (the only clock read in this file); ?glq=high,
-// medium or low forces one, and while Studio is open (preview and export)
+// medium or low forces one, and while Studio holds StarGL.film(true) (preview and export)
 // it is always high, so films repeat exactly. Where HostParams (task 019)
 // has a value for Teff, radius, mass, v sin i or rotation period, the class
 // features use it ahead of the catalog and the StellarClass tables, and the
@@ -538,10 +538,10 @@ void main(){
    // The Roche surface lies slightly inside it at mid-latitudes, so the
    // silhouette at the measured inclination differs by < 1 % (tested).
    const incl=rapid.shape.incl,ratio=projected(w,incl),axis=R.pole;
-   out.shape={...R,axis,incl,lambda:rapid.shape.lambda||0,projected:ratio,
+   out.shape={...R,axis,incl,projected:ratio,
     vRatio:planckV(temp*R.gd[0])/planckV(temp*R.gd[32]),teRatio:R.gd[32]/R.gd[0]};
    out.notes.push({effect:'Roche shape and gravity darkening',evidence:'observed',credit:rapid.cite,source:doi(rapid.doi),
-    text:'Shape and pole-to-equator temperature from the Roche model and Espinosa Lara & Rieutord (2011) at '+rapid.shape.basis+'. Drawn about the catalog radius as the volume-equivalent radius; the light curve keeps the sphere. Position angle illustrative; colours tone-mapped.'})
+    text:'Shape and pole-to-equator temperature from the Roche model and Espinosa Lara & Rieutord (2011) at '+rapid.shape.basis+'. Drawn about the catalog radius as the volume-equivalent radius; the light curve keeps the sphere. The pole is drawn on the same axis as the CPU view (orbit normal, turned by the archive λ where measured); its tilt along the line of sight is illustrative, not this i★. Colours tone-mapped.'})
   }else if(rapid){
    out.notes.push({effect:'Gravity darkening',evidence:'observed',credit:rapid.cite,source:doi(rapid.doi),
     text:'Gravity darkening is measured in this star’s transit, but its rotation rate and inclination are not wired in, so the GPU view draws a round star without it.'})
@@ -588,25 +588,14 @@ void main(){
   const w=ramp((abs(q[1])-.72)/.18);
   return (1-w)/sqrt(max(1e-12,1-q[1]*q[1]))+w/sqrt(max(1e-12,1-q[2]*q[2]))
  }
- // frame' = Rᵀ·frame: turn the body so its pole sits at the measured
- // inclination from the line of sight (and λ on the sky) in the default,
- // edge-on view. Other cameras see the same body from their own angle.
- function orient(m,incl,lambda){
-  const si=sin(incl*deg),s=[si*sin(lambda*deg),si*cos(lambda*deg),cos(incl*deg)];
-  let e1=[s[1]*1-s[2]*0,s[2]*0-s[0]*1,0];// s × z
-  let n=Math.hypot(...e1);e1=n>1e-9?e1.map(v=>v/n):[1,0,0];
-  const e3=[e1[1]*s[2]-e1[2]*s[1],e1[2]*s[0]-e1[0]*s[2],e1[0]*s[1]-e1[1]*s[0]];
-  const R=[e1,s,e3],out=new Array(9);
-  for(let col=0;col<3;col++)for(let row=0;row<3;row++)out[3*col+row]=R[row][0]*m[3*col]+R[row][1]*m[3*col+1]+R[row][2]*m[3*col+2];
-  return out
- }
  // Uniforms for mode 1, derived from features(). Exposed for tests.
  function classes(o){
   const f=features(o.body)||{},t=o.t||0,still=!!o.still;
   // Teff: HostParams ahead of the catalog (features), else the caller's.
   const temp=f.temp||o.temp||5600,shape=f.shape;
   const u={shaped:!!shape,shape:shape?[shape.eq,shape.axis,shape.eq]:[1,1,1],gd:shape?shape.gd:new Float32Array(33).fill(1),
-   frame:shape?orient(o.frame,shape.incl,shape.lambda):o.frame,kelvin:temp,
+   // The pole is the caller's frame (task 026: one λ source, HostParams via tours.js spinOf).
+   frame:o.frame,kelvin:temp,
    gran:[0,0,0,0],spots:0,flare:[0,0,0,0],flareSize:.12,pulse:[0,0,0,0],extent:shape?shape.eq:1};
   if(f.regime==='convective'&&f.granulation){u.gran=[f.granulation.shown,.32,still?0:t,.55]}
   if(f.spots)u.spots=.45;
@@ -648,14 +637,19 @@ void main(){
  }
  const live=governor();
  let lastFrame=0,lastTier='high';
- // Studio (Explorer and Playground) uses one #studio root; while it is
- // shown, preview and export frames are always drawn at high.
- function studioOpen(){
-  try{const el=typeof document!=='undefined'&&document.getElementById?.('studio');return !!el&&!el.hidden}catch{return false}
+ // Task 026: Studio holds film quality explicitly for its lifetime
+ // (StarGL.film(true) on enter, film(false) on exit) instead of StarGL
+ // guessing from #studio being visible. While held, every preview and export
+ // frame draws at high and the governor is not fed, so a film repeats exactly;
+ // on release the governor resumes from the state it had before.
+ let filming=false;
+ function film(on){
+  on=!!on;if(on===filming)return filming;
+  filming=on;lastFrame=0;return filming
  }
  function tierFor(o,px){
   if(o.quality in TIERS)return o.quality;
-  if(studioOpen())return 'high';
+  if(filming)return 'high';
   if(forced)return forced;
   if(o.size>0)return 'high';
   let dt=0;
@@ -720,9 +714,9 @@ void main(){
  }
  return {
   active:()=>state==='idle'||state==='ready',
-  status:()=>({state,reason,textures:textures.size,size:canvas?.width||0,tier:lastDraw,forced,governor:live.state}),
+  status:()=>({state,reason,textures:textures.size,size:canvas?.width||0,tier:lastDraw,forced,film:filming,governor:live.state}),
   disk,pixels,bucket,uniforms,uv,release,shared,
-  features,classes,caption,notes:b=>features(b)?.notes||[],roche,rocheRadius,elr,elrRatio,omega,projected,granulation,flareAt,density,orient,planckV,
-  governor,TIERS,studioOpen,inputs:b=>features(b)?.inputs||null
+  features,classes,caption,notes:b=>features(b)?.notes||[],roche,rocheRadius,elr,elrRatio,omega,projected,granulation,flareAt,density,planckV,
+  governor,TIERS,film,filming:()=>filming,inputs:b=>features(b)?.inputs||null
  }
 })();

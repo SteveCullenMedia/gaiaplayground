@@ -5,8 +5,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const read=n=>fs.readFileSync(path.join(__dirname,'../dist',n),'utf8');
 const document={addEventListener(){},createElement(){return {getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}})}}};
 const fetchStub=async url=>({ok:true,status:200,json:async()=>JSON.parse(read(url.replace(/^\//,'')))});
-const src=['sightlines.js','geometry.js','photometry.js','orbits.js','sight.js','explorer/stellar-class.js','explorer/host-params.js','explorer/tours.js','explorer/space-ephemeris.js'].map(read).join('\n');
-const [T,E,H]=Function('document','get','clamp','fetch',src+';return [Tours,SpaceEphemeris,HostParams]')(document,async n=>JSON.parse(read(n)),(x,a,b)=>Math.min(b,Math.max(a,x)),fetchStub);
+const src=['sightlines.js','geometry.js','photometry.js','orbits.js','sight.js','explorer/stellar-class.js','explorer/host-params.js','explorer/star-gl.js','explorer/tours.js','explorer/space-ephemeris.js'].map(read).join('\n');
+const [T,E,H,G,SC]=Function('document','get','clamp','fetch',src+';return [Tours,SpaceEphemeris,HostParams,StarGL,StellarClass]')(document,async n=>JSON.parse(read(n)),(x,a,b)=>Math.min(b,Math.max(a,x)),fetchStub);
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)};
 const deg=Math.PI/180,angle=(a,b)=>Math.acos(Math.max(-1,Math.min(1,dot(unit(a),unit(b)))))/deg;
@@ -83,6 +83,42 @@ const bodyY=m=>{const x=front.r,y=front.u,n=[0,0,-1];return [0,1,2].map(i=>m[1]*
  assert(angle(bodyY(T.starFrame(front,0,k9.world.pole)),bodyY(T.starFrame(front,0)))>10);
  // Both views take their caption from Tours.spinNote (one text source).
  for(const f of ['explorer/observatory.js','explorer/space-hud.js'])assert(/Tours\.spinNote\(/.test(read(f)),f+' shows the spin caption');
+ // ---- Task 026: one λ source. The GPU star draws on the caller's frame (no second λ table), so ?gl=1 and the
+ // CPU path put the pole on the same axis. StarGL.classes is the uniform builder the GPU path uses.
+ assert(!/lambda/.test(read('explorer/stellar-class.js')),'StellarClass carries no λ table');
+ assert(!('orient' in G),'StarGL has no orient() of its own');
+ for(const [host,planet] of [['KELT-9','KELT-9 b'],['WASP-189','WASP-189 b'],['WASP-33','WASP-33 b'],['TRAPPIST-1','TRAPPIST-1 b']]){
+  const m=T.system(host),sp=T.spinOf(m.star);
+  assert(sp?.lambda&&sp.planet===planet&&sp.lambda.v===H.obliquity(planet).lambda,planet+': axis from the HostParams λ ('+sp?.lambda?.v+')');
+  for(const view of [front,{rotation:.7,tilt:-.3}]){
+   const frame=T.starFrame(view,0,view.eye?sp.world.pole:sp.plane.pole);
+   const u=G.classes({body:m.star,frame,t:0,temp:m.star.temp});
+   assert(u.frame.every((v,i)=>Math.abs(v-frame[i])<1e-12),host+': GPU frame equals the CPU frame ('+(view.eye?'Space':'Systems')+')');
+  }
+  rows.push([planet,H.obliquity(planet).lambda,+angle(sp.world.pole,unit(cross(E.ellipse(m.plotted.find(p=>p.name===planet),0),E.ellipse(m.plotted.find(p=>p.name===planet),Math.PI/2))).map(x=>-x)).toFixed(2)])
+ }
+ // ---- Task 026: measured rotation period drives the visible spin; overlays share photosphere.spin.
+ await H.ready('hosts');
+ for(let i=0;i<200&&!H.applied('hosts');i++)await new Promise(r=>setTimeout(r,5));
+ assert(H.applied('hosts'));
+ const hostsFile=JSON.parse(read('explorer/host-params-hosts.json')).hosts;
+ for(const host of ['HD 189733','TRAPPIST-1','WASP-189']){
+  const m=T.system(host),prot=hostsFile[host].rp[0],ph=T.photosphere(m.star);
+  const r=T.rotationOf(m.star);
+  assert(r&&r.prot===prot,host+': measured P_rot '+prot+' d reaches Tours');
+  const want=Math.min(.5,T.STAR_DAYS_PER_SECOND/prot);
+  assert(Math.abs(r.spin-want)<1e-12,host+': spin = '+T.STAR_DAYS_PER_SECOND+' d/s ÷ P_rot');
+  assert(/measured rotation period/.test(T.spinNote(m.star).detail),host+': note says the period is measured');
+  assert(ph.spin===r.spin&&ph.spinBase>0&&ph.spinBase!==ph.spin,host+': photosphere.spin (read by surface, spots, arcades, prominences, flares and StarGL) is the measured rate');
+ }
+ const unmeasured=Object.keys(hostsFile).find(h=>!hostsFile[h].rp&&T.system(h)?.plotted?.length&&!SC.of(T.system(h).star).compact);
+ assert(!T.rotationOf(T.system(unmeasured).star),unmeasured+': no measured period');
+ { const ph=T.photosphere(T.system(unmeasured).star);assert(ph.spin===ph.spinBase,unmeasured+': photosphere keeps the class default rate') }
+ assert(/illustrative \(class default\)/.test(T.spinNote(T.system(unmeasured).star).detail),unmeasured+': class default labelled');
+ // Every overlay reads photosphere.spin; it must be the measured rate once the hosts file applies.
+ const tsrc=read('explorer/tours.js');
+ assert(!/spin:spin|,spin,tilt/.test(tsrc),'every stellar map goes through spinner()');
  console.log('Spin axis on the orbit normal (Space and Systems), measured λ tilt, captions in both views verified.');
+ console.log('Task 026: GPU and CPU frames agree (one λ source) for KELT-9 b, WASP-189 b, WASP-33 b, TRAPPIST-1 b; measured P_rot drives spin (HD 189733, TRAPPIST-1, WASP-189); '+unmeasured+' keeps the class default.');
  console.log(rows.map(r=>r[0]+' λ='+r[1]+'° axis–normal '+r[2]+'°').join('\n'))
 })().catch(e=>{console.error(e);process.exitCode=1});
