@@ -134,6 +134,36 @@ const Evidence=(()=>{
    short:'A glint before transit hints at a trail of dust'
   }
  };
+ // What the GPU renderer (planet-gl.js, ?gl=1) draws from these results.
+ // A second reading note per planet, under visual; the story above stays
+ // the one the panels show. Measured numbers live in planet-gl.js.
+ const doi=id=>'https://doi.org/'+id,visual={
+  'HD 189733 b':{
+   title:'A map of day and night',
+   observation:'Spitzer watched this planet for over half an orbit at 8 microns. Its brightness peaked before the planet passed behind its star.',
+   interpretation:'The hottest point lies about 16° east of the point facing the star, and the night side is only about 240 K cooler than the day side. Winds appear to carry heat around the planet.',
+   art:'The glow follows the measured hot spot and temperatures in false colour. The cloud patterns are artwork.',
+   source:doi('10.1038/nature05782'),credit:'Knutson et al. (2007)',evidence:'observed',
+   short:'Spitzer mapped a hot spot east of noon'
+  },
+  'WASP-12 b':{
+   title:'A planet stretched by its star',
+   observation:'Phase curves from CHEOPS, TESS and Spitzer constrain how much the star’s tide stretches the planet, at 3.2 sigma.',
+   interpretation:'The measured Love number is h₂ ≈ 1.55. With that value, a first-order tidal model makes the planet about 11% longer toward the star than a sphere of the same volume.',
+   art:'The drawn shape uses that value without exaggeration. The transit chart and light curve keep the catalog sphere.',
+   source:doi('10.1051/0004-6361/202348502'),credit:'Akinsanmi et al. (2024)',evidence:'observed',
+   short:'Phase curves hint that the star stretches this planet'
+  },
+  '55 Cnc e':{
+   title:'The hottest point is not at noon',
+   observation:'A Spitzer phase curve at 4.5 microns put the hottest point about 41° east of the point facing the star, with a large day–night contrast.',
+   interpretation:'Something moves heat eastward, perhaps an atmosphere or flowing lava. Later Webb data favour an atmosphere.',
+   art:'The glowing terrain follows the measured offset. The surface itself is imagined.',
+   source:doi('10.1038/nature17169'),credit:'Demory et al. (2016)',evidence:'observed',
+   short:'Spitzer found the hottest point east of noon'
+  }
+ };
+ for(const [name,note] of Object.entries(visual))stories[name].visual=Object.freeze(note);
  Object.values(stories).forEach(Object.freeze);
  return Object.freeze(stories)
 })();
