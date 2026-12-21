@@ -16,25 +16,55 @@ const Sight=(()=>{
   const inner=1.4,outer=2.3,tilt=40,angle=23;
   return {...study,inner,outer,tilt,angle,radius:p.r/Math.sqrt(1+(outer**2-inner**2)*Math.cos(tilt*rad)),demo:true}
  }
- function geometry(star,p,ring=false,assume=false){
+ // The one transit parameter set for Photometry and SpaceEphemeris: a/R★,
+ // Rp/R★, impact parameter, e and ω, all catalog values. Rp/R★ sets the depth
+ // and comes from the archive transit fit when listed. PSCompPars mixes
+ // references per column: the archive transit columns come first, and when
+ // their implied T14 (Winn 2010, arXiv:1001.2010, eqs. 14 and 16) is more than
+ // 3 % from the archive duration, the a/R★ and impact-parameter (or
+ // inclination) pair whose T14 is closest to it is used instead.
+ // `src` records which column supplied each value and `misfit` how far the
+ // implied T14 is from the catalog one.
+ function transit(star,p){
   const t=Sightlines[p.name]||{},rs=(p.rs||star.rs)*Orbits.solar;
-  const a=t.a>1?t.a:p.a/rs;
-  const disk=t.k||p.radius/rs;
-  const k=disk>0&&disk<=1?disk:null;
-  const inc=!t.limit&&Number.isFinite(p.i)&&p.i>=0&&p.i<=180?p.i:null;
-  const fromInc=inc!=null&&Number.isFinite(a)?Math.abs(Math.cos(inc*rad))*a:null;
-  const known=t.transit&&t.b!=null&&t.b<=1+(k||1);
-  const b=assume?0:known?t.b:fromInc;
+  const w=typeof OrbitData!=='undefined'?OrbitData.angles[p.name]:undefined,inc=!t.limit&&Number.isFinite(p.i)&&p.i>=0&&p.i<=180?p.i:null;
+  const scales=[[t.a>1?t.a:null,'archive a/R★'],[p.a>0&&rs>0?p.a/rs:null,'catalog a and R★']].filter(v=>Number.isFinite(v[0])&&v[0]>1);
+  const disks=[[t.k,'archive Rp/R★'],[p.radius>0&&rs>0?p.radius/rs:null,'catalog Rp and R★']].filter(v=>v[0]>0&&v[0]<=1).slice(0,1);
+  const sets=[];
+  for(const [a,aSrc] of scales.length?scales:[[NaN,'none']])for(const [k,kSrc] of disks.length?disks:[[null,'none']]){
+   const e=Number.isFinite(w)&&a*(1-p.ecc)>1?p.ecc:0,sw=e?Math.sin(w*rad):0;
+   const r=a*(1-e*e)/(1+e*sw);
+   const tilts=[];
+   if(t.transit&&t.b!=null&&t.b<=1+(k||1))tilts.push([t.b,true,'archive impact parameter']);
+   if(inc!=null&&Number.isFinite(a))tilts.push([Math.abs(Math.cos(inc*rad))*a,false,'catalog inclination']);
+   if(!tilts.length)tilts.push([null,false,'none']);
+   for(const [b,known,bSrc] of tilts){
+    // b is at conjunction when known; from inclination Photometry scales |cos i| by r.
+    const bc=b==null?null:known?b:b/a*r;
+    const hours=k&&bc!=null&&bc<1+k&&bc<r?24*p.period/Math.PI*Math.asin(Math.min(1,Math.sqrt((1+k)**2-bc*bc)/Math.sqrt(a*a-(bc*a/r)**2)))*Math.sqrt(1-e*e)/(1+e*sw):0;
+    const misfit=t.transit&&t.hours>0&&hours>0?Math.abs(hours/t.hours-1):null;
+    sets.push({a,k,b,known,e,w:e?w:null,inc,bc,hours,misfit,ref:t.ref||null,src:{a:aSrc,k:kSrc,b:bSrc}})
+   }
+  }
+  const first=sets.find(s=>s.hours>0)||sets[0];
+  return first.misfit==null||first.misfit<=.03?first:
+   sets.reduce((best,s)=>s.misfit!=null&&(best.misfit==null||s.misfit<best.misfit-1e-9)?s:best,first)
+ }
+ function geometry(star,p,ring=false,assume=false){
+  const t=Sightlines[p.name]||{},set=transit(star,p);
+  const a=set.a,k=set.k,inc=set.inc,known=set.known;
+  const b=assume?0:set.b;
   const valid=Number.isFinite(a)&&a>1&&p.period>0&&b!=null&&b<=a;
   const study=ring&&ringFor(p);
   const radius=study&&k?study.radius/p.r*k:k;
   const through=valid&&k!=null&&b<1+k;
   const angle=through?Math.asin(Math.sqrt(clamp(((1+k)**2-b*b)/(a*a-b*b),0,1))):0;
   const unit=through?2*angle/tau*p.period:0;
-  const measured=through&&known&&t.hours>0&&t.hours<p.period*12;
+  // Show the archive duration only where this geometry implies it within 3 %.
+  const measured=through&&set.misfit!=null&&set.misfit<=.03&&t.hours<p.period*12;
   const duration=measured?t.hours/24:unit;
   const span=Math.min(p.period||1,duration*1.65)||p.period||1;
-  return {p,a,b,inc,valid,through,assume,known,measured,duration,unit,span,period:p.period,t,k:radius,disk:k,study,estimated:!t.k&&!!p.estimated}
+  return {p,a,b,inc,valid,through,assume,known,measured,duration,unit,span,period:p.period,t,k:radius,disk:k,study,set,star,estimated:!t.k&&!!p.estimated}
  }
  function at(g,t,wide){
   if(g.M!=null)return Photometry.at(g,t,wide);
@@ -230,5 +260,5 @@ const Sight=(()=>{
   c.restore();
   return {left:left+13,width:bw-26,top,bottom:top+graphH,mid,current,hidden,secondary:!q.front&&current>0}
  }
- return {geometry,loss,at,path,draw,rings,ringFor,overlap,percent}
+ return {transit,geometry,loss,at,path,draw,rings,ringFor,overlap,percent}
 })();
