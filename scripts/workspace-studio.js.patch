@@ -86,7 +86,7 @@
    bank=0;lens=1;stillShot=false;perfLast=0;gestureUntil=0;size();
    if(!prev.mode)change(0);
    ({population,hrBox,base,yaw,pitch,dist,year,starMode,starLight,starSize,trails,trailYears,trailOpacity,hostMode,hostSolo,hostMin,hostRadius,fieldLight,center,wideOrbit,orbitStart,tour,lon,lat,fov,roll}=prev);
-@@ -180,25 +207,26 @@
+@@ -180,25 +207,28 @@
    if(rendering)return;
    W=w;H=h;dpr=clamp(r*devicePixelRatio,.55,1.5);
    cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
@@ -112,12 +112,14 @@
   function play(){
    if(state.playing){pause();return}
    if(needsHosts()&&!hostData.length){fetchHosts();note('Loading exoplanet hosts. Try Play again shortly.');return}
++  // Measured star data must be in place before the first frame so the film is the same whenever it starts.
++  if(typeof HostParams!=='undefined'&&!HostParams.settled()){note('Loading measured star data…');HostParams.settle().then(()=>{if(state.active&&!state.playing)play()});return}
    commit();if(nowAt>=1)seek(0);
 +  sound?.play(nowAt,sec,+getEl('Speed').value);
    state.playing=true;last=0;perfLast=0;getEl('Play').innerHTML=icon('pause');
    getEl('Play').title='Pause';getEl('Play').setAttribute('aria-label','Pause');drawer(false)
   }
-@@ -207,12 +235,16 @@
+@@ -207,12 +237,16 @@
    const row=getEl('Pins');row.replaceChildren();
    for(const [i,k] of film.keys.entries()){
     const b=document.createElement('button');b.style.left=k.t*100+'%';
@@ -135,7 +137,7 @@
    write('Clock',(nowAt*sec).toFixed(2).padStart(5,'0')+' s');
    const input=getEl('Seek');input.value=Math.round(nowAt*10000);fill(input);
    getEl('Needle').style.left=nowAt*100+'%';
-@@ -239,23 +271,56 @@
+@@ -239,23 +273,56 @@
     const v=knob.read(k);knob.input.value=v;fill(knob.input);knob.output.textContent=knob.format(v)
    }
   }
@@ -199,7 +201,7 @@
    const value=getEl('Subject').value.trim().toLowerCase();
    try{
     const list=await Documentary.catalog(),matches=[];
-@@ -268,9 +333,9 @@
+@@ -268,9 +335,9 @@
     getEl('Subjects').replaceChildren(...matches)
    }catch{write('FilmStatus','Planet catalog unavailable.')}
   };
@@ -212,7 +214,7 @@
    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
    const x=46,anchor=H-(portrait?180:122);
    const grad=ctx.createLinearGradient(0,H,0,H*.64);
-@@ -280,6 +345,12 @@
+@@ -280,6 +347,12 @@
    const line=(s,px,py,size,color='#fff',bold=false)=>{
     ctx.font=(bold?'700 ':'')+size+'px Inter, sans-serif';ctx.fillStyle=color;ctx.fillText(s,px,py,W-2*x)
    };
@@ -225,7 +227,7 @@
    if(titles){
     const fade=clamp((.31-t)*12,0,1);
     if(fade>0){
-@@ -289,7 +360,7 @@
+@@ -289,7 +362,7 @@
      line(film.name,x,anchor+10,portrait?37:43,'#f9fbff',true);
      if(film.caption)line(film.caption,x,anchor+41,20,'#d5e1ee')
     }
@@ -234,7 +236,7 @@
     const y=anchor+26;
     if(film.id===1&&t>.65){
      ctx.globalAlpha=clamp((t-.65)*12,0,1);
-@@ -307,12 +378,18 @@
+@@ -307,12 +380,18 @@
     }
    }
    if(film.documentary){
@@ -255,7 +257,7 @@
   function tick(now){
    if(rendering)return;
    try{
-@@ -322,14 +399,15 @@
+@@ -322,14 +401,15 @@
     if(state.playing){
      const t=nowAt+(last?(now-last)*.001*Number(getEl('Speed').value)/sec:0);last=now;
      if(t>=1&&!repeat){pause();if(watch)watching(false)}
@@ -274,7 +276,7 @@
    }catch(e){console.warn(e);if(gl)graphicsFallback();else{exit();note('The camera was interrupted. Please reopen Studio.')}}
   }
   // Camera controls. Free-look rotates around the eye instead of the pivot.
-@@ -374,7 +452,7 @@
+@@ -374,7 +454,7 @@
   stage.onpointerup=stage.onlostpointercapture=stage.onpointercancel=e=>pointers.delete(e.pointerId);
   stage.addEventListener('wheel',e=>{e.preventDefault();if(!watch&&!rendering)travel(-clamp(e.deltaY,-130,130)*.0025)},{passive:false});
   window.addEventListener('keydown',e=>{
@@ -283,7 +285,7 @@
    if(e.key==='Escape'){
     if(!getEl('Shade').hidden)cancelExport();else if(watch){watching(false);pause()}
     else if(root.classList.contains('drawer'))drawer(false);else exit();return
-@@ -443,13 +521,13 @@
+@@ -443,13 +523,13 @@
   Cinema.films(326,[0,0,0]).forEach((f,i)=>{
    const b=document.createElement('button');
    b.innerHTML=cover(i)+'<span><b>'+f.name+'</b><em>'+f.info+'</em></span>';
@@ -299,7 +301,7 @@
   bind('Return',()=>{watching(false);pause()});bind('Play',play);
   bind('Loop',()=>{repeat=!repeat;press('Loop',repeat)});
   for(const format of ['Wide','Tall','Square'])bind(format,()=>{
-@@ -480,8 +558,12 @@
+@@ -480,8 +560,12 @@
    const t=nowAt;saved=undo.pop();getEl('Undo').disabled=!undo.length;
    if(saved){choose(saved);seek(t);storeCut()}else{try{localStorage.removeItem(slot)}catch{}choose(films[0])}
   });
@@ -314,7 +316,7 @@
   getEl('Seek').oninput=e=>{const t=e.target.value/10000;pause();commit();seek(t)};
   if(window.ResizeObserver)new ResizeObserver(resize).observe(viewport);
   // Offline export samples the same eased path at fixed times. Display refresh,
-@@ -507,10 +589,13 @@
+@@ -507,10 +591,13 @@
   async function prepare(){
    const id=++probe,r=+getEl('Pixels').value,fps=+getEl('Rate').value;
    const width=W*r,height=H*r,bitrate=(r===1?18000000:30000000)*(sec>30?.75:1);
@@ -330,7 +332,7 @@
     for(const codec of ['avc1.420028','avc1.4d0028','avc1.640028']){
      const encoder={codec,width,height,bitrate,framerate:fps,latencyMode:'realtime',avc:{format:'avc'}};
      try{
-@@ -518,27 +603,28 @@
+@@ -518,27 +605,28 @@
       if(id!==probe)return;
       if(can.supported){
        recipe.encoder=encoder;
@@ -365,7 +367,7 @@
     for(;;){
      check();if(failed)throw Error('Recording stopped');
      const elapsed=(performance.now()-start)/1000;
-@@ -570,36 +656,216 @@
+@@ -570,36 +658,217 @@
    if(rendering)return;
    const id=++job;
    const check=()=>{if(id!==job||!state.active)throw Error('Cancelled')};
@@ -373,6 +375,7 @@
 +  const cfg=recipe;let audio;
    rendering=true;stillShot=true;section('Busy');write('Error','');write('Percent','Preparing the camera…');getEl('Progress').value=0;
    try{
++   if(typeof HostParams!=='undefined'){await HostParams.settle();check()}
 +   if(!still&&cfg.audio&&!cfg.encoder){audio=await sound.stream(sec);check()}
     await document.fonts?.ready;check();
     dpr=cfg.r;cv.width=cfg.width;cv.height=cfg.height;

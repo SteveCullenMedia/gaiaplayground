@@ -225,6 +225,8 @@ cinema=(()=>{
  function play(){
   if(state.playing){pause();return}
   if(needsHosts()&&!hostData.length){fetchHosts();note('Loading exoplanet hosts. Try Play again shortly.');return}
+  // Measured star data must be in place before the first frame so the film is the same whenever it starts.
+  if(typeof HostParams!=='undefined'&&!HostParams.settled()){note('Loading measured star data…');HostParams.settle().then(()=>{if(state.active&&!state.playing)play()});return}
   commit();if(nowAt>=1)seek(0);
   sound?.play(nowAt,sec,+getEl('Speed').value);
   state.playing=true;last=0;perfLast=0;getEl('Play').innerHTML=icon('pause');
@@ -659,6 +661,7 @@ cinema=(()=>{
   const cfg=recipe;let audio;
   rendering=true;stillShot=true;section('Busy');write('Error','');write('Percent','Preparing the camera…');getEl('Progress').value=0;
   try{
+   if(typeof HostParams!=='undefined'){await HostParams.settle();check()}
    if(!still&&cfg.audio&&!cfg.encoder){audio=await sound.stream(sec);check()}
    await document.fonts?.ready;check();
    dpr=cfg.r;cv.width=cfg.width;cv.height=cfg.height;

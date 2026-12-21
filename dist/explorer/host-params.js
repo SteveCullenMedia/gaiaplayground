@@ -250,6 +250,22 @@ const HostParams=(()=>{
   start();
   return box
  }
+ // Film determinism: Studio awaits this before playback and before the first
+ // exported frame, so a film started before the files arrive is identical to
+ // one started after. Loads both files and applies them at once (no idle wait;
+ // a film start is not a drag). Never rejects: if the files cannot be read
+ // (offline without the pack) it resolves {ok:false} and the film proceeds
+ // with catalog values only, as it would every time in that state.
+ let attempted=false;
+ function settle(){
+  return Promise.allSettled([load('hosts'),load('planets')]).then(r=>{
+   attempted=true;
+   if(r[0].status==='fulfilled')apply('hosts');
+   if(r[1].status==='fulfilled')apply('planets');
+   return {ok:r.every(x=>x.status==='fulfilled')}
+  })
+ }
+ const settled=()=>attempted;
  // Selection hooks for panels: start the downloads this selection needs.
  function want(hostName,planetName){
   if(hostName)load('hosts').catch(()=>{});
@@ -263,6 +279,6 @@ const HostParams=(()=>{
  }
  const loaded=kind=>!!state[kind].doc,applied=kind=>state[kind].applied;
  if(typeof StellarClass!=='undefined')StellarClass.use({params:peek});
- return {load,loadIds,host,planet,peek,obliquity,hostRows,planetRows,panel,want,onChange,configure,loaded,applied,
+ return {load,loadIds,settle,settled,host,planet,peek,obliquity,hostRows,planetRows,panel,want,onChange,configure,loaded,applied,
   ready:kind=>load(kind),CREDITS,BADGES,FILES,fmt}
 })();
