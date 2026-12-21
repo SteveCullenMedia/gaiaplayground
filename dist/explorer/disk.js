@@ -19,15 +19,17 @@ const Disk=(()=>{
  // the range fitted to debris disks, kept modest so the near side never
  // washes out the view; the protoplanetary disk gets a stronger one.
  const T={
-  'bet Pic':{inc:90,g:.3,color:null,comps:[
-   {in:50,out:150,edge:.25,h:.05,w:1},
-   {in:150,out:400,edge:.6,h:.08,w:.2,halo:true},
-   {in:20,out:130,edge:.35,h:.04,w:.35,tilt:4.6,label:'warp'}]},
+  // Values tagged in docs/design/DISKS.md: verified against the abstract, or illustrative.
+  'bet Pic':{inc:90,g:.3,color:[1.1,1,.91],comps:[
+   {in:50,out:150,edge:.25,h:.019,w:.7},
+   {in:50,out:150,edge:.25,h:.155,w:.3},
+   {in:150,out:250,edge:.6,h:.08,w:.2,halo:true},
+   {in:80,out:150,edge:.15,h:.04,w:.35,tilt:5,label:'warp'}]},
   'AU Mic':{inc:89.5,g:.35,color:[.86,.95,1.12],comps:[
-   {in:8.8,out:40.3,edge:.15,h:.025,w:1},
-   {in:40.3,out:200,edge:.5,h:.04,w:.35,halo:true}],
-   // Boccaletti et al. (2015): features on one side, ~10-60 AU projected,
-   // moving outward at 4-10 km/s ([AU, height AU, km/s]). Heights and the
+   {in:8.8,out:40,edge:.15,h:.031,w:1},
+   {in:40,out:60,edge:.5,h:.04,w:.35,halo:true}],
+   // Boccaletti et al. (2015, 2018): five features on the SE side moving
+   // outward at 4-12 km/s ([AU, height AU, km/s]). Heights and the
    // replay cycle are illustrative.
    features:[[12,1.5,4],[22,2.5,5.5],[33,3,7],[45,3.5,8.5],[57,4,10]]},
   'HR 8799':{inc:40,g:.3,color:null,comps:[

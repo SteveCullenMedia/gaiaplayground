@@ -206,29 +206,28 @@ const Evidence=(()=>{
  const disks={
   'bet Pic':[
    {effect:'Edge-on disk first imaged in scattered light',credit:'Smith & Terrile (1984)',source:doi('10.1126/science.226.4681.1421'),evidence:O},
-   {effect:'Planetesimal belt about 50-150 AU, misaligned with b’s orbit',credit:'Matrà et al. (2019)',source:doi('10.3847/1538-3881/ab06c0'),evidence:O},
-   {effect:'Warp: inner secondary disk tilted about 4.6°',credit:'Golimowski et al. (2006)',source:doi('10.1086/503801'),evidence:O},
-   {effect:'Shared node with the orbits; brightness, colour and forward scattering',credit:'Illustration · image: Heap et al. (2000)',source:doi('10.1086/309188'),evidence:I}],
+   {effect:'Thin cold and thick hot planetesimal populations, RMS inclinations 1.1° and 8.9°',credit:'Matrà et al. (2019)',source:doi('10.3847/1538-3881/ab06c0'),evidence:O},
+   {effect:'Secondary disk tilted about 5°, seen 80-150 AU; main disk traced 40-250 AU, about 10-20% redder than the star',credit:'Golimowski et al. (2006)',source:doi('10.1086/503801'),evidence:O},
+   {effect:'Belt radii 50-150 AU, shared node with the orbits, brightness and forward scattering',credit:'Illustration · image: Heap et al. (2000)',source:doi('10.1086/309188'),evidence:I}],
   'AU Mic':[
-   {effect:'Edge-on disk in scattered light out to about 200 AU',credit:'Kalas et al. (2004)',source:doi('10.1126/science.1093420'),evidence:O},
-   {effect:'Millimetre belt 8.8-40.3 AU',credit:'MacGregor et al. (2013)',source:doi('10.1088/2041-8205/762/2/L21'),evidence:O},
-   {effect:'Thin disk, vertical aspect ratio about 0.02-0.03',credit:'Daley et al. (2019)',source:doi('10.3847/1538-4357/ab1074'),evidence:O},
-   {effect:'Blue scattered light',credit:'Fitzgerald et al. (2007)',source:doi('10.1086/521344'),evidence:O},
-   {effect:'Features moving outward at 4-10 km/s; their heights and the replay loop are illustrative',credit:'Boccaletti et al. (2015)',source:doi('10.1038/nature15705'),evidence:I}],
+   {effect:'Millimetre belt out to 40 AU',credit:'MacGregor et al. (2013)',source:doi('10.1088/2041-8205/762/2/L21'),evidence:O},
+   {effect:'Aspect ratio 0.031 between about 23 and 41 AU',credit:'Daley et al. (2019)',source:doi('10.3847/1538-4357/ab1074'),evidence:O},
+   {effect:'Blue near-infrared colour, disk resolved 8-60 AU',credit:'Fitzgerald et al. (2007)',source:doi('10.1086/521344'),evidence:O},
+   {effect:'Five south-east features moving outward at 4-12 km/s',credit:'Boccaletti et al. (2018)',source:'https://arxiv.org/abs/1803.05354',evidence:O},
+   {effect:'Belt inner edge 8.8 AU, feature heights and replay loop, forward scattering',credit:'Illustration · image: Kalas et al. (2004)',source:doi('10.1126/science.1093420'),evidence:I}],
   'HR 8799':[
    {effect:'Cold belt 145-429 AU at 40° inclination',credit:'Booth et al. (2016)',source:doi('10.1093/mnrasl/slw040'),evidence:O},
    {effect:'Warm inner belt from infrared excess only: dust present, shape unknown, not drawn',credit:'Su et al. (2009)',source:doi('10.1088/0004-637X/705/1/314'),evidence:R},
    {effect:'Millimetre image, no scattered-light colour: grey tint and forward scattering',credit:'Illustration · image: Faramaz et al. (2021)',source:doi('10.3847/1538-3881/abf4e0'),evidence:I}],
   'eps Eri':[
-   {effect:'Ring near 69 AU, about 12 AU wide, 34° inclination',credit:'Booth et al. (2017)',source:doi('10.1093/mnras/stx1072'),evidence:O},
-   {effect:'Ring confirmed by millimetre interferometry',credit:'MacGregor et al. (2015)',source:doi('10.1088/0004-637X/809/1/47'),evidence:O},
-   {effect:'Warm inner dust from infrared excess only: shape unknown, not drawn',credit:'Backman et al. (2009)',source:doi('10.1088/0004-637X/690/2/1522'),evidence:R},
-   {effect:'Millimetre image, no scattered-light colour: grey tint and forward scattering',credit:'Illustration · image: Greaves et al. (1998)',source:doi('10.1086/311652'),evidence:I}],
+   {effect:'Narrow ring, 11-13 AU wide',credit:'Booth et al. (2017)',source:doi('10.1093/mnras/stx1072'),evidence:O},
+   {effect:'Ring radius 69 AU and 34° inclination (not checked against the paper), grey tint, forward scattering',credit:'Illustration · after MacGregor et al. (2015)',source:doi('10.1088/0004-637X/809/1/47'),evidence:I},
+   {effect:'Warm inner dust from infrared excess only: shape unknown, not drawn',credit:'Backman et al. (2009)',source:doi('10.1088/0004-637X/690/2/1522'),evidence:R}],
   'PDS 70':[
-   {effect:'Transition disk: inner disk, wide gap, outer ring',credit:'Keppler et al. (2018)',source:doi('10.1051/0004-6361/201832957'),evidence:O},
-   {effect:'Millimetre ring near 74 AU, inner disk within about 18 AU, 51.7° inclination',credit:'Keppler et al. (2019)',source:doi('10.1051/0004-6361/201935034'),evidence:O},
+   {effect:'Transition disk with a wide gap; b imaged inside it',credit:'Keppler et al. (2018)',source:doi('10.1051/0004-6361/201832957'),evidence:O},
+   {effect:'Outer dust ring peaking near 74 AU',credit:'Keppler et al. (2019)',source:doi('10.1051/0004-6361/201935034'),evidence:O},
    {effect:'b and c accrete gas (H-alpha); no accretion glow is drawn',credit:'Haffert et al. (2019)',source:doi('10.1038/s41550-019-0780-5'),evidence:O},
-   {effect:'Colour, vertical thickness and forward scattering',credit:'Illustration · image: Benisty et al. (2021)',source:doi('10.3847/2041-8213/ac0f83'),evidence:I}],
+   {effect:'Inner disk within 18 AU, ring edges 54-100 AU, 51.7° inclination (not checked), colour, thickness, forward scattering',credit:'Illustration · image: Benisty et al. (2021)',source:doi('10.3847/2041-8213/ac0f83'),evidence:I}],
   'HD 69830':[
    {effect:'Infrared excess: dust present, shape unknown. No ring is drawn',credit:'Beichman et al. (2005)',source:doi('10.1086/430059'),evidence:R}]
  };

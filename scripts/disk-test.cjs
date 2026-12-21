@@ -87,7 +87,7 @@ function power(data,region=()=>true,channel=null){
  for(let r=1;r<500;r*=1.3)assert(lane(r*1.3)>lane(r));assert(lane(50)>1&&Math.abs(lane(26)-1)<1e-12);
  // Every drawn disk cites an observed image; every note has a source.
  for(const [n,notes] of Object.entries(Evidence.disks)){
-  assert(notes.every(k=>/^https:\/\/doi\.org\//.test(k.source)&&k.credit&&['observed','inferred','illustrative'].includes(k.evidence)),n);
+  assert(notes.every(k=>/^https:\/\/(doi\.org|arxiv\.org\/abs)\//.test(k.source)&&k.credit&&['observed','inferred','illustrative'].includes(k.evidence)),n);
   if(Disk.has(n))assert(notes.some(k=>k.evidence==='observed')&&notes.some(k=>k.evidence==='illustrative'),n)
  }
  for(const n of ['bet Pic','AU Mic','HR 8799','eps Eri','PDS 70'])assert(Evidence.disks[n],n);
