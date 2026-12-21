@@ -6,3 +6,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-21 07:14 UTC · task 002 Review: science accuracy and provenance across Explorer · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/002.md`
 - 2026-12-21 07:18 UTC · task 004 Review: architecture, maintainability, test coverage and bugs · opus / medium · cost $8 est · **merged** · gate pass · handoff `sessions/004.md`
 - 2026-12-21 07:20 UTC · task 003 Review: performance, memory and robustness for iPad and Mac Safari · opus / medium · cost $8 est · **merged** · gate pass · handoff `sessions/003.md`
+- 2026-12-21 07:23 UTC · task 006 Review: Studio films, export determinism and cinematic quality · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/006.md`
