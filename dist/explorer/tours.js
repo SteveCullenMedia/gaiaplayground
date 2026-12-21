@@ -1066,5 +1066,5 @@ const Tours=(()=>{
   }
   c.restore()
  }
- return {starFrame,planetFrame,hotSurface,spinOf,spinNote,rotationNote,rotationOf,STAR_DAYS_PER_SECOND,photosphere:p=>surface(p,true).photosphere,ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
+ return {starFrame,hotSurface,planetFrame,spinOf,spinNote,rotationNote,rotationOf,STAR_DAYS_PER_SECOND,photosphere:p=>surface(p,true).photosphere,ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
 })();
