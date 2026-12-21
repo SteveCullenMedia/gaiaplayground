@@ -92,7 +92,7 @@ const hostsFile=JSON.parse(read('explorer/host-params-hosts.json')),planetsFile=
  assert.equal(by(H.hostRows('kap And'),'Gaia DR3 source ID').missing,false);
   assert.equal(by(H.hostRows('kap And',{gaiaId:'123456789012345678'}),'Gaia DR3 source ID').text,'123456789012345678','string id from hosts7 wins');
  // 5. Panel DOM: collapsed by default, every value row carries an anchor with a reference.
- const box=H.panel('kap And',{planet:'kap And b'});
+ const box=H.panel('kap And',{planet:'kap And b',caption:'Illustrative waves',captionRef:{label:'Stellar oscillations',url:'https://doi.org/10.1103/RevModPhys.93.015001'}});
  assert.equal(box.tag,'details');assert.equal(box.open,false);
  let values=0,anchors=0,credit='';
  box.walk(e=>{if(e.className==='hp-row'&&!/hp-missing/.test(e.className))values++;if(e.className==='hp-credit')credit=e.textContent;if(e.tag==='a'){anchors++;assert(/^https?:/.test(e.href))}});

@@ -217,14 +217,15 @@ const HostParams=(()=>{
   v.append(el('b','',row.text));
   if(row.missing)d.classList.add('hp-missing');
   else{
-   const b=el('i','hp-badge hp-'+row.badge.toLowerCase(),row.badge);b.title=BADGES[row.badge];
+   const tags=el('span','hp-tags'),b=el('i','hp-badge hp-'+row.badge.toLowerCase(),row.badge);b.title=BADGES[row.badge];
    const a=el('a','hp-ref','↗');a.href=row.ref.url;a.target='_blank';a.rel='noopener noreferrer';
    a.title=row.ref.label+(row.ref.generic?' (no paper cited by the archive)':'');a.setAttribute('aria-label','Reference for '+row.label+': '+row.ref.label);
-   v.append(b,a)
+   tags.append(b,a);v.append(tags)
   }
   d.append(k,v);return d
  }
- // Collapsible "Measured values" block. opts: {planet, gaiaId, open, caption}.
+ // Collapsible "Measured values" block. opts: {planet, gaiaId, open, title,
+ // caption, captionRef:{label,url}}.
  // It fills in when the files arrive and again when the idle apply fires.
  function panel(name,opts={}){
   const box=el('details','hp-panel'),sum=el('summary','',opts.title||'Measured values'),body=el('div','hp-body');
@@ -236,7 +237,8 @@ const HostParams=(()=>{
    if(!hr&&!pr){body.append(el('p','hp-note',state.hosts.promise||state.planets.promise?'Loading measured values…':'Measured values unavailable offline.'));return}
    if(hr){const h=el('div','hp-group','Star · '+name);body.append(h);for(const r of hr)body.append(rowNode(r))}
    if(pr){const h=el('div','hp-group','Planet · '+opts.planet);body.append(h);for(const r of pr)body.append(rowNode(r))}
-   if(opts.caption)body.append(rowNode({label:'Surface appearance',badge:'Illustrative',text:opts.caption,ref:{label:'Illustration notes',url:'https://exoplanetarchive.ipac.caltech.edu/'},missing:false}));
+   // The picture of the star is an illustration; its source is the class's own reference.
+   if(opts.caption&&opts.captionRef)body.append(rowNode({label:'Surface appearance',badge:'Illustrative',text:opts.caption,ref:opts.captionRef,missing:false}));
    body.append(el('p','hp-note','Observed, Derived and Model are published values from the references shown. Illustrative is artistic. Unknown values stay unknown.'),
     el('p','hp-credit','Data: NASA Exoplanet Archive · ESA/Gaia/DPAC (Gaia DR3)'))
   };

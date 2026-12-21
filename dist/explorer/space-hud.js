@@ -37,7 +37,8 @@ const SpaceHUD=(()=>{
   const star=current.model.star.name,planet=current.planet?.name;
   if(shown.star===star&&shown.planet===planet)return;
   shown={star,planet};
-  controls.measured.replaceChildren(HostParams.panel(star,{planet,caption:StellarClass.of(current.model.star).caption}))
+  const kind=StellarClass.of(current.model.star);
+  controls.measured.replaceChildren(HostParams.panel(star,{planet,caption:kind.caption,captionRef:{label:kind.source.label,url:kind.source.url}}))
  }
  let current={};
  function options(open){
