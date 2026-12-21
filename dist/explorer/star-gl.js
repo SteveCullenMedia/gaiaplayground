@@ -192,6 +192,13 @@ void main(){
   const s=lon/tau+.5+turn,u=s-Math.floor(s),v=Math.asin(clamp(b,-1,1))/Math.PI+.5;
   return [u*width,v*(height-1),b]
  }
+ // The one WebGL2 context, shared with planet-gl.js (Safari limits how many
+ // contexts can be live). Null when the flag is off or the context failed.
+ function shared(){
+  if(state==='off'||state==='failed')return null;
+  try{if(state==='idle'&&!init())return null}catch(e){return fail('error',e)}
+  return gl.isContextLost()?fail('context lost'):{gl,canvas}
+ }
  // Render one star and return the canvas for an immediate drawImage in
  // the same task (the buffer is not preserved). Returns null to fall back.
  function disk(o){
@@ -226,6 +233,6 @@ void main(){
  return {
   active:()=>state==='idle'||state==='ready',
   status:()=>({state,reason,textures:textures.size,size:canvas?.width||0}),
-  disk,pixels,bucket,uniforms,uv,release
+  disk,pixels,bucket,uniforms,uv,release,shared
  }
 })();
