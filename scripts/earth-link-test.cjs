@@ -27,6 +27,7 @@ let earthScene;
 cinema={active:false};observatory={active:false,kind:()=>'earth',begin:()=>()=>true,c:ctx,
  invalidate(){},panel(){},snapshot(){return this.earthState()},open(s){earthScene=s;this.active=true}};
 `);
+run(require('./url-module.cjs').source);
 run(read('explorer/earth.js'));
 run(read('explorer/selection.js'));
 run(`(async()=>{

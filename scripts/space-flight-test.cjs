@@ -39,6 +39,7 @@ const context=vm.createContext(env);
 const run=(s,file='space-check.js')=>vm.runInContext(s,context,{filename:file,displayErrors:false});
 const app=read('app.js');
 run(app.slice(0,app.lastIndexOf('requestAnimationFrame(frame);init();')),'app.js');
+run(require('./url-module.cjs').source,'explorer-url.js');
 for(const file of ['orbits.js','sightlines.js','geometry.js','photometry.js','sight.js','explorer/space-ephemeris.js','explorer/planet-physics.js','explorer/stellar-class.js','explorer/tours.js','explorer/planet-scene.js','explorer/space-orbits.js','explorer/space-hud.js','explorer/space-flight.js'])run(read(file),file);
 Object.assign(run('Tours'),{world:body,sun:body});
 const dock=run('SpaceHUD'),flight=env.SpaceFlight,show=dock.show,hide=dock.hide;
