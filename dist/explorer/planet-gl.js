@@ -50,6 +50,8 @@ uniform vec4 extra;
 uniform vec4 thermal,shape;
 uniform vec3 hotspot;
 uniform mat3 axes;
+// frame: view to body (task 032, tours.js planetFrame; identity = screen pole).
+uniform mat3 frame;
 uniform float extent;
 out vec4 colour;
 const float TAU=6.283185307179586,PI=3.141592653589793;
@@ -89,7 +91,10 @@ void main(){
   x=n.x;y=n.y;z=max(0.,n.z);
  }
  int w=map.x,h=map.y;
- float lon=atan(at.x,at.z)/TAU+.5,lat=asin(at.y)/PI+.5,sec=1./sqrt(1.-at.y*at.y);
+ vec3 bd=frame*at,P=vec3(frame[0].y,frame[1].y,frame[2].y),N=vec3(x,y,z);
+ float lon=atan(bd.x,bd.z)/TAU+.5,lat=asin(clamp(bd.y,-1.,1.))/PI+.5,sec=1./sqrt(max(1e-6,1.-bd.y*bd.y));
+ // py: sine of the latitude at the lit normal; ex: light along pole x normal.
+ float py=dot(P,N),ex=dot(light,cross(P,N)),pl=dot(light,P);
  // Angle from the hot spot (the substellar point shifted east).
  float spot=x*hotspot.x+y*hotspot.y+z*hotspot.z;
  float lx=light.x,ly=light.y,phase=light.z;
@@ -112,7 +117,7 @@ void main(){
   // tours.js disk(), non-stellar, no baked art: a, b, d, e there are
   // a, d, e, f here.
   float grain=mix(mix(a,d,fx),mix(e,f,fx),fy),lit=max(0.,incidence);
-  float east=(z*lx-x*phase)*sec,south=(ly-y*incidence)*sec;
+  float east=ex*sec,south=(pl-py*incidence)*sec;
   float du=((d-a)*(1.-v+float(iy))+(f-e)*(v-float(iy)))*min(2.,sec);
   float dv=(e-a)*(1.-u+float(ix))+(f-d)*(u-float(ix));
   float slope=1.9*(east*du+south*dv);
@@ -138,7 +143,7 @@ void main(){
   float line=mix(top,bottom,fy)/255.;
   if(mode==0){
    float accent=row.y,rimPower=extra.y,penumbra=extra.z,boost=extra.w;
-   float rise=(z*lx-x*phase)*mix(v1-v0,v3-v2,fy)*min(2.,sec)+(ly-y*incidence)*(bottom-top);
+   float rise=ex*mix(v1-v0,v3-v2,fy)*min(2.,sec)+(pl-py*incidence)*(bottom-top);
    float shade=min(.37,max(0.,rise)*sec*(.0018+.0016*fluff)/(.38+lit+.6*width));
    float haze=line*(.14+.105*accent);
    // Ultra-hot: a dissociated, cloud-free dayside (inferred).
@@ -166,14 +171,14 @@ void main(){
     2.+sun.b*(mix(low.b,high.b,tone)*amount+glint*1.33+(1.-.57*hot)*rim))+heat3;
   }else{
    float frost=row.z;
-   float east=(z*lx-x*phase)*sec,south=(ly-y*incidence)*sec;
+   float east=ex*sec,south=(pl-py*incidence)*sec;
    float du=mix(d-a,f-e,fy)*min(2.,sec),dv=mix(e-a,f-d,fx);
    float slope=1.74*(east*du+south*dv);
    float rel=(.11*lit+.89*direct(incidence-slope,width))*ramp(lit*36.);
    float amount=(1.-.62*heat)*sqrt(rel)*max(.28,.94+grain*.95);
    float basin=ramp(.34+grain*1.34+hue*.35);
    float weight=.16+.42*hue+.42*basin;
-   float cap=frost*ramp((abs(y)+.21*grain+.22*hue-.64)*4.1);
+   float cap=frost*ramp((abs(py)+.21*grain+.22*hue-.64)*4.1);
    float ice=cap*.71+frost*.29*line;
    // A measured hot-spot offset moves the hottest terrain east.
    float day=ramp(((thermal.x==2.?spot:incidence)+.15)*1.15);
@@ -210,7 +215,7 @@ void main(){
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'link');
   slot={};
-  for(const n of ['field','art','map','mode','size','light','clock','row','low','high','sun','style','extra','thermal','shape','hotspot','axes','extent'])slot[n]=gl.getUniformLocation(program,n);
+  for(const n of ['field','art','map','mode','size','light','clock','row','low','high','sun','style','extra','thermal','shape','hotspot','axes','extent','frame'])slot[n]=gl.getUniformLocation(program,n);
   gl.useProgram(program);gl.uniform1i(slot.field,2);gl.uniform1i(slot.art,3);
   state='ready';reason='';
   return true
@@ -249,6 +254,7 @@ void main(){
  // plain branch of tours.js disk() derive them. Exposed for tests.
  function uniforms(o){
   const u=parity(o),f=o.parity?null:features(o.body);
+  u.frame=o.frame||[1,0,0,0,1,0,0,0,1];
   return f?geometry(u,f):Object.assign(u,{hotspot:u.light,thermal:[0,0,0,0],shape:[0,1,1,1],axes:[1,0,0,0,1,0,0,0,1],extent:1})
  }
  function parity(o){
@@ -331,12 +337,14 @@ void main(){
  const normal=v=>{const d=Math.hypot(...v);return v.map(x=>x/d)};
  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
  // Spin pole, east and hot spot in view coordinates (x right, y down, z to
- // the viewer). The CPU maps spin about the screen-up axis with the near
- // side moving left; prograde, synchronous rotation shares that sense, so
- // east is pole x star. The hot spot is the star direction turned east.
+ // the viewer). The CPU maps spin about body -Y (screen up without a frame)
+ // with the near side moving left; prograde, synchronous rotation shares
+ // that sense, so east is pole x star. The hot spot is the star direction
+ // turned east. With a frame (task 032) the pole is -(body +Y), the orbit
+ // normal under the camera, made exactly perpendicular to the star.
  function geometry(u,f){
-  const L=u.light,k=-L[1];
-  let pole=[-k*L[0],-1-k*L[1],-k*L[2]];
+  const L=u.light,F=u.frame,up=F?[-F[1],-F[4],-F[7]]:[0,-1,0],k=up[0]*L[0]+up[1]*L[1]+up[2]*L[2];
+  let pole=up.map((v,i)=>v-k*L[i]);
   if(Math.hypot(...pole)<1e-6)pole=[1,0,0];
   pole=normal(pole);
   const east=normal(cross(pole,L)),d=(f.hot?f.hot.offset:f.rockSpot||0)*Math.PI/180;
@@ -376,6 +384,7 @@ void main(){
    gl.uniform4fv(slot.style,u.style);gl.uniform4fv(slot.extra,u.extra);
    gl.uniform4fv(slot.thermal,u.thermal);gl.uniform4fv(slot.shape,u.shape);gl.uniform3fv(slot.hotspot,u.hotspot);
    gl.uniformMatrix3fv(slot.axes,false,u.axes);gl.uniform1f(slot.extent,u.extent);
+   gl.uniformMatrix3fv(slot.frame,false,u.frame);
    // tours.js world() draws the tile at this many catalog radii.
    canvas.planetExtent=u.extent;
    gl.drawArrays(gl.TRIANGLES,0,3);

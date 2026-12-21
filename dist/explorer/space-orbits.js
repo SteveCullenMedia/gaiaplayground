@@ -267,7 +267,8 @@ const SpaceOrbits=(()=>{
     PlanetPhysics.trace(c,p,x,y,rad,light,back,t,local.ratio)
    }
    if(study)ringLayer(c,o,rad,study,cam,scale,false);
-   Tours.world(c,p,x,y,rad,t,phase,light,local.temp,model.star,hypot(...xyz));
+   // Same camera as the star: the spin axis follows the view (task 032).
+   Tours.world(c,p,x,y,rad,t,phase,light,local.temp,model.star,hypot(...xyz),{eye,f,r,u});
    if(study)ringLayer(c,o,rad,study,cam,scale,true);
    if(rad<14){
     c.save();c.globalAlpha*=.43*(1-ramp((rad-4)/10));

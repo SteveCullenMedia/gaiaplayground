@@ -123,7 +123,12 @@ const PlanetArt=(()=>{
   const x=mu/width,a=1+x,b=1-x*x;
   return width*(.25*a*a-.0377934092*b*b)
  }
- function paint(mesh,map,s,t,phase,light,host,distance){
+ // P (optional, task 032): the body's +Y axis in view coordinates (x right,
+ // y down, z to the viewer) when the mesh UVs come from a tilted frame
+ // (tours.js planetUV). Latitude then varies along a screen row, so the
+ // row constants are recomputed per pixel. Without P: screen-down, as before.
+ const LUT=2048,lutS=new Float64Array(LUT+1),lutW=new Float64Array(LUT+1);
+ function paint(mesh,map,s,t,phase,light,host,distance,P){
   const {image,normal,c,tile,invCos}=mesh,out=image.data,n=tile.width;
   const {field,width:w,height:h,bands,offset,art}=map;
   const {tone,vein}=art;
@@ -143,16 +148,40 @@ const PlanetArt=(()=>{
   // Bilinearly sample the equirectangular layers. The upper haze changes
   // independently of the slower underlying storm pattern. All advection
   // depends on the supplied film clock, including during a reverse seek.
+  const K=LUT,S=P?lutS:null,W=P?lutW:null;
+  if(P&&gas)for(let j=0;j<=K;j++){
+   const lat=j/K;
+   S[j]=.006*sin(lat*bands+offset)*sin(t*3.6+lat*4);
+   W[j]=(.006+.007*art.accent)*motion*cos(lat*bands*.68+offset)
+  }
   for(let row=0,i=0,k=0;row<n;row++){
-   const mid=(row*n+floor(n/2))*5,lat=normal[mid+4];
-   const shear=gas?.006*sin(lat*bands+offset)*sin(t*3.6+lat*4):0;
-   const wind=gas?(.006+.007*art.accent)*motion*cos(lat*bands*.68+offset):0;
-   const drift=w*wind+w;
-   const turn=((spin+shear)%1+1)%1,sec=invCos[row],end=(row+1)*n*4;
-   const v=lat*(h-1),iy=min(h-2,floor(v)),fy=v-iy,off=iy*w;
+   const end=(row+1)*n*4;
+   let lat,drift,turn,sec,v,iy,fy,off;
+   const at=(lat_,lut)=>{
+    lat=lat_;
+    let shear,wind;
+    if(lut&&gas){
+     // Tilted frame: shear and wind from per-frame tables (linear, K bins).
+     const f=lat*K,j=min(K-1,floor(f)),q=f-j;
+     shear=S[j]+(S[j+1]-S[j])*q;wind=W[j]+(W[j+1]-W[j])*q
+    }else{
+     shear=gas?.006*sin(lat*bands+offset)*sin(t*3.6+lat*4):0;
+     wind=gas?(.006+.007*art.accent)*motion*cos(lat*bands*.68+offset):0
+    }
+    drift=w*wind+w;turn=((spin+shear)%1+1)%1;
+    v=lat*(h-1);iy=min(h-2,floor(v));fy=v-iy;off=iy*w
+   };
+   at(normal[(row*n+floor(n/2))*5+4]);sec=invCos[row];
    for(;i<end;i+=4,k+=5){
     if(!out[i+3])continue;
     const x=normal[k],y=normal[k+1],z=normal[k+2],limb=1-z;
+    // py: sine of the latitude; ex, ey, ez: pole x normal (east, unnormalized).
+    let py=y,ex=z,ey=0,ez=-x,pl=ly;
+    if(P){
+     py=P[0]*x+P[1]*y+P[2]*z;ex=P[1]*z-P[2]*y;ey=P[2]*x-P[0]*z;ez=P[0]*y-P[1]*x;
+     pl=P[0]*lx+P[1]*ly+P[2]*phase;
+     at(normal[k+4],true);sec=1/sqrt(max(1e-6,1-py*py))
+    }
     const incidence=x*lx+y*ly+z*phase,lit=direct(incidence,width);
     const u=(normal[k+3]+turn)*w,ix=floor(u),fx=u-ix;
     const j=off+ix%w,q=off+(ix+1)%w;
@@ -167,7 +196,7 @@ const PlanetArt=(()=>{
     if(gas){
      // Estimate the shadow of the wispy upper layer using its gradient
      // in the tangent plane. Reuse the bilinear samples for this pass.
-     const rise=(z*lx-x*phase)*mix(v1-v0,v3-v2,fy)*min(2,sec)+(ly-y*incidence)*(bottom-top);
+     const rise=(P?ex*lx+ey*ly+ez*phase:z*lx-x*phase)*mix(v1-v0,v3-v2,fy)*min(2,sec)+(pl-py*incidence)*(bottom-top);
      const shade=min(.37,max(0,rise)*sec*(.0018+.0016*s.fluff)/(.38+lit+.6*width));
      const haze=line*(.14+.105*art.accent);
      const air=limb*limb*(.22+.78*limb*limb);
@@ -183,14 +212,14 @@ const PlanetArt=(()=>{
     }else{
      // Transform the stellar light into the terrain tangent plane. Relief
      // falls into shadow along the terminator rather than glowing in vacuum.
-     const east=(z*lx-x*phase)*sec,south=(ly-y*incidence)*sec;
+     const east=(P?ex*lx+ey*ly+ez*phase:z*lx-x*phase)*sec,south=(pl-py*incidence)*sec;
      const du=mix(d-a,f-e,fy)*min(2,sec),dv=mix(e-a,f-d,fx);
      const slope=1.74*(east*du+south*dv);
      const rel=(.11*lit+.89*direct(incidence-slope,width))*ramp(lit*36);
      const amount=(1-.62*heat)*sqrt(rel)*max(.28,.94+grain*.95);
      const basin=ramp(.34+grain*1.34+hue*.35);
      const hueWeight=.16+.42*hue+.42*basin;
-     const cap=frost*ramp((abs(y)+.21*grain+.22*hue-.64)*4.1);
+     const cap=frost*ramp((abs(py)+.21*grain+.22*hue-.64)*4.1);
      const ice=cap*.71+frost*.29*line;
      const day=ramp((incidence+.15)*1.15);
      const melt=ramp((heat*.34-.13-.72*grain-.29*hue+.08*day)*3.8);

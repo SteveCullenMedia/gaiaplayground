@@ -397,7 +397,7 @@ observatory=(()=>{
   $('sysFollow').disabled=!p.a||view>=2;
   if(view!==3)put('sysInfo',(!p.a&&!p.star?'No reliable orbital distance. This planet is listed only. ':!p.star&&!p.period?'No period available. This marker is stationary. ':'')+
     (model.plotted.length!==model.planets.length?model.plotted.length+' of '+model.planets.length+' orbits available. ':'')+
-    (band&&model.band?'Teal shows 0.35–1.1 Earth flux. ':'')+'Phases and orbital plane are illustrative. Drag to rotate and pinch to zoom.');
+    (band&&model.band?'Teal shows 0.35–1.1 Earth flux. ':'')+(p.star?'':'Spin axis assumed aligned with the orbit. ')+'Phases and orbital plane are illustrative. Drag to rotate and pinch to zoom.');
   Array.from($('sysBodies').children).forEach((b,i)=>b.classList.toggle('active',[model.star,...model.planets][i]===p))
  }
  function setView(n){
@@ -550,7 +550,8 @@ observatory=(()=>{
   const ring=ringModel(p);
   if(ring&&r>0){r*=ring.radius/p.r;Sight.rings(c,x,y,r,ring,false)}
   if(detailed){
-   if(!p.star)Tours.world(c,p,x,y,r,p.period?days/p.period:0,phase,angle,local.temp,model.star,p.a/Math.sqrt(local.ratio))
+   // The planet's spin axis follows the camera like the star's (task 032).
+   if(!p.star)Tours.world(c,p,x,y,r,p.period?days/p.period:0,phase,angle,local.temp,model.star,p.a/Math.sqrt(local.ratio),{rotation,tilt})
   }else if(r>0){c.save();c.translate(x,y);c.rotate(p.star?0:angle);c.drawImage(disk(p,r,phase),-r,-r,r*2,r*2);c.restore()}
   if(ring&&r>0){Sight.rings(c,x,y,r,ring,true);r*=ring.outer}
   if(!p.earth)hits.push({x,y,p,r});
