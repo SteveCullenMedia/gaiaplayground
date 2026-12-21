@@ -222,7 +222,7 @@ const SpaceHUD=(()=>{
     text('fact',[b.name,kind.regime==='pulsar'?'pulsar':kind.temp?Math.round(kind.temp)+' K':'temperature unknown',b.rs?units(b.rs,'R☉'):''].filter(Boolean).join('  ·  '));
     // GPU path only: what the star-class renderer draws and from what.
     const gpu=typeof StarGL!=='undefined'&&StarGL.active()&&StarGL.caption(b);
-    const spin=typeof Tours!=='undefined'&&kind.regime!=='unknown'&&kind.regime!=='pulsar'&&!kind.compact?' · '+Tours.spinNote(b).text:'';
+    const spin=typeof Tours!=='undefined'&&kind.regime!=='unknown'&&kind.regime!=='pulsar'&&!kind.compact?' · '+Tours.spinNote(b,model).text:'';
     text('scale',(gpu?kind.caption+' · '+gpu.replace(/^GPU · /,''):kind.caption)+spin)
    }else if(earth){
     text('fact',planet.name+' · Transit from Earth');text('scale','Modeled disk ratio · quiet-star flux');

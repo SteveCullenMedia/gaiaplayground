@@ -371,17 +371,19 @@ const Tours=(()=>{
    return B?{A,B,N:vcross(A,B)}:null
   }catch{return null}
  }
- const spins=new Map();
+ const spins=new WeakMap();
  // {planet, lambda:{v,up,down,ref}|null, world:{pole}, plane:{pole}} for a host
  // star. pole is body +Y in the native frame of the view (the direction the
  // star's surface longitude advances against), i.e. minus the angular
  // momentum. Space: world frame. Systems: orbital plane x, y, normal.
  // Measured λ appears once the planets file is applied (HostParams.applied).
- function spinOf(star){
-  const model=star?.name?system(star.name):null;
-  if(!model?.plotted.length)return null;
+ // model: the caller's own system (Orbits.system); Systems and Space build it
+ // without the Tours index, so Tours.system is only a fallback.
+ function spinOf(star,model){
+  model=model||(star?.name?system(star.name):null);
+  if(!model?.plotted?.length)return null;
   const measured=typeof HostParams!=='undefined'&&HostParams.applied('planets')?1:0;
-  const hit=spins.get(star.name);
+  const hit=spins.get(model);
   if(hit&&hit.measured===measured)return hit.value;
   let ref=model.plotted[0],lambda=null;
   if(measured)for(const p of model.plotted){
@@ -405,16 +407,16 @@ const Tours=(()=>{
    const dp=[u*cos(a)-w*sin(a),u*sin(a)+w*cos(a),nd],plane=vrot([0,0,1],vunit(dp),th);
    value={planet:ref.name,lambda,world:{pole:world.map(x=>-x)},plane:{pole:plane.map(x=>-x)}}
   }
-  spins.set(star.name,{measured,value});
+  spins.set(model,{measured,value});
   return value
  }
  // Caption for the star card in Systems and the Space HUD. One source of
  // text so both views say the same thing.
- function spinNote(star){
-  const s=spinOf(star),l=s?.lambda;
-  if(!l)return {text:'Spin axis assumed aligned with the orbits.',lambda:null,ref:null};
+ function spinNote(star,model){
+  const s=spinOf(star,model),l=s?.lambda;
+  if(!l)return {text:'Spin axis assumed aligned with the orbits.',detail:'',lambda:null,ref:null};
   const fmt=x=>typeof HostParams!=='undefined'?HostParams.fmt(x):String(x.v);
-  return {text:'λ = '+fmt({v:l.v,up:l.up,down:l.down})+'° measured ('+l.ref.label+'); the tilt along the line of sight is not measured.',lambda:l,ref:l.ref,planet:s.planet}
+  return {text:'λ = '+fmt({v:l.v,up:l.up,down:l.down})+'° measured ('+l.ref.label+').',detail:'Only the sky-projected angle is measured; the tilt toward or away from us is assumed.',lambda:l,ref:l.ref,planet:s.planet}
  }
  // A stellar disk uses right, down, near coordinates. The camera moves
  // around a fixed star. Its illustrative spin axis belongs to the object,
@@ -828,7 +830,7 @@ const Tours=(()=>{
   const star=surface(p,true).photosphere;
   // Space draws pass an eye, Systems and tours a plane rotation. Both put
   // the axis on the orbit normal (or the measured λ tilt) via spinOf.
-  const spin=view&&(view.eye||view.rotation!==undefined)?spinOf(p):null;
+  const spin=view&&(view.eye||view.rotation!==undefined)?spinOf(p,view.model):null;
   const frame=starFrame(view,star.tilt,view?.eye?spin?.world?.pole:spin?.plane?.pole);
   c.save();c.translate(x,y);c.globalCompositeOperation='lighter';c.shadowBlur=0;
   c.lineCap='round';c.lineJoin='round';

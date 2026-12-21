@@ -254,7 +254,7 @@ const SpaceOrbits=(()=>{
    if(!p.radius&&trueSize)return;
    if(rad<.12||rad>8*max(w,h))return;
    if(x+rad*5<0||x-rad*5>w||y+rad*5<0||y-rad*5>h)return;
-   if(p.star){Tours.sun(c,p,x,y,rad,seconds,{eye,f,r,u});return}
+   if(p.star){Tours.sun(c,p,x,y,rad,seconds,{eye,f,r,u,model});return}
    const phase=max(-1,min(1,dot(xyz,sub(xyz,eye))/(o.depth*hypot(...xyz))));
    const light=angle(q,cam(xyz)),cycle=period(p),t=cycle>0?days/cycle:0;
    const local=PlanetPhysics.local(p,xyz);
