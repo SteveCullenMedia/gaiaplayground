@@ -31,7 +31,7 @@ const panel=async(name,cycle)=>{
  return nodes
 };
 (async()=>{
- const entries=Object.entries(Evidence);assert.equal(entries.length,16);
+ const entries=Object.entries(Evidence);assert.equal(entries.length,17);
  for(const [name,record] of entries){
   const p=planet(name);assert(p.a>0);
   assert(record.short.length<=65&&record.credit&&record.interpretation&&record.observation&&record.art);

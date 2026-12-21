@@ -391,7 +391,9 @@ void main(){
   status:()=>({state,reason,textures:textures.size,size:canvas?.width||0}),
   disk,uniforms,release,features,
   // Evidence notes for what the GPU path draws on this planet, for captions.
-  notes:p=>features(p)?.notes||[],
+  // Escaping-gas and dust-tail notes (task 025) are drawn on both the CPU
+  // and GPU paths; they come from PlanetPhysics.outflow().
+  notes:p=>[...(features(p)?.notes||[]),...(typeof PlanetPhysics!=='undefined'&&p?.name?PlanetPhysics.outflow(p)?.notes||[]:[])],
   caption:p=>(features(p)?.notes||[]).map(n=>n.effect.split(/[;(]/)[0].trim()+' ('+n.evidence+(n.credit?', '+n.credit.split(/[;(]/)[0].trim():'')+')').join(' · ')
  }
 })();

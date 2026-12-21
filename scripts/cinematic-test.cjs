@@ -120,10 +120,10 @@ const mean=({data,width},lo=0,hi=1)=>{
    }
   }
  }
- assert.deepEqual([total,gas,dust,possible,variable,thermal],[4510,11,2,511,517,4490]);
+ assert.deepEqual([total,gas,dust,possible,variable,thermal],[4510,11,3,511,517,4490]);
  assert.equal(P.profile(byName['TRAPPIST-1 b']).mode,null);
  assert.equal(P.profile(byName['WASP-76 b']).mode,'possible');
- assert.equal(P.profile(byName['WASP-12 b']).mode,'stream');
+ assert.equal(P.profile(byName['WASP-12 b']).mode,'halo'); // task 025: measured envelope, no unmeasured stream
  assert.equal(P.profile(byName['WASP-121 b']).mode,'twin');
  assert.equal(P.profile({name:'Unknown'}).temp,null);
  assert.equal(P.profile({name:'Unknown',r:12,temp:1800,a:.1}).mode,null);

@@ -49,7 +49,7 @@ const Evidence=(()=>{
    title:'A transit that starts early',
    observation:'Hubble saw ultraviolet light dim about two hours before the visible transit. In part of a hydrogen line, the dip reached 56%, compared with 0.69% in visible light.',
    interpretation:'A cloud of escaping hydrogen extending far beyond the planet can block that much ultraviolet light.',
-   art:'The colored tail makes the invisible gas visible. The ordinary transit model shows the planet crossing the star.',
+   art:'The colored tail makes the invisible gas visible. Its head, reach and bend follow the ultraviolet timing, drawn at reduced scale. The ordinary transit model shows the planet crossing the star.',
    source:paper('1506.07541'),credit:'Ehrenreich et al. (2015)',
    short:'Hydrogen dimmed ultraviolet light two hours early'
   },
@@ -65,7 +65,7 @@ const Evidence=(()=>{
    title:'A shadow that lingers',
    observation:'Keck detected helium absorbing infrared light more than an hour after the planet had cleared the star.',
    interpretation:'The timing implies a tail at least seven planetary radii long. Wind from the star could sweep the escaping gas backward.',
-   art:'The tail is drawn for visibility. Its apparent length changes with the framing.',
+   art:'The tail is drawn at the measured minimum length of 7.5 planet radii and bent by the orbit. The gas itself is invisible to the eye.',
    source:paper('2312.02381'),credit:'Tyler et al. (2023 preprint)',
    short:'Helium lingered for over an hour after transit'
   },
@@ -81,7 +81,7 @@ const Evidence=(()=>{
    title:'A fingerprint of helium',
    observation:'During transit, astronomers found a narrow dip in near-infrared light at 1.0833 microns, where excited helium absorbs light.',
    interpretation:'The strength of the dip suggests helium high in an atmosphere that is gradually escaping.',
-   art:'The halo marks the presence of gas. The observation leaves its exact boundaries uncertain.',
+   art:'The tail follows the helium seen after transit, about 7 planet radii (Spake et al. 2021). Its color is a code for helium.',
    source:paper('1805.01298'),credit:'Spake et al. (2018)',
    short:'A narrow infrared dip revealed helium high above the planet'
   },
@@ -89,7 +89,7 @@ const Evidence=(()=>{
    title:'Hydrogen on the move',
    observation:'In three transits, Hubble saw repeatable absorption on both sides of the star’s ultraviolet hydrogen line.',
    interpretation:'The shorter-wavelength signal fits hydrogen moving toward us as starlight pushes escaping atoms away from the star.',
-   art:'The plume illustrates one part of a more complex cloud. Its color does not encode velocity.',
+   art:'The envelope is sized from the depth of the hydrogen absorption. Its outline is illustrative, and its color does not encode velocity.',
    source:paper('1812.05119'),credit:'Bourrier et al. (2018)',
    short:'Three Hubble visits traced hydrogen in motion'
   },
@@ -97,7 +97,7 @@ const Evidence=(()=>{
    title:'A cloud ahead of a young planet',
    observation:'On its second visit, Hubble detected hydrogen absorbing ultraviolet light 2½ hours before the visible transit. The first visit showed no clear signal.',
    interpretation:'Gas may escape ahead of the planet. Radiation from the young star can strip electrons from hydrogen and make it harder to detect.',
-   art:'The changing glow suggests variability. The pulse timing and plume direction are illustrative.',
+   art:'The cloud is drawn ahead of the planet, where it was seen. Its changes from visit to visit are illustrative in timing.',
    source:paper('2307.15024'),credit:'Rockcliffe et al. (2023)',
    short:'Hubble detected hydrogen before the planet crossed the star'
   },
@@ -121,9 +121,17 @@ const Evidence=(()=>{
    title:'A giant wrapped in gas',
    observation:'Hubble measured deeper transits at some near-ultraviolet wavelengths, including where ionized magnesium absorbs light.',
    interpretation:'The absorption suggests a cloud so large that some gas can slip beyond the planet’s gravitational hold.',
-   art:'The stream toward the star is one possible path. These measurements do not trace that path directly.',
+   art:'The glow is sized from the cloud measured in near-ultraviolet light. A stream toward the star is possible but not drawn, because these data do not trace it.',
    source:paper('1005.3656'),credit:'Fossati et al. (2010)',
    short:'Ultraviolet light revealed a cloud larger than the planet'
+  },
+  'BD+05 4868 A b':{
+   title:'A planet crumbling into two tails',
+   observation:'TESS saw transits of changing depth and lopsided shape every 1.27 days around a bright K dwarf.',
+   interpretation:'Dust tails both ahead of and behind a small rocky planet best explain the dimming. Modeling the dust drift suggests grains of about 1 to 10 microns.',
+   art:'The two amber tails follow that picture. Their lengths and the size of the solid planet are not measured.',
+   source:paper('2501.05431'),credit:'Hon et al. (2025)',
+   short:'Dust tails lead and trail a disintegrating world'
   },
   'Kepler-1520 b':{
    title:'A glint before the shadow',
