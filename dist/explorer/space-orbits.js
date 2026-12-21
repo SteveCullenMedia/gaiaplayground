@@ -275,12 +275,16 @@ const SpaceOrbits=(()=>{
     circle(x,y,rad);c.strokeStyle='#bddeff';c.lineWidth=1;c.stroke();c.restore()
    }
   }
+  // Imaged dust disk (disk.js, task 030), faint, at its sky inclination.
+  const dust=effects&&typeof Disk!=='undefined'&&Disk.space(c,model.star.name,{cam,eye,scale,cx,cy,near,temp:model.star.temp,alpha:.8,days});
+  if(dust)dust(false);
   let layer=cuts.length;
   paths(layer);
   for(let j=objects.length-1;j>=0;j--){
    const item=objects[j];body(item);
    if(visible[layer-1]===item)paths(--layer)
   }
+  if(dust)dust(true);
   const hits=visible.filter((o,i)=>!visible.slice(0,i).some(front=>
    hypot(front.x-o.x,front.y-o.y)+o.r<=front.r));
   // The marker of a very close-in planet may be lost inside an enlarged

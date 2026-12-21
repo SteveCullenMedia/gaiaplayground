@@ -1,7 +1,7 @@
 ---
 id: 030
 title: Debris and protoplanetary disks where they are imaged
-status: todo
+status: done
 gate: 3
 model: opus
 effort: high
