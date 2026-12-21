@@ -91,13 +91,19 @@ const Cinema=(()=>{
    codec.configure(cfg.encoder);
    for(let i=0;i<n;i++){
     verify();
-    if(codec.encodeQueueSize>4){await codec.flush();verify()}
+    // Wait for queue space instead of draining the hardware pipeline with flush(); the short timer
+    // keeps Cancel and encoder errors responsive if a dequeue event is missed.
+    while(codec.encodeQueueSize>4){
+     if('ondequeue' in codec)await new Promise(r=>{const done=()=>{clearTimeout(t);codec.removeEventListener('dequeue',done);r()},t=setTimeout(done,100);codec.addEventListener('dequeue',done)});
+     else await codec.flush();
+     verify()
+    }
     paint(i/(n-1));
     const at=j=>Math.round(j*1e6/cfg.fps);
     const frame=new VideoFrame(canvas,{timestamp:at(i),duration:at(i+1)-at(i)});
     try{codec.encode(frame,{keyFrame:i%(cfg.fps*2)===0})}finally{frame.close()}
     update(i+1,n);
-    if(i%2===0)await breathe()
+    await breathe()
    }
    await codec.flush();verify();
    if(packets.length!==n)throw Error('The encoder dropped frames');
