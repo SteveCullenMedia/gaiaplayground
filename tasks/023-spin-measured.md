@@ -1,7 +1,7 @@
 ---
 id: 023
 title: Space view spin axis on the orbit normal; measured obliquity
-status: todo
+status: done
 gate: 3
 model: sonnet
 effort: high
