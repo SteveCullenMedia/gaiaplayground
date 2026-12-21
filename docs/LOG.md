@@ -29,3 +29,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-21 10:59 UTC · task 025 Escaping atmospheres and dust tails, drawn from what was measured · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/025.md`
 - 2026-12-21 11:07 UTC · task 028 Research planner: your site, your night, honest ranking · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/028.md`
 - 2026-12-21 11:30 UTC · task 027 One target spine across Explore, Research and Studio; one vocabulary · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/027.md`
+- 2026-12-21 12:23 UTC · task 026 Films repeat exactly; one source for spin and tilt · opus / medium · cost $6 est · **merged** · gate pass · handoff `sessions/026.md`
