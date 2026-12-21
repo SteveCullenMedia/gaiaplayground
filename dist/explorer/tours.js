@@ -161,6 +161,10 @@ const Tours=(()=>{
   }
   // Paired magnetic footpoints on a sphere. The same positions drive the
   // baked umbrae, bright plage, three-dimensional arcs and flare kernels.
+  // Task 029: every random draw happens first, in the task 020 order, so
+  // the regions are unchanged; Activity then solves the spot size for a
+  // measured coverage (1 = class default) before anything is baked.
+  const feet=[];
   for(let i=0;i<18;i++){
    const anchor=i<2,band=i>=3&&i<=6,sign=i?1:-1;
    let lon=anchor?sign*(1.49+.12*noise()):i===2?.61*sin(seed):tau*noise();
@@ -174,25 +178,45 @@ const Tours=(()=>{
    const radius=(anchor?.048:i===2?.054:.017+.028*noise())*(.53+.5*strength);
    const region={lon,lat,angle,spread,high,radius,phase:noise()*tau,age:noise(),skew:noise()-.5};
    regions.push(region);
-   // Longitude wraps at the map seam. Use the stellar latitude to preserve
-   // angular size at higher latitudes, and break round edges with local noise.
    for(const side of [-1,1]){
     const q=cos(spread),b=side*sin(spread);
     const latitude=Math.asin(q*sin(lat)+b*cos(lat)*sin(angle));
     const longitude=lon+Math.atan2(b*cos(angle),q*cos(lat)-b*sin(lat)*sin(angle));
-    const centerX=(longitude/tau+.5)*width,centerY=(latitude/Math.PI+.5)*(height-1);
-    const size=radius*(.62+.55*noise())*width/tau,stretch=1/cos(latitude);
-    const X=3.3*size*stretch,Y=3.3*size;
+    feet.push({lat:latitude,lon:longitude,s:radius*(.62+.55*noise())})
+   }
+  }
+  const act=typeof Activity!=='undefined'?Activity.spots(body):null,mask=new Uint8Array(field.length);
+  // Longitude wraps at the map seam. Use the stellar latitude to preserve
+  // angular size at higher latitudes, and break round edges with local noise.
+  // into: the array painted (a scratch copy while sizing measured spots).
+  const paint=(grow,into)=>{
+   mask.fill(0);
+   for(const f of feet){
+    const centerX=(f.lon/tau+.5)*width,centerY=(f.lat/Math.PI+.5)*(height-1);
+    const size=f.s*grow*width/tau,stretch=1/cos(f.lat);
+    const X=grow>1?min(width/2,3.3*size*stretch):3.3*size*stretch,Y=3.3*size;
     for(let j=max(0,floor(centerY-Y));j<min(height,centerY+Y);j++)
      for(let k=floor(centerX-X);k<centerX+X;k++){
       const n=j*width+(k+width)%width;
-      const dx=(k-centerX)/stretch,dy=j-centerY,mottle=field[n];
+      const dx=(k-centerX)/stretch,dy=j-centerY,mottle=into[n];
       const d=sqrt(dx*dx+dy*dy)/size*(1+.8*mottle)+mottle*.78;
+      if(d<1.35)mask[n]=1;
       const patch=ramp(1.47-.54*d)*(.29+1.52*max(0,mottle))+.29*ramp(1-2*Math.abs(d-1.18));
-      field[n]+=strength*(patch-.64*ramp((1.35-d)*3)-.62*ramp((.78-d)*6))
+      into[n]+=strength*(patch-.64*ramp((1.35-d)*3)-.62*ramp((.78-d)*6))
      }
    }
+   return act?Activity.coverage(mask,width,height):0
+  };
+  let grow=1;
+  if(act?.fill>0){
+   // Start from the exact spherical-cap answer, then match the baked mask
+   // itself (mottled edges, seam stretch) by bisection. No random draws.
+   const g=Activity.solve(feet,act.fill);let lo=g*.7,hi=g*2;
+   const scratch=new Float32Array(field.length);
+   for(let n=0;n<9;n++){const m=(lo+hi)/2;scratch.set(field);if(paint(m,scratch)<act.fill)lo=m;else hi=m}
+   grow=(lo+hi)/2
   }
+  const drawn=paint(grow,field);
   // Weighted Voronoi granules, with cool intergranular lanes. Each cell
   // has a pair of phase coefficients so convection remains seekable.
   const near=new Float32Array(field.length).fill(200),far=near.slice();
@@ -215,7 +239,7 @@ const Tours=(()=>{
    a[i]*=weight;b[i]*=weight;
    field[i]+=.35*(cell-.44)+.09*(noise()-.5)
   }
-  return spinner(body,spin,{strength,tilt,regions,a,b,hot,active})
+  return spinner(body,spin,{strength,tilt,regions,a,b,hot,active,spotScale:grow,spotCoverage:act?drawn:null})
  }
  // ---- Visible rotation (task 026) --------------------------------------------
  // Star surfaces turn on the app's star clock (seconds, not simulated days).
@@ -423,7 +447,8 @@ const Tours=(()=>{
    if(o&&Number.isFinite(o.lambda)){ref=p;lambda={v:o.lambda,up:o.up,down:o.down,ref:o.ref};break}
   }
   const b=orbitBasis(ref);
-  let value={planet:ref.name,lambda,world:null,plane:null};
+  const istar=typeof StellarClass!=='undefined'&&StellarClass.inclination?StellarClass.inclination(star?.name||model.star?.name)||null:null;
+  let value={planet:ref.name,lambda,istar,world:null,plane:null};
   if(b){
    const d=[0,0,-1],nd=vdot(b.N,d);
    // F&W: λ is clockwise on the sky when the orbit's angular momentum points
@@ -432,12 +457,26 @@ const Tours=(()=>{
    // clockwise (nd > 0 here), which is that partner: λ turns counterclockwise.
    // Arithmetic rotation about d = (0, 0, −1) is clockwise on the screen.
    const th=lambda?-(nd<0?-1:1)*lambda.v*Math.PI/180:0;
-   const world=vrot(b.N,d,th);
+   let world=vrot(b.N,d,th);
    // The same line of sight in the Systems plane: perifocal components of d,
    // turned by that planet's plane angle (Orbits.ellipse).
    const a=ref.angle||0,u=vdot(b.A,d),w=vdot(b.B,d);
-   const dp=[u*cos(a)-w*sin(a),u*sin(a)+w*cos(a),nd],plane=vrot([0,0,1],vunit(dp),th);
-   value={planet:ref.name,lambda,world:{pole:world.map(x=>-x)},plane:{pole:plane.map(x=>-x)}}
+   const dp=vunit([u*cos(a)-w*sin(a),u*sin(a)+w*cos(a),nd]);
+   let plane=vrot([0,0,1],dp,th);
+   // Measured i★ (task 029): keep the direction on the sky (orbit normal
+   // turned by λ, or the orbit normal alone where λ is unmeasured) and set
+   // the tilt toward or away from us to the paper's i★. The paper's i★
+   // goes with its i < 90° orbit; when the drawn orbit is the 180° − i
+   // partner (nd < 0), so is the star: i★ → 180° − i★.
+   const tilt=istar?istar.v*Math.PI/180:null;
+   if(tilt!=null){
+    const s=nd<0?-1:1,set=(v,los)=>{
+     const k=vdot(v,los),sky=vunit([v[0]-k*los[0],v[1]-k*los[1],v[2]-k*los[2]]);
+     return sky?[0,1,2].map(i=>s*cos(tilt)*los[i]+sin(tilt)*sky[i]):v
+    };
+    world=set(world,d);plane=set(plane,dp)
+   }
+   value={planet:ref.name,lambda,istar,world:{pole:world.map(x=>-x)},plane:{pole:plane.map(x=>-x)}}
   }
   spins.set(model,{measured,value});
   return value
@@ -447,9 +486,14 @@ const Tours=(()=>{
  function spinNote(star,model){
   const s=spinOf(star,model),l=s?.lambda;
   const turn=rotationNote(star);
-  if(!l)return {text:'Spin axis assumed aligned with the orbits.',detail:turn,lambda:null,ref:null,rotation:turn};
   const fmt=x=>typeof HostParams!=='undefined'?HostParams.fmt(x):String(x.v);
-  return {text:'λ = '+fmt({v:l.v,up:l.up,down:l.down})+'° measured ('+l.ref.label+').',detail:'Only the sky-projected angle is measured; the tilt toward or away from us is assumed. '+turn,lambda:l,ref:l.ref,planet:s.planet,rotation:turn}
+  const i=s?.istar,iText=i?'i★ = '+fmt({v:i.v,up:i.up,down:i.down})+'° measured ('+i.cite+').':'';
+  const iRef=i?{label:i.cite,url:'https://doi.org/'+i.doi}:null;
+  if(!l&&!i)return {text:'Spin axis assumed aligned with the orbits.',detail:turn,lambda:null,istar:null,ref:null,rotation:turn};
+  if(!l)return {text:iText,detail:'The pole’s tilt toward us is the measured i★ ('+i.method+(i.paper?'; '+i.paper:'')+'); its direction on the sky is assumed from the orbit. '+turn,lambda:null,istar:i,ref:iRef,planet:s.planet,rotation:turn};
+  return {text:'λ = '+fmt({v:l.v,up:l.up,down:l.down})+'° measured ('+l.ref.label+').'+(i?' '+iText:''),
+   detail:(i?'Full 3D pole: λ on the sky and the measured i★ toward us ('+i.method+(i.paper?'; '+i.paper:'')+'). ':'Only the sky-projected angle is measured; the tilt toward or away from us is assumed. ')+turn,
+   lambda:l,istar:i||null,ref:l.ref,istarRef:iRef,planet:s.planet,rotation:turn}
  }
  // How fast the drawn surface turns, and why (task 026).
  function rotationNote(star){

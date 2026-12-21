@@ -1,7 +1,7 @@
 ---
 id: 029
 title: Starspots, faculae, coronal loops and prominences on active stars
-status: todo
+status: done
 gate: 3
 model: opus
 effort: high
