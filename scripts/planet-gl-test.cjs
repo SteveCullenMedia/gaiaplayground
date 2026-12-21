@@ -12,7 +12,25 @@ const document={createElement(){return {getContext:()=>null,addEventListener(){}
 const G=Function('document',read('explorer/star-gl.js')+';'+read('explorer/planet-art.js')+';'+read('explorer/planet-gl.js')+';return {StarGL,PlanetGL}')(document);
 assert.equal(G.PlanetGL.active(),false,'Default remains the CPU path');
 assert.equal(G.PlanetGL.disk({}),null,'Disabled renderer declines without throwing');
-console.log('PlanetGL Node checks: off by default, declines without throwing.');
+// Part B feature table: taxonomy thresholds on catalog fields, measured
+// values only where a source is cited, volume-preserving tidal shape.
+const catalog=JSON.parse(read('planets.json')),body=n=>({name:n,...catalog[n]});
+const F=n=>G.PlanetGL.features(body(n));
+const w12=F('WASP-12 b'),a=w12.shape.axes;
+assert(Math.abs(a[0]*a[1]*a[2]-1)<1e-12,'volume equals the catalog sphere');
+assert(a[0]>1.09&&a[0]<1.13&&a[1]<a[2]&&a[2]<1,'WASP-12 b: about 11% long axis toward the star (Li et al. 2010: ~10%)');
+assert(w12.notes.some(n=>n.evidence==='observed'&&/202348502/.test(n.source)&&/catalog sphere/.test(n.effect)),'WASP-12 b shape cites Akinsanmi et al. 2024 and keeps the transit sphere');
+const hd=F('HD 189733 b');
+assert(hd.hot.offset===16&&hd.hot.day===1212&&hd.hot.night===973&&!hd.hot.ultra&&!hd.shape&&/nature05782/.test(hd.notes[0].source),'HD 189733 b: measured offset and temperatures');
+const k9=F('KELT-9 b');
+assert(k9.hot.ultra&&k9.hot.offset===30&&k9.notes[0].evidence==='illustrative'&&!k9.shape,'KELT-9 b: ultra-hot, illustrative offset, below Roche threshold');
+assert(F('55 Cnc e').rockSpot===41&&!F('55 Cnc e').hot,'55 Cnc e: measured rocky hot spot');
+assert(!F('K2-141 b').shape&&!F('GJ 436 b').hot&&!F('GJ 436 b').notes.length,'small worlds and warm Neptunes get none of these');
+const tidal=Object.keys(catalog).filter(n=>F(n).shape).sort();
+for(const n of ['WASP-12 b','WASP-19 b','WASP-103 b','WASP-121 b','HAT-P-32 b','WASP-76 b'])assert(tidal.includes(n),n+' fills >= 0.6 of its Roche lobe');
+const hot=Object.keys(catalog).filter(n=>F(n).hot),ultra=hot.filter(n=>F(n).hot.ultra);
+assert(G.PlanetGL.uniforms({map:{field:[],width:2,height:2,bands:0,offset:0,art:null},style:{tint:[1,1,1]},t:0,body:body('WASP-12 b'),phase:0,light:0}).extent===a[0],'tile extent is the long semi-axis');
+console.log('PlanetGL Node checks: off by default, declines without throwing; '+hot.length+' hot and '+ultra.length+' ultra-hot giants, '+tidal.length+' tidal giants ('+tidal.join(', ')+').');
 if(typeof module!=='undefined')module.exports.G=G;
 
 // ---- Part 2: CPU vs GPU in Chromium (software WebGL) ----
@@ -66,7 +84,7 @@ async function browserChecks(browser){
    const local=PlanetPhysics.local(p,[p.a,0]),args=[p,j.r,j.t,false,j.phase,j.light,local.temp,star,p.a];
    PlanetGL.active=()=>false;
    const cpu=pixels(Tours.disk(...args),n);
-   PlanetGL.active=active;PlanetGL.disk=o=>real({...o,size:n});
+   PlanetGL.active=active;PlanetGL.disk=o=>real({...o,size:n,parity:true});
    const tile=Tours.disk(...args);
    PlanetGL.disk=real;
    const gpu=tile.width===n&&PlanetGL.status().state==='ready'?pixels(tile,n):null;
@@ -113,7 +131,7 @@ async function browserChecks(browser){
    return {sum,count,opaque}
   };
   const render=(gpu,size)=>{
-   const disk=PlanetGL.disk;PlanetGL.active=gpu?real:()=>false;if(size)PlanetGL.disk=o=>disk({...o,size});
+   const disk=PlanetGL.disk;PlanetGL.active=gpu?real:()=>false;PlanetGL.disk=o=>disk({...o,size,parity:true});
    try{return raw(Tours.disk(...args))}finally{PlanetGL.disk=disk;PlanetGL.active=real}
   };
   const cpu=render(false),gpu=render(true);
@@ -152,6 +170,9 @@ async function browserChecks(browser){
  assert(motion.repeat,'playback then seek back repeats the frame exactly');
  assert(motion.changed>1000,'drag moves the terminator');
  assert.equal(motion.status.state,'ready');
+ const box=await shapeChecks(page),ratio=box.wide/box.tall;
+ assert(ratio>1.15&&ratio<1.25,'WASP-12 b silhouette stretched toward the star: '+JSON.stringify(box));
+ console.log('PlanetGL WASP-12 b tidal silhouette at r=100 px: '+box.wide+' x '+box.tall+' px (axis ratio '+ratio.toFixed(3)+'; the transit model keeps the catalog sphere).');
  assert.deepEqual(errors,[],'no console errors');
  console.log('PlanetGL light drag, reverse drag, 60-frame playback and seek back through Tours.world at dpr 2: exact repeats, no console errors ('+motion.status.textures+' textures cached, buffer '+motion.sizes.join('/')+' px).');
 
@@ -181,4 +202,16 @@ async function browserChecks(browser){
  assert.deepEqual(loss,{active:false,state:'failed',cpu:true},'context loss falls back to the CPU path');
  assert.deepEqual(errors,[],'no console errors after context loss');
  console.log('PlanetGL context loss: CPU fallback for the session, no errors.')
+}
+async function shapeChecks(page){
+ // WASP-12 b with the star to the left: the silhouette is longer along the
+ // star line than across it, by the axis ratio; with the flag off it is the
+ // catalog circle.
+ return page.evaluate(()=>{
+  const m=Tours.system('WASP-12'),p=m.planets[0],c=document.createElement('canvas');c.width=c.height=400;const g=c.getContext('2d');
+  g.clearRect(0,0,400,400);Tours.world(g,p,200,200,100,0,0,0,p.temp,m.star,p.a);
+  const d=g.getImageData(0,0,400,400).data;let x0=400,x1=0,y0=400,y1=0;
+  for(let y=0;y<400;y++)for(let x=0;x<400;x++)if(d[4*(y*400+x)+3]>200){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  return {wide:x1-x0+1,tall:y1-y0+1}
+ })
 }

@@ -42,6 +42,15 @@ uniform vec4 row;
 uniform vec3 low,high,sun;
 uniform vec4 style;
 uniform vec4 extra;
+// Part B (task 015), all zero on the parity path. thermal: mode (1 hot
+// Jupiter, 2 rocky world with a measured hot spot), day and night
+// temperature (K), ultra-hot flag. shape: on, semi-axes along the columns
+// of axes (toward the star, spin pole, east). extent: tile half-width in
+// units of the catalog radius.
+uniform vec4 thermal,shape;
+uniform vec3 hotspot;
+uniform mat3 axes;
+uniform float extent;
 out vec4 colour;
 const float TAU=6.283185307179586,PI=3.141592653589793;
 float ramp(float t){t=clamp(t,0.,1.);return t*t*(3.-2.*t);}
@@ -51,15 +60,38 @@ float direct(float mu,float width){
  float x=mu/width,a=1.+x,b=1.-x*x;
  return width*(.25*a*a-.0377934092*b*b);
 }
+// The Kelvin-to-RGB fit used for stellar colour in tours.js and star-gl.js.
+vec3 kelvin(float K){
+ float T=clamp(K/100.,10.,300.);
+ return clamp(vec3(T<=66.?255.:329.7*pow(T-60.,-.133),T<=66.?99.47*log(T)-161.12:288.1*pow(T-60.,-.0755),T>=66.?255.:T<=19.?0.:138.52*log(T-10.)-305.),0.,255.);
+}
 float F(int i,int j){return texelFetch(field,ivec2(i,j),0).r;}
 vec2 A(int i,int j){return texelFetch(art,ivec2(i,j),0).rg*255.;}
 void main(){
  float x=gl_FragCoord.x*2./size-1.,y=1.-gl_FragCoord.y*2./size;
  float r2=1.-x*x-y*y;
- if(r2<-2./size){colour=vec4(0.);return;}
+ if(shape.x==0.&&r2<-2./size){colour=vec4(0.);return;}
  float alpha=min(1.,.5+r2*size*.25),z=sqrt(max(0.,r2));
+ vec3 at=vec3(x,y,z);
+ if(shape.x>0.){
+  // Orthographic ray against a triaxial ellipsoid: the silhouette, the
+  // surface normal for lighting and the surface direction for the maps.
+  x*=extent;y*=extent;
+  vec3 A=shape.yzw,al=vec3(dot(vec2(x,y),axes[0].xy),dot(vec2(x,y),axes[1].xy),dot(vec2(x,y),axes[2].xy))/A;
+  vec3 be=vec3(axes[0].z,axes[1].z,axes[2].z)/A;
+  float qa=dot(be,be),qb=dot(al,be),disc=qb*qb-qa*(dot(al,al)-1.);
+  r2=disc/qa;
+  if(r2<-2.*extent/size){colour=vec4(0.);return;}
+  alpha=min(1.,.5+r2*size*.25/extent);
+  float depth=(-qb+sqrt(max(0.,disc)))/qa;
+  at=normalize(vec3(x,y,depth));
+  vec3 n=normalize(axes*((al+be*depth)/A));
+  x=n.x;y=n.y;z=max(0.,n.z);
+ }
  int w=map.x,h=map.y;
- float lon=atan(x,z)/TAU+.5,lat=asin(y)/PI+.5,sec=1./sqrt(1.-y*y);
+ float lon=atan(at.x,at.z)/TAU+.5,lat=asin(at.y)/PI+.5,sec=1./sqrt(1.-at.y*at.y);
+ // Angle from the hot spot (the substellar point shifted east).
+ float spot=x*hotspot.x+y*hotspot.y+z*hotspot.z;
  float lx=light.x,ly=light.y,phase=light.z;
  float incidence=x*lx+y*ly+z*phase,limb=1.-z;
  float heat=style.x,hot=style.y,white=style.z,fluff=style.w;
@@ -109,16 +141,29 @@ void main(){
    float rise=(z*lx-x*phase)*mix(v1-v0,v3-v2,fy)*min(2.,sec)+(ly-y*incidence)*(bottom-top);
    float shade=min(.37,max(0.,rise)*sec*(.0018+.0016*fluff)/(.38+lit+.6*width));
    float haze=line*(.14+.105*accent);
+   // Ultra-hot: a dissociated, cloud-free dayside (inferred).
+   float clear=thermal.w>0.?ramp((spot+.1)*1.6):0.;
+   haze*=1.-.85*clear;
    float air=limb*limb*(.22+.78*limb*limb);
    float rim=rimPower*air*ramp((incidence+penumbra)/(penumbra+.09));
    float cloud=ramp((grain+.15)*3.15);
    float amount=(1.-.43*heat)*sqrt(lit)*max(.16,.96+grain*.86+haze)*(1.-.3*air)*(1.-shade);
    float glint=(haze*105.+cloud*21.)*amount;
    float glow=boost*heat*(.12+white*.14+.77*ramp((incidence+.24)*.92))*(.82+grain*.67)*(.68+.32*z);
-   float tone=.16+.73*hue+.12*cloud;
-   c=vec3(1.+sun.r*(mix(low.r,high.r,tone)*amount+glint*.85+(.45+.55*hot)*rim)+206.*glow,
-    1.+sun.g*(mix(low.g,high.g,tone)*amount+glint+(.74-.08*hot)*rim)+(64.+114.*white)*glow,
-    2.+sun.b*(mix(low.b,high.b,tone)*amount+glint*1.33+(1.-.57*hot)*rim)+(15.+119.*white)*glow);
+   float tone=mix(.16+.73*hue+.12*cloud,.5,.8*clear);
+   vec3 heat3=vec3(206.,64.+114.*white,15.+119.*white)*glow;
+   if(thermal.x==1.){
+    // Hot Jupiter: emission follows the hot spot, not the substellar
+    // point, between the day and night temperatures (false colour).
+    float T=mix(thermal.z,thermal.y,ramp((spot+.24)*.92));
+    float gain=.15+.85*ramp((thermal.y-900.)/3000.);
+    heat3=235.*gain*(.12+.88*pow(T/thermal.y,4.))*kelvin(T)/255.*(.82+grain*.67)*(.68+.32*z);
+    // Ultra-hot: condensate clouds at the night-side limb (inferred).
+    if(thermal.w>0.)heat3+=sun*62.*(1.-clear)*air*ramp((incidence+.35)*3.)*(1.-ramp(incidence*4.))*(.6+.4*cloud);
+   }
+   c=vec3(1.+sun.r*(mix(low.r,high.r,tone)*amount+glint*.85+(.45+.55*hot)*rim),
+    1.+sun.g*(mix(low.g,high.g,tone)*amount+glint+(.74-.08*hot)*rim),
+    2.+sun.b*(mix(low.b,high.b,tone)*amount+glint*1.33+(1.-.57*hot)*rim))+heat3;
   }else{
    float frost=row.z;
    float east=(z*lx-x*phase)*sec,south=(ly-y*incidence)*sec;
@@ -130,7 +175,8 @@ void main(){
    float weight=.16+.42*hue+.42*basin;
    float cap=frost*ramp((abs(y)+.21*grain+.22*hue-.64)*4.1);
    float ice=cap*.71+frost*.29*line;
-   float day=ramp((incidence+.15)*1.15);
+   // A measured hot-spot offset moves the hottest terrain east.
+   float day=ramp(((thermal.x==2.?spot:incidence)+.15)*1.15);
    float melt=ramp((heat*.34-.13-.72*grain-.29*hue+.08*day)*3.8);
    float fissure=line*ramp(1.15-hue*.62+grain*.4);
    float glow=heat*(.28+.92*day)*(.026+1.13*melt+1.88*fissure)*(.58+.42*z);
@@ -164,7 +210,7 @@ void main(){
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'link');
   slot={};
-  for(const n of ['field','art','map','mode','size','light','clock','row','low','high','sun','style','extra'])slot[n]=gl.getUniformLocation(program,n);
+  for(const n of ['field','art','map','mode','size','light','clock','row','low','high','sun','style','extra','thermal','shape','hotspot','axes','extent'])slot[n]=gl.getUniformLocation(program,n);
   gl.useProgram(program);gl.uniform1i(slot.field,2);gl.uniform1i(slot.art,3);
   state='ready';reason='';
   return true
@@ -202,6 +248,10 @@ void main(){
  // Per-frame constants, derived exactly as planet-art.js paint() and the
  // plain branch of tours.js disk() derive them. Exposed for tests.
  function uniforms(o){
+  const u=parity(o),f=o.parity?null:features(o.body);
+  return f?geometry(u,f):Object.assign(u,{hotspot:u.light,thermal:[0,0,0,0],shape:[0,1,1,1],axes:[1,0,0,0,1,0,0,0,1],extent:1})
+ }
+ function parity(o){
   const {map,style:s,t,phase=0,light=0,host,distance}=o,art=map.art;
   const az=sqrt(max(0,1-phase*phase)),u={light:[-az*cos(light),-az*sin(light),phase]};
   const wrap=x=>x-floor(x);
@@ -223,6 +273,81 @@ void main(){
   u.extra=[width,gas?(78+s.fluff*62)*(1+.95*backlit*backlit):0,.105+.12*s.fluff+width*.55,art.blue?.25:1];
   return u
  }
+ // ---- Part B: what is known about the planet, GPU path only ----
+ // Thresholds from docs/design/taxonomy-rules.json (planet.hj, planet.uhj,
+ // planet.tidal) on catalog fields; a missing field never triggers a rule.
+ // Measured values carry their source; everything else is labelled.
+ const doi=id=>'https://doi.org/'+id;
+ const MEASURED={
+  // Spitzer 8 micron phase curve: hot spot 16 +- 6 deg east of the
+  // substellar point, brightness temperatures ~1212 K (day), ~973 K (night).
+  'HD 189733 b':{offset:16,day:1212,night:973,credit:'Knutson et al. 2007',source:doi('10.1038/nature05782')},
+  // Spitzer 4.5 micron phase curve: hot spot 41 +- 12 deg east.
+  '55 Cnc e':{offset:41,credit:'Demory et al. 2016',source:doi('10.1038/nature17169')}
+ };
+ // WASP-12 b: tidal Love number h2 = 1.55 (+0.45/-0.49), 3.2 sigma, from
+ // CHEOPS, TESS and Spitzer phase curves (Akinsanmi et al. 2024).
+ const LOVE={'WASP-12 b':{h2:1.55,credit:'Akinsanmi et al. 2024',source:doi('10.1051/0004-6361/202348502')}};
+ const known=new WeakMap();
+ function features(p){
+  if(!p||typeof p!=='object')return null;
+  if(known.has(p))return known.get(p);
+  const f={notes:[]},m=MEASURED[p.name];
+  if(p.r>=8&&p.temp>=1000){
+   // Energy balance with zero Bond albedo and a redistribution efficiency
+   // chosen for the illustration (Cowan & Agol 2011, eq. 4-5):
+   // T_day = T0 (2/3 - 5e/12)^1/4, T_night = T0 (e/4)^1/4, T0 = sqrt(2) T_eq.
+   const ultra=p.temp>=2000,e=ultra?.1:.3,T0=Math.SQRT2*p.temp;
+   f.hot={ultra,offset:m?.offset??30,day:m?.day||T0*(2/3-5*e/12)**.25,night:m?.night||T0*(e/4)**.25,measured:!!m?.day};
+   f.notes.push(m?{effect:'Hot spot '+m.offset+'° east of the substellar point; day '+m.day+' K, night '+m.night+' K (8 µm brightness temperatures)',evidence:'observed',credit:m.credit,source:m.source}:
+    {effect:'Hot spot drawn 30° east of the substellar point; day and night temperatures from energy balance with assumed heat redistribution',evidence:'illustrative',credit:'Showman & Guillot 2002; Cowan & Agol 2011',source:doi('10.1088/0004-637X/729/1/54')});
+   f.notes.push({effect:'Tidally locked; infrared glow in false colour, night side lifted for visibility',evidence:'inferred'});
+   if(ultra)f.notes.push({effect:'Cloud-free, dissociated dayside and clouds at the night-side limb, as models predict for ultra-hot Jupiters; not mapped for this planet',evidence:'inferred',credit:'Parmentier et al. 2018',source:'https://arxiv.org/abs/1805.00096'})
+  }else if(m&&p.r<2){
+   f.rockSpot=m.offset;
+   f.notes.push({effect:'Hottest terrain drawn '+m.offset+'° east of the substellar point, as measured; the glowing surface is imagined',evidence:'observed',credit:m.credit,source:m.source})
+  }
+  // Roche-lobe filling (Eggleton 1983) for giants with a measured mass.
+  if(p.r>=8&&p.via==='Mass'&&!p.estimated&&p.mass>0&&p.ms>0&&p.a>0){
+   const q=p.mass*3.003e-6/p.ms,q3=q**(2/3),R=p.a*23455;
+   const fill=p.r/(R*.49*q3/(.6*q3+Math.log(1+Math.cbrt(q))));
+   if(fill>=.6){
+    // First-order equilibrium tide plus synchronous rotation: radial
+    // displacement h2*Q*R*(7/6 toward the star, -1/3 along the orbit,
+    // -5/6 at the pole), Q = (M_star/M_planet)(R/a)^3. Scaled so the volume
+    // equals the catalog sphere. True elongation, not exaggerated.
+    const love=LOVE[p.name],h2=love?.h2??1.5,Q=(p.ms/(p.mass*3.003e-6))*(p.r/R)**3,k=h2*Q;
+    const raw=[1+7/6*k,1-5/6*k,1-k/3],scale=Math.cbrt(raw[0]*raw[1]*raw[2]);
+    f.shape={fill,h2,axes:raw.map(a=>a/scale)};
+    const pct=a=>(a>=1?'+':'−')+Math.abs(Math.round((a-1)*100))+'%';
+    f.notes.push({effect:'Tidally stretched toward the star ('+pct(f.shape.axes[0])+' toward the star, '+pct(f.shape.axes[2])+' along the orbit, '+pct(f.shape.axes[1])+' at the poles; volume of the catalog sphere). The transit chart and light curve keep the catalog sphere',
+     evidence:love?'observed':'inferred',credit:love?love.credit+' (3.2σ)':'Roche-lobe filling '+fill.toFixed(2)+' (Eggleton 1983); h2 = 1.5 assumed',source:love?love.source:doi('10.1086/160960')})
+   }
+  }
+  known.set(p,f);return f
+ }
+ // The tile's half-width in catalog radii (1 for a sphere).
+ const extentOf=f=>f?.shape?f.shape.axes[0]:1;
+ const normal=v=>{const d=Math.hypot(...v);return v.map(x=>x/d)};
+ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ // Spin pole, east and hot spot in view coordinates (x right, y down, z to
+ // the viewer). The CPU maps spin about the screen-up axis with the near
+ // side moving left; prograde, synchronous rotation shares that sense, so
+ // east is pole x star. The hot spot is the star direction turned east.
+ function geometry(u,f){
+  const L=u.light,k=-L[1];
+  let pole=[-k*L[0],-1-k*L[1],-k*L[2]];
+  if(Math.hypot(...pole)<1e-6)pole=[1,0,0];
+  pole=normal(pole);
+  const east=normal(cross(pole,L)),d=(f.hot?f.hot.offset:f.rockSpot||0)*Math.PI/180;
+  u.hotspot=L.map((x,i)=>x*cos(d)+east[i]*sin(d));
+  u.thermal=f.hot?[1,f.hot.day,f.hot.night,f.hot.ultra?1:0]:f.rockSpot?[2,0,0,0]:[0,0,0,0];
+  if(f.shape){
+   const a=f.shape.axes;
+   u.shape=[1,a[0],a[1],a[2]];u.axes=[...L,...pole,...east];u.extent=a[0]
+  }else{u.shape=[0,1,1,1];u.axes=[1,0,0,0,1,0,0,0,1];u.extent=1}
+  return u
+ }
  function pixels(r,ctx){return typeof StarGL!=='undefined'?StarGL.pixels(r,ctx):2*r}
  function bucket(n){return StarGL.bucket(n)}
  // Render one planet and return the canvas for an immediate drawImage in
@@ -237,9 +362,10 @@ void main(){
    // The plain gas branch of disk() is unreachable while planet-art.js is
    // loaded; decline it rather than carry an untested port.
    if(!map.art&&style.gas)return null;
-   const size=o.size>0?Math.round(o.size):bucket(pixels(o.radius,o.context));
+   const u=uniforms(o);
+   const size=o.size>0?Math.round(o.size):bucket(pixels(o.radius*u.extent,o.context));
    if(canvas.width!==size){canvas.width=canvas.height=size}
-   const entry=upload(o.key,map),u=uniforms(o);
+   const entry=upload(o.key,map);
    gl.viewport(0,0,size,size);
    gl.useProgram(program);
    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,entry.field);
@@ -248,6 +374,10 @@ void main(){
    gl.uniform3fv(slot.light,u.light);gl.uniform4fv(slot.clock,u.clock);gl.uniform4fv(slot.row,u.row);
    gl.uniform3fv(slot.low,u.low);gl.uniform3fv(slot.high,u.high);gl.uniform3fv(slot.sun,u.sun);
    gl.uniform4fv(slot.style,u.style);gl.uniform4fv(slot.extra,u.extra);
+   gl.uniform4fv(slot.thermal,u.thermal);gl.uniform4fv(slot.shape,u.shape);gl.uniform3fv(slot.hotspot,u.hotspot);
+   gl.uniformMatrix3fv(slot.axes,false,u.axes);gl.uniform1f(slot.extent,u.extent);
+   // tours.js world() draws the tile at this many catalog radii.
+   canvas.planetExtent=u.extent;
    gl.drawArrays(gl.TRIANGLES,0,3);
    if(!checked){
     if(gl.getError()!==gl.NO_ERROR)return fail('first frame check');
@@ -259,6 +389,9 @@ void main(){
  return {
   active:()=>(state==='idle'||state==='ready')&&StarGL.active(),
   status:()=>({state,reason,textures:textures.size,size:canvas?.width||0}),
-  disk,uniforms,release
+  disk,uniforms,release,features,
+  // Evidence notes for what the GPU path draws on this planet, for captions.
+  notes:p=>features(p)?.notes||[],
+  caption:p=>(features(p)?.notes||[]).map(n=>n.effect.split(/[;(]/)[0].trim()+' ('+n.evidence+(n.credit?', '+n.credit.split(/[;(]/)[0].trim():'')+')').join(' · ')
  }
 })();

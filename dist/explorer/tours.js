@@ -515,7 +515,9 @@ const Tours=(()=>{
    haze.addColorStop(0,'rgba('+rgb+','+opacity+')');haze.addColorStop(.45,'rgba('+rgb+','+opacity*.45+')');haze.addColorStop(1,'rgba('+rgb+',0)');
    c.fillStyle=haze;c.fillRect(-r*1.24,-r*1.24,r*2.48,r*2.48);c.restore()
   }
-  c.drawImage(disk(p,r,t,false,phase,light,kelvin,host,distance,undefined,c),-r,-r,2*r,2*r);c.restore()
+  // A GPU tidal shape is drawn about the catalog radius (extent > 1).
+  const tile=disk(p,r,t,false,phase,light,kelvin,host,distance,undefined,c),e=tile.planetExtent||1;
+  c.drawImage(tile,-r*e,-r*e,2*r*e,2*r*e);c.restore()
  }
  // Project an arcade of expanding magnetic arches from each bipolar region.
  // The same spin drives both the emitting strands and their surface anchors.
@@ -830,7 +832,11 @@ const Tours=(()=>{
     c.fillText(focus.name+'   /   '+study.credit,38,h-43,w-76)
    }
   }
-  if(a>.02){c.globalAlpha=a;c.font='600 16px Inter';c.fillStyle='#cadaee';c.fillText('ILLUSTRATION   /   Enlarged bodies · compressed orbits'+(gas?' · '+meta.status+' · false color':''),34,38,w-68)}
+  if(a>.02){c.globalAlpha=a;c.font='600 16px Inter';c.fillStyle='#cadaee';c.fillText('ILLUSTRATION   /   Enlarged bodies · compressed orbits'+(gas?' · '+meta.status+' · false color':''),34,38,w-68)
+   // GPU path only: what the close-up draws from measurements or models.
+   const note=push>.5&&typeof PlanetGL!=='undefined'&&PlanetGL.active()&&PlanetGL.caption(focus);
+   if(note){c.font='14px Inter';c.fillStyle='#a0d6db';c.fillText(note,34,62,w-68)}
+  }
   c.restore()
  }
  return {hotSurface,ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
