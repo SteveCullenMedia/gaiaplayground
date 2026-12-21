@@ -994,5 +994,5 @@ const Tours=(()=>{
   }
   c.restore()
  }
- return {starFrame,spinOf,spinNote,hotSurface,ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
+ return {starFrame,hotSurface,spinOf,spinNote,ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
 })();
