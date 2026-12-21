@@ -11,16 +11,39 @@ const Documentary=(()=>{
   }).catch(err=>{pending=null;throw err});
   return pending
  }
+ // Task 026: a scene records the limb-darkening table it was built with
+ // (Photometry.limbs(): null = assumed linear u = 0.54, else the Claret grid).
+ // When the grid arrives after a scene was cached, the scene and its TESS
+ // visits are rebuilt, so a film never keeps the law that happened to be
+ // loaded first (the race behind the flaky studio-params test).
+ const law=()=>typeof Photometry.limbs==='function'?Photometry.limbs():null;
  function scene(name,cycle){
-  if(cycle!=null)return visits.get(name)?.get(cycle)||null;
-  if(cache.has(name))return cache.get(name);
+  if(cycle!=null){
+   const v=visits.get(name)?.get(cycle);if(!v||v.table===law())return v||null;
+   const a=scene(name);if(!a)return null;
+   const film=observed(a,v.tess);visits.get(name).set(cycle,film);return film
+  }
+  const table=law();
+  if(cache.has(name)&&cache.get(name).table===table)return cache.get(name);
   const host=hosts?.get(name);if(!host)return null;
   const system=Orbits.system(host,planets),planet=system.planets.find(p=>p.name===name);
   const g=Photometry.configure(Sight.geometry(system.star,planet));
   if(!g.valid||!g.through||!g.unit||!g.k||!planet.a)return null;
   const curve=Array.from({length:361},(_,i)=>Photometry.forceModel(g,(i/360-.5)*g.span,false));
-  const a={name,host,system,planet,g,curve,peak:Math.max(...curve)};
+  const a={name,host,system,planet,g,curve,peak:Math.max(...curve),table};
   cache.set(name,a);return a
+ }
+ // The observed-visit film from a scene and its TESS rows (also used to rebuild
+ // a cached visit after the limb-darkening table changes).
+ function observed(a,{cycle,sector,tic,key,rows}){
+  // Recorded minutes are relative to the predicted midpoint. Use the full
+  // window, including any gaps, and the same model clock for disk and plot.
+  const {g}=a,half=Math.ceil(Math.max(-rows[0][0],rows.at(-1)[0],g.span*720));
+  const span=half/720;
+  const curve=Array.from({length:361},(_,i)=>Photometry.forceModel(g,(i/360-.5)*span,false));
+  const flux=rows.map(r=>r[1]),lo=Math.min(100*(1-Math.max(...curve)),...flux),hi=Math.max(100,...flux);
+  const pad=Math.max(.001,(hi-lo)*.09);
+  return {...a,curve,peak:Math.max(...curve),tess:{cycle,sector,tic,key,rows,half,lo:lo-pad,hi:hi+pad}}
  }
  function pack(file){
   if(!packs.has(file))packs.set(file,get('explorer/research/'+file+'.json')
@@ -37,15 +60,8 @@ const Documentary=(()=>{
   const rows=events?.find(v=>v.cycle===cycle)?.rows;
   if(!Array.isArray(rows)||rows.length<2||!rows.every((r,i)=>Array.isArray(r)&&r.length===2&&
     r.every(Number.isFinite)&&r[1]>0&&(!i||r[0]>rows[i-1][0])))throw Error('Incomplete TESS visit.');
-  // Recorded minutes are relative to the predicted midpoint. Use the full
-  // window, including any gaps, and the same model clock for disk and plot.
-  const {g}=a,half=Math.ceil(Math.max(-rows[0][0],rows.at(-1)[0],g.span*720));
-  const span=half/720;
-  const curve=Array.from({length:361},(_,i)=>Photometry.forceModel(g,(i/360-.5)*span,false));
-  const flux=rows.map(r=>r[1]),lo=Math.min(100*(1-Math.max(...curve)),...flux),hi=Math.max(100,...flux);
-  const pad=Math.max(.001,(hi-lo)*.09);
   const {sector,tic,key}=info;
-  const film={...a,curve,peak:Math.max(...curve),tess:{cycle,sector,tic,key,rows,half,lo:lo-pad,hi:hi+pad}};
+  const film=observed(a,{cycle,sector,tic,key,rows});
   if(!visits.has(name))visits.set(name,new Map());
   visits.get(name).set(cycle,film);return film
  }

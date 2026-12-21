@@ -47,8 +47,8 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Cloudflare secrets missing"; exit 1; }
           "$RUNNER_TEMP/gaia-cli/node_modules/.bin/wrangler" pages deploy dist \
             --project-name=gaia-playground --branch="$BRANCH" --commit-hash="$GITHUB_SHA" | tee "$RUNNER_TEMP/deploy.log"
-          slug=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9-]+/-/g; s/^-+|-+$//g' | cut -c1-28 | sed -E 's/-+$//')
-          echo "### Preview: https://$slug.gaia-playground.pages.dev/explorer/" >> "$GITHUB_STEP_SUMMARY"
+          url=$(grep -o 'Deployment alias URL: https://[^ ]*' "$RUNNER_TEMP/deploy.log" | sed 's/.*: //' | tail -1)
+          echo "### Preview: ${url:-see log}/explorer/" >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     if: github.repository == 'SteveCullenMedia/gaiaplayground' && github.ref == 'refs/heads/main'

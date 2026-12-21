@@ -138,6 +138,7 @@ const Tours=(()=>{
   const kind=StellarClass.of(body),hot=kind.heat,active=kind.active;
   const strength=active?1:kind.temp?(.5+.25*noise())*(1-.97*hot):.31;
   const spin=(.006+.003*noise())*(active?1.25:1);
+  // Task 026: the class rate above is the default; spinner() swaps in a measured period when HostParams has one.
   // Spin axis assumed aligned with the orbit normal: no measured obliquity
   // is applied yet. The draw is kept so every seeded surface stays the same.
   noise();const tilt=0;
@@ -146,14 +147,14 @@ const Tours=(()=>{
    // Gravity darkening only for rapid rotators with a measured, cited
    // signature (StellarClass.RAPID), preserving catalog radii.
    const rapid=kind.rapid;
-   return {strength:0,spin:spin*(rapid?3.5:1.8),tilt,regions,hot,active,
-    rapid,waves:true,...waveMap(field,width,height,noise)}
+   return spinner(body,spin*(rapid?3.5:1.8),{strength:0,tilt,regions,hot,active,
+    rapid,waves:true,...waveMap(field,width,height,noise)})
   }
   if(kind.compact){
    // White dwarfs and hot subdwarfs: no granulation, spots or loops.
    for(let i=0;i<field.length;i++)field[i]*=.2;
    const none=new Float32Array(field.length);
-   return {strength:0,spin,tilt,regions,a:none,b:none,hot,active,compact:true}
+   return spinner(body,spin,{strength:0,tilt,regions,a:none,b:none,hot,active,compact:true})
   }
   // Paired magnetic footpoints on a sphere. The same positions drive the
   // baked umbrae, bright plage, three-dimensional arcs and flare kernels.
@@ -211,7 +212,35 @@ const Tours=(()=>{
    a[i]*=weight;b[i]*=weight;
    field[i]+=.35*(cell-.44)+.09*(noise()-.5)
   }
-  return {strength,spin,tilt,regions,a,b,hot,active}
+  return spinner(body,spin,{strength,tilt,regions,a,b,hot,active})
+ }
+ // ---- Visible rotation (task 026) --------------------------------------------
+ // Star surfaces turn on the app's star clock (seconds, not simulated days).
+ // The class defaults (0.006-0.011 turns per second) put a Sun-like 25.4 d
+ // rotator at about one turn in two minutes, so that clock runs at about
+ // 4.5 hours per second: STAR_DAYS_PER_SECOND. Where HostParams has a measured
+ // rotation period, photosphere.spin is that period on the same clock, so the
+ // surface, spots, arcades, prominences, flare kernels and the GPU texture
+ // (every one reads photosphere.spin) stay locked together. Very fast
+ // rotators are capped at SPIN_MAX turns per second (said in the note).
+ // Unmeasured stars keep the class default, labelled illustrative.
+ // Never touches photometry, radii, positions or orbital timing.
+ const STAR_DAYS_PER_SECOND=.1875,SPIN_MAX=.5;
+ function rotationOf(body){
+  const prot=typeof StellarClass!=='undefined'?StellarClass.of(body)?.prot:null;
+  if(!(prot>0))return null;
+  const rate=STAR_DAYS_PER_SECOND/prot;
+  return {prot,spin:Math.min(SPIN_MAX,rate),capped:rate>SPIN_MAX}
+ }
+ function spinner(body,base,o){
+  let key=-1,value=null;
+  // Re-read only when the hosts file has been applied (idle frame or a film's settle).
+  const now=()=>{const k=typeof HostParams!=='undefined'&&HostParams.applied('hosts')?1:0;if(k!==key){key=k;value=rotationOf(body)}return value};
+  return Object.defineProperties(o,{
+   spin:{get:()=>now()?.spin??base,enumerable:true},
+   spinBase:{value:base},
+   rotation:{get:now,enumerable:false}
+  })
  }
  function surface(body,stellar){
   const style=stellar?null:look(body),gas=style?.gas;
@@ -406,8 +435,6 @@ const Tours=(()=>{
    const a=ref.angle||0,u=vdot(b.A,d),w=vdot(b.B,d);
    const dp=[u*cos(a)-w*sin(a),u*sin(a)+w*cos(a),nd],plane=vrot([0,0,1],vunit(dp),th);
    value={planet:ref.name,lambda,world:{pole:world.map(x=>-x)},plane:{pole:plane.map(x=>-x)}}
-   // Aligned axis of the same planet (no λ), for renderers that carry their own.
-   value.aligned=lambda?{world:{pole:b.N.map(x=>-x)},plane:{pole:vrot([0,0,1],vunit(dp),0).map(x=>-x)}}:value
   }
   spins.set(model,{measured,value});
   return value
@@ -416,9 +443,16 @@ const Tours=(()=>{
  // text so both views say the same thing.
  function spinNote(star,model){
   const s=spinOf(star,model),l=s?.lambda;
-  if(!l)return {text:'Spin axis assumed aligned with the orbits.',detail:'',lambda:null,ref:null};
+  const turn=rotationNote(star);
+  if(!l)return {text:'Spin axis assumed aligned with the orbits.',detail:turn,lambda:null,ref:null,rotation:turn};
   const fmt=x=>typeof HostParams!=='undefined'?HostParams.fmt(x):String(x.v);
-  return {text:'λ = '+fmt({v:l.v,up:l.up,down:l.down})+'° measured ('+l.ref.label+').',detail:'Only the sky-projected angle is measured; the tilt toward or away from us is assumed.',lambda:l,ref:l.ref,planet:s.planet}
+  return {text:'λ = '+fmt({v:l.v,up:l.up,down:l.down})+'° measured ('+l.ref.label+').',detail:'Only the sky-projected angle is measured; the tilt toward or away from us is assumed. '+turn,lambda:l,ref:l.ref,planet:s.planet,rotation:turn}
+ }
+ // How fast the drawn surface turns, and why (task 026).
+ function rotationNote(star){
+  const r=star?rotationOf(star):null;
+  if(!r)return 'Rotation rate illustrative (class default).';
+  return 'Surface turns at the measured rotation period, '+(+r.prot.toPrecision(3))+' d, time-lapse 1 s ≈ 4.5 h'+(r.capped?' (capped at '+SPIN_MAX+' turns per second)':'')+'.'
  }
  // A stellar disk uses right, down, near coordinates. The camera moves
  // around a fixed star. Its illustrative spin axis belongs to the object,
@@ -833,9 +867,7 @@ const Tours=(()=>{
   // Space draws pass an eye, Systems and tours a plane rotation. Both put
   // the axis on the orbit normal (or the measured λ tilt) via spinOf.
   let spin=view&&(view.eye||view.rotation!==undefined)?spinOf(p,view.model):null;
-  // The GPU Roche shape (star-gl orient, task 020) applies its own cited λ on top of
-  // the frame, so it keeps the aligned frame; applying the archive λ too would count it twice.
-  if(spin&&typeof StarGL!=='undefined'&&StarGL.active()&&StellarClass.RAPID?.[p.name]?.shape)spin=spin.aligned;
+  // One λ source (task 026): the GPU star (star-gl.js) draws on this same frame.
   const frame=starFrame(view,star.tilt,view?.eye?spin?.world?.pole:spin?.plane?.pole);
   c.save();c.translate(x,y);c.globalCompositeOperation='lighter';c.shadowBlur=0;
   c.lineCap='round';c.lineJoin='round';
@@ -1005,5 +1037,5 @@ const Tours=(()=>{
   }
   c.restore()
  }
- return {starFrame,hotSurface,spinOf,spinNote,ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
+ return {starFrame,hotSurface,spinOf,spinNote,rotationNote,rotationOf,STAR_DAYS_PER_SECOND,photosphere:p=>surface(p,true).photosphere,ready,system,create,render,sun,world,disk,featured,extremes,host:name=>index?.get(name)}
 })();
