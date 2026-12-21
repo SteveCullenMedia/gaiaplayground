@@ -1,7 +1,7 @@
 ---
 id: 004
 title: Review: architecture, maintainability, test coverage and bugs
-status: doing
+status: done
 gate: 1
 model: opus
 effort: medium
