@@ -1,7 +1,7 @@
 ---
 id: 025
 title: Escaping atmospheres and dust tails, drawn from what was measured
-status: todo
+status: done
 gate: 3
 model: opus
 effort: high
