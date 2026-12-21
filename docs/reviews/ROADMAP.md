@@ -42,7 +42,7 @@ Coordinator synthesis of reviews 001–006 plus the visual taxonomy (007). Writt
 | Single star classifier, unknown temperature stays unknown, cited rapid rotators, pulsars and white dwarfs | 002 | 010 | **merged** |
 | One transit geometry; Claret (2017) limb darkening | 002 | 012 | **merged** |
 | Systems/Research chart still uses linear u=0.54 | 012 | — | queued |
-| Golden-image and CSS smoke tests; repaired DOM harnesses | 004 | 013 | running |
+| Golden-image and CSS smoke tests; repaired DOM harnesses | 004 | 013 | **merged** |
 | One-tap save, target-first Studio, clipped units, first-run card, search, touch targets | 005 | 011 | **merged** |
 | First load 20.2 MB to 6.3 MB; export pacing | 003 | 014 | **merged** |
 | Export with sound is not repeatable; provenance tag; credits; autosave; undo; versioned projects | 006 | 018 | running |
