@@ -378,7 +378,7 @@ const Explorer=(()=>{
   prevDetails(o);
   const ref=StarLink.ref(o);
   if(mode&&ref){
-   const make=btn('Make a flyby',()=>Desk.flyby(ref));
+   const make=btn('Film this star',()=>Desk.flyby(ref));
    make.className='visitSystem';
    $('idata').prepend(Asterisms.button(o),make)
   }
@@ -496,7 +496,7 @@ const Explorer=(()=>{
    if(!q||match(h.name)||match(name)||h.id===q){archived=true;entry(name,'Star · '+h.d.toFixed(1)+' ly · '+h.planets.length+(h.planets.length===1?' planet':' planets'),[
     ['Zoom in',()=>go('space',null,{host:h.name,inside:true})],['System',()=>go('systems',null,{host:h.name})],['Fly there',()=>go('space',null,{host:h.name,depart:true})],['Locate',()=>go('earth',null,{locate:h.name})],['Film',()=>Desk.movie(h.name)]])}
    if(q)for(const n of h.planets)if(match(n)){archived=true;entry(n,'Planet · '+h.d.toFixed(1)+' ly',[
-    ['Zoom in',()=>go('space',null,{host:h.name,inside:true,planet:n})],['System',()=>go('systems',null,{host:n})],['Research',()=>Desk.target(n)],['Film',()=>Desk.movie(h.name,n)]])}
+    ['Zoom in',()=>go('space',null,{host:h.name,inside:true,planet:n})],['System',()=>go('systems',null,{host:n})],['Observe',()=>Desk.target(n)],['Film',()=>Desk.movie(h.name,n)]])}
   }
   if(l.childElementCount>=45){put('searchTip','First 45 results · narrow your search.');return}
   put('searchTip','Choose an object for actions · up to 45 results');

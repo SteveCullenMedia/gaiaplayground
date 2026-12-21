@@ -84,13 +84,11 @@ cinema=(()=>{
   getEl('AnnotationBox').hidden=getEl('Details').hidden=!film.documentary;
   getEl('Annotation').value=film.annotation||'';
   if(film.documentary)getEl('Subject').value=film.documentary;
-  // A carried target (planet or star) leads the Films panel: its own film first and primary, generic tours collapsed below.
+  // A carried target (planet or star) names the Planet film and makes it primary; generic tours stay under Guided.
   const carried=film.documentary||film.subject||'',lib=getEl('Library'),story=getEl('Story');
   if(carried&&!film.documentary&&getEl('Subject').value!==carried)getEl('Subject').value=carried;
-  story.textContent=carried?'Film '+carried:'Build planet film';
+  story.textContent=carried?'Film '+carried:'Film a planet';
   lib.classList.toggle('has-target',!!carried);
-  if(carried){if(lib.firstElementChild!==$('docFilm'))lib.prepend?.($('docFilm'))}
-  else if($('director').nextElementSibling!==$('docFilm'))$('director').after?.($('docFilm'));
   const more=$('moreFilms');if(more&&more.carried!==!!carried){more.carried=!!carried;more.open=!carried}
   getEl('VisitActions').hidden=film.cycle==null;
   write('FilmStatus',film.documentary?film.cycle==null?'Modeled transit · '+film.documentary:
@@ -158,6 +156,7 @@ cinema=(()=>{
   }
   if(!keepAudio)sound?.load(film);
   lastKey=null;highlight();pins();seek(0);resize();drawer(false);
+  if(!restoring)pane(film.documentary||film.subject?'Planet':film.route||!persists(film)?'Guided':'Mine');
   if(film.id===-3&&!restoring)storeCut()
  }
  let restoring=false;
@@ -255,6 +254,16 @@ cinema=(()=>{
   ['Library','Rig','Grade','Sound'].forEach((name,j)=>getEl(name).hidden=i!==j);
   getEl('Scroll').scrollTop=0
  }
+ // Films panel: Planet (the carried target), Guided (flights and tours), Mine (your own sequence).
+ function pane(name){
+  for(const n of ['Planet','Guided','Mine']){
+   const t=$('cs'+n+'Tab'),b=$('cs'+n+'Pane');
+   if(t){t.classList.toggle('active',n===name);t.setAttribute?.('aria-selected',String(n===name))}
+   if(b)b.hidden=n!==name
+  }
+  getEl('Scroll').scrollTop=0
+ }
+ for(const n of ['Planet','Guided','Mine'])if($('cs'+n+'Tab'))$('cs'+n+'Tab').onclick=()=>pane(n);
  function watching(yes){
   watch=yes;root.classList.toggle('watch',yes);getEl('Return').hidden=!yes;drawer(false)
  }

@@ -28,3 +28,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-21 10:31 UTC · task 024 One URL parser, canonical links, case-insensitive system names · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/024.md`
 - 2026-12-21 10:59 UTC · task 025 Escaping atmospheres and dust tails, drawn from what was measured · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/025.md`
 - 2026-12-21 11:07 UTC · task 028 Research planner: your site, your night, honest ranking · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/028.md`
+- 2026-12-21 11:30 UTC · task 027 One target spine across Explore, Research and Studio; one vocabulary · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/027.md`

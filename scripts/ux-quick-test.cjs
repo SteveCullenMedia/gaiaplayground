@@ -94,10 +94,10 @@ const shots=process.env.UX_SHOTS;
    await p.evaluate(()=>Explorer.go('studio',null,{subject:'HD 189733 b',tour:['HD 189733']}));
    await p.waitForFunction(()=>document.getElementById('csStory').textContent==='Film HD 189733 b',null,{timeout:20000});
    const lead=await p.evaluate(()=>{
-    const first=[...document.querySelectorAll('#csLibrary button')].find(b=>b.offsetParent&&!b.hidden);
+    const first=[...document.querySelectorAll('#csPlanetPane button')].find(b=>b.offsetParent&&!b.hidden);
     return {first:first?.textContent,id:first?.id,more:document.getElementById('moreFilms').open,trip:document.getElementById('newTrip').offsetParent!==null,y:first.getBoundingClientRect().top}
    });
-   assert.match(lead.first,/HD 189733 b/);assert.equal(lead.id,'csStory');assert.equal(lead.more,false,'generic tours collapsed');
+   assert.match(lead.first,/HD 189733 b/);assert.equal(lead.id,'csStory');assert.equal(lead.more,false,'generic tours collapsed');assert.equal(lead.trip,false,'generic tours are under Guided, not on the Planet tab');
    await shot(p,'after-2-target-first.png');
    await p.context().close()
   }
