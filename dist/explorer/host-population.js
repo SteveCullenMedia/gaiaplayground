@@ -153,13 +153,16 @@ window.HostPopulation=(()=>{
   more();return true
  }
  // A shared group link must work without opening Space first.
- const params=new URLSearchParams(location.search);
- if(params.has('discover')&&ranges7.includes(Number(params.get('hosts')))){
-  hostRadius=Number(params.get('hosts'));
-  hostMin=clamp(parseInt(params.get('min'))||1,1,7);
-  hostMode=true;hostSolo=params.get('only')==='1';
-  fetchHosts()
- }
+ const open=()=>{
+  const link=ExplorerURL.launch.discover;
+  if(link&&ranges7.includes(link.hosts)){
+   hostRadius=link.hosts;
+   hostMin=clamp(link.min,1,7);
+   hostMode=true;hostSolo=link.only;
+   fetchHosts()
+  }
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',open,{once:true});else open()
  return {capture,filter,stale,summary,sync,plot,list,get revision(){return revision}}
 })();
 if(hostMode)updateHosts();

@@ -1,4 +1,132 @@
 'use strict';
+// ExplorerURL begin
+// The only reader and writer of Explorer state in the address bar. Every other
+// file asks read() what the link means and never parses location itself.
+// Precedence, highest first (one link opens exactly one scene):
+//  journey (#journey= hash, decoded by library.js) > studio (film, studio) > director > flyby > tour
+//  > system > space (local system) > target (star in Space) > constellation > star > earth
+//  > locate (journey=NAME) > research > scene > none.
+// Panel flags (discover, hosts, min, only) ride along on every route.
+// Canonical form is what href() writes: ?scene=systems&system=WASP-12&body=WASP-12+b&view=3&cycle=2.
+// Older forms (?system=kap+And, ?system=trappist-1, ?scene=systems) still open and are rewritten
+// in place with history.replaceState, never with a reload.
+const ExplorerURL=window.ExplorerURL=(()=>{
+ const GREEK={alpha:'alp',beta:'bet',gamma:'gam',delta:'del',epsilon:'eps',zeta:'zet',theta:'tet',iota:'iot',kappa:'kap',lambda:'lam',omicron:'omi',sigma:'sig',upsilon:'ups',omega:'ome'};
+ // Catalog names are short ("kap And"). Case, spacing, hyphens, accents and a spelled-out Greek letter
+ // at the start all fold to the same key. Nothing else is guessed.
+ const norm=s=>{
+  const t=String(s??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[\s_\-\u2010-\u2014\u2019']+/g,' ');
+  return t.replace(/^([a-z]+)(?= )/,w=>GREEK[w]||w).replace(/ /g,'')
+ };
+ const label=h=>typeof hostName==='function'?hostName(h):h.name;
+ // Names already in the host catalog: host name, its display name ("Epsilon Eridani") and its planets.
+ function resolve(list,input){
+  const raw=String(input??'').trim();
+  if(!raw||!Array.isArray(list))return null;
+  const tiers=[n=>n===raw,n=>String(n).toLowerCase()===raw.toLowerCase(),(n,k)=>k&&norm(n)===k];
+  const key=norm(raw);
+  for(const same of tiers){
+   for(const h of list)if(same(h.name,key)||same(label(h),key))return {host:h,planet:null};
+   for(const h of list){const planet=h.planets.find(p=>same(p,key));if(planet)return {host:h,planet}}
+  }
+  return null
+ }
+ const finite=v=>v!==''&&v!=null&&Number.isFinite(Number(v))?Number(v):null;
+ function read(search=location.search,hash=location.hash){
+  const p=new URLSearchParams(search),has=k=>p.has(k),get=k=>(p.get(k)||'').trim();
+  const flags={discover:has('discover')?{hosts:Number(p.get('hosts')),min:parseInt(p.get('min'))||1,only:p.get('only')==='1'}:null};
+  const r=(kind,x={})=>({kind,...x,...flags,params:p});
+  if(String(hash).startsWith('#journey='))return r('journey');
+  if(has('film')||has('studio'))return r('studio');
+  if(has('director'))return r('director',{vertical:get('director')==='vertical'});
+  if(has('flyby'))return r('flyby',{name:get('flyby')});
+  if(get('tour')==='extreme'||get('tour')==='worlds')return r('tour',{tour:get('tour')});
+  if(has('system')){
+   const view=finite(p.get('view')),transit=p.get('transit')==='1';
+   return r('system',{name:get('system'),body:get('body'),view:transit?3:view!=null&&view>=0&&view<=3?view:0,
+    cycle:finite(p.get('cycle')),tess:has('tess'),overlap:has('overlap'),close:p.get('close')==='1',star:has('star'),
+    rings:p.get('rings')==='1',science:p.get('science')==='1'})
+  }
+  if(has('space'))return r('space',{name:get('space'),pass:p.get('pass')==='1',view:['star','earth','transit'].includes(get('view'))?get('view'):null});
+  if(has('target')){
+   const [catalog,...rest]=get('target').split(':'),key=rest.join(':');
+   if((catalog==='host'&&key)||(catalog==='hyg'&&/^\d{1,5}$/.test(key)))return r('target',{ref:{catalog,key:catalog==='hyg'?Number(key):key}})
+  }
+  if(has('constellation'))return r('constellation',{name:get('constellation')});
+  if(has('star'))return r('star',{name:get('star')});
+  if(has('earth'))return r('earth',{gaia:get('earth')==='gaia'});
+  if(has('journey'))return r('locate',{name:get('journey')});
+  if(has('research'))return r('research',{path:p.get('research')});
+  if(has('scene'))return r('scene',{scene:get('scene')});
+  return r('none')
+ }
+ // Observatory parameters for a resolved system link. The name it receives is the one it looks up,
+ // so every key is written against the catalog spelling, not the spelling in the shared link.
+ function link(route,name){
+  const q=new URLSearchParams({system:name});
+  if(route.star)q.set('star','1');
+  if(route.close)q.set('close','1');
+  if(route.view===3){
+   q.set('transit','1');
+   if(route.cycle!=null)q.set('cycle',route.cycle);
+   if(route.tess)q.set('tess','1');
+   if(route.overlap)q.set('overlap','1');
+   if(route.rings)q.set('rings','1')
+  }
+  if(route.science)q.set('science','1');
+  return q
+ }
+ // Canonical search string for a view snapshot ('' = nothing worth writing).
+ // Only observed catalog names and view choices go in. No derived value is stored in a link.
+ function href(a,keep=''){
+  if(!a?.kind)return '';
+  const q=new URLSearchParams({scene:a.kind});
+  if(a.kind==='systems'&&a.host){
+   q.set('system',a.host);
+   if(a.body&&a.body!==a.host)q.set('body',a.body);else if(a.body)q.set('star','1');
+   if(a.view>0&&a.view<=3)q.set('view',a.view);
+   if(a.view===3){
+    if(Number.isFinite(a.cycle))q.set('cycle',a.cycle);
+    if(a.visit>=0)q.set('tess','1')
+   }
+  }else if(a.kind==='space'){
+   // The selected star if there is one, otherwise the star the camera orbits.
+   const local=a.localSystem,inside=local&&(local.focused?local.planet:a.pivot);
+   const ref=a.target||(a.pivotHyg!=null?{catalog:'hyg',key:a.pivotHyg}:a.pivot&&!['sun','free'].includes(a.pivot)&&a.index==null?{catalog:'host',key:a.pivot}:null);
+   if(inside)q.set('space',inside);
+   else if(ref?.catalog==='host'&&ref.key)q.set('target','host:'+ref.key);
+   else if(ref?.catalog==='hyg'&&Number.isInteger(ref.key))q.set('target','hyg:'+ref.key)
+  }
+  if(a.kind==='discover'&&a.hostMode&&Number.isFinite(a.hostRadius)){
+   q.set('discover','1');q.set('hosts',a.hostRadius);q.set('min',a.hostMin);
+   if(a.hostSolo)q.set('only','1')
+  }
+  const old=new URLSearchParams(keep);
+  if(old.get('gl')==='1')q.set('gl','1');
+  return '?'+q
+ }
+ // Rewrite the address bar in place when a view changes. A pristine /explorer/ stays pristine.
+ function sync(a){
+  try{
+   if(holds)return;
+   const next=href(a,location.search);
+   if(!next||next===location.search||(!location.search&&next==='?scene=sky'))return;
+   history.replaceState(history.state,'',(location.pathname||'')+next+(location.hash||''))
+  }catch{}
+ }
+ function missing(what,name){
+  const text=String(name||'').slice(0,60);
+  if(window.Desk?.offer)Desk.offer('No '+what+' named “'+text+'”',[['Search Explorer',()=>{$('xSearch').click();$('xTerm').value=text;$('xTerm').oninput?.()}]]);
+  else note('No '+what+' named '+text+'. Try Search.')
+ }
+ // A link is read once, when the page loads. Later reads of the address bar would see the rewritten form.
+ const launch=read();
+ // While a link is still opening, the address bar keeps the link that was shared.
+ let holds=0;
+ const hold=p=>{holds++;return Promise.resolve(p).finally(()=>{holds=Math.max(0,holds-1)})};
+ return {norm,resolve,read,link,href,sync,missing,hold,launch}
+})();
+// ExplorerURL end
 // The canvas and GPU pages remain mounted while the other views are open.
 const Explorer=(()=>{
  const O=observatory,B=document.body,D=$('drawer'),deck=$('deck');
@@ -287,11 +415,7 @@ const Explorer=(()=>{
  });
  const showSystem=O.system;
  O.system=async (n,link)=>{if(!silent&&!O.active)remember();await showSystem(n,link);mark()};
- const start=new URLSearchParams(location.search).get('journey');
- if(start)go('earth',null,{locate:start});
- const link=new URLSearchParams(location.search),requestedSystem=link.get('system');
- if(requestedSystem)ready().then(list=>{if(list.some(h=>h.name===requestedSystem||h.planets.includes(requestedSystem)))go('systems',null,{host:requestedSystem,link})}).catch(()=>note('Unable to load system.'));
- $('researchLink').onclick=async()=>{
+  $('researchLink').onclick=async()=>{
   const a=snapshot(),system=a.kind==='systems'?a:last.get('systems');
   const host=a.kind==='earth'?a.pointing:a.kind==='systems'?a.host:
    (picked?.host?.name||(picked?.kind===1?picked.p[0]:null)||(mode?center?.host?.name:null)||system?.host);
@@ -413,7 +537,7 @@ const Explorer=(()=>{
   if(D.open){e.stopImmediatePropagation();if(e.key==='Escape'){e.preventDefault();D.close()}return}
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('xSearch').click()}
  },true);
- panel(new URLSearchParams(location.search).has('discover')?3:0,false);
+ panel(ExplorerURL.launch.discover?3:0,false);
  ready().catch(()=>{});
  return {go,snapshot,places,btn,row,open,mark,remember,ready,last,top,get busy(){return silent}}
 })();

@@ -361,13 +361,12 @@ window.SpaceFlight=(()=>{
   else if(key==='a'||key==='d')pan(key==='a'?25:-25,0);
   else zoomAt(key==='w' ? .8 : 1.25)
  },true);
- const q=new URLSearchParams(location.search),n=q.get('space')?.trim().toLowerCase();
- if(n&&!location.hash)Explorer.ready().then(list=>{
-  const host=list.find(h=>[h.name,...h.planets].some(a=>a.toLowerCase()===n));
-  if(!host)return note('No matching host in the local planet catalog.');
-  const planet=host.planets.find(a=>a.toLowerCase()===n);
-  return Explorer.go('space',null,{host:host.name,inside:true,planet,pass:q.get('pass')==='1',view:['star','earth','transit'].includes(q.get('view'))?q.get('view'):null},false)
- }).catch(()=>note('Unable to open that planetary system.'));
+ const link=ExplorerURL.launch;
+ if(link.kind==='space')ExplorerURL.hold(Explorer.ready().then(list=>{
+  const hit=ExplorerURL.resolve(list,link.name);
+  if(!hit)return ExplorerURL.missing('planetary system',link.name);
+  return Explorer.go('space',null,{host:hit.host.name,inside:true,planet:hit.planet||undefined,pass:link.pass,view:link.view},false)
+ }).catch(()=>note('Unable to open that planetary system.')));
  // Apply the same galactic rotation to a Studio replay, then restore
  // the editor's authored keyframe camera even on a failed draw.
  function backdrop(shot,host,render){

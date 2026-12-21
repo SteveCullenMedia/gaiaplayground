@@ -1,7 +1,7 @@
 // All navigation is owned by the outer document. A live workbench keeps unsaved
 // measurements, the current graph and the observer's plan while the sky is open.
 window.Desk=(()=>{
- const X=Explorer, body=document.body, bench=$('bench'), q=new URLSearchParams(location.search);
+ const X=Explorer, body=document.body, bench=$('bench'), U=ExplorerURL, route=U.launch;
  const read=(k,d)=>{try{return JSON.parse(sessionStorage.getItem('desk.'+k))??d}catch{return d}};
  const write=(k,d)=>{try{sessionStorage.setItem('desk.'+k,JSON.stringify(d))}catch{}};
  let researching=false,frame,explore=read('explore','sky'),restoring=false,index=history.state?.gx||0,help=$('quick');
@@ -79,6 +79,7 @@ window.Desk=(()=>{
   const state=researching?{kind:'research',url:lastURL,title:frame?.contentWindow?.activeTarget?.()?.planet}:a;
   views.set(index,state);write(at(index),state);
   if(views.size>40)views.delete(views.keys().next().value);
+  U.sync(researching?{kind:'research'}:a)
  }
  function inertScenes(value){
   for(const el of [ui,$('observatory'),$('studio'),$('space')])el.inert=value;
@@ -97,7 +98,7 @@ window.Desk=(()=>{
  function after(save=true){
   if(save&&!restoring){
    index++;furthest=index;write(at('last'),index);
-   history.pushState({gx:index,visit},'',location.pathname+'?scene='+(researching?'research':X.top()))
+   history.pushState({gx:index,visit},'',location.pathname+U.href(researching?{kind:'research'}:X.snapshot(false)))
   }
   paint();capture();$('changing').hidden=true
  }
@@ -305,56 +306,67 @@ window.Desk=(()=>{
  if(!history.state?.visit)history.replaceState({gx:index,visit},'',location.href);
  const restart=history.state?.gx>=0&&performance.getEntriesByType('navigation')[0]?.type==='reload';
  const saved=entry(index);
- const api={paint,before,after,research,back,move,recent,movie,flyby,constellation,target,sessions,system,get researching(){return researching}};
+ const api={paint,before,after,research,back,move,recent,movie,flyby,constellation,target,sessions,system,offer,get researching(){return researching}};
  queueMicrotask(()=>{
-  if(restart&&saved&&!q.has('system')&&!q.has('film')&&!q.has('space')&&!q.has('director')&&!location.hash)restore(saved);
-  else if(q.has('director')&&!location.hash){
-   Tours.ready().then(()=>{
-    const draft=X.last.get('studio');
-    if(draft&&!Journeys.protect(draft))return note('Save the current film before opening this project.');
-    const project=FlightDirector.showcase(q.get('director')==='vertical');
-    return X.go('studio',{kind:'studio',tier,project,title:project.name},null,false)
-   }).catch(()=>note('Reconnect to load the featured systems.'))
-  }
-  else if((q.get('tour')==='extreme'||q.has('flyby'))&&!location.hash){
-   const start=async()=>{
-    const map=await Tours.ready();
-    if(q.has('flyby')){
-     const name=q.get('flyby').trim().toLowerCase();
-     for(const h of map.values()){
-      const planet=h.planets.find(n=>n.toLowerCase()===name);
-      if(planet||h.name.toLowerCase()===name)return movie(h.name,planet,'flyby')
+  // A reload restores the saved view in full, unless the address names a different target.
+  const direct=['journey','studio','director','system','space','target'].includes(route.kind);
+  const same=saved&&U.href(saved)===location.search;
+  if(restart&&saved&&(!direct||same))restore(saved);
+  else switch(route.kind){
+   case 'director':
+    U.hold(Tours.ready().then(()=>{
+     const draft=X.last.get('studio');
+     if(draft&&!Journeys.protect(draft))return note('Save the current film before opening this project.');
+     const project=FlightDirector.showcase(route.vertical);
+     return X.go('studio',{kind:'studio',tier,project,title:project.name},null,false)
+    }).catch(()=>note('Reconnect to load the featured systems.')));break;
+   case 'flyby':case 'tour':
+    if(route.kind==='tour'&&route.tour==='worlds'){U.hold(movie().catch(()=>note('Unable to load the film catalog.')));break}
+    U.hold((async()=>{
+     const map=await Tours.ready();
+     if(route.kind==='flyby'){
+      const hit=U.resolve([...map.values()],route.name);
+      if(hit)return movie(hit.host.name,hit.planet,'flyby');
+      return note('No matching star or planet in the local catalog.')
      }
-     return note('No matching star or planet in the local catalog.')
-    }
-    const draft=X.last.get('studio');
-    if(draft&&!Journeys.protect(draft))return note('Save your current project first.');
-    await X.go('studio',null,{tour:Tours.extremes})
-   };
-   start().catch(()=>note('Reconnect to load the planet catalog.'))
-  }else if(q.get('tour')==='worlds'&&!location.hash){
-   movie().catch(()=>note('Unable to load the film catalog.'))
-  }else if(q.has('constellation')&&!location.hash){
-   const start=async()=>{
-    await X.go('space',null,{pattern:true},false);
-    if(!X.busy&&X.top()==='space'){await Asterisms.show(q.get('constellation'));capture()}
-   };
-   start().catch(()=>note('Choose a pattern under Constellations.'))
-  }else if(q.has('star')&&!q.has('system')&&!location.hash){
-   const name=q.get('star').trim().toLowerCase();
-   const openTarget=async()=>{
-    await visibility.loadBright();
-    const h=visibility.bright?.find(h=>h.name.toLowerCase()===name);
-    if(!h){note('No matching star with a catalog distance. Try Search.');return}
-    if(index===0&&!X.busy&&!researching)await X.go('space',null,{target:{catalog:'hyg',key:h.h}},false)
-   };
-   openTarget().catch(()=>note('Unable to load the bright-star catalog.'))
+     const draft=X.last.get('studio');
+     if(draft&&!Journeys.protect(draft))return note('Save your current project first.');
+     await X.go('studio',null,{tour:Tours.extremes})
+    })().catch(()=>note('Reconnect to load the planet catalog.')));break;
+   case 'system':
+    // One resolver for every spelling: kap And, kappa-and and KAP AND are the same star.
+    U.hold(X.ready().then(async list=>{
+     const hit=U.resolve(list,route.name);
+     if(!hit)return U.missing('system',route.name);
+     const planet=hit.planet||(route.body?hit.host.planets.find(p=>U.norm(p)===U.norm(route.body)):null),name=planet||hit.host.name;
+     await X.go('systems',null,{host:name,link:U.link(route,name)},false);
+     if(route.view>0&&route.view<3&&X.top()==='systems')$(['sysOrbit','sysScale','sysCompare'][route.view]).click()
+    }).catch(()=>note('Unable to load system.')));break;
+   case 'target':
+    // The Space page finishes its own start-up first, or it clears the selection again.
+    U.hold(X.ready().catch(()=>{}).then(()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))).then(()=>X.go('space',null,{target:route.ref},false)));break;
+   case 'constellation':
+    U.hold((async()=>{
+     await X.go('space',null,{pattern:true},false);
+     if(!X.busy&&X.top()==='space'){await Asterisms.show(route.name);capture()}
+    })().catch(()=>note('Choose a pattern under Constellations.')));break;
+   case 'star':
+    U.hold((async()=>{
+     const name=route.name.toLowerCase();
+     await visibility.loadBright();
+     const h=visibility.bright?.find(h=>h.name.toLowerCase()===name);
+     if(!h){note('No matching star with a catalog distance. Try Search.');return}
+     if(index===0&&!X.busy&&!researching)await X.go('space',null,{target:{catalog:'hyg',key:h.h}},false)
+    })().catch(()=>note('Unable to load the bright-star catalog.')));break;
+   case 'locate':
+    U.hold(X.go('earth',null,{locate:route.name},false));break;
+   case 'research':research('/explorer/research/'+route.path,false);break;
+   case 'scene':{
+    const k=route.scene;
+    if(k==='research')research('',false);else if(X.last.has(k))restore(X.last.get(k));else if(['earth','space','systems','discover','studio'].includes(k))X.go(k,null,null,false)
+    break}
+   case 'none':if(!location.hash&&!location.search){if(!read('seen',false))welcome();capture()}
   }
-  else if(q.has('research'))research('/explorer/research/'+q.get('research'),false);
-  else if(q.has('scene')){
-   const k=q.get('scene');
-   if(k==='research')research('',false);else if(X.last.has(k))restore(X.last.get(k));else if(['earth','space','systems','discover','studio'].includes(k))X.go(k,null,null,false)
-  }else if(!location.hash&&!location.search){if(!read('seen',false))welcome();capture()}
   paint()
  });
  return api

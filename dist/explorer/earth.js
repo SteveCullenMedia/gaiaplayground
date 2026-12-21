@@ -516,6 +516,7 @@
  };
  locationAt('0');jumpTime(instant(local(date).slice(0,10)+'T22:00'));setClockMode(true);
  $('toEarth').onclick=()=>launch(!!data&&data===gaia);
- const query=new URLSearchParams(location.search);
- if(query.has('earth'))launch(query.get('earth')==='gaia')
+ // navigation.js loads after this file, so the link is read once the whole page has loaded.
+ const open=()=>{const route=ExplorerURL.launch;if(route.kind==='earth')ExplorerURL.hold(Promise.resolve(launch(route.gaia)))};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',open,{once:true});else open()
 })();
