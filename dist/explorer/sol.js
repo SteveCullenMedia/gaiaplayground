@@ -435,6 +435,7 @@ const Sol=window.Sol=(()=>{
      else if(t.cl){sample(t.cl,u,v,ntOut,4);cloud=ntOut[0]}
      if(kind==='earth'&&t.source==='map'&&!t.spec)water=sbb>sr*1.25&&sbb>sg*1.05?1:0;
      else if(t.spec){sample(t.spec,u,v,ntOut,4);water=ntOut[0]}
+     else if(t.source==='map')water=0;   // the fourth channel of a map is its alpha, not water
      sr=mix(sr,.96,cloud);sg=mix(sg,.97,cloud);sbb=mix(sbb,.99,cloud);
      cr=sr*shade;cg=sg*shade;cb=sbb*shade;
      if(water>0&&mu0>0){const ndh=Math.max(0,nx*Hh[0]+ny*Hh[1]+nz*Hh[2]),gl=water*(1-cloud)*(.32*Math.pow(ndh,400)+.06*Math.pow(ndh,40))*smooth(0,.1,mu0);cr+=gl;cg+=gl*.95;cb+=gl*.85}
@@ -443,7 +444,8 @@ const Sol=window.Sol=(()=>{
      ca=1
     }else if(atmo){
      // Limb haze outside the solid disk.
-     const rho=Math.hypot(sx,sy),hgt=rho-1;
+     // Height above the oblate limb: the ray's closest approach in the frame where the spheroid is a unit sphere.
+     const rho=Math.hypot(sx,sy),hgt=Math.sqrt(Math.max(1,c2+1-b2*b2/a2))-1;
      if(hgt<atmo[3]*3){const nx=ox/rho,ny=oy/rho,nz=oz/rho,mu0=nx*L[0]+ny*L[1]+nz*L[2],k=Math.exp(-hgt/atmo[3])*smooth(-.25,.35,mu0)*.85;cr=atmo[0]*k;cg=atmo[1]*k;cb=atmo[2]*k;ca=Math.min(1,k)}
     }
     // Rings: plane z=0 of the body frame.

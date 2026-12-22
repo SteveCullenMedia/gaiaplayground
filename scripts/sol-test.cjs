@@ -128,4 +128,26 @@ Sol.epoch=Date.parse('2026-12-21T04:00:00Z');
 assert.ok(Math.abs(Sol.MOON.titan.atmo[3]*2575-45)<1e-9);
 assert.ok(/mean-element approximation/.test(Sol.caption({id:'titan'}))&&/no surface map/.test(Sol.caption({id:'titan'}))&&/illustrative/i.test(Sol.caption({star:true})));
 assert.ok(Sol.facts({id:'titan'},0).length>8&&Sol.facts({star:true},0).some(([k,v])=>/Nov 2026/.test(k)&&/67\.0/.test(v)));
+// 9. Renderer regressions (found by task 039), on a stub canvas. The haze hugs the oblate limb: no white caps between
+// it and the equatorial circle. A map's alpha is not water: no ocean glint on Mars.
+{
+ const canvas=()=>{const cv={width:0,height:0,getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:i=>{cv.px=i.data},drawImage(){},getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4).map((_,k)=>k%4===3?255:128)})})};return cv};
+ const c={getTransform:()=>({a:1}),drawImage(){},beginPath(){},arc(){},fill(){}};
+ ctx.document={createElement:canvas,readyState:'complete'};ctx.Uint8ClampedArray=Uint8ClampedArray;
+ const facing=id=>{const e=Sol.helio(id,0);return {rotation:Math.atan2(-e[0],e[1]),tilt:1.45}};   // seen from about the Sun
+ for(const id of ['jupiter','saturn']){
+  const cv=Sol.draw(c,{id},0,0,60,facing(id),0),n=cv.width;let white=0,lit=0;   // only just inside the equatorial circle: Saturn's sunlit rings are white too
+  for(let k=0;k<n*n;k++){const [r,g,b]=[cv.px[4*k],cv.px[4*k+1],cv.px[4*k+2]];const rho=Math.hypot(k%n+.5-n/2,Math.floor(k/n)+.5-n/2)/60;if(rho>.88&&rho<1&&r>250&&g>250&&b>240)white++;if(r>60)lit++}
+  assert.ok(lit>.3*Math.PI*60*60&&white<.005*lit,id+' white limb pixels '+white+' of '+lit)
+ }
+ ctx.SolMaps={has:()=>true,layers:()=>['color'],credit:()=>'test',get:async()=>({width:64,height:32})};
+ (async()=>{
+  Sol.draw(c,{id:'mars'},0,0,60,facing('mars'),0);await new Promise(r=>setTimeout(r,20));
+  assert.equal(Sol.surface('mars').kind,'map');
+  const cv=Sol.draw(c,{id:'mars'},0,0,60,facing('mars'),0),n=cv.width,at=x=>cv.px[4*((n>>1)*n+Math.round(n/2+x*n))];
+  const disc=[-.2,-.1,-.05,0,.05,.1,.2].map(at);
+  assert.ok(Math.max(...disc)-Math.min(...disc)<12,'flat grey Mars map has a glint: '+disc);
+  console.log('sol-test render OK: no white polar caps, no glint from a map alpha')
+ })().catch(e=>{console.error(e);process.exit(1)})
+}
 console.log('sol-test OK: positions = astro.js on 3 dates, poles/rotation match fact sheet, overlay scale exact, ring radii, names, solar pole/rotation vs pck and Horizons, Saturn moons vs tables and Horizons');
