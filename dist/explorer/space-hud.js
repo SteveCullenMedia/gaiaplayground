@@ -254,7 +254,7 @@ const SpaceHUD=(()=>{
    }
    if(rings&&!model.sol)text('fact',planet.name+' · Ring scenario · '+units(Sight.ringFor(planet).radius,'R⊕')+' body')
   }
-  if(model.sol&&(change||last.focused!==focused||now()-told>400)){
+  if(model.sol&&(change||!playing||last.focused!==focused||now()-told>400)){
    told=now();const line=SolSpace.hud(state);text('fact',line.fact);text('scale',line.scale);text('motion',line.motion);controls.rate.title=line.motion;attr('rate','aria-label','Time speed. '+line.motion)
   }
   if(earth)chart(planet,days);

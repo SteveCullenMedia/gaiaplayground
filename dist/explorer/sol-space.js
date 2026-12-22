@@ -107,7 +107,7 @@ const SolSpace=(()=>{
  function prime(id,tier=1024){
   const M=maps();if(!M||(held.get(id)||0)>=tier)return;
   if(!M.has(id)){if(!M.manifest)M.ready().then(()=>{dirty=true});return}
-  guard();gate=tier;
+  guard();Sol.onMap=()=>{dirty=true};gate=tier;
   try{Sol.draw(TINY,{id},0,0,tier*2,{rotation:0,tilt:0},0,{moving:true})}finally{gate=0}
   held.set(id,tier)
  }
@@ -187,7 +187,7 @@ const SolSpace=(()=>{
    const {p,x,y}=o,R=o.r;
    if(x+R*3<0||x-R*3>w||y+R*3<0||y-R*3>h||R>8*max(w,h))continue;
    if(p.star){if(R>.12)Tours.sun(c,p,x,y,R,seconds,{eye,f,r,u,model:SUN.model});seen.push(o);continue}
-   if(R<.12)continue;
+   if(R<.12){seen.push(o);continue}   // too small to draw at real scale: keep its label and its tap target
    prime(p.id,tier);
    const pose=view(p.id,eye,o.xyz),day=daysOf(ms),marker=o.enlarged&&!o.moon&&o.actual<.6;
    if(R<1.6)Sol.draw(c,p,x,y,R,pose,day);
@@ -241,9 +241,9 @@ const SolSpace=(()=>{
  const turn=b=>{const hours=b.rot?abs(b.rot):360/abs(b.pole[5])*24;return hours<72?nice(hours)+' h':nice(hours/24)+' days'};
  function hud(s){
   const p=s.planet,b=row(p.id),map=surface(p.id),au=hypot(...position(p,s.days));
-  const body=s.star?'Sun  ·  695,700 km radius  ·  5772 K':p.name+'  ·  '+nice(b.eq,4)+' km radius  ·  turns in '+turn(b)+(b.rot<0?' (retrograde)':'')+'  ·  '+nice(au,3)+' AU from Sun';
+  const body=s.star?'Sun  ·  695,700 km radius  ·  5772 K':p.name+'  ·  '+round(b.eq).toLocaleString('en-US')+' km radius  ·  turns in '+turn(b)+(b.rot<0?' (retrograde)':'')+'  ·  '+nice(au,3)+' AU from Sun';
   return {fact:s.earth?p.name+' crossing the Sun, seen from a distant star in its orbital plane':body,
-   scale:s.earth?'Derived: measured radii and ephemeris motion · quiet Sun':(s.trueSize?'Real scale':s.focused?p.name+' at real scale, others enlarged':'Enlarged bodies, true distances')+' · '+
+   scale:s.earth?'Derived: measured radii and ephemeris motion · quiet Sun':(s.trueSize?'Real scale':s.focused?'Real scale here, others enlarged':'Enlarged bodies, true distances')+' · '+
     (s.star?'illustrated surface · IAU pole':(map?'spacecraft map':'illustrated surface')+' · IAU pole'),
    motion:s.earth?'At 1× the crossing window takes 20 seconds. Positions come from the real ephemeris, radii from the NASA fact sheets, limb darkening from Claret (2017).':
     s.focused?'At 1×, '+p.name+' turns once in about 40 seconds.':'At 1×, ten days pass each second.'}
@@ -362,6 +362,11 @@ const SolSpace=(()=>{
    ['derived',nice(au,4)+' AU from the Sun on '+date(q.ms)+' (ephemeris)'],
    map?['measured','Surface: spacecraft map'+note]:['illustration','Surface'+(note||': procedural, no spacecraft map here')]]}
  }
+ // "Europa: X" and "Callisto: X" share one entry on the closing card.
+ function grouped(list){
+  const by=new Map();for(const s of new Set(list)){const i=s.indexOf(': '),k=s.slice(i+2);by.set(k,[...(by.get(k)||[]),s.slice(0,i)])}
+  return [...by].map(([k,v])=>v.join(', ')+': '+k).join('; ')
+ }
  function credits(id){return id&&surface(id)?Sol.surface(id).credit:[]}
  function render(c,w,h,film,t,titles){
   const s=film.sol;if(!valid(s))return;
@@ -402,10 +407,10 @@ const SolSpace=(()=>{
  function provenance(film,t){
   const s=film.sol,q=shot(s,t),ids=cast(s),mapped=ids.filter(surface),plain=(s.kind==='tour'?TOUR:[s.body]).filter(id=>!surface(id)).map(id=>row(id).name);
   return {tag:!q.id?'Ephemeris positions · Bodies enlarged · Illustration':surface(q.id)?'Spacecraft map · Ephemeris position · Modeled light':'Illustrated surface · Ephemeris position',
-   observed:['Radii, oblateness, rotation and spin poles'+(mapped.length?'; spacecraft surface maps':''),'Naked-eye star positions and magnitudes'],
+   observed:['Radii, oblateness, rotation and spin poles'+(mapped.length?'; spacecraft surface maps':'')+'; naked-eye star positions'],
    derived:['Positions, spin and sunlight direction from '+date(s.at)+', time-lapse'],
    illustrated:['Light and shading, atmospheres, the Sun\u2019s surface, enlarged bodies in wide shots'+(plain.length?'; surface of '+plain.join(', '):'')+(mapped.includes('earth')?'; Earth\u2019s clouds (art-directed)':'')],
-   sources:[],credits:[SOURCES,...(mapped.length?[['Spacecraft maps',[...new Set(mapped.flatMap(credits))].join('; ')]]:[])]}
+   sources:[],credits:[SOURCES,...(mapped.length?[['Spacecraft maps',grouped(mapped.flatMap(credits))]]:[])]}
  }
  // ---- Entry points ------------------------------------------------------------------------------------------------
  async function open(name,opt={}){
