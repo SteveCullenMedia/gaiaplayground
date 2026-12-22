@@ -494,7 +494,7 @@ const Sol=window.Sol=(()=>{
   if(MOON[p.id])rows.push(['Orbits',BODY[b.parent].name]);
   if(b.el)rows.push(['Orbital period',b.el[3]+' days'],['Semimajor axis',b.el[0].toLocaleString('en-US')+' km'],['Eccentricity',String(b.el[1])],['Inclination',b.el[2]+'° to its Laplace plane'],
    ['Position','Mean-element approximation, within '+b.err+'° of JPL Horizons (1980–2060)']);
-  else{
+  else if(!MOON[p.id]){
    const h=helio(p.id,days);
    rows.push(['Orbital period',nice(b.period,5)+' days'],['Semimajor axis',nice(b.dist*1e6/AU,4)+' AU'],['Eccentricity',String(b.e)],['Inclination',b.i+'° to the ecliptic'],
     ['Distance now',Math.hypot(...h).toFixed(3)+' AU (ephemeris)'],['Mean temperature',b.tc+' °C'],['Moons',String(b.moons)+(b.rings?' · ring system':'')])

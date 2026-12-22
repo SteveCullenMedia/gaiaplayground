@@ -30,11 +30,145 @@ const TargetInspector=(()=>{
   body.append(cls('p','hp-note',(PlanetGL.active()?'The GPU renderer draws these effects.':'These effects are drawn only when the GPU renderer is on (?gl=1).')+' Observed, Derived and Illustration are labelled per note. The transit chart and light curve are not changed by any of them.'));
   return [box]
  }
+ // ---- Our Solar System (task 037) --------------------------------------------------------------------------
+ // Sol is not in the host catalog. Every value here is read from the public Sol and SolMaps APIs (the same ones
+ // the Systems card uses); no number is retyped. sol.js loads after this file, so it is only touched on use.
+ const BADGE={measured:['Measured','observed','Published measurement or published model from the cited source.'],derived:['Derived','derived','Calculated from measured quantities or an ephemeris.'],illustration:['Illustration','illustrative','Artistic. It never changes a measured value.']};
+ // One line per shipped map layer (docs/design/SOL-MAPS.md). A layer without a line shows its manifest note.
+ const MONO='Monochrome albedo mosaic. Polar gaps are filled with smooth tone, which is not data.';
+ const LAYERS={'earth/color':['measured','Cloud-free spacecraft mosaic of surface reflectance.'],'earth/night':['measured','City lights composite. The faint continent shading in the product is not light.'],'earth/clouds':['illustration','Clouds are an art-directed composite, not the weather of any real day.'],
+  'moon/color':['measured','Spacecraft mosaic. Exposure and white balance were adjusted by the source.'],'mars/color':['measured','Processed Viking colour, not a single true-colour photograph.'],
+  'mercury/color':['measured','Colour enhanced: real colour differences are exaggerated. Mercury is close to grey-brown.'],'venus/color':['measured','Magellan radar of the ground below the clouds, not visible light. Gaps in coverage are filled with smooth tone.'],
+  'jupiter/color':['measured','Cloud pattern from the Cassini flyby of December 2000, not today’s.'],'io/color':['measured','Composite of 1979–2001 images. Volcanism changes the surface.'],
+  'europa/color':['measured',MONO],'ganymede/color':['measured',MONO],'callisto/color':['measured',MONO]};
+ const LAYER_NAMES={color:'Surface map',night:'Night lights map',clouds:'Cloud layer'};
+ // 'Sol', 'Sun', 'Solar System' or a body name -> the name used on screen ('Sun', 'Earth', 'Solar System'), else null.
+ function solName(name){
+  if(typeof Sol==='undefined'||!name)return null;
+  const hit=Sol.match(name);if(!hit)return null;
+  return hit.planet||(String(name).trim().toLowerCase()==='sun'?'Sun':hit.host.name)
+ }
+ function solBodies(){const m=Sol.model();return [m.star,...m.planets,...m.moons]}
+ // The date of the open Systems view, so the card here matches the card there; otherwise now.
+ function solDays(){
+  const o=typeof observatory!=='undefined'&&observatory.active?observatory.snapshot():null;
+  if(o&&o.kind==='systems'&&o.host===Sol.host.name)return o.days||0;
+  return (Date.now()-Sol.epoch)/864e5
+ }
+ function solRow(box,label,value,tags){
+  const row=cls('div','hp-row'),v=cls('span','hp-v'),t=cls('span','hp-tags');
+  for(const tag of tags){const [text,c,title]=BADGE[tag],badge=cls('i','hp-badge hp-'+c,text);badge.title=title;t.append(badge)}
+  if(value)v.append(make('b',value));
+  v.append(t);row.append(cls('span','hp-k',label),v);box.append(row)
+ }
+ // What each row of Sol.facts is. A label not listed here gets no tag rather than a guessed one.
+ const SOL_TAGS={'Distance now':['derived'],'Axial tilt':['measured','derived'],...Object.fromEntries(['Radius','Effective temperature','Spectral type','Sidereal rotation','Equatorial radius','Polar radius','Mass','Spin pole (IAU 2015)','Orbits','Orbital period','Semimajor axis','Eccentricity','Inclination','Mean temperature','Moons','Radius','Radii','Visual geometric albedo','Drawn rotation'].map(k=>[k,['measured']])),
+  'Tilt to the ecliptic':['measured','derived'],'Disk centre from Earth':['derived'],Position:['derived'],'Spots drawn':['illustration']};
+ // The sunspot row carries its month in the label.
+ const solTags=label=>SOL_TAGS[label]||(label.startsWith('Sunspot number')?['measured']:[]);
+ function solLinks(box,sources){
+  const p=cls('p','hp-note sol-sources');
+  for(const src of sources){const a=cls('a','sol-source',src.label+' ↗');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';p.append(a,' ')}
+  box.append(p)
+ }
+ async function solSurface(box,p){
+  if(p.star){solRow(box,'Sun surface','',['illustration']);box.append(cls('p','hp-note',Sol.caption(p)));return}
+  // Saturn's major moons have no map, and sol.js says what each illustration is drawn from.
+  if(p.approx){solRow(box,'Surface','',['illustration']);box.append(cls('p','hp-note',Sol.caption(p)));return}
+  const off=typeof ExplorerURL!=='undefined'&&ExplorerURL.launch.params.get('maps')==='0';
+  const maps=!off&&typeof SolMaps!=='undefined';
+  if(maps){box.replaceChildren(cls('p','hp-note','Loading map credits…'));await SolMaps.ready()}
+  box.replaceChildren();
+  if(p.id==='venus'){solRow(box,'Cloud deck, as an eye would see it','',['illustration']);box.append(cls('p','hp-note','Procedural illustration.'))}
+  if(maps&&!SolMaps.manifest){box.append(cls('p','hp-note','Map list unavailable. Reconnect to see the map credits.'));return}
+  const layers=maps?SolMaps.layers(p.id):[];
+  if(!layers.length){
+   solRow(box,'Surface','',['illustration']);
+   box.append(cls('p','hp-note',off?'Spacecraft maps are turned off, so the surface is a procedural illustration.':'Procedural illustration: there is no spacecraft map for this body.'));return
+  }
+  for(const layer of layers){
+   const [tag,note]=LAYERS[p.id+'/'+layer]||['measured',SolMaps.info(p.id,layer)?.note||''];
+   solRow(box,LAYER_NAMES[layer]||layer,'',[tag]);
+   box.append(cls('p','hp-note',note),cls('p','hp-credit','Credit: '+SolMaps.credit(p.id,layer)))
+  }
+ }
+ function solCard(name){
+  const card=cls('article','hp-panel sol-card'),body=cls('div','hp-body'),buttons=cls('div','sol-bodies'),model=Sol.model(),days=solDays();
+  card.append(body);
+  const to=(label,target)=>{const b=make('button',label);b.onclick=()=>open(target);buttons.append(b)};
+  const p=solBodies().find(b=>b.name===name);
+  body.append(cls('p','hp-note','Our Solar System · positions for '+Sol.dateLabel(days)+'.'));
+  if(!p){
+   const planets=model.planets.filter(b=>!b.dwarf),dwarfs=model.planets.filter(b=>b.dwarf);
+   solRow(body,'Bodies shown','Sun · '+planets.length+' planets · '+dwarfs.map(b=>b.name).join(', ')+' (dwarf) · '+model.moons.length+' moons',['measured']);
+   solRow(body,'Positions and orbits','Astronomy Engine ephemeris',['derived']);
+   const approx=model.moons.filter(b=>b.approx);
+   if(approx.length)solRow(body,approx.map(b=>b.name).join(', '),'Mean-element approximation, not an ephemeris',['derived']);
+   solRow(body,'Radii, masses, rotation','NASA NSSDCA fact sheets',['measured']);
+   solRow(body,'Spin poles','IAU WGCCRE 2015',['measured']);
+   solRow(body,'Surfaces','Spacecraft maps where they exist',['measured','illustration']);
+   for(const b of solBodies())to(b.name,b.name);
+   body.append(cls('p','hp-group','Open a body'),buttons);
+   solLinks(body,[{label:'NASA Planetary Fact Sheet',url:Sol.FACT},{label:'IAU WGCCRE 2015 rotation elements',url:Sol.IAU},{label:'NAIF pck00011',url:Sol.PCK}]);
+   return card
+  }
+  // The Systems card's own facts. Its surface rows depend on which maps are already decoded, so they are
+  // replaced by the per-layer list below, which reads SolMaps directly.
+  for(const [label,value] of Sol.facts(p,days))if(label&&label!=='Surface'&&label!=='Map credit')solRow(body,label,value,solTags(label));
+  const ring=Sol.RINGS[p.id];
+  if(ring?.zones.length){solRow(body,'Rings','',['measured','illustration']);body.append(cls('p','hp-note',ring.note+'.'))}
+  body.append(cls('p','hp-group','Surface and credits'));
+  const surface=cls('div','sol-surface');body.append(surface);
+  solSurface(surface,p).catch(()=>surface.replaceChildren(cls('p','hp-note','Surface information unavailable.')));
+  solLinks(body,Sol.sources(p));
+  for(const moon of model.moons.filter(m=>m.parent===p.id))to(moon.name,moon.name);
+  if(p.moon){const parent=model.planets.find(b=>b.id===p.parent);if(parent)to(parent.name,parent.name)}
+  to('Solar System',Sol.host.name);body.append(buttons);
+  return card
+ }
+ function solSystemLink(name){
+  const a=make('a','Look at it in Systems');a.href='/explorer/?system='+encodeURIComponent(name);
+  a.onclick=ev=>{
+   const desk=window.Desk||window.parent?.Desk;
+   if(!desk||ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey)return;
+   ev.preventDefault();dialog.close();desk.system(name)
+  };
+  return a
+ }
+ // Research has no tools for the Sun or a Sol body. /explorer/research/?sol=Earth says so in place of the
+ // planner and shows the same card. Called by the Research page after research.js.
+ function solResearch(){
+  const name=solName(new URLSearchParams(location.search).get('sol'));
+  if(!name)return false;
+  const box=make('section'),head=make('h1',name===Sol.host.name?name:name+' · Solar System'),list=make('ul'),nav=make('nav');
+  box.id='solResearch';nav.setAttribute('aria-label','Open this target');
+  for(const [tool,why] of [
+   ['Transit planner','Not applicable. It predicts transits of planets around other stars. It does not predict Solar System events, including Mercury or Venus crossing the Sun.'],
+   ['Finder chart and virtual telescope','Not applicable. They need a target fixed among the stars and an exoplanet transit.'],
+   ['Light curve, TESS visits and transit fit','Not applicable. No light curve of the Sun or a Solar System body is included here.'],
+   ['Radial velocity','No radial-velocity data or fit for the Sun is included.'],
+   ['Gaia astrometry of the host','Not applicable. The Sun has no Gaia source, parallax or proper motion.']]){
+   const item=make('li');item.append(make('strong',tool),make('span',why));list.append(item)
+  }
+  const planner=make('button','Open the transit planner');
+  planner.onclick=()=>{const desk=window.parent?.Desk;if(desk)desk.research('/explorer/research/');else location.assign('/explorer/research/')};
+  nav.append(solSystemLink(name),planner);
+  box.append(head,make('p','Research works on transits of planets around other stars. For our own Solar System, no value is estimated or filled in for these tools.'),list,nav,solCard(name));
+  document.querySelector('main').append(box);document.body.classList.add('sol-research');
+  window.activeTarget=()=>({host:Sol.host.name,planet:name===Sol.host.name?null:name,sol:true});
+  return true
+ }
  async function open(name,source,cycle){
   if(!name)return;
   const job=++token,close=make('button','Close'),section=make('section'),header=make('header'),heading=make('h2',name);
   close.onclick=()=>dialog.close();header.append(heading,close);section.append(header);
   dialog.replaceChildren(section);if(!dialog.open)dialog.showModal();
+  const sol=solName(name);
+  if(sol){
+   heading.textContent=sol;dialog.scrollTop=0;close.focus?.({preventScroll:true});
+   const nav=make('nav');nav.setAttribute('aria-label','Open this target');nav.append(solSystemLink(sol));
+   section.append(solCard(sol),nav);return
+  }
   try{
    const [planets,targets,tess,hosts]=await load();
    if(job!==token)return;
@@ -128,5 +262,5 @@ const TargetInspector=(()=>{
    section.append(note,links)
   }catch{if(job===token)section.append(make('p','Catalog unavailable. Reconnect or refresh your offline pack.'))}
  }
- return {open}
+ return {open,solName,solResearch}
 })();

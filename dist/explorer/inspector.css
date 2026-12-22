@@ -70,3 +70,22 @@ dialog#targetInspector{width:min(94vw,480px);max-height:90dvh;overflow:auto;marg
 .ev-notes .hp-k{color:#dce8f8;font-size:13px}
 .ev-notes .hp-v{margin-left:0;justify-content:space-between;text-align:left}
 .ev-notes .hp-v .hp-k{color:#9fb5cf;font-size:12px}
+
+/* Solar System cards and the Research notice for Sol (task 037). */
+.sol-card .hp-body{padding-top:4px}
+.sol-card .hp-group{margin-top:16px}
+.sol-bodies{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.sol-card a.sol-source,#targetInspector .sol-card a.sol-source{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;background:none;border:0;color:#98ecd9;white-space:normal}
+body.sol-research main>aside,body.sol-research #workspace{display:none!important}
+#solResearch{grid-column:1/-1;box-sizing:border-box;width:100%;max-width:720px;margin:0 auto;padding:18px;color:#f2f6fc;font:15px/1.5 Inter,system-ui;text-align:left}
+#solResearch h1{font-size:26px;margin:0 0 6px}
+#solResearch p{color:#b4c8df}
+#solResearch ul{list-style:none;margin:12px 0;padding:0}
+#solResearch li{padding:10px 0;border-bottom:1px solid #afc8e41f}
+#solResearch li strong{display:block}
+#solResearch li span{color:#b4c8df;font-size:14px}
+#solResearch nav{display:flex;flex-wrap:wrap;gap:8px}
+#solResearch nav a,#solResearch nav button,#solResearch .sol-bodies button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;color:#b8fff4;background:#133439;border:1px solid #98ffe840;border-radius:12px;font:14px Inter,system-ui;text-decoration:none;touch-action:manipulation}
+#solResearch :focus-visible{outline:2px solid #afffec;outline-offset:2px}
+#targetInspector .sol-card p{margin:8px 0}
+#solResearch nav{background:none;border:0;border-radius:0;padding:0}

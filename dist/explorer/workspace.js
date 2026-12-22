@@ -94,7 +94,14 @@ window.Desk=(()=>{
  // Spectral band from catalog Teff only (approximate Harvard bands). It names a temperature type, never a luminosity class.
  const SPT=[[30000,'O'],[10000,'B'],[7300,'A'],[6000,'F'],[5300,'G'],[3900,'K'],[2300,'M']];
  const band=t=>Number.isFinite(t)&&t>0?SPT.find(([min])=>t>=min)?.[1]||null:null;
+ // Our Solar System (task 037) is not in the host catalog. Its target is {host:'Solar System', planet:body or null},
+ // the body being the Sun, a planet or a moon.
+ const solHost=()=>typeof Sol!=='undefined'?Sol.host.name:null;
+ const solName=n=>typeof TargetInspector!=='undefined'?TargetInspector.solName?.(n)??null:null;
+ const isSol=name=>name!=null&&name===solHost();
+ const solTarget=body=>{const name=solName(body);return {host:solHost(),planet:name&&!isSol(name)?name:null}};
  function hostOf(name){
+  if(isSol(name))return Sol.host;
   if(!name||!hostData.length)return null;
   return hostData.find(h=>h.name===name)||hostData.find(h=>h.planets.includes(name))||null
  }
@@ -103,12 +110,15 @@ window.Desk=(()=>{
   let h=null,planet=null;
   if(researching){
    const a=frame?.contentWindow?.activeTarget?.();
+   if(isSol(a?.host))return solTarget(a.planet);
    h=hostOf(a?.host);planet=a?.planet
   }else if(cinema.active){
    const p=cinema.project(false),n=p?.documentary||p?.subject;
+   if(solName(n))return solTarget(n);
    h=hostOf(n);planet=n
   }else{
    const a=active(),ref=a.ref;
+   if(ref?.catalog==='host'&&isSol(ref.key))return solTarget(a.planet);
    h=ref?.catalog==='host'?hostOf(ref.key):ref?.catalog==='gaia'?hostLookup.get(ref.key)||null:null;
    planet=a.planet
   }
@@ -128,6 +138,10 @@ window.Desk=(()=>{
  }
  function targetLabel(t=pin){
   const h=t&&hostOf(t.host);if(!h)return null;
+  if(h.sol){
+   const name=t.planet||h.name;
+   return {name,detail:t.planet?h.name:'',title:(t.planet?t.planet+' · Our Solar System':'Our Solar System')+' · measured positions and physical data (NASA, IAU)'}
+  }
   const type=band(h.temp),ly=Number.isFinite(h.d)?Math.round(h.d).toLocaleString('en-US')+' ly':'';
   const detail=[type?type+'-type host':'',ly].filter(Boolean).join(', ');
   return {name:t.planet||hostName(h),detail,title:(t.planet||hostName(h))+(type?' · '+type+'-type host (catalog Teff '+Math.round(h.temp)+' K; luminosity class not established)':'')+(ly?' · '+ly+' (NASA Exoplanet Archive distance)':'')}
@@ -299,6 +313,16 @@ window.Desk=(()=>{
  }
  $('goOrion').onclick=()=>constellation('Orion');
  $('studioTab').onclick=async()=>{
+  // Coming from the Research notice for Sol. From Sol in Systems or Space, sol-space.js answers this tab first.
+  const sol=viewTarget();
+  if(researching&&isSol(sol?.host)&&typeof SolSpace!=='undefined'){
+   const name=sol.planet&&sol.planet!=='Sun'?sol.planet:sol.host,under=cinema.active;
+   const saved=under?null:X.last.get('studio'),project=under?cinema.project(false):saved?.project;
+   const resume=()=>{if(under){capture();leave();after()}else X.go('studio',saved)};
+   if(project&&solName(project.documentary||project.subject)===name)return resume();
+   if(!project)return SolSpace.openFilm(name);
+   return offer('Open Studio',[['Resume '+project.name,resume],['Film '+(isSol(name)?'the Solar System':name),()=>SolSpace.openFilm(name)]])
+  }
   if(researching&&cinema.active){
    const a=active(),p=cinema.project(false);
    const resume=()=>{capture();leave();after()};
@@ -324,10 +348,19 @@ window.Desk=(()=>{
  $('researchLink').onclick=async()=>{
   if(researching||record)return;
   await X.ready().catch(()=>{});
+  const sol=viewTarget();
+  if(isSol(sol?.host)){
+   const body=sol.planet||sol.host,open=()=>research('/explorer/research/?sol='+encodeURIComponent(body));
+   const current=frame?.contentWindow?.activeTarget?.();
+   if(current?.sol&&(current.planet||current.host)===body)return research();
+   if(current&&!current.sol)return offer('Open Research',[['Continue '+current.planet,()=>research()],['Solar System: '+body,open]]);
+   return open()
+  }
   const {ref,planet,cycle}=active();
   const h=ref?.catalog==='host'?hostData.find(h=>h.name===ref.key):ref?.catalog==='gaia'?hostLookup.get(ref.key):null;
   if(!h)return research();
-  const current=frame?.contentWindow?.activeTarget?.();
+  // A Sol notice holds no measurements: an exoplanet target replaces it without asking.
+  const shown=frame?.contentWindow?.activeTarget?.(),current=shown?.sol?null:shown;
   if(current?.host===h.name&&(!planet||current.planet===planet)&&(cycle==null||current.cycle===cycle))return research();
   if(cycle!=null&&planet){
    const open=()=>target(planet,'&cycle='+cycle+'&tab=light&archive=1');
@@ -408,7 +441,7 @@ window.Desk=(()=>{
     U.hold(X.ready().then(async list=>{
      const hit=U.resolve(list,route.name);
      if(!hit)return U.missing('system',route.name);
-     const planet=hit.planet||(route.body?hit.host.planets.find(p=>U.norm(p)===U.norm(route.body)):null),name=planet||hit.host.name;
+     const planet=hit.planet||(route.body?hit.host.sol?solTarget(route.body).planet:hit.host.planets.find(p=>U.norm(p)===U.norm(route.body)):null),name=planet||hit.host.name;
      // Saved as a new entry, as before: Back returns to the sky the link opened over.
      await X.go('systems',null,{host:name,link:U.link(route,name)});
      if(route.view>0&&route.view<3&&X.top()==='systems')$(['sysOrbit','sysScale','sysCompare'][route.view]).click()
