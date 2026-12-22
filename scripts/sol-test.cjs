@@ -133,18 +133,22 @@ assert.ok(Sol.facts({id:'titan'},0).length>8&&Sol.facts({star:true},0).some(([k,
 {
  const canvas=()=>{const cv={width:0,height:0,getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:i=>{cv.px=i.data},drawImage(){},getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4).map((_,k)=>k%4===3?255:128)})})};return cv};
  const c={getTransform:()=>({a:1}),drawImage(){},beginPath(){},arc(){},fill(){}};
- ctx.document={createElement:canvas,readyState:'complete'};ctx.Uint8ClampedArray=Uint8ClampedArray;
+ // Loaded as a plain function, not in a vm context: per-pixel code there is about 100x slower, and this file shares one
+ // event loop with the other suites (a 20 s block tripped studio-mux-test's 15 s encoder stall limit).
+ const document={createElement:canvas,readyState:'complete'};
+ const load=SolMaps=>{const w={};Function('window','document','Astronomy','location','SolMaps',read('explorer/sol.js'))(w,document,A,{search:''},SolMaps);w.Sol.epoch=Date.parse('2026-12-21T04:00:00Z');return w.Sol};
+ const plain=load(undefined);
  const facing=id=>{const e=Sol.helio(id,0);return {rotation:Math.atan2(-e[0],e[1]),tilt:1.45}};   // seen from about the Sun
  for(const id of ['jupiter','saturn']){
-  const cv=Sol.draw(c,{id},0,0,60,facing(id),0),n=cv.width;let white=0,lit=0;   // only just inside the equatorial circle: Saturn's sunlit rings are white too
+  const cv=plain.draw(c,{id},0,0,60,facing(id),0),n=cv.width;let white=0,lit=0;   // only just inside the equatorial circle: Saturn's sunlit rings are white too
   for(let k=0;k<n*n;k++){const [r,g,b]=[cv.px[4*k],cv.px[4*k+1],cv.px[4*k+2]];const rho=Math.hypot(k%n+.5-n/2,Math.floor(k/n)+.5-n/2)/60;if(rho>.88&&rho<1&&r>250&&g>250&&b>240)white++;if(r>60)lit++}
   assert.ok(lit>.3*Math.PI*60*60&&white<.005*lit,id+' white limb pixels '+white+' of '+lit)
  }
- ctx.SolMaps={has:()=>true,layers:()=>['color'],credit:()=>'test',get:async()=>({width:64,height:32})};
+ const mapped=load({has:()=>true,layers:()=>['color'],credit:()=>'test',get:async()=>({width:64,height:32})});
  (async()=>{
-  Sol.draw(c,{id:'mars'},0,0,60,facing('mars'),0);await new Promise(r=>setTimeout(r,20));
-  assert.equal(Sol.surface('mars').kind,'map');
-  const cv=Sol.draw(c,{id:'mars'},0,0,60,facing('mars'),0),n=cv.width,at=x=>cv.px[4*((n>>1)*n+Math.round(n/2+x*n))];
+  mapped.draw(c,{id:'mars'},0,0,60,facing('mars'),0);await new Promise(r=>setTimeout(r,20));
+  assert.equal(mapped.surface('mars').kind,'map');
+  const cv=mapped.draw(c,{id:'mars'},0,0,60,facing('mars'),0),n=cv.width,at=x=>cv.px[4*((n>>1)*n+Math.round(n/2+x*n))];
   const disc=[-.2,-.1,-.05,0,.05,.1,.2].map(at);
   assert.ok(Math.max(...disc)-Math.min(...disc)<12,'flat grey Mars map has a glint: '+disc);
   console.log('sol-test render OK: no white polar caps, no glint from a map alpha')
