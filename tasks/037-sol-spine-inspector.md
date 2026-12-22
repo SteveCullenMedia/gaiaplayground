@@ -8,7 +8,7 @@ effort: high
 depends: 035 036
 budget_usd: 4
 reads: CLAUDE.md sessions/035.md sessions/036.md sessions/027.md docs/design/SOL.md docs/design/SOL-MAPS.md dist/explorer/sol.js dist/explorer/sol-maps.js dist/explorer/workspace.js dist/explorer/inspector.js dist/explorer/selection.js dist/explorer/navigation.js
-touches: dist/explorer/workspace.js dist/explorer/inspector.js dist/explorer/inspector.css dist/explorer/workspace.css dist/explorer/selection.js dist/explorer/index.html dist/explorer/research/index.html dist/explorer/sw.js scripts/sol-spine-test.cjs scripts/orbit-test.mjs sessions/037.md
+touches: dist/explorer/sol.js dist/explorer/workspace.js dist/explorer/inspector.js dist/explorer/inspector.css dist/explorer/workspace.css dist/explorer/selection.js dist/explorer/index.html dist/explorer/research/index.html dist/explorer/sw.js scripts/sol-spine-test.cjs scripts/orbit-test.mjs sessions/037.md
 ---
 # Steve, Dec 22, 2026: "Yes, go ahead with the next round" (Sol everywhere)
 
@@ -21,3 +21,5 @@ touches: dist/explorer/workspace.js dist/explorer/inspector.js dist/explorer/ins
 5. Test `scripts/sol-spine-test.cjs` (DOM harness, wired into orbit-test.mjs): chip text and persistence across tabs and URL, Inspector values equal Sol's, captions present. Golden changes only if unavoidable; explain each.
 
 Edit shells directly, then `node scripts/stamp-versions.mjs`; merge the integration branch and re-stamp before your final push.
+
+Coordinator, Dec 22: sol.js added to touches for one line: facts() 'else{' -> 'else if(!MOON[p.id]){' (038 regression: Sol.facts threw for the Moon and Galilean moons), with a test over every body.
