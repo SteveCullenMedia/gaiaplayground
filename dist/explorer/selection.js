@@ -112,6 +112,8 @@ const StarLink=(()=>{
  }
  async function apply(k,r,keep,live){
   if(!valid(r)||!live())return;
+  // Our Solar System (task 037) is the origin of Space and Sky: there is no star to select, and nothing is missing.
+  if(r.catalog==='host'&&typeof Sol!=='undefined'&&r.key===Sol.host.name)return;
   if(k==='earth'){
    if(same(r,source()))return;
    if(r.catalog==='host'){

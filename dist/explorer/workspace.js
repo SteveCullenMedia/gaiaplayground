@@ -94,7 +94,14 @@ window.Desk=(()=>{
  // Spectral band from catalog Teff only (approximate Harvard bands). It names a temperature type, never a luminosity class.
  const SPT=[[30000,'O'],[10000,'B'],[7300,'A'],[6000,'F'],[5300,'G'],[3900,'K'],[2300,'M']];
  const band=t=>Number.isFinite(t)&&t>0?SPT.find(([min])=>t>=min)?.[1]||null:null;
+ // Our Solar System (task 037) is not in the host catalog. Its target is {host:'Solar System', planet:body or null},
+ // the body being the Sun, a planet or a moon.
+ const solHost=()=>typeof Sol!=='undefined'?Sol.host.name:null;
+ const solName=n=>typeof TargetInspector!=='undefined'?TargetInspector.solName?.(n)??null:null;
+ const isSol=name=>name!=null&&name===solHost();
+ const solTarget=body=>{const name=solName(body);return {host:solHost(),planet:name&&!isSol(name)?name:null}};
  function hostOf(name){
+  if(isSol(name))return Sol.host;
   if(!name||!hostData.length)return null;
   return hostData.find(h=>h.name===name)||hostData.find(h=>h.planets.includes(name))||null
  }
@@ -103,12 +110,15 @@ window.Desk=(()=>{
   let h=null,planet=null;
   if(researching){
    const a=frame?.contentWindow?.activeTarget?.();
+   if(isSol(a?.host))return solTarget(a.planet);
    h=hostOf(a?.host);planet=a?.planet
   }else if(cinema.active){
    const p=cinema.project(false),n=p?.documentary||p?.subject;
+   if(solName(n))return solTarget(n);
    h=hostOf(n);planet=n
   }else{
    const a=active(),ref=a.ref;
+   if(ref?.catalog==='host'&&isSol(ref.key))return solTarget(a.planet);
    h=ref?.catalog==='host'?hostOf(ref.key):ref?.catalog==='gaia'?hostLookup.get(ref.key)||null:null;
    planet=a.planet
   }
@@ -116,9 +126,25 @@ window.Desk=(()=>{
   if(!planet||!h.planets.includes(planet))planet=h.planets.length===1?h.planets[0]:null;
   return {host:h.name,planet}
  }
+ // Studio has no film of a Sol body to switch to from its tab, so it opens on the last project. That project must
+ // not take over the chip. Held until Studio is left, another film is loaded or a Sol film is open.
+ let hold=read('solhold',null);
+ const keyOf=t=>t?t.host+'|'+(t.planet||''):'';
+ const setHold=v=>{hold=v;write('solhold',v)};
+ function currentTarget(){
+  const t=viewTarget();
+  if(!hold)return t;
+  if(!cinema.active){if(hold.key!=null)setHold(null);return t}
+  if(researching||!isSol(pin?.host))return t;
+  if(!isSol(t?.host)){
+   if(hold.key==null)setHold({key:keyOf(t)});
+   if(keyOf(t)===hold.key)return pin
+  }
+  setHold(null);return t
+ }
  function follow(){
   if(X.busy||record||restoring)return;
-  const t=viewTarget();
+  const t=currentTarget();
   if(!t){cleared='';write('cleared','');return}
   if(cleared===t.host)return;
   if(cleared){cleared='';write('cleared','')}
@@ -128,6 +154,10 @@ window.Desk=(()=>{
  }
  function targetLabel(t=pin){
   const h=t&&hostOf(t.host);if(!h)return null;
+  if(h.sol){
+   const name=t.planet||h.name;
+   return {name,detail:t.planet?h.name:'',title:(t.planet?t.planet+' · Our Solar System':'Our Solar System')+' · measured positions and physical data (NASA, IAU)'}
+  }
   const type=band(h.temp),ly=Number.isFinite(h.d)?Math.round(h.d).toLocaleString('en-US')+' ly':'';
   const detail=[type?type+'-type host':'',ly].filter(Boolean).join(', ');
   return {name:t.planet||hostName(h),detail,title:(t.planet||hostName(h))+(type?' · '+type+'-type host (catalog Teff '+Math.round(h.temp)+' K; luminosity class not established)':'')+(ly?' · '+ly+' (NASA Exoplanet Archive distance)':'')}
@@ -299,6 +329,16 @@ window.Desk=(()=>{
  }
  $('goOrion').onclick=()=>constellation('Orion');
  $('studioTab').onclick=async()=>{
+  const sol=currentTarget();
+  if(isSol(sol?.host)){
+   if(cinema.active&&!researching)return;
+   pin=sol;write('target',pin);setHold({key:null});
+   if(cinema.active){capture();leave();after();return}
+   await X.go('studio',X.last.get('studio'));
+   const p=cinema.active?cinema.project(false):null;
+   if(p&&!solName(p.documentary||p.subject))note('No Solar System film from this tab yet. Studio shows your last project; the target stays '+(sol.planet||sol.host)+'.');
+   return
+  }
   if(researching&&cinema.active){
    const a=active(),p=cinema.project(false);
    const resume=()=>{capture();leave();after()};
@@ -324,10 +364,19 @@ window.Desk=(()=>{
  $('researchLink').onclick=async()=>{
   if(researching||record)return;
   await X.ready().catch(()=>{});
+  const sol=currentTarget();
+  if(isSol(sol?.host)){
+   const body=sol.planet||sol.host,open=()=>research('/explorer/research/?sol='+encodeURIComponent(body));
+   const current=frame?.contentWindow?.activeTarget?.();
+   if(current?.sol&&(current.planet||current.host)===body)return research();
+   if(current&&!current.sol)return offer('Open Research',[['Continue '+current.planet,()=>research()],['Solar System: '+body,open]]);
+   return open()
+  }
   const {ref,planet,cycle}=active();
   const h=ref?.catalog==='host'?hostData.find(h=>h.name===ref.key):ref?.catalog==='gaia'?hostLookup.get(ref.key):null;
   if(!h)return research();
-  const current=frame?.contentWindow?.activeTarget?.();
+  // A Sol notice holds no measurements: an exoplanet target replaces it without asking.
+  const shown=frame?.contentWindow?.activeTarget?.(),current=shown?.sol?null:shown;
   if(current?.host===h.name&&(!planet||current.planet===planet)&&(cycle==null||current.cycle===cycle))return research();
   if(cycle!=null&&planet){
    const open=()=>target(planet,'&cycle='+cycle+'&tab=light&archive=1');
@@ -408,7 +457,7 @@ window.Desk=(()=>{
     U.hold(X.ready().then(async list=>{
      const hit=U.resolve(list,route.name);
      if(!hit)return U.missing('system',route.name);
-     const planet=hit.planet||(route.body?hit.host.planets.find(p=>U.norm(p)===U.norm(route.body)):null),name=planet||hit.host.name;
+     const planet=hit.planet||(route.body?hit.host.sol?solTarget(route.body).planet:hit.host.planets.find(p=>U.norm(p)===U.norm(route.body)):null),name=planet||hit.host.name;
      // Saved as a new entry, as before: Back returns to the sky the link opened over.
      await X.go('systems',null,{host:name,link:U.link(route,name)});
      if(route.view>0&&route.view<3&&X.top()==='systems')$(['sysOrbit','sysScale','sysCompare'][route.view]).click()
