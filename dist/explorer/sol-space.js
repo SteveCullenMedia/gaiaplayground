@@ -61,7 +61,7 @@ const SolSpace=(()=>{
  const MONTH={moon:27.321661,io:1.769138,europa:3.551181,ganymede:7.154553,callisto:16.689017};
  const moons=new Map();
  function moonPath(id,ms){
-  const n=72,P=MONTH[id]*DAY,k=floor(ms/P*n),hit=moons.get(id);if(hit&&hit.k===k)return hit.pts;
+  const n=72,P=(MONTH[id]??row(id).el[3])*DAY,k=floor(ms/P*n),hit=moons.get(id);if(hit&&hit.k===k)return hit.pts;
   const parent=row(id).parent,pts=Array.from({length:n+1},(_,j)=>{const d=daysOf(round((k+j)*P/n));return add(local(Sol.helio(id,d)),local(Sol.helio(parent,d)),-1)});
   moons.set(id,{k,pts});return pts
  }
@@ -359,7 +359,7 @@ const SolSpace=(()=>{
   const note={earth:'; clouds are art-directed',mercury:' (colour enhanced)',venus:': cloud deck, no visible-light map here',uranus:': procedural. Rings at measured radii, brightened ×25',neptune:': procedural. Rings at measured radii, brightened ×25'}[q.id]||'';
   return {title:b.name,rows:[
    ['measured',(b.eq===b.polar?'Radius ':'Equatorial radius ')+nice(b.eq,6)+' km · turns in '+turn(b)+(b.rot<0?', retrograde':'')+(b.obl!=null?' · axis tilt '+nice(b.obl,3)+'°':'')],
-   ['derived',nice(au,4)+' AU from the Sun on '+date(q.ms)+' (ephemeris)'],
+   ['derived',nice(au,4)+' AU from the Sun on '+date(q.ms)+(b.el?' (mean-element approximation)':' (ephemeris)')],
    map?['measured','Surface: spacecraft map'+note]:['illustration','Surface'+(note||': procedural, no spacecraft map here')]]}
  }
  // "Europa: X" and "Callisto: X" share one entry on the closing card.
@@ -406,7 +406,7 @@ const SolSpace=(()=>{
   'Spin poles: IAU WGCCRE 2015, Archinal et al. 2018 (doi:10.1007/s10569-017-9805-5). Stars: HYG 4.1, David Nash, CC BY-SA 4.0 (github.com/astronexus/HYG-Database).'];
  function provenance(film,t){
   const s=film.sol,q=shot(s,t),ids=cast(s),mapped=ids.filter(surface),plain=(s.kind==='tour'?TOUR:[s.body]).filter(id=>!surface(id)).map(id=>row(id).name);
-  return {tag:!q.id?'Ephemeris positions · Bodies enlarged · Illustration':surface(q.id)?'Spacecraft map · Ephemeris position · Modeled light':'Illustrated surface · Ephemeris position',
+  return {tag:!q.id?'Ephemeris positions · Bodies enlarged · Illustration':surface(q.id)?'Spacecraft map · Ephemeris position · Modeled light':'Illustrated surface · '+(row(q.id).el?'Mean-element':'Ephemeris')+' position',
    observed:['Radii, oblateness, rotation and spin poles'+(mapped.length?'; spacecraft surface maps':'')+'; naked-eye star positions'],
    derived:['Positions, spin and sunlight direction from '+date(s.at)+', time-lapse'],
    illustrated:['Light and shading, atmospheres, the Sun\u2019s surface, enlarged bodies in wide shots'+(plain.length?'; surface of '+plain.join(', '):'')+(mapped.includes('earth')?'; Earth\u2019s clouds (art-directed)':'')],
