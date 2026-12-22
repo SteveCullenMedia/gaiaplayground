@@ -1,7 +1,7 @@
 ---
 id: 040
 title: Check whether the 3D star field is mirror-reversed; fix it in Explorer and Playground if it is
-status: queued
+status: done
 gate: 3
 model: opus
 effort: high
