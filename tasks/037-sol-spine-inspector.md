@@ -1,7 +1,7 @@
 ---
 id: 037
 title: Sol in the target chip and the Research/Studio Inspector
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
