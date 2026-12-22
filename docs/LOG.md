@@ -39,3 +39,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-21 15:44 UTC · task 036 Real spacecraft surface maps for the Solar System, sized for iPad · sonnet / high · cost $6 est · **merged** · gate pass · handoff `sessions/036.md`
 - 2026-12-21 16:11 UTC · task 035 Our Solar System as a Systems target (Sol), with real positions and real physical data · opus / high · cost $12 est · **merged** · gate pass · handoff `sessions/035.md`
 - 2026-12-22 07:07 UTC · task 039 Sol in the Space view and in Studio films · opus / high · cost $9 est · **merged** · gate pass · handoff `sessions/039.md`
+- 2026-12-22 07:37 UTC · task 038 The Sun's real pole and rotation, Titan and Saturn's major moons, a maps golden · opus / high · cost $7 est · **merged** · gate pass · handoff `sessions/038.md`
