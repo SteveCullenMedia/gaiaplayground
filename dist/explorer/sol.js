@@ -79,7 +79,7 @@ const Sol=window.Sol=(()=>{
   iapetus:{name:'Iapetus',rad:[746,746,712],alb:'0.05 / 0.5',m20:18.1,pole:[318.16,-3.949,75.03,-1.143,355.2,4.5379572],kind:'iapetus',
    el:[3561700,.028,7.6,79.331002,1662.900,3130.302,288.7,78.9],fit:[200.236,79.33101080,351.37,74.79],err:.2}
  });
- for(const m of Object.values(MOON))if(m.rad)Object.assign(m,{parent:'saturn',page:'saturniansatfact.html',eq:Math.sqrt(m.rad[0]*m.rad[1]),polar:m.rad[2]});
+ for(const m of Object.values(MOON))if(m.rad)Object.assign(m,{parent:'saturn',page:'saturniansatfact.html',eq:Math.round(Math.sqrt(m.rad[0]*m.rad[1])*10)/10,polar:m.rad[2]});
  const ORDER=['mercury','venus','earth','mars','jupiter','saturn','uranus','neptune','pluto'];
  const NAMES=['solar system','sol','sun','the sun','our solar system','solar'];
  const params=new URLSearchParams(typeof location!=='undefined'?location.search:'');

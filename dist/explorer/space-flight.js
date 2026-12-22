@@ -73,6 +73,8 @@ window.SpaceFlight=(()=>{
   if(!s)return;
   const {f,r}=proj3();orient(globalVector(f),globalVector(r));bank=0;
   if(typeof FlightDirector!=='undefined')FlightDirector.finish();
+  // The Sun is the star field's own pivot, not a catalog host.
+  if(s.model.sol){SolSpace.release();center=null;base=[0,0,0]}
   s=null;hits=[];SpaceHUD.hide();dirty=true
  }
  function cancel(){
@@ -88,7 +90,8 @@ window.SpaceFlight=(()=>{
   const heading=s.aligned?0:p?Math.atan2(end[0],end[2])+.68:yaw+(s.touring ? .35 : 0);
   const turn=Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw));
   s.offset=add(origin,end,-1);
-  s.motion={kind,bank,from,to,offset:s.offset,yaw,turn,pitch,tilt:s.aligned?0:s.star ? .19 : p ? .32 : .79,t:0,
+  // Sol is seen from ecliptic north, so its planets run counterclockwise.
+  s.motion={kind,bank,from,to,offset:s.offset,yaw,turn,pitch,tilt:s.model.sol?SolSpace.tilt(p,s.days,heading,s.star):s.aligned?0:s.star ? .19 : p ? .32 : .79,t:0,
    duration:reduced()&&!s.touring?0:kind==='exit'?1.35:kind==='entry'?1.9:p?2.55:2};
   dirty=true
  }
@@ -132,12 +135,12 @@ window.SpaceFlight=(()=>{
     if(s.earth){
      const x=(s.days-s.mid)/s.span+.5+dt*s.rate/20;
      s.days=s.mid+(x-Math.floor(x)-.5)*s.span
-    }else s.days+=dt*s.rate*(timing(s.planet)||s.fastest)/40
+    }else s.days+=dt*s.rate*(s.model.sol?SolSpace.pace(s):(timing(s.planet)||s.fastest)/40)
    }
    if(s.arc>0){
     s.arc=Math.max(0,s.arc-dt);
     const t=1-s.arc/3.8;
-    yaw+=dt*.42;pitch=.32-.43*Math.sin(t*Math.PI);
+    yaw+=dt*.42;pitch=(s.model.sol?-1:1)*(.32-.43*Math.sin(t*Math.PI));
     s.distance=radius(s.planet)*(5.3-1.6*Math.sin(t*Math.PI));
     if(!s.arc)move(null)
    }
@@ -162,14 +165,14 @@ window.SpaceFlight=(()=>{
   requestAnimationFrame(update)
  }
  function enter(host,name,pass=false,saved=null,view=null){
-  const model=Tours.system(host.name),planet=model&&PlanetPhysics.focus(model,name);
+  const model=host.sol?Sol.model():Tours.system(host.name),planet=host.sol?model.plotted.find(p=>p.name===name)||model.plotted[2]:model&&PlanetPhysics.focus(model,name);
   if(!planet){note('No usable orbital distances for this host.');return}
   eph.prepare(model);
   if(name&&planet.name!==name){
    note('No orbital distance for '+name+'. Showing the other mapped orbits.');name=null
   }
   leave();stop();pauseMotion();clearPick();resetFlight();
-  if(!hostSubset.includes(host)){
+  if(!host.sol&&!hostSubset.includes(host)){
    hostMin=Math.min(hostMin,host.planets.length);
    if(host.d>hostRadius)hostRadius=ranges7.find(n=>n>=host.d)||ranges7.at(-1);
    updateHosts()
@@ -177,7 +180,7 @@ window.SpaceFlight=(()=>{
   center={host};base=hostAt(host);dist=.065;bank=0;lens=1;
   $('layers').classList.add('closed');$('modeHint').hidden=true;PlanetScene.arrival(null);
   const periods=model.plotted.map(timing).filter(n=>n>0);
-  s={model,host,axes:basis(host),planet,days:eph.today(host),seconds:0,star:false,earth:false,aligned:false,free:false,rings:false,thrust:0,playing:!reduced(),fastest:periods.length?Math.min(...periods):0,
+  s={model,host,axes:host.sol?SolSpace.axes():basis(host),planet,days:eph.today(host),seconds:0,star:false,earth:false,aligned:false,free:false,rings:false,thrust:0,playing:!reduced(),fastest:periods.length?Math.min(...periods):0,
    distance:Math.max(dist*AU,SpaceOrbits.range(model)),rate:1,offset:zero,focused:false,
    touring:false,effects:true,labels:true,trueSize:false,act};
   if(saved&&saved.planet===planet.name){
@@ -207,7 +210,7 @@ window.SpaceFlight=(()=>{
  }
  function act(key,value){
   if(!s)return;
-  if(key==='science')return TargetInspector.open(s.planet.name);
+  if(key==='science')return s.model.sol?SpaceHUD.open():TargetInspector.open(s.planet.name);
   if(key==='play')s.playing=!s.playing;
   else if(key==='rings')s.rings=!s.rings;
   else if(key==='thrust')s.thrust=s.free?value:0;
@@ -254,6 +257,13 @@ window.SpaceFlight=(()=>{
   if(!s||!enabled())return field();
   if(s.earth)yaw=pitch=bank=0;
   const {f,r,u,scale}=proj3(),target=aim(),eye=eyeAt();
+  // Sol paints its own naked-eye sky over the whole canvas; the parsec field stays asleep underneath.
+  if(s.model.sol){
+   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+   hits=SpaceOrbits.draw(ctx,s.model,{w:W,h:H,eye,f,r,u,scale,days:s.days,seconds:s.seconds,earth:s.earth,guides:!s.star,selected:s.planet.name,
+    moving:!!(s.playing||s.motion||s.arc||s.thrust||fingers.size),labels:s.labels&&!ui.hidden&&!stillShot&&!record&&!s.star,trueSize:s.trueSize||s.star});
+   SpaceHUD.show({...s,distance:Math.hypot(...add(eye,pivot(),-1))});return
+  }
   // Keep the existing WebGL backdrop between orbital frames when our
   // direction is stationary. The CPU canvas and captures need a fresh field.
   const flying=!!(s.motion||s.arc||fingers.size);
@@ -311,6 +321,8 @@ window.SpaceFlight=(()=>{
     if(target&&target!==h){showHost(target);return}
    }
    zoom(h&&factor<1&&dist<=4?factor*factor:factor,x,y);
+   // Zooming all the way in on the Sun opens the Solar System (task 039).
+   if(!h&&!center&&!anim&&!picked&&factor<1&&dist<=.07&&typeof SolSpace!=='undefined'){enter(Sol.host);return}
    if(h&&factor<1&&dist<=.13){
     const id=++job;
     Tours.ready().then(()=>{
@@ -365,6 +377,7 @@ window.SpaceFlight=(()=>{
  if(link.kind==='space')ExplorerURL.hold(Explorer.ready().then(list=>{
   const hit=ExplorerURL.resolve(list,link.name);
   if(!hit)return ExplorerURL.missing('planetary system',link.name);
+  if(hit.host.sol)return SolSpace.open(hit.planet,{pass:link.pass,view:link.view,save:false});
   return Explorer.go('space',null,{host:hit.host.name,inside:true,planet:hit.planet||undefined,pass:link.pass,view:link.view},false)
  }).catch(()=>note('Unable to open that planetary system.')));
  // Apply the same galactic rotation to a Studio replay, then restore
