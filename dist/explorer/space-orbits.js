@@ -14,7 +14,7 @@ const SpaceOrbits=(()=>{
   const [x,z]=Orbits.position(p,p.period>0?(days%p.period+p.period)%p.period:0);
   return [x,0,z]
  }
- function range(model){return 3.5*(model.extent>0?model.extent:1)}
+ function range(model){return model.sol?3*model.extent:3.5*(model.extent>0?model.extent:1)}
  const period=p=>typeof SpaceEphemeris!=='undefined'?SpaceEphemeris.info(p).period:p.period;
  function ellipse(p,E){
   if(typeof SpaceEphemeris!=='undefined')return SpaceEphemeris.ellipse(p,E);
@@ -108,7 +108,7 @@ const SpaceOrbits=(()=>{
   }
   c.restore()
  }
- function draw(c,model,{w,h,eye,f,r,u,scale,days=0,seconds=days/24,selected,earth=false,rings=false,guides=true,labels=true,effects=true,trueSize=false,alpha=1}){
+ function draw(c,model,{w,h,eye,f,r,u,scale,days=0,seconds=days/24,selected,earth=false,rings=false,guides=true,labels=true,effects=true,trueSize=false,moving=false,alpha=1}){
   if(!model||!(w>0&&h>0&&scale>0&&alpha>0))return [];
   const extent=model.extent||1,near=extent*1e-9,short=min(w,h),cx=w/2,cy=h/2;
   const focus=model.plotted.find(p=>p.name===selected);
@@ -116,6 +116,8 @@ const SpaceOrbits=(()=>{
    const hits=transit(c,model,focus,days,seconds,w,h,alpha);
    if(hits)return hits
   }
+  // Our Solar System has its own bodies, maps, rings, moons and sky (task 039).
+  if(model.sol)return SolSpace.draw(c,model,{w,h,eye,f,r,u,scale,ms:SolSpace.msOf(days),seconds,selected,guides,labels,trueSize,moving});
   const ring=!earth&&rings&&focus&&typeof Sight!=='undefined'&&Sight.ringFor(focus);
   const cam=v=>[dot(v,r),-dot(v,u),dot(v,f)],sun=cam(eye.map(x=>-x));
   const distance=hypot(...eye),span=scale*extent/max(distance,near);

@@ -35,14 +35,17 @@ const SpaceHUD=(()=>{
  // only when the selection changes; the data files load on first selection.
  let shown={};
  function measured(){
-  if(typeof HostParams==='undefined'||!current.model)return;
+  if(!current.model)return;
+  if(current.model.sol){shown={};controls.measured.replaceChildren(SolSpace.panel(current.star?current.model.star:current.planet,current.days));return}
+  if(typeof HostParams==='undefined')return;
   const star=current.model.star.name,planet=current.planet?.name;
   if(shown.star===star&&shown.planet===planet)return;
   shown={star,planet};
   const kind=StellarClass.of(current.model.star);
   controls.measured.replaceChildren(HostParams.panel(star,{planet,caption:kind.caption,captionRef:{label:kind.source.label,url:kind.source.url}}))
  }
- let current={};
+ let current={},told=0;
+ const now=()=>typeof performance!=='undefined'?performance.now():Date.now();
  function options(open){
   expanded=open;controls.options.hidden=!open;
   attr('more','aria-expanded',open);
@@ -98,12 +101,12 @@ const SpaceHUD=(()=>{
      </div>
      <p data-sh="geometry"></p><p data-sh="error"></p>
      <div data-sh="dated" hidden>
-      <label>Model date · BJD (TDB)<input type="datetime-local" data-sh="date" min="1000-01-01T00:00" max="2999-12-31T23:59"></label>
+      <label><span data-sh="calendar">Model date · BJD (TDB)</span><input type="datetime-local" data-sh="date" min="1000-01-01T00:00" max="2999-12-31T23:59"></label>
       <div class="sh-switches"><button type="button" data-sh="apply">Set date</button><button type="button" data-sh="now">Today</button></div>
-      <p>Linear projection. Timing can drift, especially in interacting systems. Use Research to plan observations.</p>
+      <p data-sh="caveat">Linear projection. Timing can drift, especially in interacting systems. Use Research to plan observations.</p>
      </div>
      <p data-sh="motion"></p>
-     <p>Unknown sky orientation is assumed. Surfaces, starspots, flares and colored plumes are illustrative. Stellar activity runs on an accelerated visual clock and does not alter the transit model.</p>
+     <p data-sh="assumed">Unknown sky orientation is assumed. Surfaces, starspots, flares and colored plumes are illustrative. Stellar activity runs on an accelerated visual clock and does not alter the transit model.</p>
      <a data-sh="ref" href="https://science.nasa.gov/image-article/apod-2024-june-15-prominences-and-filaments-on-the-active-sun/" rel="noopener" target="_blank">Solar prominences · NASA</a>
     </div>
    </section>`;
@@ -124,7 +127,7 @@ const SpaceHUD=(()=>{
    b.onkeydown=e=>{if(e.key===' '||e.key==='Enter')act('thrust',key==='ahead'?1:-1)};
    b.onkeyup=b.onblur=()=>act?.('thrust',0)
   }
-  controls.film.onclick=()=>FlightDirector.menu();
+  controls.film.onclick=()=>current.model?.sol?SolSpace.openFilm(current.planet.name):FlightDirector.menu();
   controls.close.onclick=()=>{options(false);controls.more.focus()};
   for(const key of ['size','effects','labels','play','exit','tour','focus','science','transit','star','free','earth','rings']){
    controls[key].onclick=()=>{
@@ -150,6 +153,17 @@ const SpaceHUD=(()=>{
    controls.select.append(item)
   }
   controls.select.disabled=model.planets.length<2;
+  // Sol (task 039): real scale is exact, dates are UTC, and nothing about the system is assumed.
+  const sol=!!model.sol;
+  text('size',sol?'Real scale':'True size');text('calendar',sol?'Date · UTC':'Model date · BJD (TDB)');
+  text('caveat',sol?'Positions come from the astro.js ephemeris for this date.':'Linear projection. Timing can drift, especially in interacting systems. Use Research to plan observations.');
+  controls.assumed.hidden=controls.ref.hidden=sol;controls.earth.hidden=sol;
+  controls.effects.hidden=sol;
+  if(sol){
+   text('host','Solar System  ·  8 planets and Pluto');text('transit','Transit from afar');text('star','Sun');
+   controls.rate.disabled=controls.star.disabled=false;return
+  }
+  text('transit','Transit');text('star','Star');
   // First host selection: start the hosts file; StellarClass uses it once it
   // has loaded and an idle frame has passed.
   if(typeof HostParams!=='undefined')HostParams.want(model.star.name);
@@ -164,6 +178,12 @@ const SpaceHUD=(()=>{
   controls.effects.disabled=!model.plotted.some(p=>PlanetPhysics.profile(p).mode)
  }
  function facts(p,model){
+  if(model.sol){
+   controls.dated.hidden=false;controls.scenario.hidden=controls.finding.hidden=true;controls.transit.disabled=false;
+   controls.transit.title='Watch this planet cross the Sun as a distant star in its orbital plane would see it';
+   text('name',p.name);text('details','');text('geometry','');controls.select.value=p.name;controls.select.title=p.name+' · Select a planet';
+   attr('science','aria-label','Facts, sources and credits for '+p.name);return
+  }
   const m=PlanetPhysics.profile(p),study=typeof Evidence!=='undefined'&&Evidence[p.name];
   const info=eph.info(p),periodDays=info.period||p.period,ring=Sight.ringFor(p);
   controls.dated.hidden=info.epoch==null;
@@ -204,7 +224,7 @@ const SpaceHUD=(()=>{
    controls.film.dataset.mode=recording?'active':'idle';
    attr('film','aria-label',recording?'Stop recording':'Space camera roll')
   }
-  current={model,planet};
+  current={model,planet,star,days};
   if(last.model!==model){populate(model);options(false)}
   const change=last.model!==model||last.planet!==planet||last.star!==star||last.earth!==earth||last.rings!==rings||last.aligned!==aligned||last.free!==free||last.trueSize!==trueSize;
   const info=eph.info(planet);
@@ -232,7 +252,10 @@ const SpaceHUD=(()=>{
     const label=rings?'Hypothetical rings':free?'Drag to steer · Hold to fly':aligned?'Earth sightline':trueSize?'True size where known':'Enlarged bodies';
     text('scale',label+' · '+(info.epoch==null?'Illustrative phase':'Projected phase'))
    }
-   if(rings)text('fact',planet.name+' · Ring scenario · '+units(Sight.ringFor(planet).radius,'R⊕')+' body')
+   if(rings&&!model.sol)text('fact',planet.name+' · Ring scenario · '+units(Sight.ringFor(planet).radius,'R⊕')+' body')
+  }
+  if(model.sol&&(change||!playing||last.focused!==focused||now()-told>400)){
+   told=now();const line=SolSpace.hud(state);text('fact',line.fact);text('scale',line.scale);text('motion',line.motion);controls.rate.title=line.motion;attr('rate','aria-label','Time speed. '+line.motion)
   }
   if(earth)chart(planet,days);
   if(!expanded&&info.epoch!=null&&controls.date.value!==eph.date(days))controls.date.value=eph.date(days);
@@ -251,13 +274,13 @@ const SpaceHUD=(()=>{
   if(last.effects!==effects)attr('effects','aria-pressed',!!effects);
   if(last.labels!==labels)attr('labels','aria-pressed',!!labels);
   const range=distance<.001?units(distance*149597870.7,'km'):units(distance,'AU');
-  const clock=info.epoch==null?'Illustrative phase':eph.date(days).replace('T',' ')+' BJD';
-  text('camera',earth?clock:range+' to '+(focused?'planet':'star')+(star?' · Simulated':(' · '+clock)));
+  const clock=info.epoch==null?'Illustrative phase':eph.date(days).replace('T',' ')+(model.sol?' UTC':' BJD');
+  text('camera',earth?clock:range+' to '+(focused?'planet':model.sol?'Sun':'star')+(star?' · Simulated':(' · '+clock)));
   last={model,planet,distance,playing,rate,touring,trueSize,effects,labels,focused,star,earth,aligned,free,rings}
  }
  function hide(){
   if(!root||root.hidden)return;
   options(false);root.hidden=true;ui.classList.remove('inSystem');last={};act=null
  }
- return {show,hide}
+ return {show,hide,open:()=>{if(root)options(true)}}
 })();
