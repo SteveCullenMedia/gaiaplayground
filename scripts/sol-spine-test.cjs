@@ -136,6 +136,8 @@ const audit=async([name,days,selector])=>{
   // 6 · Clear is one tap and stays cleared; another body of the same Solar System does not bring it back.
   await p.click('#xTargetClear');assert.equal(await chip(),'');
   await p.waitForTimeout(2600);assert.equal(await chip(),'','stays cleared');
+  await p.click('#studioTab');await p.waitForSelector('#studio:not([hidden]) #csName:not(:empty)');
+  await p.waitForTimeout(2600);assert.ok(!/Solar System/.test(await chip()),'opening Studio does not bring a cleared Sol chip back');
 
   // 7 · Space has no star to select for Sol and says nothing is missing.
   await ctx.close();

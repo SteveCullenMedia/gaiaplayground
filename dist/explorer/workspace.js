@@ -332,11 +332,12 @@ window.Desk=(()=>{
   const sol=currentTarget();
   if(isSol(sol?.host)){
    if(cinema.active&&!researching)return;
-   pin=sol;write('target',pin);setHold({key:null});
+   // A cleared chip stays cleared; otherwise Sol is held over the project Studio opens on.
+   if(cleared!==sol.host){pin=sol;write('target',pin);setHold({key:null})}
    if(cinema.active){capture();leave();after();return}
    await X.go('studio',X.last.get('studio'));
    const p=cinema.active?cinema.project(false):null;
-   if(p&&!solName(p.documentary||p.subject))note('No Solar System film from this tab yet. Studio shows your last project; the target stays '+(sol.planet||sol.host)+'.');
+   if(p&&!solName(p.documentary||p.subject))note('No Solar System film from this tab yet. Studio shows your last project.');
    return
   }
   if(researching&&cinema.active){
