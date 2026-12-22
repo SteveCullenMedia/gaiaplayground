@@ -88,7 +88,7 @@ const FlightDirector=(()=>{
    const start=button('Record in '+host,()=>{
     dlg.close();taking={name:host,start:performance.now(),last:-1,frames:[]};
     const current=SpaceFlight.camera();
-    if(current)taking.frames.push(frame(current.state,current.eye,yaw,pitch,bank,0));
+    if(current)taking.frames.push(frame(current.state,current.eye,-yaw,pitch,-bank,0));
     taking.last=0;dirty=true
    });
    start.className='primary';dlg.append(start)

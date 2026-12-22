@@ -651,7 +651,9 @@ function drawSky(){
 }
 function reticle(x,y,t){ctx.save();ctx.lineWidth=1.4;ctx.strokeStyle='#befffc';ctx.beginPath();ctx.arc(x,y,14,0,7);ctx.stroke();ctx.fillStyle='white';ctx.shadowColor='#000';ctx.shadowBlur=5;ctx.font='13px Inter, sans-serif';ctx.fillText(t,x+21,y+5);ctx.restore()}
 
-const buffer=document.createElement('canvas'),look=()=>[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)],right=()=>[Math.cos(yaw),0,-Math.sin(yaw)],up=()=>[-Math.sin(yaw)*Math.sin(pitch),Math.cos(pitch),-Math.cos(yaw)*Math.sin(pitch)],dot=(v,w)=>v[0]*w[0]+v[1]*w[1]+v[2]*w[2],add=(v,w,m=1)=>v.map((e,i)=>e+w[i]*m);
+// Handedness of the 3D view (task 040). Star positions are right-handed Galactic axes, so screen right must be
+// look x up. right() is the only definition: proj3, the shaders, picking and panning all take it from here.
+const buffer=document.createElement('canvas'),look=()=>[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)],right=()=>[-Math.cos(yaw),0,Math.sin(yaw)],up=()=>[-Math.sin(yaw)*Math.sin(pitch),Math.cos(pitch),-Math.cos(yaw)*Math.sin(pitch)],dot=(v,w)=>v[0]*w[0]+v[1]*w[1]+v[2]*w[2],add=(v,w,m=1)=>v.map((e,i)=>e+w[i]*m);
 let starLight=1,starSize=1,trailOpacity=.76;
 let uniforms,gl,pr,timeLimit=10000,trailYears=100000,stillShot=false,detailFraction=1;
 buffer.id='galaxy';buffer.hidden=true;cv.before(buffer);
@@ -1009,7 +1011,7 @@ function proj3(){
  let f=look(),r=right(),u=up(),eye=add(base,f,-dist),scale=Math.min(W,H)*.92*lens;
  if(bank){
   const c=Math.cos(bank),s=Math.sin(bank);
-  [r,u]=[r.map((v,i)=>v*c+u[i]*s),u.map((v,i)=>v*c-r[i]*s)]
+  [r,u]=[r.map((v,i)=>v*c-u[i]*s),u.map((v,i)=>v*c+r[i]*s)]
  }
  const project=p=>{let v=add(p,eye,-1),z=dot(v,f);return z>.05?[W/2+dot(v,r)*scale/z,H/2-dot(v,u)*scale/z]:[-1e6,-1e6]};
  return {f,r,u,eye,scale,project}
@@ -1563,7 +1565,7 @@ cv.onpointermove=e=>{let old=fingers.get(e.pointerId);if(!old)return;let x=e.cli
  }
  if(fingers.size===2){let [a,b]=[...fingers].find(([k])=>k!==e.pointerId)[1];zoomAt(Math.max(6,Math.hypot(a-old[0],b-old[1]))/Math.max(6,Math.hypot(a-x,b-y)),(a+old[0])/2,(b+old[1])/2);dx/=2;dy/=2}
  fingers.set(e.pointerId,[x,y]);if(!mode){let s=fov/Math.max(W,H);lon=wrap(lon+s*(dx*Math.cos(roll)+dy*Math.sin(roll)));lat+=s*(dy*Math.cos(roll)-dx*Math.sin(roll))}
- else if(e.shiftKey||fingers.size>1||e.buttons===2)pan(dx,dy);else{rebaseOrbit();yaw-=dx*.005;pitch=clamp(pitch+dy*.005,-1.565,1.565)}
+ else if(e.shiftKey||fingers.size>1||e.buttons===2)pan(dx,dy);else{rebaseOrbit();yaw+=dx*.005;pitch=clamp(pitch+dy*.005,-1.565,1.565)}
  dirty=true};
 cv.onpointerup=e=>{if(fingers.has(e.pointerId)&&tap&&!swallow)pick(e.clientX,e.clientY);endTouch(e)};cv.onpointercancel=endTouch;
 function endTouch(e){fingers.delete(e.pointerId);if(fingers.size<2)pair=null;dirty=true;tap=null}

@@ -106,7 +106,7 @@ const StarLink=(()=>{
   // View the Sun-star baseline broadside. Scale against the short viewport
   // dimension so both endpoints stay visible on portrait displays.
   const p=centerAt(o);
-  base=p.map(x=>x/2);yaw=Math.atan2(-p[2],p[0]);pitch=bank=0;lens=1;
+  base=p.map(x=>x/2);yaw=Math.atan2(p[2],-p[0]);pitch=bank=0;lens=1;
   dist=Math.max(.2,Math.hypot(...p)*(H<560?2.85:2.1));
   $('layers').classList.add('closed');$('modeHint').hidden=true;dirty=true
  }

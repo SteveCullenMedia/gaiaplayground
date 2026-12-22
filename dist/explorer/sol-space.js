@@ -3,8 +3,8 @@
 // SolMaps (sol-maps.js) APIs only. Positions, poles and radii are Sol's: nothing physical is defined here except the
 // Sun's IAU pole (WGCCRE 2015, doi:10.1007/s10569-017-9805-5, pck00011 BODY10_POLE_RA/DEC).
 //
-// Local frame (AU): x = ecliptic J2000 x, y = ecliptic north, z = ecliptic J2000 y. The Space camera has
-// right x up = +forward, so only this ordering shows the system the right way round: from the north the planets
+// Local frame (AU): x = ecliptic J2000 x, y = ecliptic north, z = ecliptic J2000 y. The camera that
+// SpaceFlight and the films hand over has right x up = +forward (left-handed), so only this ordering shows the system the right way round: from the north the planets
 // orbit counterclockwise. The same frame carries the naked-eye stars behind the planets (HYG 4.1 directions).
 const SolSpace=(()=>{
  const {abs,acos,asin,atan2,cos,sin,exp,log,hypot,max,min,floor,round,sqrt,PI}=Math;

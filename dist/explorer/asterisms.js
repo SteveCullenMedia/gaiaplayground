@@ -128,7 +128,7 @@ window.Asterisms=(()=>{
   let best=-1;
   for(let i=0;i<48;i++)for(let j=-6;j<=6;j++){
    const a=i*Math.PI/24,b=j*.24,x=Math.sin(a),z=Math.cos(a),c=Math.cos(b),s=Math.sin(b);
-   const frame=offsets.map(([u,v,w])=>[(u*z-w*x)*scale,(v*c-(u*x+w*z)*s)*scale,(u*x+w*z)*c+v*s]);
+   const frame=offsets.map(([u,v,w])=>[(w*x-u*z)*scale,(v*c-(u*x+w*z)*s)*scale,(u*x+w*z)*c+v*s]);
    let d=Math.max(.1,radius*1.12);
    for(const [r,t,f] of frame)d=Math.max(d,Math.abs(r)/dx-f,Math.abs(t)/dy-f);
    const xy=frame.map(([r,t,f])=>[r/(d+f),t/(d+f)]);
@@ -178,7 +178,7 @@ window.Asterisms=(()=>{
    base=add(a,b,1).map(x=>x/2);
    const radius=Math.max(...points.map(p=>separation(p,base)));
    dist=Math.max(.1,radius*(W<600?3.45:H<550?4.9:3.2));
-   yaw=Math.atan2(a[2]-b[2],b[0]-a[0]);pitch=.14;
+   yaw=Math.atan2(b[2]-a[2],a[0]-b[0]);pitch=.14;
    if(pattern)fitFigure(points,radius)
   }
   fromSun=solar&&stars.length>1;

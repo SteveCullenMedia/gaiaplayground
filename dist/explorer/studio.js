@@ -611,7 +611,7 @@ cinema=(()=>{
  }
  function rotate(dx,dy){
   const eye=proj3().eye,s=3/Math.min(stage.clientWidth,stage.clientHeight);
-  yaw-=dx*s;pitch=clamp(pitch+dy*s,-1.555,1.555);
+  yaw+=dx*s;pitch=clamp(pitch+dy*s,-1.555,1.555);
   if(free)base=add(eye,look(),dist)
  }
  const span=([a,b])=>Math.max(4,Math.hypot(a[0]-b[0],a[1]-b[1]));
