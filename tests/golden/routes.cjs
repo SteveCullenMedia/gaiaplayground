@@ -54,5 +54,14 @@ module.exports=[
  {name:'flyby-toi1338-binary',url:'/explorer/?flyby=TOI-1338%20A',controls:['#exploreTab','#studioTab'],gl:true},
  {name:'flyby-toi1338-frame',same:'flyby-toi1338-binary',shot:frame},
  {name:'research-plan',url:'/explorer/research/?tab=plan',controls:['#exploreTab','#researchLink','#studioTab'],frameControls:{match:'/research/',selectors:['#date','#tonight','#fortnight','#browse']}},
- {name:'playground-root',url:'/',controls:['#launchStudio','#search','#sky','#local','#plus']}
+ {name:'playground-root',url:'/',controls:['#launchStudio','#search','#sky','#local','#plus']},
+ // Sol in Space and in a Studio film (task 039), frozen CLOCK, real ephemeris, maps=0. The naked-eye sky (HYG) must
+ // have loaded; the film frame is Saturn's sunlit rings at t = 0.6.
+ {name:'space-sol-overview',url:'/explorer/?space=Solar%20System&maps=0',controls:['#exploreTab','#studioTab','[data-sh=select]','[data-sh=play]'],gl:true,
+  after:async page=>{await page.waitForFunction(()=>window.SpaceFlight?.host==='Solar System'&&SolSpace.stars()&&!SpaceFlight.camera().state.motion,null,{timeout:20000});await page.waitForTimeout(400)}},
+ {name:'studio-sol-film',url:'/explorer/?film=Saturn&maps=0',controls:['#exploreTab','#studioTab','#csPlay','#csSeek'],gl:true,shot:frame,
+  after:async page=>{
+   await page.waitForFunction(()=>typeof SolSpace!=='undefined'&&cinema.active&&cinema.project(false)?.sol&&SolSpace.isSettled(cinema.project(false).sol),null,{timeout:20000});
+   await page.evaluate(()=>{const s=document.getElementById('csSeek');s.value=6000;s.dispatchEvent(new Event('input',{bubbles:true}))});await page.waitForTimeout(300)
+  }}
 ];

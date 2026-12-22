@@ -22,6 +22,7 @@ cinema=(()=>{
   m.uid=typeof m.uid==='string'&&m.uid?m.uid:uid();m.version=SCHEMA;return m
  }
  const uid=()=>Math.random().toString(36).slice(2,10);
+ const solFilm=f=>!!f?.sol&&typeof SolSpace!=='undefined'&&SolSpace.valid(f.sol);
  const persists=f=>!!f&&(f.id===-1||f.id===-3);
  const storage=()=>{
   try{
@@ -91,7 +92,9 @@ cinema=(()=>{
   lib.classList.toggle('has-target',!!carried);
   const more=$('moreFilms');if(more&&more.carried!==!!carried){more.carried=!!carried;more.open=!carried}
   getEl('VisitActions').hidden=film.cycle==null;
-  write('FilmStatus',film.documentary?film.cycle==null?'Modeled transit · '+film.documentary:
+  const sol=solFilm(film);getEl('SolBox').hidden=!sol;
+  if(sol)getEl('SolDate').value=new Date(film.sol.at).toISOString().slice(0,16);
+  write('FilmStatus',sol?'Real positions for the film date, measured sizes and poles, spacecraft maps where they exist. The film flies its own camera.':film.documentary?film.cycle==null?'Modeled transit · '+film.documentary:
     'TESS cycle '+film.cycle+' · Archived flux and default transit model.':'Fly to a star, follow its orbits and watch the planet cross.');
   updateVisits(film.cycle);
   getEl('Title').value=film.name;write('Name',film.name)
@@ -155,6 +158,7 @@ cinema=(()=>{
    getEl('Duration').value=film.duration||20;sec=+getEl('Duration').value||20
   }
   if(!keepAudio)sound?.load(film);
+  if(solFilm(film))filmReady().catch(()=>{});
   lastKey=null;highlight();pins();seek(0);resize();drawer(false);
   if(!restoring)pane(film.documentary||film.subject?'Planet':film.route||!persists(film)?'Guided':'Mine');
   if(film.id===-3&&!restoring)storeCut()
@@ -229,6 +233,7 @@ cinema=(()=>{
   commit();storeCut();resume={film:clone({...film,square,portrait,titles,duration:sec}),t:nowAt};cancelExport();pause();watching(false);pointers.clear();
   sound?.exit();root.hidden=true;state.active=false;ui.before(buffer,cv);ui.hidden=false;
   if(typeof StarGL!=='undefined')StarGL.film?.(false);
+  if(solFilm(film))SolSpace.release();
   bank=0;lens=1;stillShot=false;perfLast=0;gestureUntil=0;size();
   if(!prev.mode)change(0);
   ({population,hrBox,base,yaw,pitch,dist,year,starMode,starLight,starSize,trails,trailYears,trailOpacity,hostMode,hostSolo,hostMin,hostRadius,fieldLight,center,wideOrbit,orbitStart,tour,lon,lat,fov,roll}=prev);
@@ -277,6 +282,8 @@ cinema=(()=>{
   const waits=[];
   if(typeof HostParams!=='undefined')waits.push(HostParams.settle());
   if(typeof Photometry!=='undefined'&&typeof Photometry.load==='function')waits.push(Photometry.load('/explorer/limb-darkening.json'));
+  //  - Sol films: the naked-eye star catalog and one fixed map resolution per body (sol-space.js).
+  if(solFilm(film))waits.push(SolSpace.filmReady(film.sol));
   if(!waits.length){filmSettled=true;return Promise.resolve()}
   return Promise.allSettled(waits).then(()=>{filmSettled=true})
  }
@@ -287,7 +294,8 @@ cinema=(()=>{
   if(state.playing){pause();return}
   if(needsHosts()&&!hostData.length){fetchHosts();note('Loading exoplanet hosts. Try Play again shortly.');return}
   // Every asset that changes film pixels must be in place before the first frame so the film is the same whenever it starts.
-  if(!filmSettled){const wait=filmReady();if(!filmSettled){note('Loading measured star data…');wait.then(()=>{if(state.active&&!state.playing)play()});return}}
+  const waiting=()=>!filmSettled||solFilm(film)&&!SolSpace.isSettled(film.sol);
+  if(waiting()){const wait=filmReady();if(waiting()){note('Loading measured star data…');wait.then(()=>{if(state.active&&!state.playing)play()});return}}
   commit();if(nowAt>=1)seek(0);
   sound?.play(nowAt,sec,+getEl('Speed').value);
   state.playing=true;last=0;perfLast=0;getEl('Play').innerHTML=icon('pause');
@@ -359,6 +367,12 @@ cinema=(()=>{
  bind('VisitResearch',()=>{if(film.cycle!=null&&!rendering)$('researchLink').click()});
  async function loadDocumentary(name,cycle=null){
   const token=++filmTicket,prior=film;
+  // Sol, the Sun or one of our planets: a film from the real ephemeris (task 039), not a catalog transit.
+  const own=cycle==null&&typeof SolSpace!=='undefined'?SolSpace.target(name):null;
+  if(own){
+   if(!state.active||rendering)return;
+   pause();commit();snapshot();choose(SolSpace.sequence(own,{portrait,square}));seek(film.playhead);return
+  }
   try{
    if(cycle==null)await Documentary.catalog();
    const a=cycle==null?Documentary.scene(name):await Documentary.visit(name,cycle);
@@ -387,6 +401,9 @@ cinema=(()=>{
   const value=getEl('Subject').value.trim().toLowerCase();
   try{
    const list=await Documentary.catalog(),matches=[];
+   if(typeof SolSpace!=='undefined')for(const name of ['Solar System',...SolSpace.TOUR.map(id=>Sol.BODY[id].name),'Pluto','Moon'])if(value&&name.toLowerCase().includes(value)){
+    const o=document.createElement('option');o.value=name;matches.push(o)
+   }
    for(const name of list.keys()){
     if(name.toLowerCase().includes(value)&&Documentary.scene(name)){
      const o=document.createElement('option');o.value=name;matches.push(o)
@@ -396,7 +413,9 @@ cinema=(()=>{
    getEl('Subjects').replaceChildren(...matches)
   }catch{write('FilmStatus','Planet catalog unavailable.')}
  };
- if(deep.has('film'))requestAnimationFrame(()=>{if(!state.active)enter(0);loadDocumentary(deep.get('film'),deep.has('cycle')?(/^-?\d+$/.test(deep.get('cycle'))?Number(deep.get('cycle')):NaN):null)});
+ // Sol's scripts load after this one: a ?film= link waits for them, so ?film=Saturn is not looked up as an exoplanet.
+ const scripts=typeof SolSpace==='undefined'&&document.readyState==='loading'?new Promise(done=>document.addEventListener('DOMContentLoaded',done,{once:true})):null;
+ if(deep.has('film'))requestAnimationFrame(async()=>{if(scripts)await scripts;if(!state.active)enter(0);loadDocumentary(deep.get('film'),deep.has('cycle')?(/^-?\d+$/.test(deep.get('cycle'))?Number(deep.get('cycle')):NaN):null)});
  // Provenance is part of the picture. Every preview and exported frame carries a small source tag that Titles cannot
  // hide, and the last seconds show a source card. Observed data, derived values, models and illustration stay separate.
  const SOURCES={
@@ -409,6 +428,7 @@ cinema=(()=>{
  function provenance(t){
   const doc=film.documentary,observed=doc&&film.cycle!=null,point=film.point;
   const hosts=!!(activeLook.hosts||needsHosts());
+  if(solFilm(film))return SolSpace.provenance(film,t);
   const m={tag:'',observed:[],derived:[],illustrated:[],sources:[]};
   if(doc){
    const scene=Documentary.scene(doc,film.cycle),tess=scene?.tess;
@@ -477,7 +497,7 @@ cinema=(()=>{
     if(!list.length)continue;head(label,color);for(const s of list)para(s);y2+=body*.5
    }
    head('Credits','#a2b6cc');
-   for(const key of m.sources){para(SOURCES[key][0],'#f4f9ff','700 '+body+'px Inter, sans-serif');para(SOURCES[key][1],'#9fb4c9',(body-3)+'px Inter, sans-serif');y2+=body*.3}
+   for(const [name,detail] of [...m.sources.map(key=>SOURCES[key]),...(m.credits||[])]){para(name,'#f4f9ff','700 '+body+'px Inter, sans-serif');para(detail,'#9fb4c9',(body-3)+'px Inter, sans-serif');y2+=body*.3}
    para('Made with Gaia Explorer · Cullen Studios','#8da3ba',(body-3)+'px Inter, sans-serif')
   }
   c.restore()
@@ -539,6 +559,11 @@ cinema=(()=>{
   const global=typeof Activity!=='undefined'?Activity.overlay:null;
   if(global!==null)Activity.overlay=film.fx?.Field===true;
   try{
+   // A Sol film paints every pixel itself from (project, t); the Gaia field and its keyframes stay out of it.
+   if(solFilm(film)){
+    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;buffer.hidden=true;
+    SolSpace.render(ctx,W,H,film,t,titles);stamp(ctx,W,H,t);ctx.restore();dirty=false;return
+   }
    const shot=director?.scene(film,t,sec);
    if(shot)SpaceFlight.backdrop(shot,Tours.host(film.route[shot.i]),draw);
    else draw();
@@ -683,7 +708,7 @@ cinema=(()=>{
  getEl('Tier').onchange=e=>{pause();requestTier(+e.target.value)};
  $('launchStudio').onclick=$('openStudio').onclick=()=>enter();
  bind('Exit',exit);bind('Drawer',()=>drawer(!root.classList.contains('drawer')));
- bind('Watch',()=>{pause();if(film.route||film.point||film.documentary||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
+ bind('Watch',()=>{pause();if(film.sol||film.route||film.point||film.documentary||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
  bind('Return',()=>{watching(false);pause()});bind('Play',play);
  bind('Loop',()=>{repeat=!repeat;press('Loop',repeat)});
  for(const format of ['Wide','Tall','Square'])bind(format,()=>{
@@ -850,6 +875,12 @@ cinema=(()=>{
    audio?.stop();if(id===job){rendering=false;stillShot=false;resize();seek(nowAt)}
   }
  }
+ bind('SolTour',()=>{if(protect())loadDocumentary('Solar System')});
+ getEl('SolDate').onchange=()=>{
+  if(!solFilm(film)||rendering)return;
+  const at=Date.parse(getEl('SolDate').value+'Z');if(!Number.isFinite(at)||Math.abs(at)>3e13)return note('Choose a valid date within 950 years of 1970.');
+  pause();snapshot();own();film.sol={...film.sol,at};storeCut();dirty=true
+ };
  bind('Output',()=>{
   if(film.documentary&&!Documentary.scene(film.documentary,film.cycle))return note(film.cycle!=null?'Wait for the selected TESS observation or reconnect.':'Transit unavailable. Check the planet catalog.');
   if(previewStars||requested!==tier)return note('Wait for the star sample to finish loading.');
