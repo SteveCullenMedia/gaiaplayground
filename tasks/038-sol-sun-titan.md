@@ -1,7 +1,7 @@
 ---
 id: 038
 title: The Sun's real pole and rotation, Titan and Saturn's major moons, a maps golden
-status: queued
+status: done
 gate: 3
 model: opus
 effort: high

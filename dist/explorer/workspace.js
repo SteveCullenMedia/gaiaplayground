@@ -126,25 +126,9 @@ window.Desk=(()=>{
   if(!planet||!h.planets.includes(planet))planet=h.planets.length===1?h.planets[0]:null;
   return {host:h.name,planet}
  }
- // Studio has no film of a Sol body to switch to from its tab, so it opens on the last project. That project must
- // not take over the chip. Held until Studio is left, another film is loaded or a Sol film is open.
- let hold=read('solhold',null);
- const keyOf=t=>t?t.host+'|'+(t.planet||''):'';
- const setHold=v=>{hold=v;write('solhold',v)};
- function currentTarget(){
-  const t=viewTarget();
-  if(!hold)return t;
-  if(!cinema.active){if(hold.key!=null)setHold(null);return t}
-  if(researching||!isSol(pin?.host))return t;
-  if(!isSol(t?.host)){
-   if(hold.key==null)setHold({key:keyOf(t)});
-   if(keyOf(t)===hold.key)return pin
-  }
-  setHold(null);return t
- }
  function follow(){
   if(X.busy||record||restoring)return;
-  const t=currentTarget();
+  const t=viewTarget();
   if(!t){cleared='';write('cleared','');return}
   if(cleared===t.host)return;
   if(cleared){cleared='';write('cleared','')}
@@ -329,16 +313,15 @@ window.Desk=(()=>{
  }
  $('goOrion').onclick=()=>constellation('Orion');
  $('studioTab').onclick=async()=>{
-  const sol=currentTarget();
-  if(isSol(sol?.host)){
-   if(cinema.active&&!researching)return;
-   // A cleared chip stays cleared; otherwise Sol is held over the project Studio opens on.
-   if(cleared!==sol.host){pin=sol;write('target',pin);setHold({key:null})}
-   if(cinema.active){capture();leave();after();return}
-   await X.go('studio',X.last.get('studio'));
-   const p=cinema.active?cinema.project(false):null;
-   if(p&&!solName(p.documentary||p.subject))note('No Solar System film from this tab yet. Studio shows your last project.');
-   return
+  // Coming from the Research notice for Sol. From Sol in Systems or Space, sol-space.js answers this tab first.
+  const sol=viewTarget();
+  if(researching&&isSol(sol?.host)&&typeof SolSpace!=='undefined'){
+   const name=sol.planet&&sol.planet!=='Sun'?sol.planet:sol.host,under=cinema.active;
+   const saved=under?null:X.last.get('studio'),project=under?cinema.project(false):saved?.project;
+   const resume=()=>{if(under){capture();leave();after()}else X.go('studio',saved)};
+   if(project&&solName(project.documentary||project.subject)===name)return resume();
+   if(!project)return SolSpace.openFilm(name);
+   return offer('Open Studio',[['Resume '+project.name,resume],['Film '+(isSol(name)?'the Solar System':name),()=>SolSpace.openFilm(name)]])
   }
   if(researching&&cinema.active){
    const a=active(),p=cinema.project(false);
@@ -365,7 +348,7 @@ window.Desk=(()=>{
  $('researchLink').onclick=async()=>{
   if(researching||record)return;
   await X.ready().catch(()=>{});
-  const sol=currentTarget();
+  const sol=viewTarget();
   if(isSol(sol?.host)){
    const body=sol.planet||sol.host,open=()=>research('/explorer/research/?sol='+encodeURIComponent(body));
    const current=frame?.contentWindow?.activeTarget?.();

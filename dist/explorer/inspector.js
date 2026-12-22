@@ -62,7 +62,10 @@ const TargetInspector=(()=>{
   v.append(t);row.append(cls('span','hp-k',label),v);box.append(row)
  }
  // What each row of Sol.facts is. A label not listed here gets no tag rather than a guessed one.
- const SOL_TAGS={'Distance now':['derived'],'Axial tilt':['measured','derived'],...Object.fromEntries(['Radius','Effective temperature','Spectral type','Sidereal rotation','Equatorial radius','Polar radius','Mass','Spin pole (IAU 2015)','Orbits','Orbital period','Semimajor axis','Eccentricity','Inclination','Mean temperature','Moons'].map(k=>[k,['measured']]))};
+ const SOL_TAGS={'Distance now':['derived'],'Axial tilt':['measured','derived'],...Object.fromEntries(['Radius','Effective temperature','Spectral type','Sidereal rotation','Equatorial radius','Polar radius','Mass','Spin pole (IAU 2015)','Orbits','Orbital period','Semimajor axis','Eccentricity','Inclination','Mean temperature','Moons','Radius','Radii','Visual geometric albedo','Drawn rotation'].map(k=>[k,['measured']])),
+  'Tilt to the ecliptic':['measured','derived'],'Disk centre from Earth':['derived'],Position:['derived'],'Spots drawn':['illustration']};
+ // The sunspot row carries its month in the label.
+ const solTags=label=>SOL_TAGS[label]||(label.startsWith('Sunspot number')?['measured']:[]);
  function solLinks(box,sources){
   const p=cls('p','hp-note sol-sources');
   for(const src of sources){const a=cls('a','sol-source',src.label+' ↗');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';p.append(a,' ')}
@@ -70,6 +73,8 @@ const TargetInspector=(()=>{
  }
  async function solSurface(box,p){
   if(p.star){solRow(box,'Sun surface','',['illustration']);box.append(cls('p','hp-note',Sol.caption(p)));return}
+  // Saturn's major moons have no map, and sol.js says what each illustration is drawn from.
+  if(p.approx){solRow(box,'Surface','',['illustration']);box.append(cls('p','hp-note',Sol.caption(p)));return}
   const off=typeof ExplorerURL!=='undefined'&&ExplorerURL.launch.params.get('maps')==='0';
   const maps=!off&&typeof SolMaps!=='undefined';
   if(maps){box.replaceChildren(cls('p','hp-note','Loading map credits…'));await SolMaps.ready()}
@@ -97,6 +102,8 @@ const TargetInspector=(()=>{
    const planets=model.planets.filter(b=>!b.dwarf),dwarfs=model.planets.filter(b=>b.dwarf);
    solRow(body,'Bodies shown','Sun · '+planets.length+' planets · '+dwarfs.map(b=>b.name).join(', ')+' (dwarf) · '+model.moons.length+' moons',['measured']);
    solRow(body,'Positions and orbits','Astronomy Engine ephemeris',['derived']);
+   const approx=model.moons.filter(b=>b.approx);
+   if(approx.length)solRow(body,approx.map(b=>b.name).join(', '),'Mean-element approximation, not an ephemeris',['derived']);
    solRow(body,'Radii, masses, rotation','NASA NSSDCA fact sheets',['measured']);
    solRow(body,'Spin poles','IAU WGCCRE 2015',['measured']);
    solRow(body,'Surfaces','Spacecraft maps where they exist',['measured','illustration']);
@@ -107,7 +114,7 @@ const TargetInspector=(()=>{
   }
   // The Systems card's own facts. Its surface rows depend on which maps are already decoded, so they are
   // replaced by the per-layer list below, which reads SolMaps directly.
-  for(const [label,value] of Sol.facts(p,days))if(label&&label!=='Surface'&&label!=='Map credit')solRow(body,label,value,SOL_TAGS[label]||[]);
+  for(const [label,value] of Sol.facts(p,days))if(label&&label!=='Surface'&&label!=='Map credit')solRow(body,label,value,solTags(label));
   const ring=Sol.RINGS[p.id];
   if(ring?.zones.length){solRow(body,'Rings','',['measured','illustration']);body.append(cls('p','hp-note',ring.note+'.'))}
   body.append(cls('p','hp-group','Surface and credits'));

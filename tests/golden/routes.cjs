@@ -54,5 +54,32 @@ module.exports=[
  {name:'flyby-toi1338-binary',url:'/explorer/?flyby=TOI-1338%20A',controls:['#exploreTab','#studioTab'],gl:true},
  {name:'flyby-toi1338-frame',same:'flyby-toi1338-binary',shot:frame},
  {name:'research-plan',url:'/explorer/research/?tab=plan',controls:['#exploreTab','#researchLink','#studioTab'],frameControls:{match:'/research/',selectors:['#date','#tonight','#fortnight','#browse']}},
- {name:'playground-root',url:'/',controls:['#launchStudio','#search','#sky','#local','#plus']}
+ {name:'playground-root',url:'/',controls:['#launchStudio','#search','#sky','#local','#plus']},
+ // Task 038. The Sun on its IAU pole and Carrington longitude at CLOCK, Titan's haze, Saturn's moons at their
+ // mean-element places, and one close-up with spacecraft maps: Earth, compared only after SolMaps has its manifest and
+ // every Earth layer is decoded and in use, so the picture does not depend on load timing.
+ {name:'systems-sol-sun',url:'/explorer/?system=Sun&star=1&close=1&maps=0',controls:[...deck,'#sysPlay','#sysSeek']},
+ {name:'systems-sol-titan',url:'/explorer/?system=Titan&close=1&maps=0',controls:[...deck,'#sysPlay','#sysSeek']},
+ {name:'systems-sol-saturn-moons',url:'/explorer/?system=Saturn&close=1&maps=0',controls:[...deck,'#sysPlay','#sysSeek'],
+  after:async page=>{for(let i=0;i<5;i++)await page.click('#obMinus')}},
+ {name:'systems-sol-earth-maps',url:'/explorer/?system=Earth&close=1',controls:[...deck,'#sysPlay','#sysSeek'],
+  after:async page=>{
+   await page.evaluate(()=>SolMaps.ready());
+   // The frozen clock drives drawing, and drawing asks for the maps: step it until they are in use.
+   for(let i=0;i<60;i++){
+    await page.clock.runFor(200);
+    if(await page.evaluate(()=>{const held=SolMaps.cached().filter(x=>x.key.startsWith('earth/'));return Sol.surface('earth').kind==='map'&&held.length===SolMaps.layers('earth').length&&held.every(x=>x.loaded)}))return;
+    await page.waitForTimeout(150)
+   }
+   throw Error('Earth maps did not load')
+  }},
+ // Sol in Space and in a Studio film (task 039), frozen CLOCK, real ephemeris, maps=0. The naked-eye sky (HYG) must
+ // have loaded; the film frame is Saturn's sunlit rings at t = 0.6.
+ {name:'space-sol-overview',url:'/explorer/?space=Solar%20System&maps=0',controls:['#exploreTab','#studioTab','[data-sh=select]','[data-sh=play]'],gl:true,
+  after:async page=>{await page.waitForFunction(()=>window.SpaceFlight?.host==='Solar System'&&SolSpace.stars()&&!SpaceFlight.camera().state.motion,null,{timeout:20000});await page.waitForTimeout(400)}},
+ {name:'studio-sol-film',url:'/explorer/?film=Saturn&maps=0',controls:['#exploreTab','#studioTab','#csPlay','#csSeek'],gl:true,shot:frame,
+  after:async page=>{
+   await page.waitForFunction(()=>typeof SolSpace!=='undefined'&&cinema.active&&cinema.project(false)?.sol&&SolSpace.isSettled(cinema.project(false).sol),null,{timeout:20000});
+   await page.evaluate(()=>{const s=document.getElementById('csSeek');s.value=6000;s.dispatchEvent(new Event('input',{bubbles:true}))});await page.waitForTimeout(300)
+  }}
 ];

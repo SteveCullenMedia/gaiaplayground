@@ -1,7 +1,7 @@
 ---
 id: 039
 title: Sol in the Space view and in Studio films
-status: queued
+status: done
 gate: 3
 model: opus
 effort: high

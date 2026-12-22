@@ -153,12 +153,14 @@ const SpaceEphemeris=(()=>{
   data.set(p,g);return g
  }
  const model=p=>data.get(p)||build(p);
- const info=p=>model(p).info;
- function ellipse(p,E){return p.star||!p.a?[0,0,0]:project(model(p),E)}
+ // Sol (task 039): real ephemeris positions, no orbit fit. Every p.sol branch below hands over to sol-space.js.
+ const info=p=>p.sol?SolSpace.info(p):model(p).info;
+ function ellipse(p,E){if(p.sol)return SolSpace.ellipse(p,E);return p.star||!p.a?[0,0,0]:project(model(p),E)}
  function center(g,t){return g.zero+Math.round((t-g.zero)/g.period)*g.period}
- function mid(p,t){const g=model(p);return g.period?center(g,t):null}
+ function mid(p,t){if(p.sol)return SolSpace.mid(p,t);const g=model(p);return g.period?center(g,t):null}
  function position(p,t){
   if(p.star||!p.a)return [0,0,0];
+  if(p.sol)return SolSpace.position(p,t);
   const g=model(p);
   if(!g.period)return project(g,p.phase||0);
   return solve(g,t-center(g,t))
@@ -175,11 +177,13 @@ const SpaceEphemeris=(()=>{
   return d>=1+g.k?1:1-Photometry.blocked(g.k,d,limb(g))
  }
  function sky(p,t){
+  if(p.sol)return SolSpace.transitSky(p,t);
   const g=model(p);if(!(g.rs>0))return null;
   const [x,y,z]=position(p,t).map(v=>v*g.scale);
   return {x,y,z,k:g.k,scale:g.scale,front:z<0,flux:flux(g,z<0?hypot(x,y):Infinity)}
  }
  function curve(p,t){
+  if(p.sol)return SolSpace.curve(p,t);
   const g=model(p),{transit,duration,span,epoch}=g.info;
   if(!transit)return null;
   limb(g);
