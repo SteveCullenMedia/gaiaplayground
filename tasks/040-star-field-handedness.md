@@ -8,7 +8,7 @@ effort: high
 depends: 037 038 039
 budget_usd: 6
 reads: CLAUDE.md sessions/039.md dist/app.js dist/sight.js dist/explorer/space-*.js dist/explorer/asterisms.js dist/explorer/earth.js dist/explorer/documentary.js scripts/pack-*.py tests/golden/
-touches: dist/app.js dist/sight.js dist/explorer/space-ephemeris.js dist/explorer/space-orbits.js dist/explorer/space-flight.js dist/explorer/space-hud.js dist/explorer/asterisms.js dist/explorer/documentary.js dist/explorer/sol-space.js dist/index.html dist/explorer/index.html dist/explorer/sw.js scripts/handedness-test.cjs scripts/orbit-test.mjs tests/golden/ docs/DECISIONS.md sessions/040.md
+touches: dist/studio.js dist/explorer/studio.js dist/explorer/flight-director.js dist/explorer/flight-story.js dist/explorer/selection.js docs/reviews/ dist/app.js dist/sight.js dist/explorer/space-ephemeris.js dist/explorer/space-orbits.js dist/explorer/space-flight.js dist/explorer/space-hud.js dist/explorer/asterisms.js dist/explorer/documentary.js dist/explorer/sol-space.js dist/index.html dist/explorer/index.html dist/explorer/sw.js scripts/handedness-test.cjs scripts/orbit-test.mjs tests/golden/ docs/DECISIONS.md sessions/040.md
 ---
 # Steve, Dec 22, 2026: "check the star field too"
 
@@ -21,3 +21,5 @@ touches: dist/app.js dist/sight.js dist/explorer/space-ephemeris.js dist/explore
 5. Playground must keep working; shell-drift will flag dist/index.html changes, port what applies to Explorer and `--accept`. No data catalog edits. Measured vs inferred clearly separated.
 
 Edit shells directly, then `node scripts/stamp-versions.mjs`; merge the integration branch and re-stamp before your final push.
+
+Coordinator, Dec 22: mirror CONFIRMED by the worker (catalog axes right-handed ICRS/Galactic; proj3 right = -(f x u)). Added to touches, named lines only: studio.js x2 (drag sign), flight-director.js:91, flight-story.js, selection.js:109.
