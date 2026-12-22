@@ -247,7 +247,7 @@ observatory=(()=>{
    on('sysRings',ringsOn)
   }
   if(view===3)refreshSight(changed);
-  else if(model.sol)put('obMeta','Our Solar System · '+Sol.dateLabel(days)+' · real ephemeris');
+  else if(model.sol)put('obMeta','Our Solar System · '+Sol.dateLabel(days)+(body?.approx?' · mean-element position':' · real ephemeris'));
   else put('obMeta',(Math.hypot(...host.p)*3.26156).toFixed(1)+' ly from the Sun · '+host.planets.length+' confirmed planet'+(host.planets.length===1?'':'s')+(ringsOn?' · Hypothetical rings':''));
  }
  $('sysRings').onclick=()=>{ringsOn=!ringsOn;select(body);showPanel(false)};
@@ -296,7 +296,7 @@ observatory=(()=>{
  }
 
  const orbitScene={panel:'systemPane',foot:'sysTime',title:'Planetary systems',credit:'NASA Exoplanet Archive · illustrative phases and surfaces · Gaia Explorer',
-  running:()=>running&&view!==2,draw:paint,reset,play,zoom:f=>{approach=null;zoom=clamp(zoom*f,Math.min(view<2&&typeof Disk!=='undefined'?Disk.reach(model.star.name,model.extent,.3):.3,solar&&!model.sol?model.extent/6:1),view===3?9:1e6)},
+  running:()=>running&&view!==2,draw:paint,reset,play,zoom:f=>{approach=null;zoom=clamp(zoom*f,Math.min(view<2&&typeof Disk!=='undefined'?Disk.reach(model.star.name,model.extent,.3):.3,solar&&!model.sol?model.extent/6:1),view===3?9:reach())},
   drag:(dx,dy)=>{if(view===3){if(sight.valid){phase=clamp(phase+dx/Math.max(w,1),0,1);running=false;updateClockUI()}return}rotation+=dx*.007;tilt=clamp(tilt-dy*.007,-1.55,1.55)},
   tap:(x,y)=>{if(view===3)return;
    const a=hits.filter(m=>Math.hypot(x-m.x,y-m.y)<Math.max(18,m.r)).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
@@ -319,7 +319,7 @@ observatory=(()=>{
   put('filmObject',view===3?'Film this transit view':'Film this planet');
   $('filmObject').disabled=!p.star&&!p.a;
   if(!world)return;
-  if(model.sol){put('cueName',p.name+'  ·  '+(p.dwarf?'Dwarf planet':p.moon?'Moon':'Planet')+' · measured');put('cueText',view===1?'View orbit':'Close approach');return}
+  if(model.sol){put('cueName',p.name+'  ·  '+(p.dwarf?'Dwarf planet':p.moon?'Moon':'Planet')+(p.approx?' · mean elements':' · measured'));put('cueText',view===1?'View orbit':'Close approach');return}
   const m=PlanetPhysics.profile(p),show=effects&&m.mode;
   const link=$('physicalSource'),url=study?.source||m.source;link.hidden=!url;
   if(url)link.href=url;
@@ -352,6 +352,8 @@ observatory=(()=>{
   const name=$('worldExamples').value;
   if(name){$('worldExamples').value='';Desk.system(name)}
  };
+ // Largest zoom. Sol's small moons (Mimas, 198 km) need more than any catalog planet to fill the view.
+ const reach=()=>model?.sol?2e7:1e6;
  function select(p){
   if(view===3&&p.star){ringsOn=false;body=p;setView(0);return}
   const changed=p!==body;body=p;approach=null;needsDraw=true;
@@ -414,7 +416,7 @@ observatory=(()=>{
    if(p.r>0)fact('Size','×'+fmt(p.r*6371/6378.137)+' Earth · ×'+fmt(p.r*6371/71492)+' Jupiter')
   }
   $('sysFollow').disabled=!p.a||view>=2;
-  if(model.sol){if(view!==3)put('sysInfo','Positions for '+Sol.dateLabel(days)+' from the astro.js ephemeris; Play runs the real ephemeris. Spin axes are the measured IAU poles. Bodies are enlarged in Orbits; True scale uses the measured radii. Drag to rotate and pinch to zoom.')}
+  if(model.sol){if(view!==3)put('sysInfo','Positions for '+Sol.dateLabel(days)+' from the astro.js ephemeris; Play runs the real ephemeris. Saturn\u2019s moons are a mean-element approximation. Spin axes are the measured IAU poles. Bodies are enlarged in Orbits; True scale uses the measured radii. Drag to rotate and pinch to zoom.')}
   else if(view!==3)put('sysInfo',(!p.a&&!p.star?'No reliable orbital distance. This planet is listed only. ':!p.star&&!p.period?'No period available. This marker is stationary. ':'')+
     (model.plotted.length!==model.planets.length?model.plotted.length+' of '+model.planets.length+' orbits available. ':'')+
     (band&&model.band?'Teal shows 0.35–1.1 Earth flux. ':'')+(solar?'Gold dashes: the Solar System\u2019s orbits, Mercury to Jupiter, at the same scale. ':'')+(p.star?'':'Spin axis assumed aligned with the orbit. ')+'Phases and orbital plane are illustrative. Drag to rotate and pinch to zoom.');
@@ -572,7 +574,7 @@ observatory=(()=>{
    if(p===body&&view<2&&r<40){circle(x,y,Math.max(r*(p.id==='saturn'?2.3:1)+6,10));c.lineWidth=1.2;c.strokeStyle='#99ffed';c.stroke()}
    return
   }
-  if(detailed&&p.star)Tours.sun(c,p,x,y,r,starSeconds,{rotation,tilt,model});
+  if(detailed&&p.star)Tours.sun(c,p,x,y,r,starSeconds,p.sol?Sol.sunView(view===2?{rotation:-.36,tilt:1.2}:{rotation,tilt},days,Tours.photosphere(p).spin*starSeconds):{rotation,tilt,model});
   else if(p.star&&r>0){
    const size=Math.max(.01,4*r),glow=c.createRadialGradient(x,y,0,x,y,size);
    const tint={blue:'#76bdff',yellow:'#ffc164',red:'#ff632c',neutral:'#b9bec6'}[StellarClass.of(p).colourBand];
@@ -668,12 +670,18 @@ observatory=(()=>{
    const r=view===1?physical:Math.max(physical,p.star?14:p.r?clamp(4+Math.sqrt(p.r)*2,5,16):4);
    return {x,y,z,r,p}
   });
-  // Sol's moons (Moon, Galilean moons) at their ephemeris positions, shown once they separate from the planet's marker.
+  // Sol's moons (Moon, Galilean moons: ephemeris; Saturn's: mean elements), shown once they separate from the planet's marker.
   if(model.sol)for(const m of model.moons){
    const [x,y,z]=xy(pos(m,days)),parent=allBodies.find(v=>v.p.id===m.parent),r=Math.max(m.radius*s,view===1?0:1.5);
-   if(Math.hypot(x-parent.x,y-parent.y)>parent.r+r+3)allBodies.push({x,y,z,r,p:m})
+   if(m===body&&follow||Math.hypot(x-parent.x,y-parent.y)>parent.r+r+3)allBodies.push({x,y,z,r,p:m})
   }
   allBodies.sort((a,b)=>a.z-b.z);
+  // Following a Sol moon while its planet stands in front of it: leave the planet out (said in the scale line).
+  let hidden=null;
+  if(model.sol&&body.moon&&follow){
+   const m=allBodies.find(v=>v.p===body),q=allBodies.find(v=>v.p.id===body.parent);
+   if(m&&q&&q.z>m.z&&Math.hypot(q.x-m.x,q.y-m.y)<q.r+m.r){hidden=q.p;allBodies.splice(allBodies.indexOf(q),1)}
+  }
   const star=allBodies.find(v=>v.p.star);
   for(const {x,y,z,r,p} of allBodies){
    if(!p.star&&z<sun[2]&&Math.hypot(x-sun[0],y-sun[1])+r<=star.r)continue;
@@ -710,7 +718,7 @@ observatory=(()=>{
   const bar=10**Math.floor(Math.log10(115/s)),length=bar*s;
   c.fillStyle='#adcedc';c.fillRect(19,h-53,length,1);c.fillRect(19,h-56,1,7);c.fillRect(19+length,h-56,1,7);
   textLine(fmt(bar)+' AU',length+27,h-49,'#c6d6e6','left',12);
-  if(model.sol){put('obScale',(view===1?'True radii (measured)':'Bodies enlarged')+' · '+(Sol.surface(body.star?'earth':body.id).kind==='map'?'spacecraft maps':'illustrative surfaces')+' · measured poles');return}
+  if(model.sol){put('obScale',(view===1?'True radii (measured)':'Bodies enlarged')+' · '+(Sol.surface(body.star?'earth':body.id).kind==='map'?'spacecraft maps':'illustrative surfaces')+' · measured poles'+(hidden?' · '+hidden.name+' is in front, not drawn':''));return}
   put('obScale',(view===1?'True radii where known':'Bodies enlarged')+
    (effects&&!body.star&&PlanetPhysics.profile(body).mode?' · Illustrative '+(PlanetPhysics.profile(body).mode.startsWith('dust')?'dust':'gas'):' · Illustrative surfaces'))
  }
@@ -720,7 +728,7 @@ observatory=(()=>{
   Explorer.remember();running=false;setView(1);follow=!p.star;on('sysFollow',follow);
   rotation=rot;tilt=pitch;zoom=from;
   const unit=Math.max(20,Math.min(w-(w<560?144:95),(h-150)/Math.max(.56,Math.cos(tilt))))*.465/model.extent;
-  const to=clamp(.245*Math.min(w,h)/(unit*p.radius),.3,1e6);
+  const to=clamp(.245*Math.min(w,h)/(unit*p.radius),.3,reach());
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)zoom=to;
   else approach={at:performance.now(),from:zoom,to,offset};
   showPanel(false);needsDraw=true

@@ -69,4 +69,63 @@ assert.equal(Sol.match('Earth').planet,'Earth');assert.equal(Sol.match('Sun').pl
 const m=Sol.model();
 assert.equal(m.planets.length,9);assert.equal(m.planets[2].r,1);assert.ok(m.planets.at(-1).dwarf);
 assert.ok(Math.abs(m.planets[4].radius*AU-71492)<1e-6);assert.ok(m.extent>30&&m.extent<31);
-console.log('sol-test OK: positions = astro.js on 3 dates, poles/rotation match fact sheet, overlay scale exact, ring radii, names');
+// 7. The Sun (task 038). Pole and W as printed for BODY10 in NAIF pck00011.tpc (read 2026-12-22), 7.25 deg to the
+// ecliptic (NSSDCA Sun fact sheet), and the sub-Earth point against JPL Horizons quantity 14 (IAU_SUN, geocentric).
+assert.equal(JSON.stringify(Sol.SUN.pole),JSON.stringify([286.13,0,63.87,0,84.176,14.18440]));
+assert.equal(Sol.SUN.obl,7.25);assert.ok(Math.abs(Sol.sunTilt()-7.25)<.01,'solar tilt '+Sol.sunTilt());
+const wrap=x=>((x+180)%360+360)%360-180;
+for(const [iso,L0,B0] of [['2026-12-21T04:00:00Z',304.241539,-1.648871],['2015-07-01T00:00:00Z',183.118602,2.816980],['2000-01-01T12:00:00Z',1.433190,-3.013791]]){
+ Sol.epoch=Date.parse(iso);const q=Sol.subEarth(0);
+ assert.ok(Math.abs(wrap(q.L0-L0))<.05&&Math.abs(q.B0-B0)<.02,'sub-Earth '+iso+' '+q.L0+' '+q.B0)
+}
+Sol.epoch=Date.parse('2026-12-21T04:00:00Z');
+// The view given to the unchanged star renderer: its real starFrame must put the IAU north pole and every Carrington
+// longitude where the Systems camera sees them, whatever phase its activity clock has reached.
+{
+ const g={Math,console,performance,Float32Array,document:{createElement:()=>({getContext:()=>({})}),addEventListener(){}},matchMedia:()=>({matches:false,addEventListener(){}}),location:{search:''},URLSearchParams};
+ g.window=g;g.globalThis=g;vm.createContext(g);
+ vm.runInContext("const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));\n"+['orbits.js','explorer/planet-physics.js','explorer/stellar-class.js','explorer/tours.js'].map(read).join('\n')+'\n;globalThis.T=Tours',g);
+ const dot=(a,c)=>a[0]*c[0]+a[1]*c[1]+a[2]*c[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ for(const view of [{rotation:0,tilt:0},{rotation:-.7,tilt:.9},{rotation:2.1,tilt:1.45}])for(const days of [0,6.3])for(const turn of [0,.31,7.77]){
+  const cam=Sol.camera(view),F=Sol.frame('sun',days),E=cross(F.N,F.M),m=g.T.starFrame(Sol.sunView(view,days,turn),0);
+  const at=(x,y,z)=>[0,3,6].map(k=>m[k]*x+m[k+1]*y+m[k+2]*z),near=(got,v,label)=>{const want=[dot(v,cam.R),dot(v,cam.Dn),dot(v,cam.V)];assert.ok(Math.hypot(...got.map((q,k)=>q-want[k]))<1e-9,label+' '+got+' vs '+want)};
+  near(at(0,-1,0),F.N,'solar north pole');
+  // A surface point drawn at body longitude (texture longitude - turn) is Carrington longitude phi = -(texture longitude).
+  for(const phi of [0,40,200]){const l=-phi*D-turn*2*Math.PI,c=Math.cos(phi*D),q=Math.sin(phi*D);near(at(Math.sin(l),0,Math.cos(l)),F.M.map((x,k)=>x*c+E[k]*q),'Carrington longitude '+phi)}
+ }
+ // Seen from Earth the surface moves from solar east to west: along +(N x r).
+ const F0=Sol.frame('sun',0),F1=Sol.frame('sun',1);
+ assert.ok(Math.abs(Math.atan2(dot(cross(F0.M,F1.M),F0.N),dot(F0.M,F1.M))/D-14.1844)<1e-3,'Carrington rate');
+}
+
+// 8. Saturn's major moons (task 038): NSSDCA radii and albedos, JPL SSD mean elements, IAU rotation = orbital period.
+const TABLE={mimas:[[208,197,191],'0.6',186000,.942422],enceladus:[[257,251,248],'1.0',238400,1.370218],tethys:[[538,528,526],'0.8',295000,1.887802],dione:[[563,561,560],'0.7',377700,2.736916],
+ rhea:[[765,763,762],'0.7',527200,4.517503],titan:[[2575,2575,2575],'0.22',1221900,15.945448],iapetus:[[746,746,712],'0.05 / 0.5',3561700,79.331002]};
+for(const [id,[rad,alb,a,P]] of Object.entries(TABLE)){
+ const b=Sol.MOON[id];
+ assert.equal(JSON.stringify(b.rad),JSON.stringify(rad),id+' radii');assert.equal(b.alb,alb);assert.equal(b.el[0],a);assert.equal(b.el[3],P);
+ assert.ok(Math.abs(b.fit[1]-P)<1e-5,id+' fitted period');assert.ok(Math.abs(360/b.pole[5]-P)/P<1e-5,id+' synchronous '+360/b.pole[5]);
+ assert.equal(Sol.match(id).planet,b.name);
+}
+// Positions against JPL Horizons (SAT441, 500@699, ecliptic J2000, km) at 12:00 TDB, within each moon's stated error.
+const HZ={'2026-12-21':{mimas:[-178363,-43490,42075],enceladus:[20559,208669,-111303],tethys:[202869,181449,-113052],dione:[197939,275729,-163440],rhea:[339505,341961,-213036],titan:[466540,976480,-549883],iapetus:[528541,-3457493,688384]},
+ '2010-06-15':{mimas:[181543,28172,-37940],enceladus:[-53690,206867,-103149],tethys:[-165201,224068,-96467],dione:[231121,-271982,119993],rhea:[-267264,-392549,229024],titan:[501348,-984982,458863],iapetus:[-530894,-3434163,912132]}};
+for(const [day,rows] of Object.entries(HZ)){
+ const want=Math.round((Date.parse(day+'T12:00:00Z')-Date.UTC(2000,0,1,12))/864e5);
+ Sol.epoch=Date.parse(day+'T12:00:00Z');Sol.epoch+=(want-A.MakeTime(new Date(Sol.epoch)).tt)*864e5;   // 12:00 TT
+ for(const [id,v] of Object.entries(rows)){
+  const q=Sol.meanElements(id,0).map(x=>x*AU),l=Math.hypot(...q),d=Math.hypot(...v),ang=Math.acos(Math.min(1,(q[0]*v[0]+q[1]*v[1]+q[2]*v[2])/l/d))/D;
+  assert.ok(ang<Sol.MOON[id].err,id+' '+day+' off by '+ang.toFixed(2)+' deg');assert.ok(Math.abs(l/d-1)<.01,id+' distance '+l/d);
+  // Tidally locked: the IAU prime meridian faces Saturn (to the libration and mean-element error).
+  const M=Sol.frame(id,0).M,face=Math.acos(-(q[0]*M[0]+q[1]*M[1]+q[2]*M[2])/l)/D;
+  assert.ok(face<12,id+' prime meridian '+face.toFixed(1)+' deg from Saturn');
+  // Systems uses the same vector, added to Saturn.
+  const s=Sol.helio('saturn',0),h=Sol.helio(id,0);assert.ok(Math.hypot(...h.map((x,k)=>(x-s[k])*AU-q[k]))<1,id+' heliocentric')
+ }
+}
+Sol.epoch=Date.parse('2026-12-21T04:00:00Z');
+// Titan: haze scale height 45 km (Doose et al. 2016); the card says approximation and illustration.
+assert.ok(Math.abs(Sol.MOON.titan.atmo[3]*2575-45)<1e-9);
+assert.ok(/mean-element approximation/.test(Sol.caption({id:'titan'}))&&/no surface map/.test(Sol.caption({id:'titan'}))&&/illustrative/i.test(Sol.caption({star:true})));
+assert.ok(Sol.facts({id:'titan'},0).length>8&&Sol.facts({star:true},0).some(([k,v])=>/Nov 2026/.test(k)&&/67\.0/.test(v)));
+console.log('sol-test OK: positions = astro.js on 3 dates, poles/rotation match fact sheet, overlay scale exact, ring radii, names, solar pole/rotation vs pck and Horizons, Saturn moons vs tables and Horizons');

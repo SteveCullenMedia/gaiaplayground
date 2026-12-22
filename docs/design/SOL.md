@@ -33,7 +33,8 @@ the card shows both.
 - Jupiter's belts, its red oval and Saturn's bands are illustrative placements; they turn at the IAU System III rate.
 - Radial structure inside each Saturn ring stays within the fact sheet's optical-depth range but its detail is drawn.
   Encke and Keeler gaps are drawn at their radii with an assumed width. Uranus/Neptune rings are brightened ×25.
-- The Sun is the existing CPU/GPU star renderer at 5772 K: granulation and spots are illustrative, no sunspot number.
+- The Sun is the existing CPU/GPU star renderer at 5772 K: granulation, loops and spots are illustrative. The card shows
+  the SILSO sunspot number but it does not set the spots (see "The Sun", task 038).
 
 ## Rendering
 
@@ -58,4 +59,46 @@ drops so Jupiter's orbit can be framed around compact systems. The planet card a
 ## Not done
 
 Sol in the Earth transit view, the Research/Studio Inspector (inspector.js, workspace.js not in this task), the
-target-spine chip (workspace.js), Space view, films. Band-dependent wind speeds (only System III), Titan.
+target-spine chip (workspace.js), Space view, films. Band-dependent wind speeds (only System III). Solar differential
+rotation. Eclipses of moons by Saturn, moon shadows.
+
+## The Sun (task 038, sources read 2026-12-22)
+
+- Pole RA 286.13°, Dec 63.87°, W = 84.176° + 14.18440°/d (`BODY10_*`, pck00011.tpc; unchanged in IAU 2015). The pole is
+  7.25° from the ecliptic pole, as the NSSDCA Sun fact sheet says. `Sol.sunView()` passes tours.js its own free-camera
+  view in axes glued to the Sun, so tours.js, star-gl.js and every other star are untouched; the CPU and `?gl=1` Suns
+  agree. The surface turns with the date (W), not with the star activity clock; granules and loops still use that clock.
+- Check: the sub-Earth point (L₀, B₀, with light time) agrees with JPL Horizons quantity 14 to 0.05° / 0.02° on 3 dates.
+- StarGL has no differential rotation, so the Sun turns as a solid body; the card says so.
+- Spots stay illustrative. The card quotes the SILSO monthly mean total sunspot number for Nov 2026, 67.0 ± 12.6
+  (provisional; https://www.sidc.be/SILSO/INFO/snmtotcsv.php). It is a constant in `sol.js` (`SUNSPOTS`) and will age.
+
+## Saturn's major moons (task 038, sources read 2026-12-22)
+
+astro.js has no Saturnian moons. Radii, masses and visual albedos: NSSDCA `saturniansatfact.html`. Poles, W and their
+periodic terms: pck00011.tpc. Orbits: JPL SSD mean elements (https://ssd.jpl.nasa.gov/sats/elem/, SAT441, Laplace plane):
+a, e, i, P, apsis and node precession periods, Laplace pole.
+
+**The epoch angles (ω, M, node) printed on that page are not used.** Taken at the stated epoch (2000-01-01.5 TDB) they miss
+JPL's own Horizons positions by 5° (Enceladus) to 157° (Rhea, Titan), a constant offset per moon; we do not know why (the
+page itself warns against ephemeris use). Mean longitude, period, periapsis and node at J2000 were fitted instead, by least
+squares, to 302 Horizons vectors per moon (SAT441, 500@699, 1980–2060, every 97 d); fitted periods match the table to
+1e-5 d. Mimas and Tethys carry the resonance libration of the IAU W series (−44.85°, 2.23°).
+
+| Moon | Largest angle from Horizons, 1980–2060 | rms |
+|---|---|---|
+| Mimas | 5.6° | 2.2° |
+| Enceladus | 0.50° | 0.24° |
+| Tethys | 0.32° | 0.14° |
+| Dione, Rhea | 0.10° | 0.06° |
+| Titan | 0.08° | 0.05° |
+| Iapetus | 0.19° | 0.08° |
+
+Surfaces are illustrations at the measured albedo (Enceladus 1.0, the brightest; Iapetus 0.05 leading, 0.5 trailing), all
+scaled by one factor so ratios hold. Herschel and Odysseus sit at their USGS Gazetteer places and sizes. Titan has no
+surface map; its limb haze fades with the 45 km aerosol scale height found above 140 km (65 km below; Doose et al. 2016,
+Icarus 270, abstract at https://ntrs.nasa.gov/citations/20170002309). Colours are illustrative. When a followed moon is
+behind its planet the planet is left out and the scale line says so.
+
+Cost (headless Chromium, SwiftShader host, **not a device**), r = 180 px: Titan 39 ms still / 22 moving, Enceladus 31 / 21,
+Dione 34 / 20; CPU Sun 34 ms with a fixed frame, 46 ms while its frame turns; seven moon positions 0.1 ms.
