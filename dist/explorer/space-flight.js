@@ -15,8 +15,15 @@ window.SpaceFlight=(()=>{
  const home=()=>SpaceOrbits.range(s.model);
  const at=p=>SpaceOrbits.position(p,s.days);
  const pivot=()=>s.focused?at(s.planet):zero;
- const aim=()=>s.free?add(s.eye,look(),s.distance):add(pivot(),s.offset,1);
- const eyeAt=()=>s.free?s.eye:add(aim(),look(),-s.distance);
+ // A system's own frame is the view from Earth: x = right on the sky, y = Galactic north, z = away from us (Sol has
+ // the ecliptic equivalent). It is left-handed, unlike the Galactic star positions, and SpaceOrbits, the spin axes
+ // and recorded takes all use it. So the shared camera is mirrored in x on its way in (task 040): the same screen
+ // image, with yaw and bank of opposite sign. Nothing else in Space may use look(), right() or proj3() directly.
+ const mirror=v=>[-v[0],v[1],v[2]];
+ const ahead=()=>mirror(look());
+ const view3=()=>{const c=proj3();return {f:mirror(c.f),r:mirror(c.r),u:mirror(c.u),scale:c.scale}};
+ const aim=()=>s.free?add(s.eye,ahead(),s.distance):add(pivot(),s.offset,1);
+ const eyeAt=()=>s.free?s.eye:add(aim(),ahead(),-s.distance);
  function clearance(eye){
   let nearest=home();
   for(const p of [s.model.star,...s.model.plotted]){
@@ -32,7 +39,7 @@ window.SpaceFlight=(()=>{
  function release(){
   if(s.free){
    s.distance=Math.max(1e-8,Math.hypot(...s.eye));
-   s.offset=add(s.eye,look(),s.distance);s.free=false;s.thrust=0
+   s.offset=add(s.eye,ahead(),s.distance);s.free=false;s.thrust=0
   }
   s.earth=false;s.aligned=false;s.star=false
  }
@@ -53,25 +60,27 @@ window.SpaceFlight=(()=>{
  const radius=p=>p.radius>0?p.radius:Math.max(1e-8,(p.a||s.model.extent)*.009);
  const minimum=()=>2.45*radius(s.focused?s.planet:s.model.star);
  const mix=(a,b,t)=>a+(b-a)*t;
- // Rotate the local +Z sightline into the actual galactic host direction.
+ // Turn the local +Z sightline into the actual galactic host direction. Local +X is
+ // right on the sky from Earth, the direction in which Galactic longitude decreases.
  // Galactic north defines 'up' in the absence of a sky-plane node.
  function basis(host){
   const n=hostAt(host),d=Math.hypot(...n),xy=Math.hypot(n[0],n[1]);
-  const f=d?n.map(x=>x/d):[0,0,1],r=xy?[-n[1]/xy,n[0]/xy,0]:[1,0,0];
-  const u=[-f[2]*r[1],f[2]*r[0],f[0]*r[1]-f[1]*r[0]];
+  const f=d?n.map(x=>x/d):[0,0,1],r=xy?[n[1]/xy,-n[0]/xy,0]:[-1,0,0];
+  const u=[f[2]*r[1],-f[2]*r[0],f[1]*r[0]-f[0]*r[1]];
   return [r,u,f]
  }
  const globalVector=a=>zero.map((_,i)=>s.axes.reduce((v,row,j)=>v+row[i]*a[j],0));
  const localVector=a=>s.axes.map(v=>dot(a,v));
  function orient(f,r){
   pitch=Math.asin(clamp(f[1],-1,1));yaw=Math.atan2(f[0],f[2]);
-  bank=Math.atan2(dot(r,up()),dot(r,right()))
+  bank=Math.atan2(-dot(r,up()),dot(r,right()))
  }
+ const orientLocal=(f,r)=>orient(mirror(f),mirror(r));
  let s=null,hits=[],job=0;
  function leave(){
   ++job;
   if(!s)return;
-  const {f,r}=proj3();orient(globalVector(f),globalVector(r));bank=0;
+  const {f,r}=view3();orient(globalVector(f),globalVector(r));bank=0;
   if(typeof FlightDirector!=='undefined')FlightDirector.finish();
   // The Sun is the star field's own pivot, not a catalog host.
   if(s.model.sol){SolSpace.release();center=null;base=[0,0,0]}
@@ -87,11 +96,11 @@ window.SpaceFlight=(()=>{
   if(p){if(p!==s.planet)s.rings=false;s.planet=p}
   s.focused=!!p;
   const end=pivot(),to=kind==='exit'?Math.max(.065*AU,home()*2):s.star?radius(s.model.star)*4.5:p?radius(p)*5.3:home();
-  const heading=s.aligned?0:p?Math.atan2(end[0],end[2])+.68:yaw+(s.touring ? .35 : 0);
+  const heading=s.aligned?0:p?-Math.atan2(end[0],end[2])-.68:yaw-(s.touring ? .35 : 0);
   const turn=Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw));
   s.offset=add(origin,end,-1);
   // Sol is seen from ecliptic north, so its planets run counterclockwise.
-  s.motion={kind,bank,from,to,offset:s.offset,yaw,turn,pitch,tilt:s.model.sol?SolSpace.tilt(p,s.days,heading,s.star):s.aligned?0:s.star ? .19 : p ? .32 : .79,t:0,
+  s.motion={kind,bank,from,to,offset:s.offset,yaw,turn,pitch,tilt:s.model.sol?SolSpace.tilt(p,s.days,-heading,s.star):s.aligned?0:s.star ? .19 : p ? .32 : .79,t:0,
    duration:reduced()&&!s.touring?0:kind==='exit'?1.35:kind==='entry'?1.9:p?2.55:2};
   dirty=true
  }
@@ -109,7 +118,7 @@ window.SpaceFlight=(()=>{
  function tick(dt){
   if(s.playing||s.touring||s.motion)s.seconds+=dt;
   if(s.earth){yaw=pitch=bank=0}
-  if(s.free&&s.thrust)drift(look(),s.thrust*dt*.95);
+  if(s.free&&s.thrust)drift(ahead(),s.thrust*dt*.95);
   const m=s.motion;
   if(m){
    m.t+=dt;
@@ -140,7 +149,7 @@ window.SpaceFlight=(()=>{
    if(s.arc>0){
     s.arc=Math.max(0,s.arc-dt);
     const t=1-s.arc/3.8;
-    yaw+=dt*.42;pitch=(s.model.sol?-1:1)*(.32-.43*Math.sin(t*Math.PI));
+    yaw-=dt*.42;pitch=(s.model.sol?-1:1)*(.32-.43*Math.sin(t*Math.PI));
     s.distance=radius(s.planet)*(5.3-1.6*Math.sin(t*Math.PI));
     if(!s.arc)move(null)
    }
@@ -158,7 +167,7 @@ window.SpaceFlight=(()=>{
    if(live&&(s.motion||s.touring||s.playing||s.thrust))tick(elapsed>2?0:Math.min(.75,elapsed));
    if(typeof FlightDirector!=='undefined'&&FlightDirector.recording){
     if(!live||s!==state)FlightDirector.finish();
-    else{FlightDirector.capture(s,eyeAt(),yaw,pitch,bank,now);dirty=true}
+    else{FlightDirector.capture(s,eyeAt(),-yaw,pitch,-bank,now);dirty=true}
    }
    if(state===s)requestAnimationFrame(update)
   }
@@ -187,12 +196,13 @@ window.SpaceFlight=(()=>{
    for(const key of ['days','distance','rate','focused','playing','effects','labels','trueSize','offset'])s[key]=saved[key];
    s.seconds=saved.seconds||0;s.star=!!saved.star;s.aligned=!!saved.aligned;s.rings=!!saved.rings;
    s.distance=clamp(s.distance,minimum(),home()*2);
+   if(!saved.righthanded)yaw=-yaw;   // a view saved before task 040, when the shared camera was mirrored
    if(saved.eye){s.eye=saved.eye;s.free=true}
    else if(saved.earth&&eph.curve(planet,s.days)){
     transit();s.days=saved.days;s.playing=saved.playing
    }
   }else{
-   orient(localVector(look()),localVector(right()));
+   orientLocal(localVector(look()),localVector(right()));
    s.pending=pass?'tour':view|| (name?'focus':null);
    move(null,'entry')
   }
@@ -201,7 +211,7 @@ window.SpaceFlight=(()=>{
  function save(){
   if(!s)return null;
   const {planet,days,distance,rate,focused,playing,effects,labels,trueSize,offset,motion}=s;
-  return {planet:planet.name,days,distance:motion?motion.to:distance,
+  return {righthanded:true,planet:planet.name,days,distance:motion?motion.to:distance,
    seconds:s.seconds,star:s.star,earth:s.earth,aligned:s.aligned,rings:s.rings,eye:s.free?[...s.eye]:null,
    rate,focused,playing,effects,labels,trueSize,offset:motion?zero:offset}
  }
@@ -256,7 +266,7 @@ window.SpaceFlight=(()=>{
  draw3=()=>{
   if(!s||!enabled())return field();
   if(s.earth)yaw=pitch=bank=0;
-  const {f,r,u,scale}=proj3(),target=aim(),eye=eyeAt();
+  const {f,r,u,scale}=view3(),target=aim(),eye=eyeAt();
   // Sol paints its own naked-eye sky over the whole canvas; the parsec field stays asleep underneath.
   if(s.model.sol){
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
@@ -332,7 +342,7 @@ window.SpaceFlight=(()=>{
    return
   }
   if(s.earth){if(factor>1)act('overview');return}
-  if(s.free)return drift(look(),-Math.log(factor));
+  if(s.free)return drift(ahead(),-Math.log(factor));
   if((s.motion?.kind==='entry'&&factor<1)||(s.motion?.kind==='exit'&&factor>1))return;
   interrupt();
   s.distance=Math.max(minimum(),s.distance*factor);
@@ -354,7 +364,7 @@ window.SpaceFlight=(()=>{
  pan=(x,y)=>{
   if(!s||!enabled())return shift(x,y);
   if(s.earth)return;
-  interrupt();const {r,u,scale}=proj3();
+  interrupt();const {r,u,scale}=view3();
   if(s.free){drift(r,-x/scale);drift(u,y/scale);return}
   s.offset=add(add(s.offset,r,-x*s.distance/scale),u,y*s.distance/scale);dirty=true
  };

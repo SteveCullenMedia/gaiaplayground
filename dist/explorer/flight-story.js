@@ -15,25 +15,25 @@ const FlightStory=(()=>{
   const point={ref,name:centerName(o),p:a.p.slice(),v:(a.v||[0,0,0]).map(x=>o.host?x*1.022712e-6:x),temp:Math.max(0,a.temp||0)};
   if(o.hyg&&Number.isFinite(o.hyg.color))point.colorIndex=o.hyg.color;
   if(!valid(point))return null;
-  const p=point.p,d=Math.hypot(...p),angle=Math.atan2(-p[2],p[0])*180/Math.PI;
+  const p=point.p,d=Math.hypot(...p),angle=Math.atan2(p[2],-p[0])*180/Math.PI;
   if(!(d>0))return null;
   // Roll the opening baseline toward the horizontal even for stars near
   // a Galactic pole. This keeps the Sun out of the lower title area.
-  const roll=clamp(Math.atan2(p[1],Math.hypot(p[0],p[2]))*180/Math.PI-10,-86,86);
+  const roll=-clamp(Math.atan2(p[1],Math.hypot(p[0],p[2]))*180/Math.PI-10,-86,86);
   // Offset the camera pivot, never the star. Projecting the same position
   // through the edited camera keeps the shot registered to the catalog.
   function arc(t,delta,pitch,distance,fov,bank,right,up){
    const degree=Math.PI/180,y=(angle+delta)*degree,b=pitch*degree,r=bank*degree;
-   const x=distance*(right*Math.cos(r)-up*Math.sin(r)),z=distance*(up*Math.cos(r)+right*Math.sin(r));
-   const drift=[x*Math.cos(y)-z*Math.sin(y)*Math.sin(b),z*Math.cos(b),-x*Math.sin(y)-z*Math.cos(y)*Math.sin(b)];
+   const x=distance*(right*Math.cos(r)+up*Math.sin(r)),z=distance*(up*Math.cos(r)-right*Math.sin(r));
+   const drift=[-x*Math.cos(y)-z*Math.sin(y)*Math.sin(b),z*Math.cos(b),x*Math.sin(y)-z*Math.cos(y)*Math.sin(b)];
    return Cinema.key(t,angle+delta,pitch,distance,fov,bank,0,p.map((v,i)=>v-drift[i]))
   }
   const keys=[Cinema.key(0,angle,0,d*1.84,56,roll,0,p.map(x=>x*.5)),
-   Cinema.key(.31,angle+15,4,d*.66,54,roll-2,0,p),
-   arc(.555,48,11,clamp(d*.12,.6,1.95),48,roll,.039,.022),
-   arc(.704,78,15,.26,44,roll+3,.086,.039),
-   arc(.818,115,11,.175,46,roll+2,-.035,.041),
-   arc(1,151,4,clamp(d*.58,.75,3.6),55,roll,0,0)];
+   Cinema.key(.31,angle-15,4,d*.66,54,roll+2,0,p),
+   arc(.555,-48,11,clamp(d*.12,.6,1.95),48,roll,.039,.022),
+   arc(.704,-78,15,.26,44,roll-3,.086,.039),
+   arc(.818,-115,11,.175,46,roll-2,-.035,.041),
+   arc(1,-151,4,clamp(d*.58,.75,3.6),55,roll,0,0)];
   return {id:-3,name:point.name+' · From the Sun',caption:(d*3.26156).toLocaleString('en-US',{maximumFractionDigits:1})+' light-years from the Sun at J2017.5',
    point,keys,duration:15,playhead:.72,portrait:false,square:false,titles:true,color:0,light:.92,size:1,hosts:false,trails:false}
  }
@@ -78,7 +78,9 @@ const FlightStory=(()=>{
    }
    if(resolved>0){
     c.globalAlpha=resolved;
-    Tours.sun(c,body,x,y,r,t*15,{eye:add(eye,p,-1),f,r:right,u})
+    // The surface frame in tours.js is left-handed: mirror the Galactic camera in x.
+    const flip=v=>[-v[0],v[1],v[2]];
+    Tours.sun(c,body,x,y,r,t*15,{eye:flip(add(eye,p,-1)),f:flip(f),r:flip(right),u:flip(u)})
    }
    if(titles&&t<.25){
     const alpha=1-ease((t-.13)/.12),sol=project([0,0,0]);
