@@ -61,7 +61,8 @@ const TargetInspector=(()=>{
   if(value)v.append(make('b',value));
   v.append(t);row.append(cls('span','hp-k',label),v);box.append(row)
  }
- const SOL_TAGS={'Distance now':['derived'],'Axial tilt':['measured','derived']};
+ // What each row of Sol.facts is. A label not listed here gets no tag rather than a guessed one.
+ const SOL_TAGS={'Distance now':['derived'],'Axial tilt':['measured','derived'],...Object.fromEntries(['Radius','Effective temperature','Spectral type','Sidereal rotation','Equatorial radius','Polar radius','Mass','Spin pole (IAU 2015)','Orbits','Orbital period','Semimajor axis','Eccentricity','Inclination','Mean temperature','Moons'].map(k=>[k,['measured']]))};
  function solLinks(box,sources){
   const p=cls('p','hp-note sol-sources');
   for(const src of sources){const a=cls('a','sol-source',src.label+' ↗');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';p.append(a,' ')}
@@ -106,7 +107,7 @@ const TargetInspector=(()=>{
   }
   // The Systems card's own facts. Its surface rows depend on which maps are already decoded, so they are
   // replaced by the per-layer list below, which reads SolMaps directly.
-  for(const [label,value] of Sol.facts(p,days))if(label&&label!=='Surface'&&label!=='Map credit')solRow(body,label,value,SOL_TAGS[label]||['measured']);
+  for(const [label,value] of Sol.facts(p,days))if(label&&label!=='Surface'&&label!=='Map credit')solRow(body,label,value,SOL_TAGS[label]||[]);
   const ring=Sol.RINGS[p.id];
   if(ring?.zones.length){solRow(body,'Rings','',['measured','illustration']);body.append(cls('p','hp-note',ring.note+'.'))}
   body.append(cls('p','hp-group','Surface and credits'));
