@@ -110,7 +110,11 @@ async function browserPart(){
  };
  const keys=async(p,what)=>{for(const [k,axis,sign] of [['d','r',1],['a','r',-1]]){
   const a=await p.evaluate(()=>proj3());await p.keyboard.press(k);const b=await p.evaluate(()=>proj3());
-  assert.ok(sign*dot(b.eye.map((v,i)=>v-a.eye[i]),a[axis])>0,what+': key '+k)}};
+  assert.ok(sign*dot(b.eye.map((v,i)=>v-a.eye[i]),a[axis])>0,what+': key '+k)}
+  // W flies toward what is centred on screen, S away from it.
+  for(const [k,sign] of [['w',-1],['s',1]]){
+   const far=await p.evaluate(()=>T.far()),a=await p.evaluate(()=>proj3().eye);await p.keyboard.press(k);const b=await p.evaluate(()=>proj3().eye),away=e=>Math.hypot(...far.map((v,i)=>v-e[i]));
+   assert.ok(sign*(away(b)-away(a))>0,what+': key '+k+' '+[away(a),away(b)])}};
  // Click a catalogue star where project() draws it. The same click, by CPU and by GPU, must select it and not its mirror.
  const picking=async(p,what)=>{
   const target=await p.evaluate(()=>{base=[0,0,0];yaw=.9;pitch=.2;dist=30;bank=0;dirty=true;const c=proj3();let best=null;

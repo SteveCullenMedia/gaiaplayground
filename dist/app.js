@@ -1572,7 +1572,7 @@ function endTouch(e){fingers.delete(e.pointerId);if(fingers.size<2)pair=null;dir
 cv.oncontextmenu=e=>e.preventDefault();
 cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(clamp(e.deltaY,-120,120)*.0031),e.clientX,e.clientY)},{passive:false});
 window.addEventListener('keydown',e=>{if(cinema?.active||observatory?.active)return;if(e.key==='Escape'){if(record)finish();ui.hidden=false;pop();clearPick();stop();return}if(e.target.matches('input,select')||record)return;
- const k=e.key.toLowerCase();if(k==='h')hide();if(k==='home'){e.preventDefault();sunOverview()}if(k===' '&&!e.target.matches('button'))play();if(mode&&'wasd'.includes(k)){gestureUntil=performance.now()+120;stop();freeCenter();base=add(base,'ws'.includes(k)?look():right(),('wa'.includes(k)?-1:1)*Math.max(.1,dist*.045))}});
+ const k=e.key.toLowerCase();if(k==='h')hide();if(k==='home'){e.preventDefault();sunOverview()}if(k===' '&&!e.target.matches('button'))play();if(mode&&'wasd'.includes(k)){gestureUntil=performance.now()+120;stop();freeCenter();base=add(base,'ws'.includes(k)?look():right(),('sa'.includes(k)?-1:1)*Math.max(.1,dist*.045))}});
 function save(blob,ext){if(!blob)return note('Capture failed');let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Gaia-'+(mode?'Local':'Sky')+'-'+Date.now()+'.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 $('save').onclick=()=>{pop();stillShot=true;try{draw()}finally{stillShot=false}credit(ctx,W,H);cv.toBlob(b=>save(b,'png'));dirty=true};
 function finish(){if(!record)return;record.stop();record=null;stop();ui.hidden=false;$('stop').hidden=true}
