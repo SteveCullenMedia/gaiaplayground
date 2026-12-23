@@ -42,3 +42,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-22 07:37 UTC · task 038 The Sun's real pole and rotation, Titan and Saturn's major moons, a maps golden · opus / high · cost $7 est · **merged** · gate pass · handoff `sessions/038.md`
 - 2026-12-22 08:12 UTC · task 037 Sol in the target chip and the Research/Studio Inspector · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/037.md`
 - 2026-12-22 15:49 UTC · task 040 Check whether the 3D star field is mirror-reversed; fix it in Explorer and Playground if it is · opus / high · cost $6 est · **merged** · gate pass · handoff `sessions/040.md`
+- 2026-12-23 07:43 UTC · task 041 Star-field keyboard flight: W moves forward, S backward · sonnet / medium · cost $1.5 est · **merged** · gate pass · handoff `sessions/041.md`

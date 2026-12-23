@@ -1,7 +1,7 @@
 ---
 id: 041
 title: Star-field keyboard flight: W moves forward, S backward
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: medium
