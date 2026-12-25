@@ -10,8 +10,11 @@ const SolMaps=(()=>{
  // What one layer costs once decoded, computed from its size (never a memory reading): the bitmap held here (4 B/px)
  // and the copy the renderer keeps (sol.js readImage: Float32 RGBA, 16 B/px, never wider than 2048).
  const BITMAP_PX=4,COPY_PX=16,COPY_WIDTH=2048;
- const bitmapBytes=t=>t*(t/2)*BITMAP_PX;
- const copyBytes=t=>{const w=Math.min(t,COPY_WIDTH);return w*(w/2)*COPY_PX};
+ // A square map (entry.aspect 1: relief, two slopes one above the other) has twice the pixels. opts.copy: bytes per pixel
+ // of the renderer's copy when it is not that float array (sol.js bytes, or a GPU texture with its mipmaps).
+ const shape=e=>e?.aspect===1?1:.5;
+ const bitmapBytes=(t,e)=>t*t*shape(e)*BITMAP_PX;
+ const copyBytes=(t,e,px)=>{const w=px?t:Math.min(t,COPY_WIDTH);return w*w*shape(e)*(px||COPY_PX)};
  const FAILED_WAIT=15000;
  let base='/explorer/sol/';
  let manifest=null,loading=null,manifestDown=false,manifestAt=0;
@@ -21,7 +24,7 @@ const SolMaps=(()=>{
  const refused=new Map();    // body/layer -> {body, layer}: no tier fits the budget
  const external=new Map();   // name -> bytes reported by another cache (StarGL, PlanetGL)
  const stats={peak:0,evictions:0,reclaims:0,downgrades:0,refusals:0,retries:0,failures:0};
- const hooks={pressure:null,recover:null,status:new Set()};
+ const hooks={pressure:null,evict:null,recover:null,status:new Set()};
  let detail='auto';
  try{if(new URLSearchParams(location.search).get('detail')==='high')detail='high'}catch{}
  try{if(localStorage.getItem('gaia.maps.detail')==='high')detail='high'}catch{}
@@ -63,10 +66,10 @@ const SolMaps=(()=>{
  // Can this key hold `tier` within the budget? Frees room if that makes it fit: first the bitmaps of maps that are not
  // on screen (oldest first; the renderer keeps its copy, so nothing blinks), then, if the renderer offers it, every
  // copy (it releases all its maps and reloads what it draws). Returns false, having freed nothing, if neither is enough.
- function fit(k,body,tier,again){
+ function fit(k,body,tier,e,px,again){
   const held=cache.get(k);
   const has=held?held.bitmap+held.copy+held.spare:0,old=held?.bitmap||0; // the old bitmap stays until the new one arrives
-  const short=used()-has+old+bitmapBytes(tier)+copyBytes(tier)-limit();
+  const short=used()-has+old+bitmapBytes(tier,e)+copyBytes(tier,e,px)-limit();
   if(short<=0)return true;
   const idle=[...cache].filter(([id,r])=>id!==k&&!r.pending&&!r.busy&&!onScreen(r.body)).sort((a,b)=>a[1].used-b[1].used);
   if(idle.reduce((n,[,r])=>n+r.bitmap,0)>=short){
@@ -79,12 +82,27 @@ const SolMaps=(()=>{
    }
    return true
   }
+  // Then whole bodies that are not on screen, longest unseen first, each with the renderer's copies of it (task 048).
+  if(pass&&hooks.evict){
+   const last=new Map();
+   for(const [,r] of [...cache].filter(([id,r])=>id!==k&&!r.pending&&r.body!==body&&!onScreen(r.body)))last.set(r.body,Math.max(last.get(r.body)||0,r.used));
+   const bodies=[...last].sort((a,b)=>a[1]-b[1]).map(([b])=>b).filter(b=>![...cache.values()].some(r=>r.body===b&&(r.pending||r.busy)));
+   const over=()=>{const h=cache.get(k);return used()-(h?h.bitmap+h.copy+h.spare:0)+(h?.bitmap||0)+bitmapBytes(tier,e)+copyBytes(tier,e,px)-limit()};
+   const size=b=>[...cache.values()].filter(r=>r.body===b).reduce((n,r)=>n+r.bitmap+r.copy+r.spare,0);
+   if(bodies.reduce((n,b)=>n+size(b),0)>=short)for(const b of bodies){
+    if(over()<=0)break;
+    if(hooks.evict(b)!==true)break;
+    for(const [id,r] of [...cache])if(r.body===b){cache.delete(id);drop(r)}
+    stats.reclaims++
+   }
+   if(over()<=0)return true
+  }
   // Releasing the renderer's copies needs to know what is on screen; without that it could loop, so it is not tried.
   if(again||!pass||!hooks.pressure)return false;
   const away=[...cache].filter(([id,r])=>id!==k&&!r.pending&&!onScreen(r.body)&&r.body!==body).reduce((n,[,r])=>n+r.bitmap+r.copy,0);
   if(away<short||hooks.pressure()!==true)return false;
   stats.reclaims++;
-  return fit(k,body,tier,true)
+  return fit(k,body,tier,e,px,true)
  }
  // ---- Loading ----
  // Manifest: load on first use. The shipped file is tiny and in the offline pack. A failure is not remembered for good.
@@ -129,6 +147,8 @@ const SolMaps=(()=>{
  function cap(o){
   const m=memory();
   let c=detail==='high'?4096:m==null?2048:m>=8?4096:m<=1?1024:2048;
+  // A one-channel GPU texture (opts.copy below 2 bytes a pixel) costs a quarter of a colour map: 4096 fits an iPad's budget.
+  if(o?.copy<2&&c===2048&&!(m<4))c=4096;
   if(o&&o.maxTier)c=Math.min(c,o.maxTier);
   return c
  }
@@ -149,14 +169,14 @@ const SolMaps=(()=>{
   rec.promise.then(done,done);
   return rec.promise
  }
- function load(body,layer,want,e){
+ function load(body,layer,want,e,px){
   const b=String(body).toLowerCase(),name=layer||'color',k=b+'/'+name,held=cache.get(k);
   // A cached map at least this large answers, unless its bitmap was evicted to save memory.
   if(held&&held.tier>=want&&(held.image||held.pending))return deliver(held);
   const lost=failed.get(k);
   if(lost&&Date.now()-lost.at<FAILED_WAIT)return held?.image||held?.pending?deliver(held):Promise.resolve(null);
   const have=TIERS.filter(t=>e.tiers[t]&&t<=want),floor=held&&(held.image||held.pending)?held.tier:0;
-  const tier=have.filter(t=>t>floor).reverse().find(t=>fit(k,b,t));
+  const tier=have.filter(t=>t>floor).reverse().find(t=>fit(k,b,t,e,px));
   if(!tier){
    if(floor){stats.downgrades++;return deliver(held)}
    stats.refusals++;refused.set(k,{body:b,layer:name});emit();
@@ -165,7 +185,7 @@ const SolMaps=(()=>{
   if(tier<want)stats.downgrades++;
  const prev=cache.get(k),keep=prev&&(prev.image||prev.pending)?prev:null; // fit() may have released everything
   // spare: the smaller bitmap stays charged until the larger one has arrived.
-  const rec={body:b,tier,image:null,bitmap:bitmapBytes(tier),copy:copyBytes(tier),spare:keep?keep.bitmap:0,used:++seq,busy:0,pending:true,released:false,prev:keep};
+  const rec={body:b,tier,image:null,bitmap:bitmapBytes(tier,e),copy:copyBytes(tier,e,px),spare:keep?keep.bitmap:0,used:++seq,busy:0,pending:true,released:false,prev:keep};
   cache.set(k,rec);peak();
   const alive=()=>!rec.released,file=t=>base+b+'-'+name+'-'+t+'.webp';
   rec.promise=(async()=>{
@@ -180,7 +200,7 @@ const SolMaps=(()=>{
    }
    if(rec.released)return img; // release() closes it
    rec.pending=false;rec.prev=null;
-   if(img){rec.image=img;rec.tier=got;rec.bitmap=bitmapBytes(got);rec.copy=copyBytes(got);rec.degraded=got<tier}
+   if(img){rec.image=img;rec.tier=got;rec.bitmap=bitmapBytes(got,e);rec.copy=copyBytes(got,e,px);rec.degraded=got<tier}
    if(cache.get(k)!==rec)return img; // a larger request took over: it closes or restores this one
    rec.spare=0;
    if(img){
@@ -230,7 +250,7 @@ const SolMaps=(()=>{
     const layer=opts&&opts.layer,e=entry(body,layer);
     if(!e)return null;
     const t=pick(e,sizePx,opts);
-    return t?await load(body,layer,t,e):null
+    return t?await load(body,layer,t,e,opts?.copy):null
    }catch{return null}
   },
   has(body,layer){return !!entry(body,layer)},
@@ -243,9 +263,11 @@ const SolMaps=(()=>{
   },
   info(body,layer){
    const e=entry(body,layer);
-   return e?{source:e.source,mission:e.mission,licence:e.licence,url:e.url,retrieved:e.retrieved,note:e.note,credit:e.credit,tiers:{...e.tiers}}:null
+   return e?{source:e.source,mission:e.mission,licence:e.licence,url:e.url,retrieved:e.retrieved,date:e.date,note:e.note,credit:e.credit,tiers:{...e.tiers}}:null
   },
   tierFor(body,sizePx,layer,opts){const e=entry(body,layer);return e?pick(e,sizePx,opts):null},
+  // The renderer holds its own copy and does not need the bitmap again: close it, keep the copy on the books.
+  settle(body,layer){const r=cache.get(key(body,layer));if(r&&r.image&&!r.pending&&r.copy){r.image.close?.();r.image=null;r.bitmap=0}},
   // Drop cached images (one body, or all). The caller has dropped its copies too; ImageBitmaps are closed.
   release(body){
    const done=[],mine=k=>!body||k.startsWith(String(body).toLowerCase()+'/');
@@ -258,7 +280,7 @@ const SolMaps=(()=>{
    emit();
    return Promise.all(done).then(()=>{})
   },
-  cached(){return [...cache].map(([k,r])=>({key:k,tier:r.tier,loaded:!!r.image}))},
+  cached(){return [...cache].map(([k,r])=>({key:k,tier:r.tier,loaded:!r.pending}))},
   // ---- Budget, screen and recovery (task 044) ----
   touch,onScreen,
   // Bytes another texture cache holds; counted against the budget, not evictable from here.
@@ -269,7 +291,9 @@ const SolMaps=(()=>{
    detail=v==='high'?'high':'auto';
    try{localStorage.setItem('gaia.maps.detail',detail)}catch{}
   },
-  // Called when only releasing the renderer's copies can make room; return true after releasing them.
+  // Called with one off-screen body when room is needed; return true after releasing the renderer's copies of it.
+  onEvict(f){hooks.evict=f},
+  // Fallback without onEvict: called when only releasing every renderer copy can make room; return true after releasing.
   onPressure(f){hooks.pressure=f},
   // Called when failed maps can be asked for again; release and redraw, or return false to be asked later.
   onRecover(f){hooks.recover=f},

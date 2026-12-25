@@ -10,17 +10,18 @@
   "earth": {
    "layers": {
     "color": {
-     "source": "NASA MODIS Earth image mosaic (Blue Marble) as served by USGS Astrogeology planetary WMS, layer MODIS",
-     "mission": "Terra/Aqua MODIS",
-     "licence": "Public domain (US Government work; USGS)",
-     "url": "https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/earth/earth_simp_cyl.map&service=WMS&version=1.1.1&request=GetMap&layers=MODIS&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/png",
-     "credit": "Earth surface: NASA MODIS mosaic (Blue Marble), via USGS Astrogeology",
-     "note": "Cloud-free composite; observed surface reflectance, imagery date not stated by the service.",
-     "retrieved": "2026-12-21",
+     "source": "NASA Blue Marble Next Generation, July 2004, world.200407.3x21600x10800.jpg (21600x10800)",
+     "mission": "Terra MODIS",
+     "licence": "Public domain (US Government work; NASA media usage guidelines)",
+     "url": "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/july/world.200407.3x21600x10800.jpg",
+     "credit": "Earth surface: NASA Blue Marble Next Generation, July 2004 (Terra MODIS), Reto Stockli, NASA Earth Observatory",
+     "note": "Cloud-free monthly composite of measured surface reflectance for July 2004, without shaded relief. Deep ocean is a flat colour set by the source.",
+     "retrieved": "2026-12-25",
+     "date": "2004-07",
      "tiers": {
-      "1024": 69794,
-      "2048": 270856,
-      "4096": 1280314
+      "1024": 48592,
+      "2048": 157344,
+      "4096": 535166
      }
     },
     "night": {
@@ -37,17 +38,47 @@
       "4096": 455678
      }
     },
-    "clouds": {
-     "source": "NASA SVS 3615: alpha derived as (flat_earth03.tif - earth_noClouds-0330.tif) / (1 - noClouds), both 2048x1024",
-     "mission": "CPC cloud composite over Blue Marble Next Generation (Terra/Aqua MODIS)",
+    "cloudday": {
+     "source": "NASA GIBS, VIIRS corrected reflectance true colour, NOAA-20 and Suomi NPP, 22 September 2026",
+     "mission": "NOAA-20 and Suomi NPP VIIRS",
      "licence": "Public domain (US Government work; NASA media usage guidelines)",
-     "url": "https://svs.gsfc.nasa.gov/3615",
-     "credit": "Earth clouds: NASA SVS 3615 (cloud composite, art-directed), Blue Marble data courtesy Reto Stockli (NASA/GSFC)",
-     "note": "DERIVED alpha. SVS says this still was art-directed for a production; it shows typical cloud structure, not one real day. Source is 2048 wide so there is no 4096 tier.",
-     "retrieved": "2026-12-21",
+     "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?service=WMS&request=GetMap&version=1.1.1&layers=VIIRS_NOAA20_CorrectedReflectance_TrueColor&time=2026-09-22&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/jpeg",
+     "credit": "Earth clouds on 22 September 2026: VIIRS (NOAA-20, Suomi NPP), NASA GIBS / ESDIS",
+     "note": "DERIVED from one real day, not today: brightness above the clear view of seven other days that month. Sun glint removed by comparing the two satellites. Cloud over ice is not separable, so the polar caps show none. Drift with time is illustrative.",
+     "retrieved": "2026-12-25",
+     "date": "2026-09-22",
      "tiers": {
-      "1024": 87232,
-      "2048": 197570
+      "1024": 164098,
+      "2048": 614692,
+      "4096": 2472370
+     }
+    },
+    "water": {
+     "source": "MODIS/Terra Land Water Mask L3 (MOD44W), GIBS layer MODIS_Terra_L3_Land_Water_Mask",
+     "mission": "Terra MODIS",
+     "licence": "Public domain (US Government work; NASA media usage guidelines)",
+     "url": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?service=WMS&request=GetMap&version=1.1.1&layers=MODIS_Terra_L3_Land_Water_Mask&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/png",
+     "credit": "Land and water: MODIS/Terra MOD44W, NASA GIBS / ESDIS",
+     "note": "Water mask. It only decides where the modelled Sun glint can appear.",
+     "retrieved": "2026-12-25",
+     "tiers": {
+      "1024": 47120,
+      "2048": 148700,
+      "4096": 458308
+     }
+    },
+    "relief": {
+     "source": "NOAA NCEI DEM global mosaic (ETOPO 2022 and finer DEMs), exportImage at 8192x4096",
+     "mission": "NOAA NCEI global relief",
+     "licence": "Public domain (US Government work; NOAA)",
+     "url": "https://gis.ngdc.noaa.gov/arcgis/rest/services/DEM_mosaics/DEM_global_mosaic/ImageServer",
+     "credit": "Earth relief: NOAA NCEI global DEM mosaic",
+     "note": "Slopes derived from elevation, not exaggerated. Top half: toward the east; bottom half: toward the north. Water is flat.",
+     "retrieved": "2026-12-25",
+     "aspect": 1,
+     "tiers": {
+      "1024": 52382,
+      "2048": 229620
      }
     }
    }
@@ -66,6 +97,20 @@
       "1024": 94624,
       "2048": 347568,
       "4096": 1511968
+     }
+    },
+    "relief": {
+     "source": "NASA SVS 4720 CGI Moon Kit, ldem_64_uint.tif (23040x11520, LOLA)",
+     "mission": "Lunar Reconnaissance Orbiter, LOLA",
+     "licence": "Public domain (US Government work; NASA media usage guidelines)",
+     "url": "https://svs.gsfc.nasa.gov/4720",
+     "credit": "Moon relief: NASA/GSFC, LRO LOLA (NASA SVS 4720)",
+     "note": "Slopes derived from elevation, not exaggerated. Top half: toward the east; bottom half: toward the north. Shadows cast by one feature on another are not drawn.",
+     "retrieved": "2026-12-25",
+     "aspect": 1,
+     "tiers": {
+      "1024": 447010,
+      "2048": 1735180
      }
     }
    }
@@ -204,6 +249,56 @@
       "1024": 82024,
       "2048": 332800
      }
+    }
+   }
+  }
+ },
+ "tiles": {
+  "earth/color": {
+   "layer": "color",
+   "source": "Same source as earth/color at 16384x8192",
+   "levels": {
+    "2": {
+     "files": 96,
+     "bytes": 922678
+    },
+    "3": {
+     "files": 384,
+     "bytes": 3204942
+    }
+   }
+  },
+  "earth/relief": {
+   "layer": "relief",
+   "source": "Same source as earth/relief at 8192x4096",
+   "levels": {
+    "2": {
+     "files": 96,
+     "bytes": 1803960
+    }
+   }
+  },
+  "moon/color": {
+   "layer": "color",
+   "source": "NASA SVS 4720 lroc_color_poles_16k.tif (16384x8192), same product as moon/color",
+   "levels": {
+    "2": {
+     "files": 96,
+     "bytes": 1608084
+    },
+    "3": {
+     "files": 384,
+     "bytes": 5702116
+    }
+   }
+  },
+  "moon/relief": {
+   "layer": "relief",
+   "source": "Same source as moon/relief at 8192x4096",
+   "levels": {
+    "2": {
+     "files": 96,
+     "bytes": 11524738
     }
    }
   }
