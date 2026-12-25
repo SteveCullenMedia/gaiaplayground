@@ -1,7 +1,7 @@
 ---
 id: 042
 title: Systems and Sol tidy-up (labels, deep links, credits, captions, limb law)
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
