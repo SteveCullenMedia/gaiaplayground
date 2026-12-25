@@ -1,7 +1,7 @@
 ---
 id: 051
 title: Full end-to-end usability review (read-only)
-status: queued
+status: done
 gate: 0
 model: sonnet
 effort: high
