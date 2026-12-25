@@ -1,7 +1,7 @@
 ---
 id: 052
 title: Film credits and labels (map credits cut off, "false color" on possible escape, binary suns direction, dust phase)
-status: queued
+status: superseded (folded into 054)
 gate: 3
 model: sonnet
 effort: medium
