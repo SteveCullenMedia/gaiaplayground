@@ -274,6 +274,9 @@ await import('./panel-science-test.cjs')
 await import('./flight-director-test.cjs')
 await import('./studio-sound-test.cjs')
 await import('./studio-mux-test.cjs')
+// The suites below run their synchronous parts back to back (tens of seconds under load) before any timer fires, which
+// tripped the mux suite's 15 s wall-clock stall limit. It needs about 0.1 s of running timers: give it those first.
+await new Promise(r=>setTimeout(r,1500))
 
 await import('./host-population-test.cjs')
 await import('./observed-film-test.cjs')
