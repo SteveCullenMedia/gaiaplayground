@@ -129,7 +129,8 @@
       "1024": 138312,
       "2048": 563074,
       "4096": 1981512
-     }
+     },
+     "latitude": "planetocentric"
     }
    }
   },
@@ -180,7 +181,8 @@
      "tiers": {
       "1024": 65242,
       "2048": 174164
-     }
+     },
+     "latitude": "planetocentric"
     }
    }
   },
@@ -248,6 +250,23 @@
      "tiers": {
       "1024": 82024,
       "2048": 332800
+     }
+    }
+   }
+  },
+  "saturn": {
+   "layers": {
+    "color": {
+     "source": "NASA PDS Atmospheres Node, Cassini ISS Global Maps of Jupiter and Saturn bundle (Trammell, Li, West, Jiang, Knowles 2023), Cassini_ISS_RGB_Saturn_global_color_map_original.fits 3601x1801",
+     "mission": "Cassini ISS wide-angle camera, RED/GRN/BL1 filters, 11 August 2011",
+     "licence": "Public domain (US Government work, CC0 1.0 in the DOI record)",
+     "url": "https://doi.org/10.17189/rkkb-6y30",
+     "credit": "Saturn: NASA/JPL/Space Science Institute, Cassini ISS global map of 11 Aug 2011 (Trammell et al. 2023, NASA PDS). Public domain",
+     "note": "Cloud pattern of one day in 2011, months after the great northern storm, not today's. The source evened out sunlight and latitude contrast. No data near the poles, in the ring shadow (2 to 18 degrees south) and along the equator line: filled with smooth tone. Rotated from the archive file, whose label gives both axes the wrong way round.",
+     "retrieved": "2026-12-25",
+     "tiers": {
+      "1024": 20864,
+      "2048": 77936
      }
     }
    }

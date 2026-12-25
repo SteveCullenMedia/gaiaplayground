@@ -95,7 +95,7 @@ const audit=async([name,days,selector])=>{
   await shot('card-earth.png');
   await closeCard();
   const CAPTIONS={Sun:/sunspot number above does not set them/,Titan:/orange haze hides the ground/,Mimas:/mean-element approximation/i,Iapetus:/measured albedos/,Mercury:/Colour enhanced/,Venus:/radar of the ground below the clouds, not visible light/,Moon:/Spacecraft mosaic/,Mars:/Processed Viking colour/,Jupiter:/December 2000/,
-   Saturn:/no spacecraft map/,Uranus:/no spacecraft map/,Neptune:/no spacecraft map/,Pluto:/no spacecraft map/,Io:/Volcanism/,Europa:/Monochrome/,Ganymede:/Monochrome/,Callisto:/Monochrome/};
+   Saturn:/one day in 2011.*filled with smooth tone/,Uranus:/no spacecraft map/,Neptune:/no spacecraft map/,Pluto:/no spacecraft map/,Io:/Volcanism/,Europa:/Monochrome/,Ganymede:/Monochrome/,Callisto:/Monochrome/};
   const names=await p.evaluate(()=>(m=>[m.star,...m.planets,...m.moons])(Sol.model()).map(b=>b.name));
   for(const name of names){
    await p.evaluate(n=>TargetInspector.open(n),name);
@@ -105,7 +105,7 @@ const audit=async([name,days,selector])=>{
    assert.deepEqual(r.untagged,[],name+': every row is tagged');
    for(const c of r.credits)assert.ok(r.text.includes(c),name+' credit: '+c);
    if(CAPTIONS[name])assert.match(r.text,CAPTIONS[name],name+' caption');
-   if(['Saturn','Uranus','Neptune','Pluto','Titan','Mimas'].includes(name))assert.equal(r.credits.length,0,name+' has no map credit')
+   if(['Uranus','Neptune','Pluto','Titan','Mimas'].includes(name))assert.equal(r.credits.length,0,name+' has no map credit')
   }
   await p.evaluate(()=>TargetInspector.open('Solar System'));
   const overview=await p.evaluate(()=>document.querySelector('#targetInspector .sol-card').textContent);

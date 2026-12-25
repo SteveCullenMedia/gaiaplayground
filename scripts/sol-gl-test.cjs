@@ -74,6 +74,19 @@ assert.equal(G.drift(9856.5),G.drift(9856.5));assert(G.drift(1)>0&&G.drift(1)<.0
    for(let i=0;i<A.length;i+=4)if(A[i+3]||B[i+3]){n++;for(let k=0;k<3;k++)sum+=Math.abs(A[i+k]*A[i+3]-B[i+k]*B[i+3])/255/3}
    const mean=sum/n;report.push(id+' '+mean.toFixed(1));assert(mean<5,id+': GPU and CPU differ by '+mean.toFixed(2)+' of 255')
   }
+  // Jupiter's map is ruled in planetocentric latitude. A map that is white north of 30 deg must turn white there on the
+  // drawn, flattened globe: planetographic sampling would put the step at 26.8 deg.
+  const step=p=>p.evaluate(async()=>{
+   const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const x=cv.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,1024,512);x.fillStyle='#fff';x.fillRect(0,0,1024,Math.round(512*60/180));
+   const get=SolMaps.get;SolMaps.get=(id,...a)=>id==='jupiter'?createImageBitmap(cv):get.call(SolMaps,id,...a);
+   Sol.drop('jupiter');Sol.want('jupiter',300,1024);await Sol.ready('jupiter');
+   const F=Sol.frame('jupiter',0),L=Sol.helio('jupiter',0).map(v=>-v),k=L[0]*F.N[0]+L[1]*F.N[1]+L[2]*F.N[2],e=L.map((v,i)=>v-k*F.N[i]),n=Math.hypot(...e),u=e.map(v=>v/n);
+   const view={rotation:Math.atan2(u[0],-u[1]),tilt:Math.acos(u[2])},cam=Sol.camera(view),c=document.createElement('canvas');c.width=c.height=400;const g=c.getContext('2d',{willReadFrequently:true});
+   Sol.draw(g,{id:'jupiter'},200,200,180,view,0,{detail:false,load:false});
+   const b=Sol.BODY.jupiter,q=b.polar/b.eq,at=lat=>{const s=Math.sin(lat*Math.PI/180),o=Math.cos(lat*Math.PI/180),r=1/Math.hypot(o,s/q),p=u.map((v,i)=>r*(o*v+s*F.N[i])),d=w=>p[0]*w[0]+p[1]*w[1]+p[2]*w[2];return g.getImageData(Math.round(200+180*d(cam.R)),Math.round(200+180*d(cam.Dn)),1,1).data[1]};
+   SolMaps.get=get;const out=[at(28.6),at(31.4),!!Sol.canvas('jupiter').gpu];Sol.drop('jupiter');return out
+  });
+  for(const [p,gpu] of [[gp,true],[cp,false]]){const [south,north,on]=await step(p);assert.equal(on,gpu);assert(north>150&&south<north/3,'Jupiter latitude, '+(gpu?'GPU':'CPU')+': '+[south,north])}
   // City lights: off by default and not downloaded; the switch loads them, changes the night side, and is remembered.
   assert(!requests.some(r=>/earth-night/.test(r)),'the lights map is not fetched while lights are off');
   assert(!/lights=1/.test(gp.url()));

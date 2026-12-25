@@ -41,7 +41,7 @@ uniform sampler2DArray tiles,rtiles;
 uniform sampler2D index,rindex;
 uniform vec4 rect;          // disc x of the left edge, disc y of the top edge, size of a pixel, height in pixels
 uniform vec3 R,D,V,L;       // screen right, screen down, toward the viewer, toward the Sun: body frame
-uniform float ib,drift,lights,exposure;
+uniform float ib,drift,lights,exposure,centric;  // centric 1: the map's rows are planetocentric latitude
 uniform int kind;           // 0 airless, 1 gas, 2 simple haze, 3 Earth, 4 Moon
 uniform vec4 has,haze;      // has: cloud, water, relief, tiles
 out vec4 colour;
@@ -126,7 +126,7 @@ void main(){
   float mu0=dot(n,L),mu=max(1e-4,dot(n,V)),flat_=max(mu,.02);
   vec3 T=V-n*mu;float tl=length(T);T=tl>1e-5?T/tl:normalize(cross(n,vec3(.3,.5,.8)));
   J=T*rect.z/flat_;K=cross(n,T)*rect.z;
-  vec2 uv=lonlat(n);vec3 map=surface(n,uv,flat_);
+  vec3 at=centric>0.?normalize(vec3(n.xy,n.z/(ib*ib))):n;vec2 uv=lonlat(at);vec3 map=surface(at,uv,flat_);
   if(kind>=3){
    vec3 N=n;
    if(has.z>0.){vec2 b=bump(n,uv);float q=max(length(n.xy),1e-3);vec3 e=vec3(-n.y,n.x,0.)/q,u=cross(n,e);N=normalize(n-b.x*e-b.y*u);}
@@ -171,7 +171,7 @@ void main(){
  }
  colour=vec4(min(c,vec3(alpha)),alpha);
 }`;
- const NAMES=['rect','R','D','V','L','ib','drift','lights','exposure','kind','has','haze'],SAMPLERS=['color','cloudday','water','relief','night','tiles','rtiles','index','rindex'];
+ const NAMES=['rect','R','D','V','L','ib','drift','lights','exposure','centric','kind','has','haze'],SAMPLERS=['color','cloudday','water','relief','night','tiles','rtiles','index','rindex'];
  function fail(why,error){
   state='failed';reason=why+(error?': '+error.message:'');
   if(typeof console!=='undefined')console.warn('SolGL off, CPU path in use. '+reason);
@@ -397,7 +397,7 @@ void main(){
    gl.uniform4f(slot.rect,rect[0],rect[1],p.step,p.h);
    for(const k of 'RDVL')gl.uniform3fv(slot[k],q[k]);
    gl.uniform1f(slot.ib,b.eq/b.polar);gl.uniform1f(slot.drift,drift(q.days));gl.uniform1f(slot.lights,q.lights&&set.has('night')?1:0);
-   gl.uniform1f(slot.exposure,EXPOSURE[id]||1);gl.uniform1i(slot.kind,kind);
+   gl.uniform1f(slot.exposure,EXPOSURE[id]||1);gl.uniform1i(slot.kind,kind);gl.uniform1f(slot.centric,q.centric?1:0);
    gl.uniform4f(slot.has,+set.has('cloudday'),+set.has('water'),+set.has('relief'),+!!tiled);
    gl.uniform4fv(slot.haze,atmo||[0,0,0,1]);
    gl.drawArrays(gl.TRIANGLES,0,3);

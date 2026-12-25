@@ -263,7 +263,7 @@ const SolMaps=(()=>{
   },
   info(body,layer){
    const e=entry(body,layer);
-   return e?{source:e.source,mission:e.mission,licence:e.licence,url:e.url,retrieved:e.retrieved,date:e.date,note:e.note,credit:e.credit,tiers:{...e.tiers}}:null
+   return e?{source:e.source,mission:e.mission,licence:e.licence,url:e.url,retrieved:e.retrieved,date:e.date,latitude:e.latitude,note:e.note,credit:e.credit,tiers:{...e.tiers}}:null
   },
   tierFor(body,sizePx,layer,opts){const e=entry(body,layer);return e?pick(e,sizePx,opts):null},
   // The renderer holds its own copy and does not need the bitmap again: close it, keep the copy on the books.

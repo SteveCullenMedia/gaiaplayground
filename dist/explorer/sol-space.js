@@ -369,7 +369,8 @@ const SolSpace=(()=>{
   const by=new Map();for(const s of new Set(list)){const i=s.indexOf(': '),k=s.slice(i+2);by.set(k,[...(by.get(k)||[]),s.slice(0,i)])}
   return [...by].map(([k,v])=>v.join(', ')+': '+k).join('; ')
  }
- function credits(id){return id&&surface(id)?Sol.surface(id).credit:[]}
+ // Maps in use, then a measured ring profile (Saturn), which is drawn with or without a map.
+ function credits(id){if(!id)return [];const q=Sol.surface(id);return [...(q.kind==='map'?q.credit:[]),...q.rings]}
  function render(c,w,h,film,t,titles){
   const s=film.sol;if(!valid(s))return;
   // Films always show Venus's cloud deck; the radar switch belongs to Systems.
@@ -390,7 +391,7 @@ const SolSpace=(()=>{
     rows.forEach(([kind,text],i)=>{
      const yy=y+32+i*27,label=kind[0].toUpperCase()+kind.slice(1);
      c.font='700 16px Inter, sans-serif';c.fillStyle=TONE[kind];c.fillText(label,x,yy);
-     c.font='17px Inter, sans-serif';c.fillStyle='#e4eef8';c.fillText(text+(i===rows.length-1&&!wide&&q.id==='saturn'?'; rings at measured radii':''),x+104,yy,w-2*x-104)
+     c.font='17px Inter, sans-serif';c.fillStyle='#e4eef8';c.fillText(text+(i===rows.length-1&&!wide&&q.id==='saturn'?Sol.RINGS.saturn.measured?'; rings measured by Cassini':'; rings at measured radii':''),x+104,yy,w-2*x-104)
     })
    }
    // The credit of a map on screen stays with Titles off.
@@ -411,12 +412,12 @@ const SolSpace=(()=>{
  const SATURN_SOURCES=[SOURCES[0],SOURCES[1]+' Saturn\u2019s moons: JPL SSD mean elements (SAT441), fitted to JPL Horizons.'];
  function provenance(film,t){
   const s=film.sol,q=shot(s,t),ids=cast(s),mapped=ids.filter(surface),plain=(s.kind==='tour'?TOUR:[s.body]).filter(id=>!surface(id)).map(id=>row(id).name);
-  const saturn=ids.some(id=>id==='saturn'||Sol.MOON[id]?.el);
+  const saturn=ids.some(id=>id==='saturn'||Sol.MOON[id]?.el),shown=ids.flatMap(credits),rings=ids.includes('saturn')&&Sol.RINGS.saturn.measured;
   return {tag:!q.id?'Ephemeris positions · Bodies enlarged · Illustration':surface(q.id)?'Spacecraft map · Ephemeris position · Modeled light':'Illustrated surface · '+(row(q.id).el?'Mean-element':'Ephemeris')+' position',
-   observed:['Radii, oblateness, rotation and spin poles'+(mapped.length?'; spacecraft surface maps':'')+'; naked-eye star positions'],
+   observed:['Radii, oblateness, rotation and spin poles'+(mapped.length?'; spacecraft surface maps':'')+(rings?'; how much light Saturn\u2019s rings block':'')+'; naked-eye star positions'],
    derived:['Positions, spin and sunlight direction from '+date(s.at)+', time-lapse'+(mapped.includes('earth')?'; Earth\u2019s clouds, from one day of satellite images (22 Sep 2026)':'')+(saturn?'; Saturn\u2019s moons: mean-element approximation':'')],
    illustrated:['Light and shading, atmospheres, the Sun\u2019s surface, enlarged bodies in wide shots'+(plain.length?'; surface of '+plain.join(', '):'')+(mapped.includes('earth')?'; Earth\u2019s air and Sun glint (modelled), drift of its clouds'+(s.lights?'; city lights brightened':''):'')],
-   sources:[],credits:[saturn?SATURN_SOURCES:SOURCES,...(mapped.length?[['Spacecraft maps',grouped(mapped.flatMap(credits))]]:[])]}
+   sources:[],credits:[saturn?SATURN_SOURCES:SOURCES,...(shown.length?[['Spacecraft data',grouped(shown)]]:[])]}
  }
  // ---- Entry points ------------------------------------------------------------------------------------------------
  function enter(name,pass=false,saved=null,view=null){
