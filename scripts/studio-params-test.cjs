@@ -161,7 +161,7 @@ async function cards(browser){
  const films={
   'planet (model)':()=>cinema.documentary('HD 189733 b'),
   'planet (TESS)':()=>cinema.documentary('GJ 436 b',1650),
-  'planet, possible escape':()=>cinema.documentary('WASP-121 b'),
+  'planet, possible escape':()=>cinema.documentary('HD 149026 b'),
   'system tour with gas and field':async()=>{await cinema.route(['WASP-12','K2-22','WASP-121','HD 189733']);document.getElementById('fxField').click()},
   'director showcase':async()=>{await Tours.ready();document.getElementById('csShowcase').click()},
   'star flyby':async()=>{await visibility.loadBright();const s=visibility.bright.find(s=>s.name==='Vega');cinema.openProject(await FlightStory.create({catalog:'hyg',key:s.h}))},
@@ -195,6 +195,7 @@ async function cards(browser){
    const least=Math.min(...got.card.map(t=>t.size));
    check(got.card.length>0&&!missing.length&&!outside.length&&!squeezed.length&&least>=10,'card: '+name+' '+format+' shows '+want.length+' strings whole (smallest '+least+' px)'+
     (missing.length?' MISSING '+missing[0].slice(0,80):'')+(outside.length?' OUTSIDE '+outside[0].text.slice(0,60):'')+(squeezed.length?' SQUEEZED '+squeezed[0].text.slice(0,60):''));
+   if(name==='planet, possible escape')check(joined.includes('HYPOTHESIS')&&/Possible atmospheric escape of HD 149026 b: not detected, no gas drawn/.test(joined),'card: '+format+' lists the possible escape under Hypothesis');
    const words=got.card.map(t=>t.text).join(' ')+' '+got.m.tag;
    check(!/false.colou?r|illustrative|\bmodel(ed|led)?\b|\bobserved\b/i.test(words.replace(/Magnetic field \(model\)/g,'')),'card: '+name+' '+format+' uses the measured / derived / hypothesis / illustration words ('+(words.match(/false.colou?r|illustrative|\bmodel(ed|led)?\b|\bobserved\b/i)||[''])[0]+')')
   }
