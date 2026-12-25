@@ -41,16 +41,45 @@ const SpaceOrbits=(()=>{
   c.restore();
   return hits
  }
- // The planet's equatorial plane in Space: perpendicular to world +Y, the orbit
- // normal of an ephemeris orbit and the spin axis of Tours.planetFrame({eye,f,r,u}).
- const EQUATOR={a:[1,0,0],b:[0,0,1],n:[0,1,0]};
+ // A planet's spin axis lies on its own orbit normal (zero obliquity assumed),
+ // read from the ephemeris that draws the orbit: the inclination, with the node
+ // horizontal (Ω is not measured, so it is assumed). Body +Y is minus the
+ // angular momentum (tours.js starFrame), so an edge-on orbit keeps world +Y.
+ // Returns {a,b,n}: the equatorial plane (n = body +Y) turned from world axes
+ // by the shortest arc, as starFrame turns a star with a pole.
+ const LEVEL={a:[1,0,0],b:[0,0,1],n:[0,1,0]},tilts=new WeakMap();
+ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ function equator(p){
+  if(typeof SpaceEphemeris==='undefined'||!(p.a>0))return LEVEL;
+  const L=cross(SpaceEphemeris.ellipse(p,0),SpaceEphemeris.ellipse(p,Math.PI/2));
+  const size=hypot(...L);
+  if(!(size>0))return LEVEL;
+  const n=L.map(x=>-x/size),held=tilts.get(p);
+  if(held&&held.n.every((v,i)=>v===n[i]))return held;
+  // Rodrigues turn of world +Y onto n about their common perpendicular.
+  const k=cross(LEVEL.n,n),s=hypot(...k),c=n[1];
+  let eq={...LEVEL,n};
+  if(s>1e-12){
+   const axis=k.map(x=>x/s);
+   const turn=v=>{const x=cross(axis,v),d=dot(axis,v)*(1-c);return v.map((q,i)=>q*c+x[i]*s+axis[i]*d)};
+   eq={a:turn(LEVEL.a),b:turn(LEVEL.b),n}
+  }
+  tilts.set(p,eq);return eq
+ }
+ // The camera as tours.js should see it: starFrame puts the spin axis on world
+ // +Y, so hand it the basis expressed in the body's own axes (a, n, b).
+ function bodyView(eq,eye,f,r,u){
+  if(eq.n===LEVEL.n)return {eye,f,r,u};
+  const local=v=>[dot(v,eq.a),dot(v,eq.n),dot(v,eq.b)];
+  return {eye:local(eye),f:local(f),r:local(r),u:local(u)}
+ }
  // Project a physical ring plane, including foreshortening and the body's
  // cast shadow. Only the optional Sight hypotheses supply dimensions; the
- // plane is the planet's equator, as for the planet's own frame (task 034).
+ // plane is the planet's equator, as for the planet's own frame (tasks 034, 043).
  // The bands, opacity and near side are artistic choices.
- function ringLayer(c,o,rad,study,cam,scale,front){
+ function ringLayer(c,o,rad,study,cam,scale,front,eq){
   if(rad<.35||rad*study.outer>=scale*.99)return;
-  const {cos,sin,PI,acos}=Math,{a,b}=EQUATOR;
+  const {cos,sin,PI,acos}=Math,{a,b}=eq;
   const A=cam(a),B=cam(b),q=o.q;
   // Start on the line where the ring crosses the plane perpendicular to
   // the observer's ray. Near half overlaps the disk, far half goes behind.
@@ -262,21 +291,24 @@ const SpaceOrbits=(()=>{
    if(!p.radius&&trueSize)return;
    if(rad<.12||rad>8*max(w,h))return;
    if(x+rad*5<0||x-rad*5>w||y+rad*5<0||y-rad*5>h)return;
-   if(p.star){(p.companion?Binary.sun:Tours.sun)(c,p,x,y,rad,seconds,{eye,f,r,u,model});return}
+   // A star off the barycentre (binary.js) is seen along its own line of
+   // sight, so its frame takes the eye relative to that star (task 043).
+   if(p.star){(p.companion?Binary.sun:Tours.sun)(c,p,x,y,rad,seconds,{eye:sub(eye,xyz),f,r,u,model});return}
    const phase=max(-1,min(1,dot(xyz,sub(xyz,eye))/(o.depth*hypot(...xyz))));
    const light=angle(q,cam(xyz)),cycle=period(p),t=cycle>0?days/cycle:0;
    const local=PlanetPhysics.local(p,xyz);
    if(effects&&p===focus&&rad>=2&&PlanetPhysics.profile(p).mode){
     const prior=position(p,days-(cycle||0)*.00005);
     const back=angle(q,cam(sub(prior,xyz)));
-    PlanetPhysics.trace(c,p,x,y,rad,light,back,t,local.ratio)
+    PlanetPhysics.trace(c,p,x,y,rad,light,back,t,local.ratio,phase)
    }
-   if(study)ringLayer(c,o,rad,study,cam,scale,false);
-   // Same camera as the star, seen from the planet: its spin axis follows the view
-   // (tasks 032, 034). starFrame takes the eye relative to the body, so a planet
-   // away from the star passes eye - position, not the eye relative to the star.
-   Tours.world(c,p,x,y,rad,t,phase,light,local.temp,model.star,hypot(...xyz),{eye:sub(eye,xyz),f,r,u});
-   if(study)ringLayer(c,o,rad,study,cam,scale,true);
+   const eq=equator(p);
+   if(study)ringLayer(c,o,rad,study,cam,scale,false,eq);
+   // Same camera as the star, seen from the planet: its spin axis lies on its
+   // own orbit normal and follows the view (tasks 032, 034, 043). starFrame takes
+   // the eye relative to the body, not the eye relative to the star.
+   Tours.world(c,p,x,y,rad,t,phase,light,local.temp,model.star,hypot(...xyz),bodyView(eq,sub(eye,xyz),f,r,u));
+   if(study)ringLayer(c,o,rad,study,cam,scale,true,eq);
    if(rad<14){
     c.save();c.globalAlpha*=.43*(1-ramp((rad-4)/10));
     circle(x,y,rad);c.strokeStyle='#bddeff';c.lineWidth=1;c.stroke();c.restore()
@@ -339,5 +371,5 @@ const SpaceOrbits=(()=>{
   c.restore();
   return hits.map(({p,x,y,r})=>({p,x,y,r}))
  }
- return {position,range,draw,equator:EQUATOR}
+ return {position,range,draw,equator}
 })();

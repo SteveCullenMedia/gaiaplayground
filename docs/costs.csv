@@ -44,3 +44,4 @@ date_utc,task,attempt,model,effort,minutes,cost_usd,gate,note
 2026-12-22 15:49,040,,opus,high,,6,pass,est
 2026-12-23 07:43,041,,sonnet,medium,,1.5,pass,est
 2026-12-25 21:12,045,,sonnet,medium,,3,pass,est
+2026-12-25 21:24,043,,sonnet,high,,5,pass,est
