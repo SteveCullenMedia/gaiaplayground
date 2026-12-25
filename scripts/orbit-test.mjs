@@ -273,10 +273,13 @@ await import('./escape-test.cjs')
 await import('./panel-science-test.cjs')
 await import('./flight-director-test.cjs')
 await import('./studio-sound-test.cjs')
-await import('./studio-mux-test.cjs')
-// The suites below run their synchronous parts back to back (tens of seconds under load) before any timer fires, which
-// tripped the mux suite's 15 s wall-clock stall limit. It needs about 0.1 s of running timers: give it those first.
-await new Promise(r=>setTimeout(r,1500))
+// In its own process: it has a 15 s wall-clock stall limit, and the suites here share one event loop that their synchronous
+// parts can block for longer than that.
+{
+ const {spawnSync}=await import('node:child_process'),{fileURLToPath}=await import('node:url');
+ const r=spawnSync(process.execPath,[fileURLToPath(new URL('./studio-mux-test.cjs',import.meta.url))],{stdio:'inherit'});
+ if(r.status!==0)throw Error('studio-mux-test failed ('+(r.status??r.signal)+')')
+}
 
 await import('./host-population-test.cjs')
 await import('./observed-film-test.cjs')
