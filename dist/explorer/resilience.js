@@ -140,3 +140,87 @@
   note(replay.hidden?'Graphics restored.':'Graphics restored. Reload the larger sample under Advanced.')
  });
 })();
+
+// Task 044: the Sol map budget's view of the screen. SolMaps counts and releases decoded maps; only the page knows
+// what is being drawn, when it is safe to release the renderer's copies, and where to say that a map is missing.
+(()=>{
+ if(typeof Sol==='undefined')return;
+ // Every body drawn is "on screen" for this frame. Preload draws use a near-zero scale and do not count.
+ const draw=Sol.draw;
+ Sol.draw=(c,p,...rest)=>{
+  const m=c?.getTransform?.(),scale=m?Math.hypot(m.a,m.b||0):1;
+  if(typeof SolMaps!=='undefined'&&p?.id&&scale>.01)SolMaps.touch(p.id);
+  return draw(c,p,...rest)
+ };
+ const wire=()=>{
+  if(typeof SolMaps==='undefined'||!SolMaps.onPressure)return;
+  // Drop every renderer copy; what is on screen asks for its map again as it is redrawn. Never during a film or a
+  // recording: playback and export must draw the same pixels at the same time.
+  const releaseMaps=()=>{
+   if(record||stillShot||cinema?.active)return false;
+   if(typeof SolSpace!=='undefined')SolSpace.release();
+   Sol.release();
+   dirty=true;observatory?.layout();
+   return true
+  };
+  SolMaps.onPressure(releaseMaps);
+  SolMaps.onRecover(releaseMaps);
+  // In a film only the subject needs more than 1024 (SolSpace.filmReady's own rule; its frame drawing asks for 2048
+  // for every planet in view). Holding the others to 1024 keeps the film inside the budget in any scrubbing order.
+  const get=SolMaps.get;
+  SolMaps.get=(body,size,o)=>{
+   const film=cinema?.active&&cinema.project(false)?.sol;
+   if(film){const most=film.kind==='body'&&body===film.body?2048:1024;o={...o,maxTier:Math.min(o?.maxTier||most,most)}}
+   return get.call(SolMaps,body,size,o)
+  };
+  // A film starts its maps from an empty budget, so which size each body gets does not depend on the visit so far.
+  if(typeof SolSpace!=='undefined'){
+   const load=SolSpace.filmReady;let pending=null,token='';
+   SolSpace.filmReady=s=>{
+    if(!SolSpace.valid(s)||SolSpace.isSettled(s))return load(s);
+    const next=s.kind+':'+s.body;
+    if(pending&&token===next)return pending;
+    SolSpace.release();Sol.release();
+    token=next;
+    const done=()=>{pending=null};
+    pending=load(s);pending.then(done,done);
+    return pending
+   }
+  }
+  // The "map unavailable" line. Shown only in views that draw the Solar System.
+  const line=document.createElement('div'),text=document.createElement('span'),retry=document.createElement('button');
+  line.id='mapStatus';line.hidden=true;line.setAttribute('role','status');
+  line.style.cssText='position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:calc(env(safe-area-inset-bottom,0px) + 116px);z-index:40;display:flex;gap:10px;align-items:center;max-width:min(92vw,560px);padding:6px 8px 6px 12px;border-radius:10px;background:#0b1626ee;border:1px solid #6b5a33;color:#ffe2a8;font:13px/1.35 Inter,system-ui,sans-serif';
+  retry.type='button';retry.textContent='Retry';
+  retry.style.cssText='min-width:44px;min-height:36px;border-radius:8px;border:1px solid #6b5a33;background:transparent;color:inherit;font:inherit';
+  retry.onclick=()=>{SolMaps.recover()};
+  line.append(text,retry);
+  // "Jupiter", or "Earth night" for a layer other than the surface colour.
+  const names=list=>list.map(f=>f.body[0].toUpperCase()+f.body.slice(1)+(f.layer==='color'?'':' '+f.layer)).join(', ');
+  const shown=list=>list.some(f=>f.layer==='color')?' Surface shown is an illustration.':' Shown without '+(list.length>1?'these layers.':'this layer.');
+  let timer=null;
+  const show=()=>{
+   const s=SolMaps.status(),down=s.manifest==='unavailable';
+   const any=down||s.failed.length||s.refused.length;
+   if(any&&!timer)timer=setInterval(show,1000);
+   if(!any&&timer){clearInterval(timer);timer=null}
+   const view=typeof Explorer!=='undefined'?Explorer.top():'';
+   const hide=!any||!['space','systems','studio'].includes(view);
+   if(line.hidden!==hide)line.hidden=hide;
+   if(hide)return;
+   // Above the bottom controls; in Studio those are the timeline, so there it sits above the preview.
+   const studio=view==='studio';
+   Object.assign(line.style,studio?{top:'calc(env(safe-area-inset-top,0px) + '+(innerHeight>innerWidth?192:70)+'px)',bottom:'auto',left:'10px',right:'auto',margin:'0'}:
+    {top:'auto',bottom:'calc(env(safe-area-inset-bottom,0px) + 116px)',left:'0',right:'0',margin:'0 auto'});
+   const say=down?'Map list unavailable. Surfaces shown are illustrations.':
+    s.failed.length?'Map unavailable: '+names(s.failed)+'.'+shown(s.failed):
+    'Map not loaded (memory limit): '+names(s.refused)+'.'+shown(s.refused);
+   if(text.textContent!==say)text.textContent=say;
+   retry.hidden=!down&&!s.failed.length
+  };
+  document.body.append(line);
+  SolMaps.onStatus(show);show()
+ };
+ // sol-maps.js and sol-space.js load after this file.
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',wire);else wire()
+})();
