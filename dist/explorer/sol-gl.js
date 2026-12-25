@@ -213,15 +213,17 @@ void main(){
   try{
    const w=img.width||img.naturalWidth,h=img.height||img.naturalHeight,one=MONO.has(layer),t=gl.createTexture();
    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);store();
-   one?gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,img):gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,img);
+   const put=mono=>mono?gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,img):gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,img);
+   // A browser that will not put an image in a one-channel texture gets a four-channel one; the shader reads red either way.
+   put(one);if(one&&gl.getError()!==gl.NO_ERROR)put(false);
    gl.generateMipmap(gl.TEXTURE_2D);
    wrap(gl.TEXTURE_2D,[[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.REPEAT],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]);
    if(aniso&&limit===Infinity)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-   if(gl.getError()!==gl.NO_ERROR){gl.deleteTexture(t);return false}
+   if(gl.getError()!==gl.NO_ERROR){gl.deleteTexture(t);if(layer==='color')fail('map upload');return false}
    let set=sheets.get(id);if(!set)sheets.set(id,set=new Map());
    if(set.has(layer))gl.deleteTexture(set.get(layer).t);
    set.set(layer,{t,w,h,bytes:bytesOf(layer,w,h)});return true
-  }catch(e){return false}
+  }catch(e){if(layer==='color')fail('map upload',e);return false}
  }
  let blank=null;
  function empty(){
@@ -314,7 +316,8 @@ void main(){
   try{
    const [,,L,xy]=key.split('/'),r=await fetch(base+id+'-'+kind+'/'+L+'/'+xy+'.webp');
    if(!r.ok)throw Error('tile '+r.status);
-   img=await createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});
+   const blob=await r.blob();
+   try{img=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}catch{img=await createImageBitmap(blob)}
    if(mine===serial&&state==='ready')place(key,kind,id,img)
   }catch{stats.failed++;missing.set(key,Date.now()+30000)}
   finally{img?.close?.();if(busy.get(key)===mine)busy.delete(key);pump();if(mine===serial)onChange?.('tile')}
@@ -351,11 +354,11 @@ void main(){
  const kindOf=(id,k)=>id==='earth'?3:id==='moon'?4:AIRLESS.includes(k)?0:GAS.includes(k)?1:2;
  // While the view changes, the picture may drop resolution to keep up, judged by the time between draws; when it stops,
  // one more draw at full resolution follows. Films and stills (detail: false) never take this path, so they repeat.
- let quality=1,limit=Infinity,last=0,pose='',lively=false,settle=null;
+ let quality=1,limit=Infinity,last=0,ended=0,pose='',lively=false,settle=null;
  function pace(q,now){
   const next=[q.id,q.r,q.x,q.y,...q.V,...q.R,q.L[0]].join(),gap=now-last,changed=next!==pose;last=now;pose=next;
   if(!changed)return lively=false;
-  const near=gap<(lively?900:250);            // a slow frame inside a gesture is still the gesture
+  const near=now-ended<250;                   // idle time since the last picture, so a slow one still counts as motion
   if(near&&lively){quality=gap>34?max(.3,quality*.8):gap<20?min(1,quality*1.05):quality}
   lively=near||q.moving;
   if(lively&&!q.moving){clearTimeout(settle);settle=setTimeout(()=>onChange?.('tile'),170)}
@@ -400,7 +403,7 @@ void main(){
    gl.drawArrays(gl.TRIANGLES,0,3);
    if(!checked){if(gl.getError()!==gl.NO_ERROR)return fail('first frame check');checked=true}
    c.drawImage(canvas,0,canvas.height-p.h,p.w,p.h,p.x0,p.y0,p.cw,p.ch);
-   stats.draws++;stats.pixels=p.w*p.h;return {width:p.w,height:p.h}
+   ended=performance.now();stats.draws++;stats.pixels=p.w*p.h;return {width:p.w,height:p.h}
   }catch(e){return fail('draw',e)}
  }
  const drift=days=>{const d=(days||0)*DRIFT;return d-floor(d)};

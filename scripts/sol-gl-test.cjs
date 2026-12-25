@@ -103,6 +103,11 @@ assert.equal(G.drift(9856.5),G.drift(9856.5));assert(G.drift(1)>0&&G.drift(1)<.0
   await gp.evaluate(()=>{window.__lose=SolGL.context().getExtension('WEBGL_lose_context');__lose.loseContext()});
   const drawn=want=>gp.waitForFunction(w=>{observatory.invalidate();return Sol.surface('earth').kind==='map'&&!!Sol.canvas('earth')?.gpu===w&&(w||Sol.canvas('earth')?.width>8)},want,{timeout:20000});
   await drawn(false);await gp.evaluate(()=>__lose.restoreContext());await drawn(true);
+  // A browser that refuses the colour map on the GPU still shows the spacecraft map, drawn by the CPU.
+  const bad=await browser.newPage({viewport:{width:640,height:480},reducedMotion:'reduce'});
+  await bad.addInitScript(()=>{const f=WebGL2RenderingContext.prototype.texImage2D;WebGL2RenderingContext.prototype.texImage2D=function(...a){if(a.at(-1) instanceof ImageBitmap)throw new TypeError('refused');return f.apply(this,a)}});
+  await bad.goto(base+'?system=Earth&close=1');
+  await bad.waitForFunction(()=>typeof Sol!=='undefined'&&typeof SolGL!=='undefined'&&SolGL.status().state==='failed'&&Sol.surface('earth').kind==='map'&&Sol.canvas('earth')&&!Sol.canvas('earth').gpu,null,{timeout:30000});await bad.close();
   assert.deepEqual(errors,[]);
   console.log('sol gl (software graphics, not a device): GPU and CPU stills agree, mean difference of 255: '+report.join(', ')+'; lights off by default, saved in link, view and film; zoom reads each map once; map memory '+(z.peak/1048576).toFixed(0)+' of '+(z.limit/1048576)+' MB')
  }finally{await browser.close();server.close()}
