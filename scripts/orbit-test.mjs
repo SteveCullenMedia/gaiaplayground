@@ -230,6 +230,35 @@ await import('./space-flight-test.cjs')
 await import('./space-ephemeris-test.cjs')
 await import('./transit-geometry-test.cjs')
 await import('./planner-test.cjs')
+// Research on Safari (task 045): the native Intl path and an older-Safari stand-in (no shortOffset, hourCycle ignored) agree.
+{
+ const src=readFileSync('dist/explorer/research/site.js','utf8')
+ const Real=Intl.DateTimeFormat
+ const Old=function(locale,opt={}){
+  if(opt.timeZoneName==='shortOffset')throw new RangeError('unsupported')
+  const {hourCycle,...rest}=opt;return new Real(locale,rest)
+ }
+ const load=intl=>new Function('Intl',src+';return Site')({DateTimeFormat:intl})
+ const modern=load(Real),old=load(Old)
+ const times=[Date.UTC(2026,11,21,4),Date.UTC(2026,11,21,5),Date.UTC(2026,6,1,0,30),Date.UTC(2026,2,8,7,59)]
+ for(const zone of ['America/New_York','America/Phoenix','Europe/London','Asia/Kolkata','Australia/Sydney','Pacific/Chatham','UTC'])for(const t of times){
+  for(const k of ['localDate','tonight','offset','stamp'])assert.equal(old[k](t,zone),modern[k](t,zone),k+' '+zone)
+  assert.equal(old.format(t,zone),modern.format(t,zone),zone)
+ }
+ assert.equal(old.localDate(Date.UTC(2026,11,21,5),'America/New_York'),'2026-12-21')// local midnight
+ assert.equal(old.offset(times[0],'Asia/Kolkata'),'UTC+5:30')
+ assert.equal(modern.stamp(times[0],'America/New_York'),'2026-12-21 04:00 UTC · local 2026-12-20 23:00 UTC−5 (America/New_York)')
+ assert.equal(modern.stamp(times[0],'Not/AZone'),'2026-12-21 04:00 UTC')
+ assert.equal(load(function(){throw new RangeError('x')}).format(times[0],'UTC'),'2026-12-21 04:00 UTC')
+ // Next observable window: skips blocked and started windows, gives up after the span.
+ const day=864e5,ev=(p,n)=>({p,n,mid:n*day,start:n*day-1000,ok:n%5===0}),e={p:{period:1},n:3}
+ assert.equal(modern.nextWindow(e,0,{},0,ev).n,5)
+ assert.equal(modern.nextWindow(e,0,{},5*day,ev).n,10)
+ assert.equal(modern.nextWindow(e,12,{},0,ev).n,15)
+ assert.equal(modern.nextWindow(e,0,{},0,(p,n)=>({...ev(p,n),ok:false})),null)
+ assert.equal(modern.nextWindow({p:{},n:0},0,{},0,ev),null)
+ console.log('Safari Intl fallback and next-window search passed')
+}
 await import('./planet-art-test.cjs')
 await import('./sol-maps-test.cjs')
 await import('./stellar-test.cjs')

@@ -28,6 +28,7 @@ async function main([w,h],route){
  const geo={calls:0},noop=()=>{},store=new Map(),location=new URL('https://localhost/explorer/research/'+route);
  const ctx=createContext({document,Math,Date:FixedDate,console,performance,innerWidth:w,innerHeight:h,devicePixelRatio:1,location,history:{replaceState:noop},navigator:{onLine:true,geolocation:{getCurrentPosition(ok){geo.calls++;ok({coords:{latitude:-33.8688,longitude:151.2093}})}}},Image:class extends Image{set src(f){super.src=readFileSync('dist/'+f)}},URLSearchParams,URL,Blob,Response,DecompressionStream,AbortController,TextEncoder,TextDecoder,atob,btoa,setTimeout:(fn,ms)=>ms===30000?0:setTimeout(fn,ms),clearTimeout,setInterval,clearInterval,requestAnimationFrame:noop,addEventListener:noop,MutationObserver:window.MutationObserver,matchMedia:()=>({matches:true}),localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},fetch:async f=>new Response(readFileSync((f.startsWith("/")?"dist":"dist/explorer/research/")+String(f).split('?')[0]))});
  ctx.window=ctx;ctx.self=ctx;ctx.parent=ctx;ctx.scrollTo=noop;
+ if(route.includes('hd189733b'))runInContext(require('./url-module.cjs').source,Object.assign(ctx,{URLSearchParams}),{filename:'url'});
  const downloads=[]
  ctx.URL=class extends URL{static createObjectURL(blob){downloads.push(blob);return 'blob:test'}}
  cv.toDataURL=function(){return this.buf.toDataURL('image/png')}
@@ -103,6 +104,15 @@ async function main([w,h],route){
  }
  const practice=route.includes('TRAPPIST');
  console.log(w,route,val('planet'),val('total'))
+ if(route.includes('hd189733b')){
+  // Task 045: the Explorer parser folds the planet name, and the plan offers the next observable window in UTC and local.
+  assert.equal(val('planet'),'HD 189733 b')
+  assert.match(val('zoneLabel'),/America\/New_York · UTC−5/);assert.match(val('timing'),/ UTC · /)
+  assert.match(val('logLabel'),/UTC · local .*\(America\/New_York\)/)
+  const before=val('night');el('nextWindow').onclick()
+  assert.match(val('alert'),/Next observable window/);assert.notEqual(val('night'),before);assert.match(val('summary'),/Full window above/)
+  console.log('Folded name, local and UTC times and next observable window passed');return
+ }
  if(!practice){
  click('tab-finder');await wait(100);assert.match(val('fieldInfo'),/Gaia DR3/)
  click('tab-plan')
@@ -159,4 +169,4 @@ async function main([w,h],route){
  }
 }
 // The page's own timers keep the process alive, so exit explicitly once every route has passed.
-(async()=>{await main([705,245],'?target=HD%20189733%20b&cycle=2621&tab=light&archive=1');await main([705,245],'?site=1');if(process.env.ARCHIVE_ONLY)process.exit(0);await main([705,245],'?target=HD%20189733%20b&tab=simulator');await main([310,245],'?target=TRAPPIST-1%20b&tab=simulator');await main([600,245],'');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)})
+(async()=>{await main([705,245],'?target=HD%20189733%20b&cycle=2621&tab=light&archive=1');await main([705,245],'?site=1');await main([705,245],'?target=hd189733b');if(process.env.ARCHIVE_ONLY)process.exit(0);await main([705,245],'?target=HD%20189733%20b&tab=simulator');await main([310,245],'?target=TRAPPIST-1%20b&tab=simulator');await main([600,245],'');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)})
