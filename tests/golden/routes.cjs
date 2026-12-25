@@ -54,6 +54,11 @@ module.exports=[
  {name:'flyby-toi1338-binary',url:'/explorer/?flyby=TOI-1338%20A',controls:['#exploreTab','#studioTab'],gl:true},
  {name:'flyby-toi1338-frame',same:'flyby-toi1338-binary',shot:frame},
  {name:'research-plan',url:'/explorer/research/?tab=plan',controls:['#exploreTab','#researchLink','#studioTab'],frameControls:{match:'/research/',selectors:['#date','#tonight','#fortnight','#browse']}},
+ // Task 050: the Earth Transit Zone view. It does not depend on the date; reduced motion hides its Play button.
+ {name:'research-etz',url:'/explorer/research/?etz=1',controls:['#exploreTab','#researchLink','#studioTab'],frameControls:{match:'/research/',selectors:['#etzStrip','#etzIn','#etzAll']},
+  // Scrolled so the zoomed band and its controls are in the picture.
+  after:async page=>{const f=page.frames().find(f=>f.url().includes('/research/'));await f.waitForSelector('#etzList li button');
+   await f.evaluate(()=>document.querySelector('.etz-zoom').scrollIntoView({block:'end'}));await page.waitForTimeout(300)}},
  {name:'playground-root',url:'/',controls:['#launchStudio','#search','#sky','#local','#plus']},
  // Task 038. The Sun on its IAU pole and Carrington longitude at CLOCK, Titan's haze, Saturn's moons at their
  // mean-element places, and one close-up with spacecraft maps: Earth, compared only after SolMaps has its manifest and

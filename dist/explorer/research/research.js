@@ -173,12 +173,13 @@ for(const [name,tools] of Object.entries(groups)){
 $('siteHint').after($('setup'));
 put('siteHint',s.sample?'Sample site and telescope · set your own site below':'Your site · stored on this device only');$('siteCard').hidden=!!read('site',null);
 function memo(){
- if(!catalog.length)return;
+ if(!catalog.length||etzShown())return;
  if(e&&$('notes').value!==(logs.find(l=>l.name===e.p.name&&l.n===e.n)?.notes||''))store('draft.'+e.p.name+'.'+e.n,$('notes').value.slice(0,8000));
  try{sessionStorage.setItem('gx.plan',JSON.stringify({date:$('date').value,days:$('days').value,query:$('query').value,order:$('order').value,tab,activeNight,planet:(comparison?.previous||e)?.p.name,cycle:(comparison?.previous||e)?.n,scroll:$('results').scrollTop,observation:comparison?.name,visit:comparison?.cycle,top:scrollY,ref:overlay?.cycle}))}catch{}
 }
 window.canReplace=()=>canSwitch()&&(!['csv','fits','watch','sim'].includes(kind)||confirm('Changing targets replaces the current measurements. Save this session first if you need them. Continue?'));
-window.activeTarget=()=>e?.p?{planet:e.p.name,host:e.p.host,cycle:filmCycle()}:null;
+// In the Earth Transit Zone view the target is the selected planet host, if any: it is what the Explorer chip names.
+window.activeTarget=()=>etzShown()?(etz.selected?.host?{planet:etz.selected.planets[0],host:etz.selected.host,cycle:null}:null):e?.p?{planet:e.p.name,host:e.p.host,cycle:filmCycle()}:null;
 window.savePlan=memo;addEventListener('pagehide',memo);setInterval(()=>{if(!document.hidden&&parent.Desk?.researching)memo()},1200);
 $('uncompare').onclick=()=>{
  const prior=comparison;comparison=null;show('comparison',false);
@@ -1094,8 +1095,29 @@ for(const [id,k] of [['halfPeriod',.5],['twicePeriod',2]])$(id).onclick=()=>{
 };
 $('scanPeriod').onclick=()=>{try{$('period').value=Astrometry.period(userSeries?.rows||data).toFixed(6);phase();put('varStatus',$('varStatus').textContent+' · Candidate sinusoidal period. Inspect aliases and harmonics.')}catch(err){toast(err.message)}};
 
+// ---- Who can see Earth transit? (task 050, ../earth-transit-zone.js). It takes the planner's place; the planner keeps
+// its state underneath. ?etz=1 opens it directly.
+let hostFile=null,etz=null;
+const hostList=()=>hostFile||=fetch('/hosts7.json').then(r=>r.json()).catch(()=>[]);
+const etzShown=()=>!!etz&&!etz.box.hidden;
+function showEtz(on){
+ if(on&&!etz){
+  etz=EarthTransitZone.mount(document.querySelector('main'),{hosts:hostList(),sight:typeof Sightlines==='undefined'?{}:Sightlines,
+   explorer:()=>{try{return parent!==window&&parent.ExplorerNav?parent:null}catch{return null}}});
+  etz.back.onclick=()=>showEtz(false)
+ }
+ if(!etz)return;
+ if(on){pauseSim();stopBlink()}else etz.stop();
+ etz.box.hidden=!on;document.body.classList.toggle('etz-view',on);
+ // A reload of this tab comes back to the same view.
+ try{sessionStorage.setItem('gx.etz.open',on?'1':'')}catch{}
+ if(on){etz.draw();scrollTo(0,0)}else if(e)draw()
+}
+$('etzOpen').onclick=()=>showEtz(true);
+// The Sol card in Systems opens this view in a Research page that is already loaded.
+window.showEarthTransitZone=()=>showEtz(true);
 async function init(){
- const [archive,systemList,tics]=await Promise.all([fetch('targets.json').then(r=>r.json()),fetch('/hosts7.json').then(r=>r.json()).catch(()=>[]),fetch('tess.json').then(r=>r.json()).catch(()=>({}))]);
+ const [archive,systemList,tics]=await Promise.all([fetch('targets.json').then(r=>r.json()),hostList(),fetch('tess.json').then(r=>r.json()).catch(()=>({}))]);
  missionIndex=tics;show('browse',!!missionIndex['HD 189733 b']?.cycles);
  catalog=archive.records.map(Lab.target);hosts=new Set(systemList.map(h=>h.name));
  put('credit','NASA Exoplanet Archive · '+catalog.length+' selected planets · '+archive.date+'   /   ESA Gaia DR3 · Astronomy Engine');
@@ -1133,6 +1155,8 @@ async function init(){
  }
  if(q.has('tab')&&Object.hasOwn(pages,q.get('tab')))tab=q.get('tab');
  refresh();
+ let reopen=false;try{reopen=!!sessionStorage.getItem('gx.etz.open')}catch{}
+ if(q.has('etz')||reopen&&!q.has('target')&&!q.has('tab'))showEtz(true);
  if(savedPlan&&!picked){
   const v=events.find(v=>v.p.name===savedPlan.planet&&v.n===savedPlan.cycle);
   if(v){activeNight=savedPlan.activeNight||'';select(v)}
