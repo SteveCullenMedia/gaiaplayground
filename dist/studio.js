@@ -286,7 +286,7 @@ cinema=(()=>{
    if(dirty){draw();overlay(nowAt)}
    if(+getEl('Tier').value!==requested)getEl('Tier').value=requested;
    const info=tiers[requested],loadingNow=previewStars||tier!==requested;
-   write('Budget',loadingNow?(loading?'Loading '+Math.floor(loaded*100/info.n)+'%':'Starter preview · select a sample to retry'):'Within '+fmtN(info.radius)+' ly · ~'+info.mb+' MB');
+   write('Budget',loadingNow?(loading?'Loading '+Math.floor(loaded*100/info.n)+'%':'Starter preview · select a sample to retry'):'Within '+fmtN(info.reach||info.radius)+' ly · ~'+info.mb+' MB');
    write('Status',loadingNow?'Loading stars…':sampleTitle(starCount)+(fastDraw&&(detailFraction<1||quality<1)?' · Adaptive preview':' · Full detail'));
    getEl('Output').disabled=loadingNow
   }catch(e){console.warn(e);if(gl)graphicsFallback();else{exit();note('The camera was interrupted. Please reopen Studio.')}}
