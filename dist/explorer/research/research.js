@@ -25,8 +25,14 @@ for(const [id,[t,low,high]] of Object.entries(params)){
 const defaults={city:'Columbus, OH',lat:39.9612,lon:-82.9988,zone:'America/New_York',scope:'Seestar S50',ap:50,width:.73,height:1.29,sec:20,pad:45,cut:25,noise:1.5};
 let s=read('site',null)||{...defaults,sample:true},dateTouched=false,catalog=[],hosts=new Set(),events=[],e,tab='plan',data=[],origin='',kind='',userSeries,partner,fields,stars=[],logs=read('logs',[]);
 let picked=null,allView=false,now=Date.now(),allPlanets={},allSystems=[];
-const url=new URL(location.href),q=url.searchParams;
-const time=(t,opt={hour:'2-digit',minute:'2-digit'})=>new Intl.DateTimeFormat('en-US',{timeZone:s.zone,...opt}).format(t);
+// Explorer owns the one URL parser and name folding (ExplorerURL in navigation.js). Research runs in its frame and
+// borrows both; opened alone with ?embedded it reads its own address.
+const url=new URL(location.href);
+const U=(()=>{try{return parent.ExplorerURL||null}catch{return null}})();
+const q=U?U.read(url.search,url.hash).params:url.searchParams;
+const nameKey=n=>U?U.norm(n):String(n).toLowerCase();
+const catalogName=(names,input)=>names.find(n=>n===input)||names.find(n=>nameKey(n)===nameKey(input))||input;
+const time=(t,opt)=>Site.format(t,s.zone,opt);
 const clock=t=>time(t)+' '+Site.offset(t,s.zone);
 const dayname=t=>time(t,{weekday:'short',month:'short',day:'numeric'});
 const iso=t=>new Date(t).toISOString();
@@ -42,7 +48,7 @@ $('cancel').onclick=()=>$('settings').close();
 // The browser is asked for a location only from a tap on one of these buttons, never on load.
 function locate(done,say){
  if(!navigator.geolocation)return say('Location unavailable. Type a place or coordinates.');
- say('Locating…');navigator.geolocation.getCurrentPosition(({coords})=>done([+coords.latitude.toFixed(5),+coords.longitude.toFixed(5),Intl.DateTimeFormat().resolvedOptions().timeZone]),()=>say('Location unavailable. Type a place or coordinates.'),{timeout:12000})
+ say('Locating…');navigator.geolocation.getCurrentPosition(({coords})=>done([+coords.latitude.toFixed(5),+coords.longitude.toFixed(5),Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC']),()=>say('Location unavailable. Type a place or coordinates.'),{timeout:12000})
 }
 $('locate').onclick=()=>locate(a=>{$('city').value='Custom';setSite(a);put('fix','Check your local time zone.')},t=>put('fix',t));
 function chooseSite(x,message){
@@ -202,7 +208,7 @@ function select(v,force=false){
  const changed=!same(e,v)||force;
  const keepCurve=force&&same(e,v)&&kind!=='demo';
  for(const id of ['plan','finder','frames','log','team','series'])show('tab-'+id,!v.practice);
- show('save',!v.practice);$('csv').hidden=true;
+ show('save',!v.practice);show('nextWindow',!v.practice);$('csv').hidden=true;
  $('csv').parentElement.hidden=!!v.practice;
  if(v.practice&&!['simulator','light','other'].includes(tab))tab='simulator';
  e=v;list();const p=e.p;if(!v.practice)predict();
@@ -212,8 +218,10 @@ function select(v,force=false){
 
 
  pairs('stats',[[p.estimate?'Estimated depth':'Published depth',fmt(p.depth,2)+'%'],['Transit length',fmt(e.half*2,0)+' min'],['Timing ±1σ',fmt(e.err,1)+' min'],['Min. altitude',e.alt===-90?'—':fmt(e.alt,0)+'°']]);
- pairs('timing',[['Start session',e.start],['Ingress',e.mid-e.half*min],['Egress',e.mid+e.half*min],['End session',e.end]].map(([t,x])=>[t+' · '+time(x,{day:'numeric',month:'short'}),time(x)]));
- put('zoneLabel',s.zone+' · '+Site.offset(e.mid,s.zone));put('sky','Moon '+fmt(e.moon,0)+'° away at midpoint · '+s.pad+' min baseline per side');
+ $('timing').replaceChildren(...[['Start session',e.start],['Ingress',e.mid-e.half*min],['Egress',e.mid+e.half*min],['End session',e.end]].map(([t,x])=>{
+  const d=node('div','');d.append(node('span',t+' · '+time(x,{day:'numeric',month:'short'})),node('strong',time(x)),node('small',iso(x).slice(11,16)+' UTC · '+iso(x).slice(5,10)));return d
+ }));
+ put('zoneLabel','Local: '+s.zone+' · '+Site.offset(e.mid,s.zone));put('sky','Moon '+fmt(e.moon,0)+'° away at midpoint · '+s.pad+' min baseline per side');
  const issues=[!e.practice&&!e.ok?badge(e)+': '+(Site.why(e,s.cut).join('; ')||'outside your limits')+'.':'',e.end<now?'Past event.':e.start<now?'Session has already started.':'',e.sun>-12?'Twilight or daylight overlaps the session.':'',e.alt<s.cut?'Target falls below your altitude limit.':'',e.err>10?'Large timing uncertainty. Check current predictions.':'',e.moon<30?'Nearby Moon.':'',p.depth<Lab.scatter(p,s)?'Modeled single-frame scatter exceeds the dip. Inspect the simulation.':''].filter(Boolean);
  put('warning',issues.join(' ')||'Clear of the selected horizon and twilight limits. Check weather and detector saturation.');
  put('coords','Copy RA '+fmt(p.ra,5)+'°  Dec '+fmt(p.dec,5)+'°');
@@ -256,6 +264,13 @@ function eclipse(p){
 }
 function stamp(ms){return iso(ms).slice(0,19).replace(/[-:]/g,'')+'Z'}
 const campaign=()=>location.origin+'/explorer/research/?target='+encodeURIComponent(e.p.name)+'&cycle='+e.n;
+$('nextWindow').onclick=()=>{
+ if(!e||e.practice||!canSwitch())return;
+ const from=Date.now(),v=Site.nextWindow(e,Math.ceil((Lab.bjd(from,e.p,s)-e.p.epoch)/e.p.period),s,from,Lab.event);
+ if(!v)return toast('No observable window for '+e.p.name+' from this site in the next year.');
+ clearTimeout(searchTimer);picked=v;$('date').value=Site.tonight(v.mid,s.zone);dateTouched=true;refresh();
+ toast('Next observable window: '+dayname(v.mid)+' · '+clock(v.mid))
+};
 $('calendar').onclick=()=>download(safe(e.p.name)+'.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Cullen Studios//Gaia Explorer//EN','BEGIN:VEVENT','UID:'+safe(e.p.name)+'-'+e.n+'@thecullenstudios.com','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(e.start),'DTEND:'+stamp(e.end),'SUMMARY:'+e.p.name+' transit session','DESCRIPTION:Check forecast and ephemeris. Includes baseline.','URL:'+campaign(),'END:VEVENT','END:VCALENDAR',''].join('\r\n'),'text/calendar');
 $('share').onclick=()=>copy(campaign());
 const cyan='#92ebdd',gold='#ffcc8b',purple='#b6a4ff',ink='#afc3d9';
@@ -346,7 +361,7 @@ function png(id,txt){
  const src=$(id),c=document.createElement('canvas');c.width=Math.max(760,src.width);c.height=src.height+95;
  const ctx=c.getContext('2d');ctx.fillStyle='#08111f';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(src,(c.width-src.width)/2,90);
  ctx.fillStyle=cyan;ctx.font='bold 23px sans-serif';ctx.fillText(e.p.name+'   ·   '+txt,18,32,c.width-36);
- ctx.fillStyle=ink;ctx.font='18px sans-serif';ctx.fillText('Gaia Explorer   /   '+iso(e.mid).slice(0,16)+' UTC   /   '+(id==='flux'&&kind==='tess'?origin:s.scope),18,63,c.width-36);
+ ctx.fillStyle=ink;ctx.font='18px sans-serif';ctx.fillText('Gaia Explorer   /   '+Site.stamp(e.mid,s.zone)+'   /   '+(id==='flux'&&kind==='tess'?origin:s.scope),18,63,c.width-36);
  c.toBlob(b=>b&&download(safe(e.p.name+'-'+txt)+'.png',b))
 }
 $('graphSave').onclick=()=>png('flux',(synthetic()?'SIMULATED':kind==='tess'?'TESS':'IMPORTED')+' · Model / mean'+(overlay?' / '+overlay.label:''));
@@ -653,10 +668,10 @@ function reopen(l){
 function loadEntry(){
  const match=logs.find(l=>l.name===e.p.name&&l.n===e.n);
  $('notes').value=read('draft.'+e.p.name+'.'+e.n,null)??match?.notes??'';put('save',match?'Open log':'Save session');
- put('logLabel',e.p.name+' · '+iso(e.mid).slice(0,16)+' UTC · '+s.scope);
+ put('logLabel',e.p.name+' · '+Site.stamp(e.mid,s.zone)+' · '+s.scope);
  const out=$('entries');out.replaceChildren();
  for(const l of logs){
-  const a=node('div','');a.append(node('p',l.name+' · '+iso(l.mid).slice(0,16)+' UTC\n'+l.summary+'\n'+l.notes),
+  const a=node('div','');a.append(node('p',l.name+' · '+Site.stamp(l.mid,s.zone)+'\n'+l.summary+'\n'+l.notes),
    button(l.rows?'Open curve':'Open',()=>reopen(l)),
    ...l.rows&&l.name===e.p.name?[button('Compare',()=>{
     const series=Lab.reduce(seriesRows(l),e,l.correct,l.bin);
@@ -789,7 +804,7 @@ async function browse(name,auto=false){
   optionsForArchive();
   $('tessPlanet').value=name;
   $('visitDate').replaceChildren(...visits.map((v,i)=>{
-   const o=node('option',iso(Lab.event(p,v.cycle,s).mid).slice(0,16).replace('T',' ')+' UTC · '+v.cycle);o.value=i;return o
+   const t=Lab.event(p,v.cycle,s).mid,o=node('option',iso(t).slice(0,16).replace('T',' ')+' UTC · local '+time(t,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' '+Site.offset(t,s.zone)+' · '+v.cycle);o.value=i;return o
   }));
   $('visitDate').value=String(Math.max(0,at));
   if(!$('archive').open)$('archive').showModal();
@@ -1096,13 +1111,14 @@ async function init(){
  }
  $('practiceName').oninput=suggestions;suggestions();
  $('switchTarget').onclick=()=>{
-  const n=names.find(n=>n.toLowerCase()===$('practiceName').value.trim().toLowerCase());
-  if(!n)return toast('Select a planet from the suggestions.');
+  const n=catalogName(names,$('practiceName').value.trim());
+  if(!names.includes(n))return toast('Select a planet from the suggestions.');
   if(canSwitch())location.assign('./?target='+encodeURIComponent(n)+'&tab=simulator')
  };
- const p=catalog.find(a=>a.name===q.get('target'));
- if(!p&&Object.hasOwn(allPlanets,q.get('target'))){
-  const name=q.get('target'),info=allPlanets[name],host=allSystems.find(a=>a.planets.includes(name))?.name;
+ const asked=q.has('target')?catalogName(names,q.get('target')):null;
+ const p=catalog.find(a=>a.name===asked);
+ if(!p&&Object.hasOwn(allPlanets,asked)){
+  const name=asked,info=allPlanets[name],host=allSystems.find(a=>a.planets.includes(name))?.name;
   const ratio=info.r&&info.rs?100*(info.r*.0091577/info.rs)**2:0;
   const use=ratio>0&&ratio<15;
   const body={name,host,mag:10,band:'V',depth:use?ratio:1,period:info.period||1,hours:2,estimate:true,ra:0,dec:0};
