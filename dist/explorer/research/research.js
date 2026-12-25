@@ -736,7 +736,7 @@ function record(plan){
  logs=copy;store('draft.'+e.p.name+'.'+e.n,null);loadEntry();toast('Session saved locally')
 }
 $('saveCurve').onclick=()=>record(false);
-$('record').onclick=()=>{choice=e.p.name;record(false)};$('save').onclick=()=>{choice=e.p.name;if($('save').textContent==='Save session')record(true);goto('log')};
+$('record').onclick=()=>record(false);$('save').onclick=()=>{if($('save').textContent==='Save session')record(true);goto('log')};
 $('backup').onclick=()=>download('Gaia-observing-log.json',JSON.stringify(logs),'application/json');
 input('restore',t=>{
  const list=JSON.parse(t);if(!Array.isArray(list)||list.length>2000||list.some(l=>!l||!catalog.some(p=>p.name===l.name&&Math.abs(p.epoch+l.n*p.period-2461500)<9000)||!Number.isInteger(l.n)||!Number.isFinite(l.mid)||Math.abs(l.mid)>3e12||typeof l.notes!=='string'||typeof l.summary!=='string'))throw Error('Invalid log file.');
