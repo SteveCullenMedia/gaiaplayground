@@ -31,16 +31,52 @@ const Site=(()=>{
   const nearby=best<=250;
   return {lat:+lat.toFixed(5),lon:+lon.toFixed(5),zone:nearby?places[near][2]:(deviceZone||'UTC'),city:'Custom',note:nearby?'Time zone taken from '+near+'. Check it in Observing setup.':'Time zone taken from this device. Check it in Observing setup.'}
  }
- const localDate=(t,zone)=>new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(t);
- const localHour=(t,zone)=>+new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'2-digit',hourCycle:'h23'}).format(t);
+ // Safari: older versions reject some Intl options (timeZoneName:'shortOffset' before 15.4) or ignore hourCycle.
+ // Every zone-dependent format goes through here; numbers are read from formatToParts, never from a locale's layout.
+ const make=opt=>{try{return new Intl.DateTimeFormat('en-US',opt)}catch{return null}};
+ function format(t,zone,opt={hour:'2-digit',minute:'2-digit'}){
+  let f=make({timeZone:zone,...opt});
+  if(!f){const {timeZoneName,hourCycle,...plain}=opt;f=make({timeZone:zone,...plain,...hourCycle==='h23'?{hour12:false}:{}})}
+  // Last resort, labelled as what it is.
+  return f?f.format(t):new Date(t).toISOString().slice(0,16).replace('T',' ')+' UTC'
+ }
+ // Wall clock at the site as numbers. Throws for an unknown zone, like Intl itself.
+ function parts(t,zone){
+  const f=new Intl.DateTimeFormat('en-US',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+  const p=Object.fromEntries(f.formatToParts(t).map(x=>[x.type,+x.value]));
+  p.hour%=24;// some engines write midnight as 24
+  return p
+ }
+ const two=n=>String(n).padStart(2,'0');
+ const localDate=(t,zone)=>{const p=parts(t,zone);return p.year+'-'+two(p.month)+'-'+two(p.day)};
+ const localHour=(t,zone)=>parts(t,zone).hour;
  // The planner's "tonight": the site's local calendar date, except that the small hours still belong to the night that began the evening before.
  const tonight=(t,zone)=>localDate(t-(localHour(t,zone)<8?day:0),zone);
  // "UTC−5", "UTC+11", "UTC+5:30", "UTC".
  function offset(t,zone){
   try{
    const v=new Intl.DateTimeFormat('en-US',{timeZone:zone,timeZoneName:'shortOffset'}).formatToParts(t).find(x=>x.type==='timeZoneName')?.value||'';
-   return v.replace(/^GMT/,'UTC').replace(/^UTC[+−-]0(:00)?$/,'UTC').replace('-','−')
+   if(/^(GMT|UTC)/.test(v))return v.replace(/^GMT/,'UTC').replace(/^UTC[+−-]0(:00)?$/,'UTC').replace('-','−')
+  }catch{}
+  // No shortOffset: work it out from the wall clock.
+  try{
+   const p=parts(t,zone),m=Math.round((Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute)-Math.floor(t/60000)*60000)/60000),n=Math.abs(m);
+   return 'UTC'+(m?(m<0?'−':'+')+Math.floor(n/60)+(n%60?':'+two(n%60):''):'')
   }catch{return ''}
+ }
+ // "2026-12-21 04:00 UTC · local 2026-12-20 23:00 UTC−5 (America/New_York)". UTC always; local only if the zone is usable.
+ function stamp(t,zone){
+  const utc=new Date(t).toISOString().slice(0,16).replace('T',' ')+' UTC';
+  try{const p=parts(t,zone);return utc+' · local '+localDate(t,zone)+' '+two(p.hour)+':'+two(p.minute)+' '+offset(t,zone)+' ('+zone+')'}catch{return utc}
+ }
+ // The first window after `after` (a cycle number) that clears the limits and has not started, within `span` days.
+ function nextWindow(e,first,s,now,event,span=365){
+  if(!(e?.p?.period>0))return null;
+  for(let n=Math.max(e.n+1,first);;n++){
+   const v=event(e.p,n,s);
+   if(!(v.mid<=now+span*day))return null;
+   if(v.ok&&v.start>=now)return v
+  }
  }
  // Why a window cannot be used. Mirrors the conditions that already decide `ok` in science.js; the model is untouched.
  function why(e,limit){
@@ -65,6 +101,6 @@ const Site=(()=>{
   const practice=all.filter(v=>v.practice),real=all.filter(v=>!v.practice);
   return [...practice,...real.filter(v=>v.ok),...real.filter(v=>!v.ok)]
  }
- return {places,parsePlace,localDate,tonight,offset,why,moonNote,arrange}
+ return {places,parsePlace,format,parts,localDate,tonight,offset,stamp,nextWindow,why,moonNote,arrange}
 })();
 if(typeof module!=='undefined')module.exports=Site;
