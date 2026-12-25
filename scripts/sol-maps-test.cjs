@@ -15,7 +15,8 @@ function webpSize(file){
  if(f==='VP8X')return [b.readUIntLE(24,3)+1,b.readUIntLE(27,3)+1];
  throw Error('webp '+f)
 }
-const listed=new Set(['manifest.json']),totals={};
+const listed=new Set(['manifest.json','saturn-rings.js']), // the ring profile is a script (task 049)
+ totals={};
 let layers=0;
 for(const [body,{layers:L}] of Object.entries(manifest.bodies))for(const [layer,e] of Object.entries(L)){
  layers++;
@@ -43,8 +44,9 @@ const sw=fs.readFileSync(path.join(__dirname,'../dist/explorer/sw.js'),'utf8');
 assert(sw.includes('/explorer/sol/manifest.json'));
 for(const f of listed)if(f.endsWith('-1024.webp'))assert(sw.includes('/explorer/sol/'+f),f+' should be offline');
 assert(!/sol\/[^']*-(2048|4096)\.webp/.test(sw),'2048/4096 tiers must stay out of the offline pack');
-// Uranus and Neptune have no global map; Saturn has no verified primary-source map yet. They stay null, never invented.
-for(const b of ['uranus','neptune','saturn'])assert(!manifest.bodies[b],b+' must not carry an unsourced map');
+assert(sw.includes('/explorer/sol/saturn-rings.js'),'the ring profile works offline');
+// Uranus and Neptune have no global map. They stay null, never invented.
+for(const b of ['uranus','neptune'])assert(!manifest.bodies[b],b+' must not carry an unsourced map');
 
 (async()=>{
  const SolMaps=require('../dist/explorer/sol-maps.js');
@@ -87,7 +89,10 @@ for(const b of ['uranus','neptune','saturn'])assert(!manifest.bodies[b],b+' must
  const night=await SolMaps.get('earth',400,{layer:'night',dpr});assert(night);
  assert.deepEqual(SolMaps.layers('earth').sort(),['clouds','color','night']);
  assert(SolMaps.credit('moon')&&/LRO/.test(SolMaps.credit('moon')));
- assert.equal(SolMaps.credit('saturn'),null);
+ // Saturn (task 049): the PDS Cassini map, its date, its missing latitudes and the turned label are all stated.
+ assert.match(SolMaps.credit('saturn'),/Cassini ISS.*11 Aug 2011.*Trammell.*PDS/);assert.match(SolMaps.info('saturn').url,/10\.17189\/rkkb-6y30/);
+ assert.match(SolMaps.info('saturn').note,/2011.*No data near the poles.*filled with smooth tone.*label/);
+ assert.equal(SolMaps.credit('uranus'),null);assert.equal(SolMaps.tierFor('saturn',3000,'color',{dpr}),2048,'no 4096 for Saturn');
  assert.equal(SolMaps.info('venus').licence.includes('Public domain'),true);
  assert(/radar/i.test(SolMaps.info('venus').note),'Venus must be labelled radar');
  await SolMaps.release('earth');assert(big.closed&&night.closed);

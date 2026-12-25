@@ -73,7 +73,7 @@ const TargetInspector=(()=>{
   v.append(t);row.append(cls('span','hp-k',label),v);box.append(row)
  }
  // What each row of Sol.facts is. A label not listed here gets no tag rather than a guessed one.
- const SOL_TAGS={'Distance now':['derived'],'Axial tilt':['measured','derived'],...Object.fromEntries(['Radius','Effective temperature','Spectral type','Sidereal rotation','Equatorial radius','Polar radius','Mass','Spin pole (IAU 2015)','Orbits','Orbital period','Semimajor axis','Eccentricity','Inclination','Mean temperature','Moons','Radius','Radii','Visual geometric albedo','Drawn rotation'].map(k=>[k,['measured']])),
+ const SOL_TAGS={'Distance now':['derived'],'Axial tilt':['measured','derived'],...Object.fromEntries(['Radius','Effective temperature','Spectral type','Sidereal rotation','Equatorial radius','Polar radius','Mass','Spin pole (IAU 2015)','Orbits','Orbital period','Semimajor axis','Eccentricity','Inclination','Mean temperature','Moons','Radius','Radii','Visual geometric albedo','Drawn rotation','Ring credit'].map(k=>[k,['measured']])),
   'Tilt to the ecliptic':['measured','derived'],'Disk centre from Earth':['derived'],Position:['derived'],'Spots drawn':['illustration']};
  // The sunspot row carries its month in the label.
  const solTags=label=>SOL_TAGS[label]||(label.startsWith('Sunspot number')?['measured']:[]);

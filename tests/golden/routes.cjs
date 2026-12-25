@@ -8,6 +8,16 @@ const deck=['#deck','#dest-sky','#dest-space','#dest-earth','#dest-systems','#xS
 const measured=async page=>{await page.waitForFunction(()=>typeof HostParams!=='undefined'&&HostParams.applied('planets'),null,{timeout:15000})};
 const field=async page=>{await measured(page);await page.evaluate(()=>document.getElementById('sysField').click());await page.waitForTimeout(300)};
 const frame=page=>page.evaluate(()=>document.getElementById('space').toDataURL('image/png'));
+const mapsIn=id=>async page=>{
+   await page.evaluate(()=>SolMaps.ready());
+   // The frozen clock drives drawing, and drawing asks for the maps: step it until they are in use.
+   for(let i=0;i<60;i++){
+    await page.clock.runFor(200);
+    if(await page.evaluate(id=>{const held=SolMaps.cached().filter(x=>x.key.startsWith(id+'/'));return Sol.surface(id).kind==='map'&&held.length===SolMaps.layers(id).length&&held.every(x=>x.loaded)},id))return;
+    await page.waitForTimeout(150)
+   }
+   throw Error(id+' maps did not load')
+  };
 module.exports=[
  {name:'sky',url:'/explorer/',controls:deck,
   // The first-run welcome card covers the sky on a fresh profile. Dismiss it so the golden shows the sky itself.
@@ -67,17 +77,9 @@ module.exports=[
  {name:'systems-sol-titan',url:'/explorer/?system=Titan&close=1&maps=0',controls:[...deck,'#sysPlay','#sysSeek']},
  {name:'systems-sol-saturn-moons',url:'/explorer/?system=Saturn&close=1&maps=0',controls:[...deck,'#sysPlay','#sysSeek'],
   after:async page=>{for(let i=0;i<5;i++)await page.click('#obMinus')}},
- {name:'systems-sol-earth-maps',url:'/explorer/?system=Earth&close=1',controls:[...deck,'#sysPlay','#sysSeek'],
-  after:async page=>{
-   await page.evaluate(()=>SolMaps.ready());
-   // The frozen clock drives drawing, and drawing asks for the maps: step it until they are in use.
-   for(let i=0;i<60;i++){
-    await page.clock.runFor(200);
-    if(await page.evaluate(()=>{const held=SolMaps.cached().filter(x=>x.key.startsWith('earth/'));return Sol.surface('earth').kind==='map'&&held.length===SolMaps.layers('earth').length&&held.every(x=>x.loaded)}))return;
-    await page.waitForTimeout(150)
-   }
-   throw Error('Earth maps did not load')
-  }},
+ // Task 049: Saturn's Cassini cloud map with the measured rings.
+ {name:'systems-sol-earth-maps',url:'/explorer/?system=Earth&close=1',controls:[...deck,'#sysPlay','#sysSeek'],after:mapsIn('earth')},
+ {name:'systems-sol-saturn-maps',url:'/explorer/?system=Saturn&close=1',controls:[...deck,'#sysPlay','#sysSeek'],after:mapsIn('saturn')},
  // Sol in Space and in a Studio film (task 039), frozen CLOCK, real ephemeris, maps=0. The naked-eye sky (HYG) must
  // have loaded; the film frame is Saturn's sunlit rings at t = 0.6.
  {name:'space-sol-overview',url:'/explorer/?space=Solar%20System&maps=0',controls:['#exploreTab','#studioTab','[data-sh=select]','[data-sh=play]'],gl:true,
