@@ -408,8 +408,9 @@ const SolSpace=(()=>{
  }
  const SOURCES=['Ephemeris, body data and stars','Positions: Astronomy Engine, Don Cross, MIT licence (github.com/cosinekitty/astronomy). Radii, rotation, rings: NASA NSSDCA Planetary Fact Sheets (nssdc.gsfc.nasa.gov/planetary/factsheet). '+
   'Spin poles: IAU WGCCRE 2015, Archinal et al. 2018 (doi:10.1007/s10569-017-9805-5). Stars: HYG 4.1, David Nash, CC BY-SA 4.0 (github.com/astronexus/HYG-Database).'];
- // Saturn's moons are drawn beside Saturn and in their own films; their positions are not astro.js.
- const SATURN_MOONS=['Saturn\u2019s moons','Orbits: JPL SSD Planetary Satellite Mean Elements, SAT441 (ssd.jpl.nasa.gov/sats/elem), phases fitted to JPL Horizons (ssd.jpl.nasa.gov/horizons). Mean-element approximation, not an ephemeris.'];
+ // Saturn's moons are drawn beside Saturn and in their own films; their positions are not astro.js. The credit joins the
+ // sources paragraph: a block of its own pushed the map credits off the closing card.
+ const SATURN_SOURCES=[SOURCES[0],SOURCES[1]+' Saturn\u2019s moons: JPL SSD mean elements (SAT441), fitted to JPL Horizons.'];
  function provenance(film,t){
   const s=film.sol,q=shot(s,t),ids=cast(s),mapped=ids.filter(surface),plain=(s.kind==='tour'?TOUR:[s.body]).filter(id=>!surface(id)).map(id=>row(id).name);
   const saturn=ids.some(id=>id==='saturn'||Sol.MOON[id]?.el);
@@ -417,7 +418,7 @@ const SolSpace=(()=>{
    observed:['Radii, oblateness, rotation and spin poles'+(mapped.length?'; spacecraft surface maps':'')+'; naked-eye star positions'],
    derived:['Positions, spin and sunlight direction from '+date(s.at)+', time-lapse'+(saturn?'; Saturn\u2019s moons: mean-element approximation':'')],
    illustrated:['Light and shading, atmospheres, the Sun\u2019s surface, enlarged bodies in wide shots'+(plain.length?'; surface of '+plain.join(', '):'')+(mapped.includes('earth')?'; Earth\u2019s clouds (art-directed)':'')],
-   sources:[],credits:[SOURCES,...(saturn?[SATURN_MOONS]:[]),...(mapped.length?[['Spacecraft maps',grouped(mapped.flatMap(credits))]]:[])]}
+   sources:[],credits:[saturn?SATURN_SOURCES:SOURCES,...(mapped.length?[['Spacecraft maps',grouped(mapped.flatMap(credits))]]:[])]}
  }
  // ---- Entry points ------------------------------------------------------------------------------------------------
  function enter(name,pass=false,saved=null,view=null){

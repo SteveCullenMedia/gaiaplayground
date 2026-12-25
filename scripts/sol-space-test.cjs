@@ -65,8 +65,8 @@ assert.match(X.info(by('saturn')).source,/ephemeris \(astro\.js\).*moons: mean-e
 // The film's closing card credits JPL SSD and Horizons whenever Saturn's moons can be on screen, and only then.
 const card=(kind,body)=>X.provenance({sol:{kind,body,at},duration:20},.6);
 for(const [kind,body] of [['tour',null],['body','saturn'],['body','titan'],['body','mimas']]){
- const p=card(kind,body),line=p.credits.find(c=>/Saturn/.test(c[0]));
- assert.ok(line&&/JPL SSD/.test(line[1])&&/Horizons/.test(line[1])&&/SAT441/.test(line[1]),'JPL credit in '+(body||'tour'));
+ const p=card(kind,body),line=p.credits[0][1];
+ assert.match(line,/Saturn\u2019s moons: JPL SSD mean elements \(SAT441\), fitted to JPL Horizons/,'JPL credit in '+(body||'tour'));
  assert.match(p.derived[0],/mean-element/)
 }
 for(const body of ['mars','jupiter','europa','moon']){const p=card('body',body);assert.ok(!p.credits.some(c=>/JPL SSD/.test(c[1])),body);assert.doesNotMatch(p.derived[0],/mean-element/)}
@@ -179,6 +179,19 @@ let chromium;try{({chromium}=require('playwright'))}catch{console.log('SKIP: pla
    assert.ok(Math.hypot(m0.b[0]-m1.b[0],m0.b[1]-m1.b[1])>1,'the companion moves');
    assert.equal(turn(m0.b,m1.b),turn(m0.planet,m1.planet),'binary and planet turn the same way');await p.close();
 
+   p=await open('?system=Kepler-16%20b');await p.waitForFunction(()=>observatory.active&&window.__text.has('Star A')&&window.__text.has('Star B'),null,{timeout:40000});
+   assert.match(await p.textContent('#sysInfo'),/Doyle et al\. 2011/);await p.close();
+
+   // A screened 'possible escape' planet (none detected, no gas drawn) is not labelled as illustrated gas.
+   p=await open('?system=51%20Peg%20b');await p.waitForFunction(()=>observatory.active&&/Possible escape/.test(document.getElementById('obScale').textContent),null,{timeout:40000});
+   const line=await p.textContent('#obScale');assert.match(line,/hypothesis, not detected, no gas drawn/);assert.doesNotMatch(line,/Illustrative gas/);
+   assert.equal(await p.textContent('#cueName'),'51 Peg b  ·  Possible escape (hypothesis)');assert.doesNotMatch(await p.textContent('#cueText'),/False color/);
+   assert.ok(await p.isDisabled('#sysEffects'));
+   await p.evaluate(()=>{window.__text.clear();document.getElementById('obSnap').click()});
+   assert.ok((await text(p)).includes('51 Peg b · Possible escape (hypothesis, not detected) · no gas drawn · Illustration'),'snapshot line');await p.close();
+   // A detected outflow keeps its label.
+   p=await open('?system=WASP-69%20b');await p.waitForFunction(()=>observatory.active&&/Illustrative gas/.test(document.getElementById('obScale').textContent),null,{timeout:40000});await p.close();
+
    // The light curve names the limb law it is computed with.
    p=await open('?system=WASP-12%20b&transit=1');await p.waitForFunction(()=>/Claret 2017 limb law/.test(document.getElementById('obScale').textContent),null,{timeout:40000});
    assert.equal(await p.textContent('#uRead'),'quadratic (star)');
@@ -187,7 +200,7 @@ let chromium;try{({chromium}=require('playwright'))}catch{console.log('SKIP: pla
   };
   const [one,two,,unique]=await Promise.all([film(),again(),travel(),exported()]);
   await tidy();
-  console.log('ok   Browser: Sun named and selected; Space opens on a moon (reload, tabs) with its own caveat and Inspector card; circumbinary pair; limb law named');
+  console.log('ok   Browser: Sun named and selected; Space opens on a moon (reload, tabs) with its own caveat and Inspector card; circumbinary pair; escape hypothesis and limb law named');
   assert.equal(two.out[0],one.out[1],'same frame hash in a separate page load');assert.deepEqual(errors,[]);
   console.log('ok   Browser: film frames repeat across order, epoch, page load; export twice identical (180 frames, '+unique+' distinct); Systems > Space > Studio > Back > Sky > Space keeps Saturn');
   console.log('     960x540 film frames, SwiftShader host under parallel load, not a device: overview '+one.ms[0]+' ms, Earth '+one.ms[1]+' ms, Saturn '+one.ms[2]+' ms');

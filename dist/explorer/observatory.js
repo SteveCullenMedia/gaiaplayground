@@ -62,7 +62,7 @@ observatory=(()=>{
   g.font='13px Inter';
   if(scene===orbitScene&&view<2&&!body.star){
    const info=PlanetPhysics.profile(body);
-   g.fillText(body.name+' · '+(effects&&info.mode?info.status+' · false color':info.title)+' · Illustration',20,55,w-40)
+   g.fillText(body.name+' · '+(info.mode==='possible'?info.status+' (hypothesis, not detected) · no gas drawn':effects&&info.mode?info.status+' · false color':info.title)+' · Illustration',20,55,w-40)
   }
   g.fillText($('obScale').textContent,20,h-36,w-40);g.fillText(scene.credit,20,h-15,w-40);
   image.toBlob(b=>save(b,'png'))
@@ -338,14 +338,14 @@ observatory=(()=>{
   $('filmObject').disabled=!p.star&&!p.a;
   if(!world)return;
   if(model.sol){put('cueName',p.name+'  ·  '+(p.dwarf?'Dwarf planet':p.moon?'Moon':'Planet')+(p.approx?' · mean elements':' · measured'));put('cueText',view===1?'View orbit':'Close approach');return}
-  const m=PlanetPhysics.profile(p),show=effects&&m.mode;
+  const m=PlanetPhysics.profile(p),possible=m.mode==='possible',show=effects&&m.mode&&!possible;
   const link=$('physicalSource'),url=study?.source||m.source;link.hidden=!url;
   if(url)link.href=url;
   put('physicalTitle',m.status||m.heat||m.label);
   put('physicalInfo',PlanetPhysics.describe(p)+' Textures and rotation are illustrative.');
-  $('sysEffects').disabled=!m.mode;on('sysEffects',!!show);
+  $('sysEffects').disabled=!m.mode||possible;on('sysEffects',!!show);
   $('sysNear').hidden=!(p.ecc>.05&&p.period);
-  put('cueName',p.name+'  ·  '+(show?m.status:m.ratio?PlanetPhysics.nice(m.ratio)+'× flux swing':m.heat||m.label));
+  put('cueName',p.name+'  ·  '+(show?m.status:possible?m.status+' (hypothesis)':m.ratio?PlanetPhysics.nice(m.ratio)+'× flux swing':m.heat||m.label));
   $('worldCue').disabled=!p.radius&&view!==1;
   $('worldCue').title=view===1?'Return to the full orbit':'View this planet up close';
   put('cueText',(show?'False color  ·  ':'')+(view===1?'View orbit':p.radius?'Close approach':'Radius unavailable'));
@@ -760,8 +760,9 @@ observatory=(()=>{
   c.fillStyle='#adcedc';c.fillRect(19,h-53,length,1);c.fillRect(19,h-56,1,7);c.fillRect(19+length,h-56,1,7);
   textLine(fmt(bar)+' AU',length+27,h-49,'#c6d6e6','left',12);
   if(model.sol){put('obScale',(view===1?'True radii (measured)':'Bodies enlarged')+' · '+(Sol.surface(body.star?'earth':body.id).kind==='map'?'spacecraft maps':'illustrative surfaces')+' · measured poles'+(hidden?' · '+hidden.name+' is in front, not drawn':''));return}
+  const escape=!body.star&&PlanetPhysics.profile(body).mode;
   put('obScale',(view===1?'True radii where known':'Bodies enlarged')+(pair?' · Two stars, measured binary orbit':'')+
-   (effects&&!body.star&&PlanetPhysics.profile(body).mode?' · Illustrative '+(PlanetPhysics.profile(body).mode.startsWith('dust')?'dust':'gas'):' · Illustrative surfaces'))
+   (escape==='possible'?' · Possible escape: hypothesis, not detected, no gas drawn · Illustrative surfaces':effects&&escape?' · Illustrative '+(escape.startsWith('dust')?'dust':'gas'):' · Illustrative surfaces'))
  }
  $('closeOrbit').onclick=()=>{
   if(!body.radius)return;
