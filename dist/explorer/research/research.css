@@ -132,7 +132,7 @@ body{padding-top:0}header{display:none}#setup{justify-self:stretch;min-height:44
 #stats small{display:block;font-size:11px;line-height:1.35;color:var(--muted);margin-top:4px}
 /* Phone (review 051 S13): the chosen planet and its answer first, then site and calendar, then the tools. */
 #heroSite{display:none}
-@media(max-width:790px){
+@media(max-width:610px){
  main{display:flex;flex-direction:column}
  main>article{display:contents}
  main>article>*{order:3}
