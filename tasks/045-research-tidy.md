@@ -1,7 +1,7 @@
 ---
 id: 045
 title: Research tidy-up (local time, Safari Intl, next-window link, search toast, free camera URL)
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: medium
