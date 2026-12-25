@@ -102,6 +102,30 @@ async function main([w,h],route){
   console.log('Archive, fit, saved curve restore, cross-cycle overlay and simulation handoff passed')
   return
  }
+ if(route.includes('words=1')){
+  // Task 053: a transiting planet outside the planner list is never called hypothetical, and placeholders are named.
+  const shown=val('night')+' '+val('summary')+' '+val('stats')+' '+val('simTitle')
+  assert.match(val('summary'),/Not in the planner's target list: no observing prediction\. This planet is known to transit\./)
+  assert.doesNotMatch(shown,/hypothetical|no transit|implied/i)
+  assert.match(val('stats'),/NASA Exoplanet Archive/);assert.match(val('stats'),/V magnitude10Placeholder, not measured/)
+  assert.doesNotMatch(val('stats'),/Transit length120 min/,'archive duration, not the old fixed 120 min')
+  assert.equal(ctx.activeTarget().chosen,true,'a linked planet is the user\'s choice')
+  console.log('Practice wording for',val('planet'),'passed');return
+ }
+ if(route.includes('choice=1')){
+  // Task 053: the planner's own pick is not the user's choice; a tap, or the exact name in the search box, is.
+  assert.equal(ctx.activeTarget().chosen,false,'best fit is not chosen')
+  const other=[...el('results').querySelectorAll('button')].find(b=>b.getAttribute('aria-current')!=='true')
+  other.onclick();assert.equal(ctx.activeTarget().chosen,true);const tapped=ctx.activeTarget().planet
+  el('tonight').onclick();await wait(100);assert.equal(ctx.activeTarget().chosen,ctx.activeTarget().planet===tapped)
+  el('query').value='wasp12b';el('query').oninput();await wait(450)
+  assert.equal(ctx.activeTarget().planet,'WASP-12 b');assert.equal(ctx.activeTarget().chosen,true,'exact name in the search box')
+  console.log('Planner auto-picks and user choices are told apart');return
+ }
+ if(route.includes('auto=1')){
+  assert.equal(val('planet'),'TRAPPIST-1 b');assert.equal(ctx.activeTarget().chosen,false,'Explorer\'s pick for a multi-planet star is not chosen')
+  console.log('Explorer pick is not reported as chosen');return
+ }
  const practice=route.includes('TRAPPIST');
  console.log(w,route,val('planet'),val('total'))
  if(route.includes('hd189733b')){
@@ -169,4 +193,4 @@ async function main([w,h],route){
  }
 }
 // The page's own timers keep the process alive, so exit explicitly once every route has passed.
-(async()=>{await main([705,245],'?target=HD%20189733%20b&cycle=2621&tab=light&archive=1');await main([705,245],'?site=1');await main([705,245],'?target=hd189733b');if(process.env.ARCHIVE_ONLY)process.exit(0);await main([705,245],'?target=HD%20189733%20b&tab=simulator');await main([310,245],'?target=TRAPPIST-1%20b&tab=simulator');await main([600,245],'');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)})
+(async()=>{await main([705,245],'?target=HD%20189733%20b&cycle=2621&tab=light&archive=1');await main([705,245],'?site=1');await main([705,245],'?target=hd189733b');for(const n of ['HD%20209458%20b','TRAPPIST-1%20e'])await main([390,800],'?target='+n+'&words=1');await main([705,245],'?choice=1');await main([705,245],'?target=TRAPPIST-1%20b&auto=1');if(process.env.ARCHIVE_ONLY)process.exit(0);await main([705,245],'?target=HD%20189733%20b&tab=simulator');await main([310,245],'?target=TRAPPIST-1%20b&tab=simulator');await main([600,245],'');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)})
