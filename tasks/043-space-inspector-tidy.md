@@ -1,7 +1,7 @@
 ---
 id: 043
 title: Space view and Inspector tidy-up (orbit planes, binary eye, labels, Vega opening)
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
