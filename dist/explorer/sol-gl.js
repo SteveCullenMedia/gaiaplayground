@@ -377,7 +377,9 @@ void main(){
    const ext=(kind===3?1+AIR.top:atmo?1+atmo[3]*3:1)+1.5/(r*(q.dpr||1)),still=q.detail===false,p=plan({...q,ext,quality,moving:still?q.moving:pace(q,performance.now())||q.moving});
    if(!p)return {width:0,height:0};
    const W=min(4096,ceil(p.w/256)*256),H=min(4096,ceil(p.h/256)*256);
-   if(canvas.width<W||canvas.height<H){canvas.width=max(canvas.width,W);canvas.height=max(canvas.height,H);report()}
+   // Views only grow the buffer. A film frame gets its own size, so it repeats to the last bit whatever was drawn before.
+   if(still&&(canvas.width!==W||canvas.height!==H)){canvas.width=W;canvas.height=H;report()}
+   else if(canvas.width<W||canvas.height<H){canvas.width=max(canvas.width,W);canvas.height=max(canvas.height,H);report()}
    const rect=[(p.x0-x)/r,(p.y0-y)/r,(p.x0+p.cw-x)/r,(p.y0+p.ch-y)/r],tiled=q.detail!==false&&TILED[id];
    if(tiled)request(id,q,p.step,rect);
    const e=empty(),bind=(i,t,target)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(target,t)};
@@ -385,6 +387,8 @@ void main(){
    const mine=k=>tiled&&pools.has(k)?page(id,k):null,i1=mine('color'),i2=mine('relief');
    bind(5,i1?pools.get('color').tex:e.a,gl.TEXTURE_2D_ARRAY);bind(6,i2?pools.get('relief').tex:e.a,gl.TEXTURE_2D_ARRAY);
    bind(7,i1||e.t,gl.TEXTURE_2D);bind(8,i2||e.t,gl.TEXTURE_2D);
+   // Clear all of it: scaling the picture into the page can touch the pixels just outside it.
+   gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
    gl.viewport(0,0,p.w,p.h);gl.disable(gl.BLEND);gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,p.w,p.h);gl.useProgram(program);
    gl.uniform4f(slot.rect,rect[0],rect[1],p.step,p.h);
    for(const k of 'RDVL')gl.uniform3fv(slot[k],q[k]);
@@ -496,6 +500,7 @@ void main(){
   upload,has:(id,layer='color')=>!!sheets.get(id)?.has(layer),forget,release,dropTiles,draw,paint,plan,level,visible,drift,
   set onChange(f){onChange=f},setBase(b){base=b},
   status:()=>({state,reason,pending:busy.size+queue.length,placed:[...pools.values()].reduce((n,p)=>n+p.byKey.size,0),levels:[...pools.values()].flatMap(p=>[...p.byKey.keys()]).reduce((o,k)=>{const l=k.split('/').slice(0,3).join('/');o[l]=(o[l]||0)+1;return o},{}),quality,buffer:canvas?[canvas.width,canvas.height]:null,...stats}),
+  context:()=>gl,
   finish:()=>{if(state==='ready')gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))},
   AIR,CAP,TILED,FACES
  }

@@ -188,7 +188,7 @@ const SolSpace=(()=>{
     // zoom tiles: they arrive when they like, and a frame must not depend on that.
     const cs=cos(turn),sn=sin(turn),X=[],Y=[];
     for(const [px,py] of [[0,0],[w,0],[0,h],[w,h]]){const dx=px-x,dy=py-y;X.push(dx*cs+dy*sn);Y.push(dy*cs-dx*sn)}
-    Sol.draw({getTransform:()=>({a:dpr}),drawImage:(...a)=>c.drawImage(...a)},p,0,0,R,pose,day,{moving,front:marker,lights,detail:!exact,box:[min(...X),min(...Y),max(...X),max(...Y)]});
+    Sol.draw({getTransform:()=>({a:dpr}),drawImage:(...a)=>c.drawImage(...a)},p,0,0,R,pose,day,{moving,load:false,front:marker,lights,detail:!exact,box:[min(...X),min(...Y),max(...X),max(...Y)]});
     c.restore()
    }
    seen.push(o)

@@ -377,7 +377,7 @@ const Sol=window.Sol=(()=>{
   m.waits++;
   m.done=Promise.all([m.done,...jobs]).then(()=>{
    m.waits--;if(maps.get(id)!==m)return;
-   if(m.layers.color){m.credit=Object.keys(m.layers).map(l=>SolMaps.credit?.(id,l)).filter(Boolean);tex.delete('m:'+id)}
+   if(m.layers.color){m.credit=(SolMaps.layers?.(id)||['color']).filter(l=>m.layers[l]).map(l=>SolMaps.credit?.(id,l)).filter(Boolean);tex.delete('m:'+id)}
    if(!m.waits)onMap?.(id)
   })
  }
@@ -448,7 +448,7 @@ const Sol=window.Sol=(()=>{
   }
   const dpr=Math.min(2,c.getTransform?.().a||1),cap=typeof SolGL!=='undefined'&&SolGL.own(id)&&maps.get(id)?.layers.color?(opts.moving?220:560):opts.moving?300:680;
   const S=Math.max(8,Math.min(cap,Math.ceil(2*r*ext*dpr))),Rpx=S/(2*ext);
-  want(id,2*r);
+  if(opts.load!==false)want(id,2*r);   // Space and films choose the sizes themselves (sol-space.js)
   const cam=camera(view),F=frame(id,days),E2=cross(F.N,F.M),toB=v=>[dot(v,F.M),dot(v,E2),dot(v,F.N)];
   const hi=Rpx>40,tx=texture(id,hi);
   if(tx.gpu){
@@ -571,10 +571,10 @@ const Sol=window.Sol=(()=>{
   }
   if(p.id==='moon'){
    const q=facing('moon','earth',days);
-   rows.push(['Lit side seen from Earth',(100*lit('moon','earth',days)).toFixed(0)+'% (ephemeris)'],['Libration seen from Earth',(q.lon<0?'−':'+')+Math.abs(q.lon).toFixed(1)+'° in longitude, '+(q.lat<0?'−':'+')+Math.abs(q.lat).toFixed(1)+'° in latitude (derived)'])
+rows.push(['Disk centre from Earth',Math.abs(q.lon).toFixed(1)+'° '+(q.lon<0?'W':'E')+', '+Math.abs(q.lat).toFixed(1)+'° '+(q.lat<0?'S':'N')+' (libration) · '+(100*lit('moon','earth',days)).toFixed(0)+'% lit'])
   }
   const s=surface(p.id);
-  if(s.kind==='map')layerRows(p.id).forEach(q=>rows.push(q));
+  if(s.kind==='map')layerRows(p.id).forEach(([k,v],i)=>rows.push([i?'':'Map credit',k+': '+v]));
   else if(s.missing)rows.push(['Surface',s.missing==='failed'?'Map unavailable (failed to load): procedural illustration':'Map not loaded (memory limit): procedural illustration']);
   else rows.push(['Surface',p.id==='venus'?'Cloud deck: procedural illustration':'Procedural illustration']);
   return rows
