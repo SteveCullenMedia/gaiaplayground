@@ -242,6 +242,7 @@ void main(){
   textures.set(key,entry);
   while(textures.size>LIMIT)drop(textures.keys().next().value);
   if(gl.getError()!==gl.NO_ERROR)throw Error('texture upload');
+  report();
   return entry
  }
  function drop(key){
@@ -249,7 +250,13 @@ void main(){
   if(!e||!gl)return;
   gl.deleteTexture(e.field);gl.deleteTexture(e.art)
  }
- function release(){for(const key of [...textures.keys()])drop(key)}
+ function release(){for(const key of [...textures.keys()])drop(key);report()}
+ // Task 044: this cache's GPU bytes (R32F 4 B/px plus RG8 2 B/px) count against the map budget.
+ function report(){
+  if(typeof SolMaps==='undefined'||!SolMaps.external)return;
+  let n=0;for(const e of textures.values())n+=e.map.width*e.map.height*6;
+  SolMaps.external('planet-gl',n)
+ }
  // Per-frame constants, derived exactly as planet-art.js paint() and the
  // plain branch of tours.js disk() derive them. Exposed for tests.
  function uniforms(o){

@@ -313,6 +313,7 @@ void main(){
   textures.set(key,entry);
   while(textures.size>LIMIT)drop(textures.keys().next().value);
   if(gl.getError()!==gl.NO_ERROR)throw Error('texture upload');
+  report();
   return entry
  }
  function drop(key){
@@ -320,7 +321,13 @@ void main(){
   if(!e||!gl)return;
   gl.deleteTexture(e.field);if(e.wave!==e.field)gl.deleteTexture(e.wave)
  }
- function release(){for(const key of [...textures.keys()])drop(key)}
+ function release(){for(const key of [...textures.keys()])drop(key);report()}
+ // Task 044: this cache's GPU bytes (RGBA16F 8 B/px, plus RG16F 4 B/px for waves) count against the map budget.
+ function report(){
+  if(typeof SolMaps==='undefined'||!SolMaps.external)return;
+  let n=0;for(const e of textures.values())n+=e.map.width*e.map.height*(e.wave===e.field?8:12);
+  SolMaps.external('star-gl',n)
+ }
  // Device pixels for a disk of radius r drawn through ctx. Using the
  // target context's transform (not window.devicePixelRatio) keeps an
  // exported film identical on every display.
