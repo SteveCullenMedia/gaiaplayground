@@ -306,7 +306,7 @@ observatory=(()=>{
   put('sysDays',sight.valid?clock(t):'—');
   put('obScale',!plotArea?'No predicted light curve':(ringsOn?'Ring hypothesis · ':assume?'Demo · ':'')+
    (plotArea.secondary?'Secondary eclipse · demo':plotArea.hidden?'Behind star':plotArea.current>0?(!wide&&sight.contacts[1]!=null&&t<sight.contacts[1]*sight.duration/sight.unit?'Ingress':!wide&&sight.contacts[3]!=null&&t>sight.contacts[3]*sight.duration/sight.unit?'Egress':'In transit'):sight.through?'Outside transit':'Projected orbit')+
-   (w>510?'  ·  '+(wide?'One period':'Time from conjunction')+'  ·  '+lawName(sight):' · '+lawName(sight)))
+   (w>510?'  ·  '+(wide?'One period':'Time from conjunction')+'  ·  Drag to scrub  ·  ':' · Drag curve · ')+lawName(sight))
  }
  function setPhase(x){
   if(!plotArea)return;
