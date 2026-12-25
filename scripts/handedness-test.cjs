@@ -50,6 +50,26 @@ async function pure(){
  const off=16+32*new Uint32Array(out,0,4)[2],v=new Float32Array(out,off,150000*7),ids=new BigUint64Array(out,off+28*150000,150000);let good=0,wrong=0,seen=0;
  for(let i=0;i<150000;i+=97){const p=unit(Array.from(v.subarray(i*7,i*7+3))),g=galactic(healpix(Number(ids[i]>>35n)));seen++;if(dot(p,g)>Math.cos(.1*D))good++;if(dot([p[0],-p[1],p[2]],g)>Math.cos(.1*D))wrong++}
  assert.ok(good/seen>.98&&wrong/seen<.02,'Gaia page: positions agree with the HEALPix cell in the source ID '+[good,wrong,seen]);
+ // 1b. Task 043: the Vega "From the Sun" film opens toward a well-sampled part of the 150,000-star sample, with
+ // the Sun and Vega on the same pixels as the level opening (Sun left, star right).
+ {
+  const hyg=fs.readFileSync(path.join(dist,'hyg-0.bin')),sky7=vm.runInContext('skyMatrix',env),index=+Object.keys(names).find(k=>names[k]==='Vega');
+  const at=j=>sky7.map(r=>dot(r,[0,4,8].map(n=>hyg.readFloatLE(index*36+n+j))));
+  const film=vm.createContext({clamp:(x,l,h)=>Math.min(h,Math.max(x,l)),centerName:o=>o.hyg.name,StarClass:0,StarLink:{valid:()=>true,resolve:async()=>({hyg:{name:'Vega',p:at(0),v:[0,0,0]}})}});
+  vm.runInContext(read('cinema.js')+';'+read('explorer/flight-story.js')+';this.FS=FlightStory',film);
+  const cut=await film.FS.create({catalog:'hyg',key:index}),first=cut.keys[0],star=cut.point.p,d=Math.hypot(...star);
+  const angle=Math.atan2(star[2],-star[0]),lat=Math.atan2(star[1],Math.hypot(star[0],star[2])),level={yaw:angle,pitch:0,bank:-(lat/D-10)*D};
+  const view=(yaw,pitch,bank)=>proj3({yaw,pitch,bank,dist:first.distance,base:[first.x,first.y,first.z],lens:.5/(.92*Math.tan(first.fov*D/2)),W:1280,H:720});
+  const flat=view(level.yaw,level.pitch,level.bank),turned=view(first.yaw*D,first.pitch*D,first.bank*D);
+  for(const p of [[0,0,0],star]){const a=flat.project(p),b=turned.project(p);assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])<1e-6,'Sun and Vega stay put '+[a,b])}
+  assert.ok(turned.project([0,0,0])[0]<turned.project(star)[0],'Sun left, star right');
+  assert.ok(Math.abs(first.distance-d*1.84)<1e-9);
+  // Cells of a 16x9 screen grid holding under 40 % of the mean star count.
+  const sparse=c=>{const cells=new Array(144).fill(0);let n=0;for(let i=0;i<150000;i++){const [x,y]=c.project(v.subarray(i*7,i*7+3));if(x>=0&&x<1280&&y>=0&&y<720){cells[(y/80|0)*16+(x/80|0)]++;n++}}return cells.filter(k=>k<n/144*.4).length};
+  const before=sparse(flat),after=sparse(turned);assert.ok(before>30&&after<=3,'Vega opening faces well-sampled sky: sparse cells '+before+' -> '+after);
+  Object.assign(env,{W:1000,H:760,lens:1});
+  console.log('ok   Vega opening: sparse screen cells (of 144) '+before+' level -> '+after+' turned; Sun and Vega on the same pixels, Sun left')
+ }
  // 2. The camera is right-handed at any pose, bank included, and keeps its eye and aim.
  for(const yaw of [-2,.3,4])for(const pitch of [-1.2,0,.7])for(const bank of [0,.4,-1.3]){
   const c=proj3({yaw,pitch,bank,dist:7,base:[1,2,3]}),x=cross(c.f,c.u);assert.ok(Math.hypot(...x.map((v,i)=>v-c.r[i]))<1e-12,'right = look x up');
