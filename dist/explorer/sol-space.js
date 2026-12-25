@@ -96,7 +96,7 @@ const SolSpace=(()=>{
  // holds 1024 everywhere and raises only close-ups to 2048, at most four such layers a visit. 4096 is never asked for.
  const BIG_LAYERS=4,held=new Map(),TINY={getTransform:()=>({a:1e-6}),drawImage(){},save(){},restore(){}};
  const mapsOn=typeof location==='undefined'||new URLSearchParams(location.search).get('maps')!=='0';
- let gate=0,gated=false,raising=false,big=0;
+ let gate=0,gated=false,raising=false,big=0,visit=0;
  const maps=()=>mapsOn&&typeof SolMaps!=='undefined'?SolMaps:null;
  function guard(){
   const M=maps();if(gated||!M)return;
@@ -118,10 +118,10 @@ const SolSpace=(()=>{
  async function raise(id){
   const M=maps();if(raising||!M||!M.has(id)||held.get(id)!==1024||(id==='venus'&&!Sol.radar))return;
   const n=M.layers(id).length;if(big+n>BIG_LAYERS)return;
-  raising=true;
-  try{if(await images(id,2048)&&held.get(id)===1024){big+=n;prime(id,2048);dirty=true}}finally{raising=false}
+  raising=true;const during=visit;
+  try{if(await images(id,2048)&&during===visit&&held.get(id)===1024){big+=n;prime(id,2048);dirty=true}}finally{raising=false}
  }
- function release(){if(!held.size)return;held.clear();big=0;settled='';Sol.release()}
+ function release(){if(!held.size)return;held.clear();big=0;visit++;settled='';Sol.release()}
  // ---- Drawing. Returns Space's hit list. v: {w,h,eye,f,r,u,scale,ms,seconds,selected,guides,labels,trueSize,moving,...}
  function view(id,eye,at){
   // Sol.draw takes {rotation, tilt}: the direction from the body to the eye, with ecliptic north up.
@@ -129,7 +129,7 @@ const SolSpace=(()=>{
   return {rotation:atan2(e[0],-e[1]),tilt:acos(max(-1,min(1,e[2])))}
  }
  function draw(c,model,v){
-  const {w,h,eye,f,r,u,scale,ms,seconds=0,selected,guides=true,labels=true,trueSize=false,moving=false,exact=false,tier=1024,cx=w/2,cy=h/2}=v;
+  const {w,h,eye,f,r,u,scale,ms,seconds=0,selected,guides=true,labels=true,trueSize=false,moving=false,exact=false,locked=false,tier=1024,cx=w/2,cy=h/2}=v;
   const dpr=max(.25,min(2,abs(c.getTransform?.().a)||1)),short=min(w,h);
   const cam=a=>[dot(a,r),-dot(a,u),dot(a,f)],see=a=>cam(add(a,eye,-1));
   backdrop(c,w,h,v,cx,cy);
@@ -189,7 +189,9 @@ const SolSpace=(()=>{
    if(x+R*3<0||x-R*3>w||y+R*3<0||y-R*3>h||R>8*max(w,h))continue;
    if(p.star){if(R>.12)Tours.sun(c,p,x,y,R,seconds,{eye,f,r,u,model:SUN.model});seen.push(o);continue}
    if(R<.12){seen.push(o);continue}   // too small to draw at real scale: keep its label and its tap target
-   prime(p.id,tier);
+   // Only the subject takes the close-up tier (tierOf): raising another body here reloaded its map mid-export. A film
+   // whose maps are ready (`locked`) asks for none while drawing, so no frame depends on what arrives when.
+   if(!locked)prime(p.id,focus?.p===p?tier:1024);
    const pose=view(p.id,eye,o.xyz),day=daysOf(ms),marker=o.enlarged&&!o.moon&&o.actual<.6;
    if(R<1.6)Sol.draw(c,p,x,y,R,pose,day);
    else{
@@ -314,18 +316,22 @@ const SolSpace=(()=>{
  const tierOf=(s,id)=>s.kind==='body'&&id===s.body?2048:1024;
  let settled='';
  const token=s=>s.kind+':'+s.body,isSettled=s=>settled===token(s);
- // Everything that changes pixels: the naked-eye sky and one fixed map tier per body.
+ // Everything that changes pixels: the naked-eye sky and one fixed map tier for every body the film can draw. Its wide
+ // shots draw every planet, not only the film's own; a map that arrived during an export changed the frames drawn then.
  async function filmReady(s){
   if(!valid(s)||isSettled(s))return;
   stars();await skyWait;
-  const M=maps(),ids=cast(s);
+  // The film's own bodies, every planet, and every moon of the film's own planets (beside Io, Europa is on screen).
+  const M=maps(),own=cast(s),ids=[...new Set([...own,...model().plotted.map(p=>p.id),...model().moons.filter(m=>own.includes(m.parent)).map(m=>m.id)])];
   if(M){
    await M.ready();
    if([...held].some(([id,t])=>!ids.includes(id)||t!==tierOf(s,id)))release();
    Sol.onMap=()=>{dirty=true};
    for(const id of ids)prime(id,tierOf(s,id));
    const ok=await Promise.all(ids.map(id=>id==='venus'?false:images(id,tierOf(s,id))));
-   for(let j=0;j<400&&ids.some((id,i)=>ok[i]&&!surface(id));j++)await new Promise(r=>setTimeout(r,5))
+   // Sol fills a body's layers one at a time (Earth: day, night, clouds); the credit appears once all are read.
+   const read=id=>{const q=Sol.surface(id);return q.kind==='map'&&q.credit.length>0};
+   for(let j=0;j<2000&&ids.some((id,i)=>ok[i]&&!read(id));j++)await new Promise(r=>setTimeout(r,5))
   }
   settled=token(s);dirty=true
  }
@@ -381,7 +387,7 @@ const SolSpace=(()=>{
    c.save();c.globalAlpha=1;c.shadowBlur=0;
    const wide=!q.id||q.d>row(q.id).eq/Sol.AU*400;
    const hits=draw(c,model(),{w,h,cx,cy,eye:q.eye,f:q.f,r:q.r,u:q.u,scale:min(w,h)*.92,ms:q.ms,seconds:t*(film.duration||20),selected:q.id||'Sun',
-    guides:true,labels:titles,top:70,bottom:h-190*k,moving:false,exact:true,tier:q.id&&s.kind==='body'?2048:1024});
+    guides:true,labels:titles,top:70,bottom:h-190*k,moving:false,exact:true,locked:isSettled(s),tier:q.id&&s.kind==='body'?2048:1024});
    const g=c.createLinearGradient(0,h,0,h*.6);g.addColorStop(0,'rgba(1,4,12,.8)');g.addColorStop(1,'rgba(1,4,12,0)');c.fillStyle=g;c.fillRect(0,h*.6,w,h*.4);
    c.textAlign='left';c.textBaseline='alphabetic';
    const {title,rows}=facts(q),credit=credits(q.id);

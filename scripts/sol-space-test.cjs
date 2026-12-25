@@ -116,6 +116,8 @@ let chromium;try{({chromium}=require('playwright'))}catch{console.log('SKIP: pla
     constructor(o){this.o=o;this.state='unconfigured';this.encodeQueueSize=0;this.c=document.createElement('canvas')}configure(){this.state='configured'}
     encode(f){const c=this.c;c.width=320;c.height=180;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(f,0,0,320,180);const d=x.getImageData(0,0,320,180).data;let h=2166136261;for(let i=0;i<d.length;i++)h=Math.imul(h^d[i],16777619);window.__h.push(h>>>0);
      this.o.output({type:'key',timestamp:f.timestamp,byteLength:8,copyTo(){}},{decoderConfig:{description:new Uint8Array([1,2,3])}})}async flush(){}close(){this.state='closed'}}});
+   // Maps of bodies outside the film's own arrive late (they are drawn in its wide opening): export must wait for them.
+   await p.route('**/explorer/sol/*.webp',async r=>{if(!r.request().url().split('/').pop().startsWith('mars'))await new Promise(x=>setTimeout(x,9000));r.continue().catch(()=>{})});
    await p.goto(base+'?film=Mars');await sol(p);
    await p.evaluate(()=>{const s=document.getElementById('csDuration');s.value=6;s.dispatchEvent(new Event('change'))});
    const run=async()=>{
