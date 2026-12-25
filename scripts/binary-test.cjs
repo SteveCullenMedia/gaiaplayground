@@ -139,6 +139,16 @@ for(const name of ['TOI-1338 A','Kepler-453']){
  assert.deepEqual(a,b,'film frames repeat');assert.equal(a.length,2);
  assert.equal(B.drawFilm({},A.Tours.system('Proxima Cen'),1,0,0,1,0,{},project,false,10,10),false);
 }
+// 6b. Task 054: in films the two suns turn the same way as their planets (Orbits.position runs counterclockwise
+// in [x, y]), as in Systems and Space.
+for(const name of Object.keys(B.ORBITS)){
+ const model=A.Tours.system(name);if(!model)continue;
+ const host=model.star.name,P=B.ORBITS[host].P;
+ const xy=d=>B.film(model,d)[1].xy,a=xy(0),b=xy(P/50),p=model.plotted[0];
+ const q=A.Orbits.position(p,0),r=A.Orbits.position(p,p.period/50);
+ assert(a[0]*b[1]-a[1]*b[0]>0,name+': film suns turn counterclockwise');
+ assert(q[0]*r[1]-q[1]*r[0]>0,name+': its planet does too');
+}
 // 7. The shared Orbits module is unchanged in behaviour.
 assert.equal(read('orbits.js'),require('node:child_process').execSync('git show HEAD:dist/orbits.js',{cwd:path.join(__dirname,'..')}).toString(),'dist/orbits.js untouched');
 console.log('binary-test: ok');

@@ -287,19 +287,28 @@ cinema=(()=>{
   if(!waits.length){filmSettled=true;return Promise.resolve()}
   return Promise.allSettled(waits).then(()=>{filmSettled=true})
  }
+ // A pending Play or Preview waits for assets; pause() (a seek, a camera move, another film, leaving) drops it.
+ let waitingPlay=0;
  function pause(){
-  sound?.pause();state.playing=false;last=0;getEl('Play').innerHTML=icon('play');getEl('Play').title='Play';getEl('Play').setAttribute('aria-label','Play');dirty=true
+  waitingPlay++;sound?.pause();state.playing=false;last=0;getEl('Play').innerHTML=icon('play');getEl('Play').title='Play';getEl('Play').setAttribute('aria-label','Play');dirty=true
  }
- function play(){
+ function play(preview=false){
   if(state.playing){pause();return}
-  if(needsHosts()&&!hostData.length){fetchHosts();note('Loading exoplanet hosts. Try Play again shortly.');return}
+  const later=(wait,text)=>{const ticket=++waitingPlay;note(text);wait.then(()=>{if(ticket===waitingPlay&&state.active&&!rendering&&!state.playing)play(preview)})};
+  if(needsHosts()&&!hostData.length)return later(hostsReady(),'Loading exoplanet hosts…');
   // Every asset that changes film pixels must be in place before the first frame so the film is the same whenever it starts.
   const waiting=()=>!filmSettled||solFilm(film)&&!SolSpace.isSettled(film.sol);
-  if(waiting()){const wait=filmReady();if(waiting()){note('Loading measured star data…');wait.then(()=>{if(state.active&&!state.playing)play()});return}}
+  if(waiting()){const wait=filmReady();if(waiting())return later(wait,'Loading measured star data…')}
   commit();if(nowAt>=1)seek(0);
   sound?.play(nowAt,sec,+getEl('Speed').value);
   state.playing=true;last=0;perfLast=0;getEl('Play').innerHTML=icon('pause');
-  getEl('Play').title='Pause';getEl('Play').setAttribute('aria-label','Pause');drawer(false)
+  getEl('Play').title='Pause';getEl('Play').setAttribute('aria-label','Pause');drawer(false);
+  if(preview)watching(true)
+ }
+ // Resolves when the exoplanet host catalog arrives; stays pending if it cannot load (app.js says why).
+ function hostsReady(){
+  fetchHosts();
+  return new Promise(done=>{const check=()=>hostData.length?done():hostLoading?setTimeout(check,100):0;check()})
  }
  function seek(t){nowAt=clamp(t,0,1);changed=false;apply(Cinema.sample(film.keys,nowAt));lookSettings(nowAt);sync()}
  function pins(){
@@ -428,26 +437,34 @@ cinema=(()=>{
  function provenance(t){
   const doc=film.documentary,observed=doc&&film.cycle!=null,point=film.point;
   const hosts=!!(activeLook.hosts||needsHosts());
-  if(solFilm(film))return SolSpace.provenance(film,t);
-  const m={tag:'',observed:[],derived:[],illustrated:[],sources:[]};
+  if(solFilm(film)){const q=SolSpace.provenance(film,t);return {...q,tag:q.tag.replace('Modeled light','Illustration: light').replace('Illustrated surface','Illustration: surface')}}
+  const m={tag:'',observed:[],derived:[],hypothesis:[],illustrated:[],sources:[]};
+  // A possible escape is a screening of catalog values, not a detection, and no gas is drawn for it.
+  const possible=p=>p&&typeof PlanetPhysics!=='undefined'&&PlanetPhysics.profile(p).mode==='possible';
+  const escape=p=>'Possible atmospheric escape of '+p.name+': not detected, no gas drawn';
   if(doc){
    const scene=Documentary.scene(doc,film.cycle),tess=scene?.tess;
    m.sources=observed?['tess','nea','gaia']:['nea','gaia'];
    if(observed){
     m.observed.push('TESS flux samples'+(tess?' (sector '+tess.sector+', cycle '+tess.cycle+', '+tess.rows.length+' points)':'')+', drawn as points on the chart');
-    m.derived.push('Transit model from catalog parameters, drawn as the line');
-    m.tag=t>=.505?'Observed: TESS flux (MAST) · Model: NASA Exoplanet Archive':'Illustration · NASA Exoplanet Archive / Gaia DR4'
+    m.derived.push('Transit curve from catalog parameters, drawn as the line');
+    m.tag=t>=.505?'Measured: TESS flux (MAST) · Derived: NASA Exoplanet Archive':'Illustration · NASA Exoplanet Archive / Gaia DR4'
    }else{
     m.derived.push('Transit curve computed from catalog orbital and stellar parameters');
-    m.tag='Modeled transit · Illustration · NASA Exoplanet Archive / Gaia DR4'
+    m.tag='Derived transit · Illustration · NASA Exoplanet Archive / Gaia DR4'
    }
-   m.illustrated.push('Sky flight, orbital view, star and planet disks (sizes and colours are illustrative)')
+   m.illustrated.push('Sky flight, orbital view, the star’s surface and planet disks, with their sizes and colours');
+   if(possible(scene?.planet))m.hypothesis.push(escape(scene.planet))
   }else if(film.route){
    m.sources=['nea','gaia'];
    m.observed.push('Catalog orbital periods and planet sizes');
    m.illustrated.push('Enlarged bodies, compressed orbits, surfaces and phases');
-   if(film.fx?.Gas)m.illustrated.push('False-color gas and dust where shown');
-   if(film.fx?.Field===true)m.illustrated.push('Magnetic field lines are a model: a measured ZDI dipole tilt where published, else illustrative');
+   if(film.fx?.Gas){
+    m.illustrated.push('Colours of gas and dust where shown');
+    if(typeof Tours!=='undefined')for(const p of new Set(film.route.map((_,i)=>Tours.featured(film,i))))if(possible(p))m.hypothesis.push(escape(p))
+   }
+   if(film.shots?.some(s=>s.clip?.frames.some(a=>a[10]&4)))m.hypothesis.push('Ring system in a recorded camera shot');
+   if(film.fx?.Field===true)m.illustrated.push('Magnetic field lines: a measured ZDI dipole tilt where published, otherwise assumed');
    if(film.shots?.some(s=>s.type==='recording'))m.illustrated.push('Camera paths you recorded in Space');
    m.tag='Illustration · NASA Exoplanet Archive / Gaia DR4'
   }else if(point){
@@ -475,6 +492,35 @@ cinema=(()=>{
   }
   if(line)lines.push(line);return lines
  }
+ // The card's lines at one text size: [text, x, y, font, colour]. Words wrap; no string is shortened.
+ function cardLines(c,w,h,m,body){
+  const tall=h>w,x=tall||w===h?44:72,room=w-2*x,small=Math.max(10,body-3),lines=[];
+  let y=tall?150:body*4;
+  const row=(s,font,color,step)=>{c.font=font;for(const l of wrap(c,s,room,parseFloat(font.match(/([\d.]+)px/)[1]))){lines.push([l,x,y,font,color]);y+=step}};
+  const regular=n=>n+'px Inter, sans-serif',bold=n=>'700 '+n+'px Inter, sans-serif';
+  const title=Math.round((tall?30:36)*Math.min(1,body/17));
+  row('Sources and credits',bold(title),'#f9fbff',body*2.1);
+  row(film.name,bold(body),'#9cecdc',body*2);
+  for(const [label,color,list] of [['Measured','#9cecdc',m.observed],['Derived','#ffdf99',m.derived],['Hypothesis','#ffb4a8',m.hypothesis||[]],['Illustration','#c9b8ff',m.illustrated]]){
+   if(!list.length)continue;
+   row(label.toUpperCase(),bold(body-2),color,body*1.55);
+   for(const s of list)row(s,regular(body),'#e4eef8',body*1.4);
+   y+=body*.5
+  }
+  row('CREDITS',bold(body-2),'#a2b6cc',body*1.55);
+  for(const [name,detail] of [...m.sources.map(key=>SOURCES[key]),...(m.credits||[])]){
+   row(name,bold(body),'#f4f9ff',body*1.4);row(detail,regular(small),'#9fb4c9',small*1.45);y+=body*.3
+  }
+  row('Made with Gaia Explorer · Cullen Studios',regular(small),'#8da3ba',small*1.45);
+  return {lines,bottom:y}
+ }
+ // Largest text size (whole pixels) whose card ends inside the frame.
+ function card(c,w,h,m){
+  let body=h>w?19:17,fit=cardLines(c,w,h,m,body);
+  while(body>10&&fit.bottom>h-12)fit=cardLines(c,w,h,m,--body);
+  const room=w-2*(h>w||w===h?44:72);
+  for(const [text,x,y,font,color] of fit.lines){c.font=font;c.fillStyle=color;c.fillText(text,x,y,room)}
+ }
  function stamp(c,w,h,t){
   const m=provenance(t),tall=h>w;
   c.save();c.globalAlpha=1;c.textBaseline='alphabetic';c.shadowColor='#020518';c.shadowBlur=5;
@@ -487,18 +533,7 @@ cinema=(()=>{
   if(alpha>0){
    c.globalAlpha=alpha*.97;c.fillStyle='#02060f';c.shadowBlur=0;c.fillRect(0,0,w,h);
    c.globalAlpha=alpha;c.shadowBlur=0;c.textAlign='left';
-   const x=tall?44:72,room=w-2*x,body=tall?17:19;
-   let y2=tall?150:78;
-   const head=(s,color)=>{c.font='700 '+(body-2)+'px Inter, sans-serif';c.fillStyle=color;c.fillText(s.toUpperCase(),x,y2,room);y2+=body*1.55};
-   const para=(s,color='#e4eef8',font='')=>{c.font=font||body+'px Inter, sans-serif';c.fillStyle=color;for(const l of wrap(c,s,room,body)){c.fillText(l,x,y2,room);y2+=body*1.4}};
-   c.font='700 '+(tall?30:36)+'px Inter, sans-serif';c.fillStyle='#f9fbff';c.fillText('Sources and credits',x,y2,room);y2+=body*2.1;
-   c.font='700 '+body+'px Inter, sans-serif';c.fillStyle='#9cecdc';c.fillText(film.name,x,y2,room);y2+=body*2;
-   for(const [label,color,list] of [['Observed','#9cecdc',m.observed],['Derived or modeled','#ffdf99',m.derived],['Illustrated','#c9b8ff',m.illustrated]]){
-    if(!list.length)continue;head(label,color);for(const s of list)para(s);y2+=body*.5
-   }
-   head('Credits','#a2b6cc');
-   for(const [name,detail] of [...m.sources.map(key=>SOURCES[key]),...(m.credits||[])]){para(name,'#f4f9ff','700 '+body+'px Inter, sans-serif');para(detail,'#9fb4c9',(body-3)+'px Inter, sans-serif');y2+=body*.3}
-   para('Made with Gaia Explorer · Cullen Studios','#8da3ba',(body-3)+'px Inter, sans-serif')
+   card(c,w,h,m)
   }
   c.restore()
  }
@@ -521,7 +556,7 @@ cinema=(()=>{
    director?.fade(ctx,W,H,film,t);ctx.globalAlpha=1;stamp(ctx,W,H,t);credit(ctx,W,H);ctx.restore();return
   }
   if(titles){
-   const fade=clamp((.31-t)*12,0,1);
+   const fade=clamp(((film.documentary?.26:.31)-t)*12,0,1);
    if(fade>0){
     ctx.globalAlpha=fade;
     ctx.fillStyle='#9cecdc';ctx.fillRect(x,anchor-48,33,2);
@@ -636,7 +671,7 @@ cinema=(()=>{
   if(!state.active||$('targetInspector')?.open||$('stops').open)return;
   if(e.key==='Escape'){
    if(!getEl('Shade').hidden)cancelExport();else if(watch){watching(false);pause()}
-   else if(root.classList.contains('drawer'))drawer(false);else exit();return
+   else if(root.classList.contains('drawer'))drawer(false);else getEl('Exit').click();return
   }
   if(!getEl('Shade').hidden||e.target.matches('select,input')||e.altKey||e.metaKey||e.ctrlKey)return;
   const k=e.key.toLowerCase();
@@ -708,8 +743,8 @@ cinema=(()=>{
  getEl('Tier').onchange=e=>{pause();requestTier(+e.target.value)};
  $('launchStudio').onclick=$('openStudio').onclick=()=>enter();
  bind('Exit',exit);bind('Drawer',()=>drawer(!root.classList.contains('drawer')));
- bind('Watch',()=>{pause();if(film.sol||film.route||film.point||film.documentary||nowAt>=1)seek(0);play();if(state.playing)watching(true)});
- bind('Return',()=>{watching(false);pause()});bind('Play',play);
+ bind('Watch',()=>{pause();if(film.sol||film.route||film.point||film.documentary||nowAt>=1)seek(0);play(true)});
+ bind('Return',()=>{watching(false);pause()});bind('Play',()=>play());
  bind('Loop',()=>{repeat=!repeat;press('Loop',repeat)});
  for(const format of ['Wide','Tall','Square'])bind(format,()=>{
   if(rendering||portrait===(format==='Tall')&&square===(format==='Square'))return;
@@ -1033,7 +1068,7 @@ cinema=(()=>{
   if(film.fx.Closeup==null)film.fx.Closeup=true;
   film.fx.Field=film.fx.Field===true;   // projects made before task 034: off
   for(const k of ['Paths','Tracks','Text','Gas','Closeup','Field'])on('fx'+k,film.fx[k]);
-  put('tourNote','Catalog periods drive motion. Sizes, spacing, surfaces and phases are illustrative. Possible escape is hypothetical. Gas and dust use false color.');
+  put('tourNote','Catalog periods drive motion. Sizes, spacing, surfaces and phases are illustrative. Possible escape is a hypothesis. Gas and dust colours are illustration.');
   Tours.ready().then(map=>{dirty=true;
    featurePanel();if(film?.route?.some(n=>!map.has(n)))put('routeMessage','A stop is missing from the current catalog.')
   }).catch(()=>put('routeMessage','Reconnect to load planetary systems.'))

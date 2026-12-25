@@ -72,7 +72,7 @@ function frame(a,w,h,u,titles=true){
    }
    const dt=(u-.5)*one.tess.half/720;
    const flux=100*(1-Photometry.forceModel(one.g,dt,false));
-   assert(labels.some(s=>s.includes('Model')&&s.includes(flux.toFixed(3)+'%')));
+   assert(labels.some(s=>s.includes('Derived')&&s.includes(flux.toFixed(3)+'%')));
    assert(labels.some(s=>s.includes('Sector 54')&&s.includes('Cycle 2621')));
    const q=Photometry.at(one.g,dt,false),planet=dots.find(d=>d.color==='#040613');
    assert(Math.abs((planet.x-w/2)/planet.r*one.g.k-q.x)<1e-9)
