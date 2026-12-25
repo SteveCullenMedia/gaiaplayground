@@ -66,7 +66,8 @@ async function pure(){
   assert.ok(Math.abs(first.distance-d*1.84)<1e-9);
   // Cells of a 16x9 screen grid holding under 40 % of the mean star count.
   const sparse=c=>{const cells=new Array(144).fill(0);let n=0;for(let i=0;i<150000;i++){const [x,y]=c.project(v.subarray(i*7,i*7+3));if(x>=0&&x<1280&&y>=0&&y<720){cells[(y/80|0)*16+(x/80|0)]++;n++}}return cells.filter(k=>k<n/144*.4).length};
-  const before=sparse(flat),after=sparse(turned);assert.ok(before>30&&after<=3,'Vega opening faces well-sampled sky: sparse cells '+before+' -> '+after);
+  // Before task 046 filled the sample, the level camera saw 46 sparse cells. Both cameras must now see a full sky.
+  const before=sparse(flat),after=sparse(turned);assert.ok(before<=8&&after<=3,'Vega opening faces well-sampled sky: sparse cells '+before+' -> '+after);
   Object.assign(env,{W:1000,H:760,lens:1});
   console.log('ok   Vega opening: sparse screen cells (of 144) '+before+' level -> '+after+' turned; Sun and Vega on the same pixels, Sun left')
  }
