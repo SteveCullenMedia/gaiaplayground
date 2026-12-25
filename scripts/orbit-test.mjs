@@ -278,6 +278,8 @@ await import('./studio-mux-test.cjs')
 await import('./host-population-test.cjs')
 await import('./observed-film-test.cjs')
 await import('./ux-quick-test.cjs')
+// Earth Transit Zone (task 050): geometry, motion, transit numbers and the star snapshot against dist/local6.
+await (await import('./etz-test.cjs')).default
 await import('./spine-test.cjs')
 await import('./studio-trust-test.cjs')
 await import('./binary-test.cjs')
