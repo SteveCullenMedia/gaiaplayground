@@ -14,6 +14,7 @@ node scripts/shell-drift.mjs || fail "shell-drift.mjs: port the Playground chang
 node scripts/stamp-versions.mjs --check || fail "stamp-versions: run node scripts/stamp-versions.mjs and commit the result"
 node scripts/orbit-test.mjs >/tmp/gaia-orbit.log 2>&1 || { tail -30 /tmp/gaia-orbit.log; fail "orbit-test.mjs"; }
 node scripts/studio-test.mjs --explorer >/tmp/gaia-studio.log 2>&1 || { tail -30 /tmp/gaia-studio.log; fail "studio-test.mjs --explorer"; }
+node scripts/sample-coverage-test.cjs >/tmp/gaia-sample.log 2>&1 || { tail -20 /tmp/gaia-sample.log; fail "sample-coverage-test.cjs (dist/local6: rebuild with scripts/pack-local6.py)"; }
 node scripts/host-params-test.cjs >/tmp/gaia-hp.log 2>&1 || { tail -20 /tmp/gaia-hp.log; fail "host-params-test.cjs"; }
 node scripts/perf-load-test.cjs >/tmp/gaia-perf.log 2>&1 || { tail -20 /tmp/gaia-perf.log; fail "perf-load-test.cjs"; }
 node scripts/studio-params-test.cjs >/tmp/gaia-sp.log 2>&1 || { tail -20 /tmp/gaia-sp.log; fail "studio-params-test.cjs"; }

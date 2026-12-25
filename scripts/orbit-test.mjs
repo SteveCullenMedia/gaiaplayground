@@ -144,7 +144,7 @@ await run(`(async()=>{
  console.log('Verified GPU record reads, ID',last.id,'at',starCount-1,'and',cold,'sampled paths on the last page')
 })()`)
 // Test real 3D photometry against the starter catalog, independent of camera.
-const fileBuf=f=>new Uint8Array(readFileSync(new URL('../dist/'+f,import.meta.url))).buffer
+const fileBuf=f=>new Uint8Array(readFileSync(new URL('../dist/'+f.split('?')[0],import.meta.url))).buffer
 context.getFixture=async f=>f.endsWith('json')?JSON.parse(read(f)):fileBuf(f)
 context.setTimeout=(fn)=>{fn();return 0}
 context.fetch=async f=>({ok:true,arrayBuffer:()=>context.getFixture(f),json:()=>context.getFixture(f)})
@@ -165,14 +165,14 @@ await run(`(async()=>{
  assert.ok(solar>4000&&solar<5600);assert.ok(vis.bright.length-vis.extras.length>2500);
  $('magLimit').oninput({target:{value:4}});vis.begin();assert.ok(count()<solar);
  $('magReset').click();vis.begin();assert.equal(count(),solar);
- $('magG').click();vis.begin();assert.equal(count(),1394);
+ $('magG').click();vis.begin();assert.equal(count(),1497);
  picked={index:100};$('magHere').click();vis.begin();assert.equal(vis.exclude,100);assert.equal(vis.measure(p.s,p.v,100),Infinity);
  const pinned=vis.save(),g=vis.measure(p.s,p.v,400);clearPick();yaw+=2;dist*=5;vis.begin();close(vis.measure(p.s,p.v,400),g);
  year=1000;vis.begin();assert.equal(vis.measure(p.s,p.v,100),Infinity);
  year=0;picked={host:hostsFixture[0]};$('magTarget').click();vis.begin();
  assert.equal($('magOrigin').textContent.split(' · ')[0],'Proxima Centauri');
  assert.ok(Math.abs(vis.measure(p.s,p.v,400)-g)>1e-6);
- $('magSun').click();vis.begin();assert.equal(count(),1394);
+ $('magSun').click();vis.begin();assert.equal(count(),1497);
  vis.restore(pinned);vis.begin();close(vis.measure(p.s,p.v,400),g);
  $('magReset').click();vis.begin();picked={hyg:vis.extras[0]};$('magHere').click();vis.begin();
  assert.equal(vis.save().origin.h,picked.hyg.h);assert.ok(count()>0);

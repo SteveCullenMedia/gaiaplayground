@@ -12,7 +12,7 @@ const el=()=>({style:{setProperty:empty},classList:{add:empty,remove:empty,toggl
 const els=new Map(),document={createElement:el,addEventListener:empty,querySelectorAll:()=>[],
  getElementById(id){if(!els.has(id))els.set(id,el());return els.get(id)}};
 const fixture=n=>{
- const b=fs.readFileSync(file(n));return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)
+ const b=fs.readFileSync(file(n.split("?")[0]));return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)
 };
 const ctx=vm.createContext({assert,document,window:{addEventListener:empty},innerWidth:390,innerHeight:844,
  devicePixelRatio:1,location:{hash:'',search:''},performance,Date,URLSearchParams,Blob,Response,DecompressionStream,

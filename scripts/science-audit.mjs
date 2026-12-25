@@ -96,7 +96,8 @@ for(const {h,d,u} of ordered){
  assert.equal(h.match,chosen,'HYG overlap on row '+h.h)
  if(chosen!=null){matches++;matched.add(chosen)}
 }
-assert.equal(matches,3943)
+// 3943 before task 046 evened out the sample: 310 more bright stars of the Gaia catalog now sit in the first page.
+assert.equal(matches,4253)
 assert.deepEqual(new Set(vis.extras.map(h=>h.h)),new Set(vis.bright.filter(h=>h.match==null).map(h=>h.h)))
 console.log('150K sample overlap:',matches,'HYG rows for',matched.size,'distinct Gaia sources,',vis.extras.length,'additional records')
 
