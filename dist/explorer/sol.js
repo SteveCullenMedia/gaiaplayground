@@ -4,7 +4,8 @@
 // rotation, obliquity and orbital elements (NASA NSSDCA Planetary Fact Sheet, read 2026-12-21, page dated
 // 13 Nov 2026), spin poles and prime meridians (IAU WGCCRE 2015, Archinal et al. 2018,
 // doi:10.1007/s10569-017-9805-5, as implemented in NAIF pck00011.tpc, read 2026-12-21), Saturn/Uranus/Neptune ring
-// radii and optical depths (NSSDCA ring fact sheets). Spacecraft surface maps come from SolMaps (task 036) when
+// radii and optical depths (NSSDCA ring fact sheets), Saturn's ring profile (Cassini UVIS and ISS, task 049,
+// sol/saturn-rings.js; docs/design/SOL.md). Spacecraft surface maps come from SolMaps (task 036) when
 // present; otherwise every surface is a procedural illustration and is labelled so.
 // Coordinates: ecliptic J2000 (x to the equinox, z to ecliptic north). Systems' orbital plane gets [x, -y] and the
 // height z, so face-on Systems looks down from ecliptic north and the planets move counterclockwise.
@@ -46,6 +47,13 @@ const Sol=window.Sol=(()=>{
    boost:25,note:'Galle, Le Verrier, Lassell and Adams rings at the NSSDCA radii, brightened ×25 to be visible'},
   jupiter:{zones:[],note:''}
  };
+ // Saturn's measured profile (task 049, scripts/pack-saturn.py). Without that file the zones above are drawn.
+ const PROFILE=typeof SaturnRings!=='undefined'?SaturnRings:null;
+ if(PROFILE)Object.assign(RINGS.saturn,{measured:true,
+  note:'Rings: how much light they block is measured by Cassini (UVIS, a star passing behind them, 18 Aug 2008, 10 km steps); their colour and relative brightness are from Cassini mosaics of the sunlit and unlit faces. Overall brightness and the change with viewing angle are modelled',
+  credit:['Saturn rings: NASA/JPL/University of Colorado, Cassini UVIS; colour NASA/JPL/Space Science Institute, Cassini ISS PIA11142, PIA08389. Public domain'],
+  sources:[{label:'Ring profile: Cassini UVIS, UVIS_HSP_2008_231_BETCEN_I (PDS)',url:'https://pds-rings.seti.org/holdings/volumes/COUVIS_8xxx/COUVIS_8001/'},{label:'How it was measured: Colwell et al. 2010',url:'https://doi.org/10.1088/0004-6256/140/6/1569'},
+   {label:'Sunlit ring colour: PIA11142',url:'https://photojournal.jpl.nasa.gov/catalog/PIA11142'},{label:'Unlit ring colour: PIA08389',url:'https://photojournal.jpl.nasa.gov/catalog/PIA08389'}]});
  // The Sun (task 038): IAU WGCCRE 2015 pole and prime meridian (Carrington rate), BODY10_* in pck00011.tpc; obliquity
  // 7.25 deg to the ecliptic, radius and temperature from the NSSDCA Sun fact sheet. Read 2026-12-22.
  const SUN={name:'Sun',page:'sunfact.html',eq:695700,polar:695700,obl:7.25,pole:[286.13,0,63.87,0,84.176,14.18440]};
@@ -344,7 +352,8 @@ const Sol=window.Sol=(()=>{
   }
   return procedural(id,hi)
  }
- function surface(id){const t=texture(id,false);return t.source==='map'?{kind:'map',credit:t.credit||[]}:{kind:'illustration'}}
+ // `rings`: credit of a measured ring profile, which is there whatever the globe shows.
+ function surface(id){const t=texture(id,false),rings=RINGS[id]?.credit||[];return t.source==='map'?{kind:'map',credit:t.credit||[],rings}:{kind:'illustration',rings}}
  // Bilinear sample at (u,v) in [0,1]; writes into out[0..3].
  function sample(t,u,v,out,ch=4,data=t.data){
   const W=t.w,H=t.h,x=u*W-.5,y=clamp(v*H-.5,0,H-1.001),i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j;
@@ -355,10 +364,81 @@ const Sol=window.Sol=(()=>{
   }
   return out
  }
+ // ---- Saturn's measured rings (task 049) ----------------------------------------------------------------------
+ // Measured: optical depth per 10 km bin, and the colour and relative brightness of each face. Modelled: single
+ // scattering in a thin slab (the formula all rings here use) carries that brightness from the geometry of the
+ // photographs to the current one, plus a small diffuse term for light scattered many times, without which the
+ // unlit B ring would be black where Cassini saw it faintly lit. The photographs are not calibrated, so two scales are
+ // chosen here: the sunlit B ring keeps the mean albedo of the fact sheet (0.5), and the two faces agree in the A ring.
+ const slab=(t,m0,mu,same)=>same?m0/(m0+mu)*(1-Math.exp(-t*(1/m0+1/mu))):m0/Math.max(1e-3,Math.abs(m0-mu))*Math.abs(Math.exp(-t/m0)-Math.exp(-t/mu));
+ const ringLight=(t,m0,mu,same)=>slab(t,m0,mu,same)+(same?.01:.1)*m0*(1-Math.exp(-10*t));
+ // Sine of the Sun's and Cassini's height over the ring plane: Sun from astro.js and the IAU pole on 26 Nov 2008 (3.98
+ // deg) and 9 May 2007 (12.55 deg); Cassini 10 and 39 deg from the two captions.
+ const SCAN={lit:[Math.sin(3.98*D),Math.sin(10*D)],unlit:[Math.sin(12.55*D),Math.sin(39*D)]};
+ const ringOut=[0,0,0,0,0];let ringCache=null;
+ function ringProfile(){
+  if(ringCache)return ringCache;
+  const bytes=s=>Uint8Array.from(atob(s),q=>q.charCodeAt(0)),raw=bytes(PROFILE.tau),n=raw.length>>1,tau=new Float32Array(n);
+  for(let i=0;i<n;i++)tau[i]=(raw[2*i]|raw[2*i+1]<<8)/5000;
+  const P={r0:PROFILE.r0,step:PROFILE.step,n,tau,r1:PROFILE.r0+n*PROFILE.step},per=PROFILE.scanStep/PROFILE.step,at=km=>Math.floor((km-P.r0)/P.step);
+  // Brightness per unit of model at the photograph's own geometry, both smoothed over the same width: wider than the
+  // sunlit photograph's radius error where the optical depth changes, narrow in the opaque B ring where it cannot matter.
+  const factor=(scan,geo,same,width)=>{
+   const q=bytes(scan),sums=[0,1,2,3].map(()=>new Float64Array(n+1)),k=new Float32Array(3*n);
+   for(let i=0;i<n;i++){
+    const j=3*Math.min(q.length/3-1,Math.floor(i/per));
+    for(let c=0;c<3;c++)sums[c][i+1]=sums[c][i]+q[j+c];
+    sums[3][i+1]=sums[3][i]+ringLight(tau[i],...geo,same)
+   }
+   for(let i=0;i<n;i++){
+    const km=P.r0+i*P.step,h=Math.round((km>92500&&km<117000?20:width)/P.step),a=Math.max(0,i-h),b=Math.min(n,i+h+1),m=sums[3][b]-sums[3][a];
+    for(let c=0;c<3;c++)k[3*i+c]=(sums[c][b]-sums[c][a])/Math.max(m,1e-4*(b-a))
+   }
+   return k
+  };
+  const mean=(k,a,b)=>{const s=[0,0,0];for(let i=at(a);i<at(b);i++)for(let c=0;c<3;c++)s[c]+=k[3*i+c]/(at(b)-at(a));return s};
+  const scale=(k,f)=>{for(let i=0;i<k.length;i++)k[i]*=f;return k};
+  P.lit=factor(PROFILE.lit,SCAN.lit,true,240);P.unlit=factor(PROFILE.unlit,SCAN.unlit,false,40);
+  scale(P.lit,.5/mean(P.lit,100000,116000)[0]);
+  const A=mean(P.lit,124000,133000),U=mean(P.unlit,124000,133000);scale(P.unlit,(A[0]+A[1]+A[2])/(U[0]+U[1]+U[2]));
+  // Where almost nothing is there the ratio means nothing: cap it. The F ring wanders by hundreds of km between the
+  // three observations, so its brightness is the A ring's mean.
+  const cap=2*Math.max(...mean(P.lit,100000,116000));
+  for(const [k,m] of [[P.lit,A],[P.unlit,mean(P.unlit,124000,133000)]])for(let i=0;i<n;i++){
+   if(i>at(136900))for(let c=0;c<3;c++)k[3*i+c]=m[c];
+   const top=Math.max(k[3*i],k[3*i+1],k[3*i+2]);if(tau[i]<.05&&top>cap)for(let c=0;c<3;c++)k[3*i+c]*=cap/top
+  }
+  return ringCache=P
+ }
+ // Running sums over radius for one geometry, so a pixel's footprint is averaged exactly: opacity to the viewer, red,
+ // green and blue light, and the shadow cast along the sunlight. A narrow gap dims a coarse pixel, never drops out.
+ function ringTable(P,m0,mu,same){
+  const {n,tau}=P,k=same?P.lit:P.unlit,T=new Float64Array(5*(n+1));
+  for(let i=0;i<n;i++){
+   const t=tau[i],l=ringLight(t,m0,mu,same),o=5*i;
+   T[o+5]=T[o]+1-Math.exp(-t/mu);
+   for(let c=0;c<3;c++)T[o+6+c]=T[o+1+c]+l*k[3*i+c];
+   T[o+9]=T[o+4]+1-Math.exp(-t/Math.max(m0,.02))
+  }
+  return {T,P}
+ }
+ function ringMean({T,P},km,half,out){
+  const h=Math.max(.5,half/P.step),x=(km-P.r0)/P.step,a=clamp(x-h,0,P.n),b=clamp(x+h,0,P.n);
+  if(b<=a){out.fill(0);return 0}
+  const i=Math.min(P.n-1,Math.floor(a)),j=Math.min(P.n-1,Math.floor(b)),f=a-i,g=b-j,o=5*i,q=5*j;
+  for(let c=0;c<5;c++)out[c]=((T[q+c]+(T[q+c+5]-T[q+c])*g)-(T[o+c]+(T[o+c+5]-T[o+c])*f))/(2*h);
+  return 1
+ }
  // ---- Ring profile: normal optical depth, albedo and colour at a radius (in units of the planet's equatorial radius)
  function ringAt(id,rho,eqKm,drho,out){
   const R=RINGS[id];if(!R||!R.zones.length)return 0;
   const km=rho*eqKm,dkm=drho*eqKm;
+  if(R.measured){
+   const P=ringProfile();if(km<P.r0||km>=P.r1)return 0;
+   ringMean(P.normal??=ringTable(P,1,1,true),km,dkm/2,ringOut);
+   const j=Math.min(P.n-1,Math.floor((km-P.r0)/P.step)),k=P.lit,m=Math.max(k[3*j],k[3*j+1],k[3*j+2],1e-6);
+   out[0]=-Math.log(Math.max(1e-9,1-ringOut[0]));out[1]=m;out[2]=[k[3*j]/m,k[3*j+1]/m,k[3*j+2]/m];return 1
+  }
   for(const [r0,r1,t0,t1,alb,rgb,width] of R.zones){
    if(r0===r1){ // narrow ring: coverage of the pixel footprint
     const wk=width||300;if(Math.abs(km-r0)>Math.max(wk,dkm))continue;
@@ -412,7 +492,9 @@ const Sol=window.Sol=(()=>{
   const vz=V[2],Lz=L[2],avz=Math.max(Math.abs(vz),.02),aLz=Math.abs(Lz);
   const drho=1/(Rpx*avz);
   // Ring segment illumination (single scattering in a thin slab; lit face when Sun and viewer share a side).
-  const sameSide=Lz*vz>0;
+  const sameSide=Lz*vz>0,rings=ring?.measured?ringTable(ringProfile(),Math.max(aLz,.005),avz,sameSide):null;
+  // How far one pixel reaches along the ring radius: 1/Rpx across the line of sight, more where the plane is foreshortened.
+  const vh=Math.hypot(V[0],V[1])||1,spread=1/(avz*avz)-1;
   for(let j=0;j<S;j++){
    const sy=(j+.5-S/2)/Rpx;
    for(let i=0;i<S;i++){
@@ -436,7 +518,7 @@ const Sol=window.Sol=(()=>{
      else shade=Math.max(0,mu0);
      if(atmo&&!gas)shade=.92*Math.max(0,mu0)+.08*smooth(-.1,.15,mu0);
      // Ring shadow on the planet.
-     if(ring&&mu0>0&&Math.abs(Lz)>1e-4){const tt=-hz/Lz;if(tt>0){const rx=hx+tt*L[0],ry=hy+tt*L[1];if(ringAt(id,Math.hypot(rx,ry),b.eq,drho,zone))shade*=Math.exp(-zone[0]/Math.max(aLz,.02))}}
+     if(ring&&mu0>0&&Math.abs(Lz)>1e-4){const tt=-hz/Lz;if(tt>0){const rx=hx+tt*L[0],ry=hy+tt*L[1];if(rings){if(ringMean(rings,Math.hypot(rx,ry)*b.eq,.5*b.eq/(Rpx*Math.max(aLz,.05)),ringOut))shade*=1-ringOut[4]}else if(ringAt(id,Math.hypot(rx,ry),b.eq,drho,zone))shade*=Math.exp(-zone[0]/Math.max(aLz,.02))}}
      let cloud=0;
      if(t.clouds)cloud=t.clouds[(Math.floor(v*t.h)%t.h)*t.w+Math.floor(u*t.w)%t.w];
      else if(t.cl){sample(t.cl,u,v,ntOut,4);cloud=ntOut[0]}
@@ -460,16 +542,16 @@ const Sol=window.Sol=(()=>{
      const sr=-oz/vz;
      if(sr>sp){
       const rx=ox+sr*V[0],ry=oy+sr*V[1],rho=Math.hypot(rx,ry);
-      if(ringAt(id,rho,b.eq,drho,zone)){
+      const along=(rx*V[0]+ry*V[1])/(rho*vh);
+      if(rings?ringMean(rings,rho*b.eq,.5*b.eq/Rpx*Math.sqrt(1+spread*along*along),ringOut)&&ringOut[0]>1e-5:ringAt(id,rho,b.eq,drho,zone)){
        const tauN=zone[0],alb=zone[1],rgb=zone[2],mu=avz,m0=Math.max(aLz,.005);
-       let IF;
-       if(sameSide)IF=alb*m0/(m0+mu)*(1-Math.exp(-tauN*(1/m0+1/mu)));
-       else IF=alb*m0/Math.max(1e-3,Math.abs(m0-mu))*Math.abs(Math.exp(-tauN/m0)-Math.exp(-tauN/mu));
+       let IF=rings?1:alb*slab(tauN,m0,mu,sameSide);
        // Planet shadow on the rings.
        const Qx=rx,Qy=ry,Qz=0,qa=L[0]*L[0]+L[1]*L[1]+L[2]*L[2]*ib2,qb=Qx*L[0]+Qy*L[1],qc=Qx*Qx+Qy*Qy-1,qd=qb*qb-qa*qc;
        if(qd>0&&qb<0)IF*=.03;
-       const alpha=1-Math.exp(-tauN/mu),k=IF*4.2;
-       cr=cr*(1-alpha)+rgb[0]*k;cg=cg*(1-alpha)+rgb[1]*k;cb=cb*(1-alpha)+rgb[2]*k;ca=Math.max(ca,Math.min(1,alpha+k))
+       const alpha=rings?ringOut[0]:1-Math.exp(-tauN/mu),k=IF*4.2;
+       const lr=k*(rings?ringOut[1]:rgb[0]),lg=k*(rings?ringOut[2]:rgb[1]),lb=k*(rings?ringOut[3]:rgb[2]);
+       cr=cr*(1-alpha)+lr;cg=cg*(1-alpha)+lg;cb=cb*(1-alpha)+lb;ca=Math.max(ca,Math.min(1,alpha+(rings?Math.max(lr,lg,lb):k)))
       }
      }
     }
@@ -508,7 +590,8 @@ const Sol=window.Sol=(()=>{
   }
   const s=surface(p.id);
   if(s.kind==='map')s.credit.forEach((cr,i)=>rows.push([i?'':'Map credit',cr]));
-  else rows.push(['Surface',p.id==='venus'?'Cloud deck: procedural illustration':'Procedural illustration']);
+  for(const cr of s.rings)rows.push(['Ring credit',cr]);
+  if(s.kind!=='map')rows.push(['Surface',p.id==='venus'?'Cloud deck: procedural illustration':'Procedural illustration']);
   return rows
  }
  function sources(p){
@@ -521,7 +604,7 @@ const Sol=window.Sol=(()=>{
    if(CRATER[p.id])list.push({label:'Crater place and size: IAU/USGS Gazetteer',url:'https://planetarynames.wr.usgs.gov/Feature/'+(p.id==='mimas'?2478:4406)});
    return list
   }
-  return [{label:'NASA Planetary Fact Sheet',url:FACT+b.page},{label:'IAU WGCCRE 2015 rotation elements',url:IAU},{label:'Positions: Astronomy Engine (astro.js)',url:'https://github.com/cosinekitty/astronomy'}]
+  return [...(p.id==='saturn'?[...(RINGS.saturn.sources||[]),...(surface('saturn').kind==='map'?[{label:'Cloud map: Cassini ISS, Trammell et al. 2023 (PDS)',url:'https://doi.org/10.17189/rkkb-6y30'}]:[])]:[]),{label:'NASA Planetary Fact Sheet',url:FACT+b.page},{label:'IAU WGCCRE 2015 rotation elements',url:IAU},{label:'Positions: Astronomy Engine (astro.js)',url:'https://github.com/cosinekitty/astronomy'}]
  }
  function caption(p){
   if(p.star)return 'Measured: radius, temperature, spin pole and Carrington rotation for this date (IAU 2015), so the 7.25° tilt to the ecliptic shows. Illustrative: granulation, loops and every spot; their number and places are not today\u2019s, and the sunspot number above does not set them. The surface turns as one solid body; the real Sun\u2019s equator turns faster than its poles.';
@@ -531,7 +614,7 @@ const Sol=window.Sol=(()=>{
     p.id==='iapetus'?'Surface: procedural illustration; the dark leading side and bright trailing side use the measured albedos, the border between them is drawn. ':
     'Surface: procedural illustration at the measured albedo'+(p.id==='mimas'?', with the crater Herschel at its measured place and size':p.id==='tethys'?', with the crater Odysseus at its measured place and size':'')+'. ')+'Lighting follows the real Sun direction; eclipses by Saturn are not drawn.';
   return 'Measured: position for this date (astro.js ephemeris), radius, oblateness and spin pole (IAU 2015). '+
-   (s.kind==='map'?'Surface: spacecraft map'+(p.id==='venus'?' from Magellan radar, the ground below the clouds, not visible light. ':p.id==='mercury'?', colour enhanced. ':p.id==='earth'?'; clouds are an art-directed composite, not today\u2019s weather; city lights from DMSP. ':'. '):
+   (s.kind==='map'?'Surface: spacecraft map'+(p.id==='venus'?' from Magellan radar, the ground below the clouds, not visible light. ':p.id==='mercury'?', colour enhanced. ':p.id==='saturn'?', the clouds of 11 August 2011, not today\u2019s; no data near the poles, along the equator and from 2° to 18° south, where smooth tone fills in. ':p.id==='earth'?'; clouds are an art-directed composite, not today\u2019s weather; city lights from DMSP. ':'. '):
     p.id==='venus'?'Surface: the cloud deck is a procedural illustration'+(typeof SolMaps!=='undefined'&&SolMaps.has?.('venus')?'; the radar surface is available below. ':'. '):'Surface: procedural illustration, no spacecraft map for this body. ')+
    (ring?ring+'. ':'')+(b.kind==='jupiter'||b.kind==='saturn'?'Clouds turn at the IAU System III rate. ':'')+'Lighting follows the real Sun direction.'
  }
