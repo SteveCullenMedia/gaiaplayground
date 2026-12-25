@@ -1,7 +1,7 @@
 ---
 id: 044
 title: iPad memory guard for Sol maps and GPU textures; SolMaps retry; device check page
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
