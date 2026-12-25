@@ -1,7 +1,7 @@
 ---
 id: 046
 title: Fill the gaps in the 3D star field's 150K sample (even sky coverage)
-status: queued
+status: done
 gate: 3
 model: opus
 effort: high
