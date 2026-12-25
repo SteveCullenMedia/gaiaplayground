@@ -355,8 +355,9 @@ void main(){
  function pace(q,now){
   const next=[q.id,q.r,q.x,q.y,...q.V,...q.R,q.L[0]].join(),gap=now-last,changed=next!==pose;last=now;pose=next;
   if(!changed)return lively=false;
-  if(gap<250&&lively){quality=gap>34?max(.3,quality*.8):gap<20?min(1,quality*1.05):quality}
-  lively=gap<250||q.moving;
+  const near=gap<(lively?900:250);            // a slow frame inside a gesture is still the gesture
+  if(near&&lively){quality=gap>34?max(.3,quality*.8):gap<20?min(1,quality*1.05):quality}
+  lively=near||q.moving;
   if(lively&&!q.moving){clearTimeout(settle);settle=setTimeout(()=>onChange?.('tile'),170)}
   return lively
  }

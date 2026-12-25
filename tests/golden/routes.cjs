@@ -62,17 +62,25 @@ module.exports=[
  {name:'systems-sol-titan',url:'/explorer/?system=Titan&close=1&maps=0',controls:[...deck,'#sysPlay','#sysSeek']},
  {name:'systems-sol-saturn-moons',url:'/explorer/?system=Saturn&close=1&maps=0',controls:[...deck,'#sysPlay','#sysSeek'],
   after:async page=>{for(let i=0;i<5;i++)await page.click('#obMinus')}},
- {name:'systems-sol-earth-maps',url:'/explorer/?system=Earth&close=1',controls:[...deck,'#sysPlay','#sysSeek'],
+ // Task 048: Earth and the Moon on the GPU renderer, compared only when every map and zoom tile asked for is in place;
+ // the Moon as Earth sees it on that date. The last one is the CPU fallback (solgl=0).
+ ...[['earth-maps','Earth',''],['moon-maps','Moon',''],['moon-relief','Moon',''],['earth-cpu','Earth','&solgl=0']].map(([n,name,q])=>
+  ({name:'systems-sol-'+n,url:'/explorer/?system='+name+'&close=1'+q,controls:[...deck,'#sysPlay','#sysSeek'],
   after:async page=>{
+   const id=name.toLowerCase();
    await page.evaluate(()=>SolMaps.ready());
-   // The frozen clock drives drawing, and drawing asks for the maps: step it until they are in use.
-   for(let i=0;i<60;i++){
-    await page.clock.runFor(200);
-    if(await page.evaluate(()=>{const held=SolMaps.cached().filter(x=>x.key.startsWith('earth/'));return Sol.surface('earth').kind==='map'&&held.length===SolMaps.layers('earth').length&&held.every(x=>x.loaded)}))return;
-    await page.waitForTimeout(150)
+   if(name==='Moon')await page.evaluate(()=>document.getElementById('solFromEarth').click());
+   if(n==='moon-relief')await page.evaluate(()=>{const s=observatory.snapshot();observatory.restore({...s,fromEarth:false,...Sol.from('moon','earth',0),rotation:Sol.from('moon','earth',0).rotation-1.1,zoom:s.zoom*5})});
+   // The frozen clock drives drawing, and drawing asks for the maps: step it until they are in use and nothing is waiting.
+   let quiet=0;
+   for(let i=0;i<120;i++){
+    await page.evaluate(()=>observatory.invalidate());await page.clock.runFor(200);
+    const done=await page.evaluate(async id=>{await Sol.ready(id);return Sol.surface(id).kind==='map'&&SolGL.status().pending===0},id);
+    quiet=done?quiet+1:0;if(quiet>3)return;
+    await page.waitForTimeout(80)
    }
-   throw Error('Earth maps did not load')
-  }},
+   throw Error(name+' maps did not load')
+  }})),
  // Sol in Space and in a Studio film (task 039), frozen CLOCK, real ephemeris, maps=0. The naked-eye sky (HYG) must
  // have loaded; the film frame is Saturn's sunlit rings at t = 0.6.
  {name:'space-sol-overview',url:'/explorer/?space=Solar%20System&maps=0',controls:['#exploreTab','#studioTab','[data-sh=select]','[data-sh=play]'],gl:true,

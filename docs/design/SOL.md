@@ -27,9 +27,9 @@ the card shows both.
 
 ## What is illustrative
 
-- Every surface is a **procedural illustration** until task 036's `SolMaps.get()` returns a map; the card and the
-  scale line say which. With a map: Earth day/night (city lights only from the map), clouds, specular; Venus `color`
-  is captioned as radar. No city lights, continents or features are invented as fact.
+- A surface is a **procedural illustration** only where `SolMaps` has no map, or the map failed to load; the card says which of
+  the two. Earth and the Moon (task 048): real maps, relief and one real day of cloud, drawn by `sol-gl.js` under a modelled
+  atmosphere; see "Earth and Moon up close" in `SOL-MAPS.md`. City lights are off by default. Venus `color` is captioned as radar.
 - Jupiter's belts, its red oval and Saturn's bands are illustrative placements; they turn at the IAU System III rate.
 - Radial structure inside each Saturn ring stays within the fact sheet's optical-depth range but its detail is drawn.
   Encke and Keeler gaps are drawn at their radii with an assumed width. Uranus/Neptune rings are brightened ×25.
@@ -102,3 +102,9 @@ behind its planet the planet is left out and the scale line says so.
 
 Cost (headless Chromium, SwiftShader host, **not a device**), r = 180 px: Titan 39 ms still / 22 moving, Enceladus 31 / 21,
 Dione 34 / 20; CPU Sun 34 ms with a fixed frame, 46 ms while its frame turns; seven moon positions 0.1 ms.
+
+## Earth and Moon (task 048)
+
+`Sol.lights` (link `lights=1`, saved in views and films) switches city lights. The Moon card's "As seen from Earth" holds the
+camera on the line from Earth's centre (`Sol.from`), so Play shows phases and libration. `Sol.want/ready/drop` load and release one
+body's maps. Before this task a zoom re-read every layer at every step (60 reads in 45 steps of Earth); each file is now read once.

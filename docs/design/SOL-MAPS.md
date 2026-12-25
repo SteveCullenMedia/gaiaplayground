@@ -21,8 +21,9 @@ SolMaps.bodies()                   // -> string[]
 
 - `body`: lowercase id: `earth moon mars mercury venus jupiter saturn uranus neptune io europa ganymede callisto`. Unknown id or no map: resolves `null` (never rejects, never throws), so `await SolMaps.get(...) ?? procedural()` is the whole fallback.
 - `sizePx`: the body's **on-screen diameter in CSS pixels** (what the camera currently shows, including the planned zoom target if you want to preload). The tier is the smallest available width >= `sizePx * PI * devicePixelRatio` (the equator of a sphere that wide spans PI*diameter pixels), then capped by device memory (below). Ask again with a larger `sizePx` to upgrade; a cached larger tier is returned for a smaller request.
-- `opts.layer`: default `'color'`. Earth also has `'night'` (Black Marble city lights), `'clouds'` (greyscale cloud cover, white = cloud; usable as alpha), and (no specular map shipped: derive ocean from the `color` map or keep 035's own mask). Venus has only `'color'`, which is Magellan **radar**, not visible light (no primary-source cloud-deck map was found; 035 keeps its procedural cloud deck). Everything else has `'color'` only. Check `SolMaps.layers(body)`.
-- Memory cap: `navigator.deviceMemory >= 4` -> max 4096; `deviceMemory` unknown (Safari and iPad do not expose it) -> max 2048; `deviceMemory <= 1` -> max 1024. `opts.maxTier` lowers the cap further. 4096 exists only where the source resolves it: earth `color` and `night`, moon, mars. Earth `clouds` (2048 source) and Jupiter (3601 source) stop at 2048; everything else is 1024 and 2048. An upsampled tier would add bytes and no data, so none is shipped. If the wanted tier is larger than the cap, the cap tier is returned.
+- `opts.layer`: default `'color'`. Earth also has `'cloudday'` (cloud cover, one channel, square root of opacity), `'water'` (water mask), `'relief'` (slopes) and `'night'` (city lights); the Moon has `'relief'`. Venus has only `'color'`, which is Magellan **radar**, not visible light (035 keeps its procedural cloud deck). Everything else has `'color'` only. Check `SolMaps.layers(body)`.
+- Memory cap (task 044, rule and figures in `docs/reviews/003-performance.md` section 8): one budget for decoded maps, the renderer's copies, zoom tiles and the GL caches that report in: 192 MB where `deviceMemory` is not reported (Safari, iPad), 64/128/256/384 MB by class otherwise, 512 MB with `?detail=high`. Chosen limits, not measured ceilings. Colour maps stop at 2048 unless the device reports 8 GB or high detail is on; a one-channel GPU texture (`opts.copy` under 2 bytes a pixel) may be 4096. `opts.maxTier` lowers it further. If a size does not fit, room is made in this order: bitmaps of bodies off screen, then whole bodies off screen, longest unseen first (`onEvict(body)`, task 048), then a smaller tier, then none ("Map not loaded (memory limit)").
+- `opts.copy`: bytes per pixel of the caller's own copy (sol.js: 1 or 4 on the CPU, 4/3 or 16/3 as a GPU texture with mipmaps). `SolMaps.settle(body, layer)`: the copy is made, close the bitmap.
 - Decode: `fetch` + `createImageBitmap` (off the main thread) with an `<img>.decode()` fallback. Concurrent calls for the same file share one promise. Upload to a texture with `texImage2D(..., bitmap)` and call `bitmap.close()` only if you are done with it: `SolMaps.release()` closes every bitmap it still holds.
 - Not in the offline precache by default (too big). The 1024 tier files may be listed in `sw.js` `OFFLINE`; whatever is listed there is served from the pack offline, the rest loads on demand and needs the network.
 - Saturn, its rings, Uranus and Neptune: **no map shipped** (see Not shipped). `get()` resolves `null`; 035 draws a labelled procedural illustration with measured radii and tilt.
@@ -34,9 +35,12 @@ All files are equirectangular 2:1 WebP (quality 88) at `dist/explorer/sol/<body>
 
 | body/layer | source | mission | 4096? | notes |
 |---|---|---|---|---|
-| earth/color | NASA MODIS Earth image mosaic (Blue Marble) as served by USGS Astrogeology planetary WMS, layer MODIS (https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/earth/earth_simp_cyl.map) | Terra/Aqua MODIS | yes | Cloud-free composite; observed surface reflectance, imagery date not stated by the service. |
+| earth/color | NASA Blue Marble Next Generation, July 2004, `world.200407.3x21600x10800.jpg` | Terra MODIS | yes | Cloud-free monthly composite, no shaded relief. Deep ocean is a flat colour set by the source. |
 | earth/night | NASA SVS 30003 Earth's City Lights, dmsp_4096.png (https://svs.gsfc.nasa.gov/30003) | DMSP Operational Linescan System | yes | Night-lights composite. The faint continent shading is part of the product and is not light: threshold it when used as emission. |
-| earth/clouds | NASA SVS 3615: alpha derived as (flat_earth03.tif - earth_noClouds-0330.tif) / (1 - noClouds), both 2048x1024 (https://svs.gsfc.nasa.gov/3615) | CPC cloud composite over Blue Marble Next Generation (Terra/Aqua MODIS) | no | DERIVED alpha. SVS says this still was art-directed for a production; it shows typical cloud structure, not one real day. Source is 2048 wide so there is no 4096 tier. |
+| earth/cloudday | NASA GIBS VIIRS corrected reflectance, NOAA-20 and Suomi NPP, **22 September 2026** | VIIRS | yes | DERIVED from one real day, not today. Replaces the art-directed SVS 3615 layer (`earth/clouds`). |
+| earth/water | MOD44W, GIBS layer `MODIS_Terra_L3_Land_Water_Mask` | Terra MODIS | yes | Only decides where the modelled Sun glint can appear. |
+| earth/relief | NOAA NCEI DEM global mosaic (`DEM_global_mosaic/ImageServer`) | ETOPO 2022 and finer DEMs | tiles | East and north slopes, not exaggerated; water flat. |
+| moon/relief | NASA SVS 4720 `ldem_64_uint.tif` (23040x11520) | LRO LOLA | tiles | East and north slopes, not exaggerated. |
 | moon/color | NASA SVS 4720 CGI Moon Kit, lroc_color_poles_4k.tif (https://svs.gsfc.nasa.gov/4720) | Lunar Reconnaissance Orbiter, LROC Wide Angle Camera (643/566/415 nm as R/G/B) | yes | Exposure and white balance adjusted by the source to approximate human vision; small high-latitude dropouts filled by the source. |
 | mars/color | USGS Astrogeology WMS layer MDIM21_color (Viking Mars Digital Image Mosaic 2.1 with colour) (https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/mars/mars_simp_cyl.map) | Viking Orbiters | yes | Planetocentric, east-positive longitude, rendered from the 925 m mosaic. Colour is the mosaic's processed Viking colour, not a single true-colour photograph. |
 | mercury/color | USGS Astrogeology WMS layers MESSENGER_Color (MDIS colour, low-pass) and MESSENGER (monochrome basemap, detail); combined as colour_lowpass * (mono / mono_lowpass); poles smoothed beyond 78 degrees (https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/mercury/mercury_simp_cyl.map) | MESSENGER MDIS | no | COMBINED product. The MDIS colour is an enhanced colour product (1000/750/430 nm as R/G/B) that exaggerates real colour differences; Mercury is really close to grey-brown. The polar rows were filled or smoothed because the colour mosaic is poor there; do not read detail near the poles. |
@@ -47,7 +51,7 @@ All files are equirectangular 2:1 WebP (quality 88) at `dist/explorer/sol/<body>
 | ganymede/color | USGS Astrogeology WMS layer GALILEO_VOYAGER (Ganymede global mosaic) (https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/jupiter/ganymede_simp_cyl.map) | Galileo SSI and Voyager 1/2 | no | Monochrome albedo. Black polar no-data rows filled with smooth tone. |
 | callisto/color | USGS Astrogeology WMS layer GALILEO_VOYAGER (Callisto global mosaic) (https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/jupiter/callisto_simp_cyl.map) | Galileo SSI and Voyager 1/2 | no | Monochrome albedo. Black polar no-data rows filled with smooth tone. |
 
-**Totals (bytes):** 1024 tier 1,085,182 (1.03 MB, in the offline pack with manifest.json); 2048 tier 4,005,762 (3.82 MB, budget ~12 MB); 4096 tier 5,229,472 (4.99 MB, four files). Total on disk 9.84 MB. `scripts/sol-maps-test.cjs` enforces the budget, 2:1 dimensions, the 4096 policy, licence/source/credit on every entry and that nothing larger than 1024 is in the offline pack.
+**Totals (task 048):** 1024 tier 1.61 MB (offline pack), 2048 tier 6.13 MB, 4096 tier 7.07 MB, zoom tiles 23 MB in 1,152 files. `scripts/sol-maps-test.cjs` enforces sizes, tiers, licence/source/credit on every entry, that every tile exists, and that nothing above 1024 and no tile is in the offline pack.
 
 ## How the files were made (reproducible)
 
@@ -62,5 +66,33 @@ Edits beyond resampling, all stated per map in `manifest.json` `note`:
 
 - **Saturn (globe) and its rings:** no global cylindrical map of Saturn's cloud tops from a primary mission source was found in this task (Photojournal and USGS carry Cassini maps of its moons and of Jupiter, not of Saturn). Third-party texture sets are composites of unclear provenance, so none were used. A ring radial brightness profile needs a Cassini RSS/UVIS/VIMS data product; not found in budget. 035 uses its measured ring radii and a procedural illustration.
 - **Uranus and Neptune:** Voyager 2 saw one hemisphere at low contrast; there is no global map. They stay `null`.
-- **Earth specular/ocean mask:** none from a primary source here; the MODIS colour map has a flat ocean value that 035 can threshold.
+- **Clouds of today:** the shipped clouds are one fixed day. Live GIBS imagery would make the picture depend on a third-party server and on the date of viewing; not done.
 - **Titan and other moons:** out of scope for this task.
+
+## Earth and Moon up close (task 048, sources read 2026-12-25)
+
+**Tiles.** `sol/tiles/<body>-<color|relief>/<level>/<face>-<x>-<y>.webp`, listed in `manifest.json` `tiles`. A cube sphere with
+equal-angle faces, so there is no pinch at the poles: level 2 has 4x4 tiles of 512 px per face (as fine as an 8192 px wide
+map, 4.9 km per pixel on Earth, 1.3 km on the Moon), level 3 has 8x8 (16384 px wide; colour only). 4 px gutter for filtering.
+Relief images are grey: top half slope to the east, bottom half to the north, `128 + 127 sign(s) sqrt(|s|)`.
+`scripts/pack-sol-tiles.py` rebuilds everything from the downloads: `bm.jpg` (Blue Marble), `moon16k.tif`
+(`lroc_color_poles_16k.tif`), `ldem64.tif` (`ldem_64_uint.tif`, both SVS 4720), `dem_IJ.tif` (NCEI exportImage, F32, four
+180x90 degree quarters at 4096x2048), `wm_IJ.png` (MOD44W quarters, same), `v_<satellite>_2026-09-22_<half>.jpg` and
+`r_<day>.jpg` (VIIRS; clear-view days 8, 11, 14, 17, 20, 25, 28 September 2026).
+
+**Clouds.** Brightness of 22 September 2026 above the clear view (second darkest of seven other days). That day is the
+equinox, so sunlight reached nearly both poles. The stripes of Sun glint are removed by taking the darker of two satellites
+half an orbit apart. Cloud over ice cannot be separated this way: the ice caps show none. Drift (7.8 degrees a day) is illustrative.
+
+**Drawing** (`dist/explorer/sol-gl.js`; the CPU fallback in the same file uses the same formulas without tiles):
+- Earth: surface and cloud reflectance lit through a single-scattering atmosphere, Rayleigh 5.8/13.5/33.1e-6 per m and 8 km
+  scale height (Bruneton & Neyret 2008, doi:10.1111/j.1467-8659.2008.01245.x), marched in 10 steps, Sun path by the Chapman
+  approximation of Schueler (GPU Pro 3, 2012). Assumed: aerosol amount (4e-6 per m, 1.2 km), cloud height 10 km and
+  reflectance 0.8, a small sky-light term. No multiple scattering or ozone, so twilight is darker than in life.
+- Sun glint on water only: Cox & Munk 1954 (doi:10.1364/JOSA.44.000838), assumed wind 7 m/s.
+- Moon: Lommel-Seeliger over LOLA slopes. No cast shadows, no earthshine. Orientation uses all 13 IAU lunar terms; the
+  libration agrees with astro.js to 0.03 degrees on 60 dates.
+- Night sides are dark. City lights (DMSP) are off by default, not downloaded until asked for, and brightened when on.
+- Cost follows the pixels on screen: at most 2560 on the long side (1408 while moving, lower if frames are late).
+- Films use the whole-globe maps only: tiles arrive in any order, and a frame must not depend on that.
+- `?solgl=0` forces the CPU path. Mars, Mercury, Jupiter and the Galilean moons use the same renderer with their old look.
