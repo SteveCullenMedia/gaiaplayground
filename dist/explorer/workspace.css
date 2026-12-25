@@ -51,6 +51,8 @@ body #deck{z-index:14;display:grid;position:fixed;inset:0 0 auto;grid-template-c
 #nextSun{width:100%;border-radius:8px;border:1px solid #fff3;background:#070f19;min-height:44px;padding:0 8px;font-size:16px;color:white;user-select:text}
 #fx{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:10px}
 #fx button{background:#202c3c}#fx button.active:before{content:'✓';font-weight:700}
+/* Five switches in two columns: the last one, the longest label, takes the whole row. */
+#fx #fxField{grid-column:1/-1}
 #routeMessage{color:#ffcd9e;font-size:13px}
 #chrome #layers .over,#chrome .over,#drawer .over{font-size:12px;letter-spacing:1.4px}
 #chrome #layers input[type=range],#obPanel input[type=range],#studio input[type=range]{height:36px}

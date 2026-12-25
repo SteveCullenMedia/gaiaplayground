@@ -34,7 +34,7 @@ async function checks(browser){
  page.on('pageerror',e=>errors.push(String(e)));
  await page.route('http://gaia.test/**',route=>{
   const name=new URL(route.request().url()).pathname.slice(1);
-  if(name==='test.html')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><body><script>const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));const get=n=>fetch(n).then(r=>r.json());</script><script src="orbits.js"></script><script src="explorer/evidence.js"></script><script src="explorer/planet-physics.js"></script><script src="explorer/planet-art.js"></script><script src="explorer/star-gl.js"></script><script src="explorer/planet-gl.js"></script><script src="explorer/tours.js"></script><script src="sight.js"></script><script src="explorer/rings.js"></script><script src="explorer/space-orbits.js"></script></body>'});
+  if(name==='test.html')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><body><script>const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));const get=n=>fetch(n).then(r=>r.json());</script><script src="orbits.js"></script><script src="explorer/evidence.js"></script><script src="explorer/planet-physics.js"></script><script src="explorer/planet-art.js"></script><script src="explorer/star-gl.js"></script><script src="explorer/planet-gl.js"></script><script src="explorer/tours.js"></script><script src="sight.js"></script><script src="explorer/rings.js"></script><script src="sightlines.js"></script><script src="geometry.js"></script><script src="explorer/space-ephemeris.js"></script><script src="explorer/space-orbits.js"></script></body>'});
   const file=path.join(dist,name);
   if(!file.startsWith(dist)||!fs.existsSync(file))return route.fulfill({status:404,body:''});
   route.fulfill({contentType:name.endsWith('.js')?'text/javascript':'application/json',body:fs.readFileSync(file)})
@@ -196,7 +196,7 @@ async function checks(browser){
  // eye frame puts the planet axis on world +Y, exactly the star's frame.
  for(const f of ['space-orbits.js','documentary.js','observatory.js'])
   for(const line of fs.readFileSync(path.join(dist,'explorer',f),'utf8').split('\n').filter(l=>/Tours\.world\(/.test(l)))
-   assert(/,\{(eye,f,r,u|eye:sub\(eye,xyz\),f,r,u|rotation)[^}]*\}\);?\s*$/.test(line.trim())||/\{rotation,tilt\}\)$/.test(line.trim()),f+' passes a camera view to Tours.world: '+line.trim());
+   assert(/,\{(eye,f,r,u|rotation)[^}]*\}\);?\s*$/.test(line.trim())||/,bodyView\(eq,sub\(eye,xyz\),f,r,u\)\);$/.test(line.trim())||/\{rotation,tilt\}\)$/.test(line.trim()),f+' passes a camera view to Tours.world: '+line.trim());
  const space=await page.evaluate(()=>{
   const n=v=>{const d=Math.hypot(...v);return v.map(x=>x/d)};
   return [[0,3,.2],[2,1,1],[-1,.4,-2]].map(eye=>{
@@ -258,9 +258,10 @@ async function checks(browser){
  assert(flat.axisRatio<.05,'pitch 0 (edge-on): the rings are a line, ratio '+flat.axisRatio.toFixed(3));
  console.log('Rings follow the planet frame: over pitch 15-75° and rotation 0/-0.36/1.9 the projected ring normal is within 0.03 (sin) of the projected pole and minor/major = sin(pitch) (±0.03); edge-on is a line; the near half hangs on the side opposite the projected pole.');
 
- // 8. Space and films: the ring layer's plane is the planet equator, world
- // +Y, i.e. the planet frame's axis, and the near half is the half nearer the
- // camera. Rasterised alone (planet and star stubbed out).
+ // 8. Space and films: the ring layer's plane is the planet's equator, i.e.
+ // perpendicular to the planet frame's axis (its orbit normal, task 043), and
+ // the near half is the half nearer the camera. Rasterised alone (planet and
+ // star stubbed out).
  const spaceRings=await page.evaluate(()=>{
   const m=Tours.system('HIP 41378'),p=m.plotted.find(q=>q.name==='HIP 41378 f'),res=[];
   const N=Tours.world,S=Tours.sun;
@@ -285,23 +286,63 @@ async function checks(browser){
     const mxx=(back.sxx+front.sxx)/n,myy=(back.syy+front.syy)/n,mxy=(back.sxy+front.sxy)/n,tr=mxx+myy,det=mxx*myy-mxy*mxy,disc=Math.sqrt(Math.max(0,tr*tr/4-det)),lmin=tr/2-disc;
     let ex=mxy,ey=lmin-mxx;const l=Math.hypot(ex,ey);ex/=l;ey/=l;
     // The planet's frame in this view: column 1 is world +Y in view coordinates.
-    const frame=Tours.planetFrame({...v,eye:v.eye.map((x,i)=>x-pivot[i])}),pole=[frame[1],frame[4],frame[7]];
+    const frame=Tours.planetFrame(seen),pole=[frame[1],frame[4],frame[7]],eq=SpaceOrbits.equator(p),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],rel=v.eye.map((x,i)=>x-pivot[i]);
     const cam=w=>[w[0]*v.r[0]+w[1]*v.r[1]+w[2]*v.r[2],-(w[0]*v.u[0]+w[1]*v.u[1]+w[2]*v.u[2])];
-    res.push({yaw,pitch,minor:[ex,ey],pole,camY:cam(SpaceOrbits.equator.n),frontY:front.sy/front.n,backY:back.sy/back.n,eyeY:v.eye[1]-pivot[1],n,
-     planeDot:SpaceOrbits.equator.a[1]+SpaceOrbits.equator.b[1],seenEye:seen?.eye,expectEye:v.eye.map((x,i)=>x-pivot[i])})
+    res.push({yaw,pitch,minor:[ex,ey],pole,camY:cam(eq.n),frontY:front.sy/front.n,backY:back.sy/back.n,eyeY:dot(rel,eq.n),n,
+     planeDot:Math.abs(dot(eq.a,eq.n))+Math.abs(dot(eq.b,eq.n)),seenEye:seen?.eye,expectEye:[dot(rel,eq.a),dot(rel,eq.n),dot(rel,eq.b)]})
    }
   }finally{Tours.world=N;Tours.sun=S}
   return res
  });
  for(const q of spaceRings){
   assert(Math.abs(q.camY[0]-q.pole[0])<1e-9&&Math.abs(q.camY[1]-q.pole[1])<1e-9,'Space ring normal projects like the planet frame axis: '+JSON.stringify(q));
-  assert(q.seenEye&&q.seenEye.every((x,i)=>Math.abs(x-q.expectEye[i])<1e-9),'Space passes the eye relative to the planet to Tours.world: '+JSON.stringify([q.seenEye,q.expectEye]));
-  assert.equal(q.planeDot,0,'ring plane basis lies in the world XZ plane');
+  assert(q.seenEye&&q.seenEye.every((x,i)=>Math.abs(x-q.expectEye[i])<1e-9),'Space passes the eye relative to the planet, in its own axes, to Tours.world: '+JSON.stringify([q.seenEye,q.expectEye]));
+  assert(q.planeDot<1e-12,'ring plane is perpendicular to the planet axis');
   const len=Math.hypot(q.pole[0],q.pole[1]),cross=Math.abs(q.minor[0]*q.pole[1]-q.minor[1]*q.pole[0])/len;
   assert(cross<.05,'Space ring minor axis along the projected pole (|sin Δ| '+cross.toFixed(3)+') '+JSON.stringify(q));
   assert((q.frontY-q.backY)*q.eyeY>0,'camera above the plane: the near half hangs below the far half, and the reverse from below: '+JSON.stringify(q))
  }
- console.log('Space ring layer: plane = planet equator (world XZ); projected normal equals the planet frame axis at '+spaceRings.length+' camera poses; minor axis along the projected pole within 0.05 (sin); near half on the camera side (above/below the plane).');
+ console.log('Space ring layer: plane = planet equator (normal to the orbit); projected normal equals the planet frame axis at '+spaceRings.length+' camera poses; minor axis along the projected pole within 0.05 (sin); near half on the camera side (above/below the plane).');
+
+ // 8b. Task 043. Each planet in Space spins about its own orbit normal, not
+ // world +Y. The normal is measured independently from two dated positions
+ // (L = r x v), and the axis Tours.world draws must lie on it. Dust tails get
+ // the orbital phase.
+ const normals=await page.evaluate(()=>{
+  const out=[],W=Tours.world,S=Tours.sun,T=PlanetPhysics.trace,dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=v=>{const d=Math.hypot(...v);return v.map(x=>x/d)};
+  try{for(const [host,name] of [['kap And','kap And b'],['HD 189733','HD 189733 b'],['TRAPPIST-1','TRAPPIST-1 e'],['WASP-12','WASP-12 b'],['HIP 41378','HIP 41378 f']]){
+   const m=Tours.system(host),p=m.plotted.find(q=>q.name===name),days=0,pos=SpaceOrbits.position(p,days);
+   const dt=(SpaceEphemeris.info(p).period||p.period)*1e-4,later=SpaceOrbits.position(p,days+dt);
+   const L=unit(cross(pos,later.map((x,i)=>x-pos[i])));
+   for(const [yaw,pitch] of [[.3,.4],[2.2,-.3]]){
+    const {sin,cos}=Math,f=[sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)],r=[cos(yaw),0,-sin(yaw)],u=[-sin(yaw)*sin(pitch),cos(pitch),-cos(yaw)*sin(pitch)];
+    const d=Math.max((p.radius||1e-4)*30,1e-3),eye=pos.map((x,i)=>x-f[i]*d);
+    let seen,phase,traced;Tours.sun=()=>{};
+    Tours.world=(...a)=>{if(a[1]===p){seen=a.at(-1);phase=a[6]}};
+    PlanetPhysics.trace=(...a)=>{if(a[1]===p)traced=a[9]};
+    const c=document.createElement('canvas');c.width=800;c.height=600;
+    SpaceOrbits.draw(c.getContext('2d'),m,{w:800,h:600,eye,f,r,u,scale:700,days,selected:name,labels:false,guides:false});
+    const frame=seen&&Tours.planetFrame(seen),spin=frame&&[-frame[1],-frame[4],-frame[7]];
+    // Angular momentum in view coordinates (x right, y down, z to the viewer).
+    const expect=[dot(L,r),-dot(L,u),-dot(L,f)];
+    out.push({name,inclination:SpaceEphemeris.info(p).inclination,spin,expect,tiltFromUp:Math.acos(Math.min(1,Math.abs(L[1])))*180/Math.PI,
+     phase,traced,mode:PlanetPhysics.profile(p).mode})
+   }
+  }}finally{Tours.world=W;Tours.sun=S;PlanetPhysics.trace=T}
+  return out
+ });
+ for(const q of normals){
+  assert(q.spin&&q.spin.every((x,i)=>Math.abs(x-q.expect[i])<1e-6),'Space spin axis on the planet\'s own orbit normal: '+JSON.stringify(q));
+  if(q.mode)assert.equal(q.traced,q.phase,q.name+': the outflow gets the orbital phase');
+ }
+ const kap=normals.find(q=>q.name==='kap And b');
+ // kap And b has no measured inclination: the drawn orbit uses the labelled illustrative 60°, so its axis leans 30°.
+ assert(kap.inclination==null&&Math.abs(kap.tiltFromUp-30)<1e-6,'kap And b axis leans with its drawn orbit: '+JSON.stringify(kap));
+ const known=normals.find(q=>q.name==='HD 189733 b');
+ assert(known.inclination!=null&&Math.abs(known.tiltFromUp-Math.abs(90-known.inclination))<1e-6,'a measured inclination sets the lean: '+JSON.stringify(known));
+ assert(normals.some(q=>q.mode),'at least one case with an outflow');
+ console.log('Space spin axes lie on each orbit normal (r x v from the ephemeris): '+[...new Map(normals.map(q=>[q.name,q.name+' '+q.tiltFromUp.toFixed(1)+'° from world +Y'])).values()].join(', ')+'; outflows get the orbital phase.');
 
  // 9. Studio saves the "Magnetic field (model)" switch (task 034): the film's
  // own value, not the global Systems toggle, drives preview, still export and
@@ -329,6 +370,25 @@ async function checks(browser){
   const setField=want=>studio.evaluate(want=>{if(cinema.project(false).fx.Field!==want)document.getElementById('fxField').click()},want);
   const setGlobal=v=>studio.evaluate(v=>{Activity.overlay=v},v);
   assert.deepEqual(await state(),{film:false,global:false},'a new film starts with the field off');
+  // Task 043: the fifth film switch is full width, not a half column, on phone, iPad and Mac widths.
+  for(const [w,h] of [[390,844],[768,1024],[1024,768],[1280,800]]){
+   await studio.setViewportSize({width:w,height:h});
+   await studio.waitForTimeout(400);
+   // Phone and portrait iPad widths keep the settings in a drawer: open it.
+   if(await studio.evaluate(()=>!document.getElementById('fx').clientWidth))await studio.click('#csDrawer');
+   await studio.waitForTimeout(400);
+   const box=await studio.evaluate(()=>[document.getElementById('fx').clientWidth,document.getElementById('fxField').offsetWidth,getComputedStyle(document.getElementById('fx')).display]);
+   assert.equal(box[2],'grid');assert(box[0]>100&&Math.abs(box[0]-box[1])<=1,'#fxField spans the row at '+w+'px: '+box)
+  }
+  await studio.setViewportSize({width:640,height:480});
+  // Task 043: the Inspector's renderer note matches what actually draws.
+  const footer=async name=>studio.evaluate(async name=>{await TargetInspector.open(name);await new Promise(r=>setTimeout(r,300));const n=[...document.querySelectorAll('#targetInspector .ev-notes .hp-note')].pop();const t=n?.textContent||'';document.getElementById('targetInspector').close();return t},name);
+  // GPU planet renderer off (the default): HD 189733 b mixes outflow (both renderers) and GPU-only surface notes.
+  const mixed=await footer('HD 189733 b');
+  assert(/Escaping gas and dust are drawn by both renderers/.test(mixed)&&/\(\?gl=1\)/.test(mixed),'mixed footer: '+mixed);
+  // GJ 436 b: outflow only, nothing is GPU-only.
+  const flowOnly=await studio.evaluate(()=>PlanetGL.features(Tours.system('GJ 436').planets.find(p=>p.name==='GJ 436 b'))?.notes?.length||0);
+  if(!flowOnly)assert(/^Both the CPU and the GPU renderer/.test(await footer('GJ 436 b')),'outflow-only footer');
   // The test frame must contain the star large enough for the overlay (r >= 10 px): look for a time where on/off differ.
   let at=null,off,on;
   for(const t of [1500,3000,4500,6000]){

@@ -12,6 +12,17 @@ const TargetInspector=(()=>{
  // no cited note gets no panel. A note without a citation is never shown.
  const TAGS={observed:['Observed','Measured for this planet and published.'],inferred:['Derived','Calculated from measured quantities or a published model, with assumptions stated in the note.'],illustrative:['Illustration','Artistic. It never changes a measured value.']};
  const cls=(tag,c,t)=>{const e=make(tag,t);e.className=c;return e};
+ // Which renderer draws what a panel describes. Escaping gas and dust tails are
+ // drawn on the CPU path too (planet-physics.js); the other notes need the GPU
+ // planet renderer, which is off by default and can fail back to the CPU.
+ function drawnBy(planet,notes){
+  const flow=typeof PlanetPhysics!=='undefined'?PlanetPhysics.outflow(planet)?.notes||[]:[];
+  const flows=notes.some(n=>flow.includes(n)),surface=notes.some(n=>!flow.includes(n));
+  if(!surface)return 'Both the CPU and the GPU renderer draw these effects.';
+  if(PlanetGL.active())return 'The GPU renderer draws these effects.';
+  const off=' only when the GPU renderer is on (?gl=1) and working. It is not drawing here.';
+  return flows?'Escaping gas and dust are drawn by both renderers. The other effects are drawn'+off:'These effects are drawn'+off
+ }
  function evidenceNotes(planet){
   if(typeof PlanetGL==='undefined')return [];
   let notes;try{notes=PlanetGL.notes(planet)}catch{return []}
@@ -27,7 +38,7 @@ const TargetInspector=(()=>{
    const who=cls('span','hp-k',n.credit);
    tags.append(badge,a);v.append(who,tags);row.append(k,v);body.append(row)
   }
-  body.append(cls('p','hp-note',(PlanetGL.active()?'The GPU renderer draws these effects.':'These effects are drawn only when the GPU renderer is on (?gl=1).')+' Observed, Derived and Illustration are labelled per note. The transit chart and light curve are not changed by any of them.'));
+  body.append(cls('p','hp-note',drawnBy(planet,notes)+' Observed, Derived and Illustration are labelled per note. The transit chart and light curve are not changed by any of them.'));
   return [box]
  }
  // ---- Our Solar System (task 037) --------------------------------------------------------------------------

@@ -144,6 +144,7 @@ const SpaceEphemeris=(()=>{
   const note=[
    inclination==null?'Inclination unknown. Tilt is illustrative.':derive?'Tilt inferred from the transit chord.':'Catalog inclination.',
    'Sky rotation assumed.',
+   'Spin axes assumed along each orbit normal.',
    e&&omega==null?'Periastron direction assumed.':omega!=null?'Periastron angle follows the archive convention, which may differ by 180°.':'',
    usable?'Transit geometry: '+set.src.a+', '+set.src.k+', '+set.src.b+'.':'',
    timed?'Linear timing can drift. Transit timing variations are omitted.':pair?'Period mismatch. No dated position.':'',
