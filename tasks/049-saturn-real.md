@@ -1,7 +1,7 @@
 ---
 id: 049
 title: Real Saturn: Cassini ring radial profile and a Cassini global map
-status: queued
+status: done
 gate: 3
 model: opus
 effort: high
