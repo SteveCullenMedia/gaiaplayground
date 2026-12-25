@@ -106,3 +106,23 @@ Second on device: Sky first open on cellular or a throttled Wi-Fi (Mac: Network 
 3. **Tiled sky** (impact: faster first use, 100+ MB less memory, sharper at deep zoom): 512² tiles of the 8K/16K map by zoom. Acceptance: first-open transfer ≤ 3 MB for Sky; pixel-diff ≤ 1 % against today at default zoom. Effort M.
 4. **Streaming export** (impact: 60 s 4K films on iPad): chunked Blob mux, `dequeue`-paced encoder, size estimate before render. Acceptance: 60 s 4K export on iPad Pro completes twice with identical file hashes. Effort M.
 5. **Perf HUD in `scripts/device-check.html`** (impact: Steve can report numbers, not impressions): a link with `?perf=1` that shows frame p95, longest task and GPU MB (from the same `bufferData` wrapper). Acceptance: the device checklist above is completed from the HUD alone. Effort S.
+
+## 8. Task 044 (Dec 25, 2026): the Sol map memory rule
+This section supersedes the "Memory cap" bullet in `docs/design/SOL-MAPS.md`. Nothing here is a device measurement: the figures are image sizes (computed) and limits we chose.
+
+**What is counted.** Per layer at width w: the bitmap SolMaps holds (w × w/2 × 4 B) plus the renderer's copy (`sol.js` Float32, 16 B/px, at most 2048 wide): 10 MB at 1024, 40 MB at 2048. StarGL and PlanetGL report their texture bytes into the same total. Not counted: procedural surfaces, canvases, star buffers, sky images, `sol-space.js`'s sky.
+
+| `navigator.deviceMemory` | budget (MB = 1,048,576 B) | largest tier |
+|---|---|---|
+| not reported (Safari, iPad) | 192 | 2048 |
+| ≤ 1 GB | 64 | 1024 |
+| 2 GB | 128 | 2048 |
+| 4 GB | 256 | 2048 |
+| 8 GB | 384 | 4096 |
+| "high detail" picked (`?detail=high`, or localStorage `gaia.maps.detail=high`) | 512 | 4096 |
+
+**When a map does not fit:** (1) drop bitmaps of maps not on screen, oldest first (no visible change); (2) release every renderer copy, so only what is on screen reloads (brief fallback surfaces; never during a film or recording); (3) use a smaller tier; (4) keep the illustration and say "Map not loaded (memory limit)". In a film only the subject may exceed 1024.
+
+**Failures:** two retries (0.5 s, 1.5 s; none when offline or on 404), then a smaller tier, then the illustration with "Map unavailable" and a Retry button. Going back online retries by itself.
+
+**Device numbers:** `python3 scripts/preview.py --lan`, open the printed iPad URL, section 07, Measure, Copy results. Record them in `docs/reviews/003/device-results.md`. The 192 MB figure should be revisited once they exist.

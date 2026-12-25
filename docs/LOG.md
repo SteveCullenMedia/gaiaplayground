@@ -44,3 +44,5 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-22 15:49 UTC · task 040 Check whether the 3D star field is mirror-reversed; fix it in Explorer and Playground if it is · opus / high · cost $6 est · **merged** · gate pass · handoff `sessions/040.md`
 - 2026-12-23 07:43 UTC · task 041 Star-field keyboard flight: W moves forward, S backward · sonnet / medium · cost $1.5 est · **merged** · gate pass · handoff `sessions/041.md`
 - 2026-12-25 21:12 UTC · task 045 Research tidy-up (local time, Safari Intl, next-window link, search toast, free camera URL) · sonnet / medium · cost $3 est · **merged** · gate pass · handoff `sessions/045.md`
+- 2026-12-25 21:24 UTC · task 043 Space view and Inspector tidy-up (orbit planes, binary eye, labels, Vega opening) · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/043.md`
+- 2026-12-25 21:56 UTC · task 044 iPad memory guard for Sol maps and GPU textures; SolMaps retry; device check page · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/044.md`

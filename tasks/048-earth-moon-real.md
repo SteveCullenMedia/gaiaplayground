@@ -8,7 +8,7 @@ effort: high
 depends: 042 044
 budget_usd: 12
 reads: CLAUDE.md PROJECT_STATE.md sessions/035.md sessions/036.md sessions/038.md sessions/042.md sessions/044.md docs/design/SOL.md docs/design/SOL-MAPS.md dist/explorer/sol.js dist/explorer/sol-maps.js dist/explorer/sol-space.js dist/explorer/planet-gl.js
-touches: dist/explorer/sol.js(Earth and Moon render paths, hooks) dist/explorer/sol-gl.js dist/explorer/sol-maps.js dist/explorer/sol-space.js dist/explorer/sol/ dist/explorer/observatory.js(Sol layer toggles only) dist/explorer/index.html dist/explorer/sw.js scripts/sol-test.cjs scripts/sol-gl-test.cjs scripts/orbit-test.mjs tests/golden/ docs/design/SOL.md sessions/048.md
+touches: dist/explorer/device-check.html scripts/device-check.html docs/design/SOL-MAPS.md dist/explorer/resilience.js dist/explorer/sol.js(Earth and Moon render paths, hooks, SolMaps eviction hook) dist/explorer/sol-gl.js dist/explorer/sol-maps.js dist/explorer/sol-space.js dist/explorer/sol/ dist/explorer/observatory.js(Sol layer toggles only) dist/explorer/index.html dist/explorer/sw.js scripts/sol-test.cjs scripts/sol-gl-test.cjs scripts/orbit-test.mjs tests/golden/ docs/design/SOL.md sessions/048.md
 ---
 # Steve, Dec 25, 2026
 "I was looking at the Earth, and it kind of has light pollution showing on the night side. I think that by default that should be off, and it gets super slow to zoom in on the Earth. I don't know if it's because of that or the clouds map... people are going to want to look at the Earth and the moon, so we should make those as real as possible, including maybe like a separate clouds layer... people will eventually want to zoom in on the Earth and the moon in particular."
@@ -21,3 +21,7 @@ touches: dist/explorer/sol.js(Earth and Moon render paths, hooks) dist/explorer/
 6. Every map and layer carries its source, date and licence in the card; illustration vs measured stays labelled.
 7. Tests: lights default off and persist; GPU and CPU paths agree within tolerance on a still; no frame-time growth with radius (mocked timing); budget respected. Goldens: Earth and Moon close-ups (maps, deterministic). Do not change Playground or other systems.
 Coordinate: task 049 (Saturn) edits only the Saturn/rings parts of sol.js; keep your sol.js edits to Earth/Moon paths and hooks, merge the integration branch and re-stamp before your final push.
+
+## Added by the coordinator, Dec 25 (from 044's handoff)
+8. sol.js: per-body eviction hook so its texture copies release one at a time under 044's SolMaps budget (not all at once); sol.js must say "map unavailable (failed to load)" rather than "no spacecraft map" when a map only failed to load; sol-space.js should request 2048 only for the bodies on screen in a body film (044 caps it from resilience.js; make it right at the source); refresh the stale "Memory cap" bullet in docs/design/SOL-MAPS.md.
+9. Steve must be able to measure on his iPad with no setup: serve 044's device check (scripts/device-check.html section 07 "Measure / Copy results") from the deployed site as `dist/explorer/device-check.html` (not in the offline list, `<meta name="robots" content="noindex">`), and add your Earth/Moon zoom measurements to it. Give the preview URL in sessions/048.md.

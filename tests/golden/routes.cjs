@@ -77,6 +77,14 @@ module.exports=[
  // have loaded; the film frame is Saturn's sunlit rings at t = 0.6.
  {name:'space-sol-overview',url:'/explorer/?space=Solar%20System&maps=0',controls:['#exploreTab','#studioTab','[data-sh=select]','[data-sh=play]'],gl:true,
   after:async page=>{await page.waitForFunction(()=>window.SpaceFlight?.host==='Solar System'&&SolSpace.stars()&&!SpaceFlight.camera().state.motion,null,{timeout:20000});await page.waitForTimeout(400)}},
+ // Task 043: a Space close-up of a ringed planet (HIP 41378 f, unconfirmed ring hypothesis switched on). The rings
+ // lie in the planet's equator, on the orbit normal.
+ {name:'space-hip41378f-rings',url:'/explorer/?space=HIP%2041378%20f',controls:['#exploreTab','#studioTab','[data-sh=select]','[data-sh=play]'],gl:true,
+  after:async page=>{
+   await page.waitForFunction(()=>window.SpaceFlight?.planet?.name==='HIP 41378 f'&&!SpaceFlight.camera().state.motion,null,{timeout:20000});
+   await page.evaluate(()=>document.querySelector('[data-sh=rings]').click());
+   await page.waitForFunction(()=>SpaceFlight.camera().state.rings,null,{timeout:5000});await page.waitForTimeout(400)
+  }},
  {name:'studio-sol-film',url:'/explorer/?film=Saturn&maps=0',controls:['#exploreTab','#studioTab','#csPlay','#csSeek'],gl:true,shot:frame,
   after:async page=>{
    await page.waitForFunction(()=>typeof SolSpace!=='undefined'&&cinema.active&&cinema.project(false)?.sol&&SolSpace.isSettled(cinema.project(false).sol),null,{timeout:20000});

@@ -10,7 +10,7 @@ function load(withBinary){
  const systems=new Map();
  const Tours={host:n=>byName.get(n)||null,
   system(n){if(!byName.has(n))return null;if(!systems.has(n))systems.set(n,O.system(byName.get(n),catalog));return systems.get(n)},
-  sun:(c,p,x,y,r)=>calls.push(['sun',p.name,x,y,r]),world:(c,p,x,y,r)=>calls.push(['world',p.name,x,y,r])};
+  sun:(c,p,x,y,r,t,view)=>calls.push(['sun',p.name,x,y,r,view]),world:(c,p,x,y,r)=>calls.push(['world',p.name,x,y,r])};
  let O;
  const out=Function('Tours','globalThis',src+';return {Orbits,SpaceOrbits,Binary:typeof Binary!=="undefined"?Binary:null}')(Tours,{});
  O=out.Orbits;out.Tours=Tours;return out
@@ -93,6 +93,20 @@ for(const [name,expect] of [['TOI-1338 A','TOI-1338 B'],['Kepler-453','Kepler-45
   const suns=a.filter(c=>c[0]==='sun').map(c=>c[1]);
   if(expect){assert(suns.includes(expect)||suns.length===1,name+' companion drawn or hidden behind');assert(suns.includes(name))}
   else assert.deepEqual(suns,[name],'no companion drawn without data')
+ }
+}
+// 4b. Task 043: each sun is seen along its own line of sight. Its view takes
+// the eye relative to that star (Binary.offset), not to the barycentre.
+for(const name of ['TOI-1338 A','Kepler-453']){
+ const model=A.Tours.system(name),list=B.stars(model),R=A.SpaceOrbits.range(model),eye=[0,R*.35,-R];
+ for(const d of [0,8123.4]){
+  const drawn=frame(A,name,d).filter(c=>c[0]==='sun');
+  assert(drawn.length>0);
+  for(const call of drawn){
+   const body=list.find(b=>b.name===call[1]),off=A.SpaceOrbits.position(body,d),view=call[5];
+   assert(Math.hypot(...off)>0,'off the barycentre');
+   view.eye.forEach((x,j)=>assert(Math.abs(x-(eye[j]-off[j]))<1e-12,name+' '+body.name+' eye '+view.eye))
+  }
  }
 }
 // 5. Inspector rows and wide pairs.

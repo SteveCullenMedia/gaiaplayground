@@ -7,6 +7,24 @@ const FlightStory=(()=>{
   return !!f&&(f.colorIndex==null||Number.isFinite(f.colorIndex))&&StarLink.valid(f.ref)&&typeof f.name==='string'&&f.name.length>0&&f.name.length<=180&&
    Number.isFinite(f.temp)&&f.temp>=0&&f.temp<1e7&&finiteVector(f.p)&&finiteVector(f.v)
  }
+ // The level opening for Vega looked into a sparse patch of the 150,000-star
+ // sample (task 040 measured it; task 043 turned the camera 70°).
+ const TURN={Vega:70};
+ // Yaw, pitch and bank (degrees) of the level opening camera rolled `turn`
+ // degrees around the line from the Sun to the star at p.
+ function openingCamera(p,yaw,bank,turn){
+  if(!turn)return {yaw,pitch:0,bank};
+  const rad=Math.PI/180,len=Math.hypot(...p),n=p.map(x=>x/len),c=Math.cos(turn*rad),s=Math.sin(turn*rad);
+  const rot=v=>{const k=(n[0]*v[0]+n[1]*v[1]+n[2]*v[2])*(1-c),x=[n[1]*v[2]-n[2]*v[1],n[2]*v[0]-n[0]*v[2],n[0]*v[1]-n[1]*v[0]];return v.map((q,i)=>q*c+x[i]*s+n[i]*k)};
+  // The camera axes at (yaw, pitch 0, bank), as app.js look/right/up build them.
+  const y=yaw*rad,b=bank*rad,f=rot([Math.sin(y),0,Math.cos(y)]),r=rot([-Math.cos(y)*Math.cos(b),-Math.sin(b),Math.sin(y)*Math.cos(b)]);
+  const ny=Math.atan2(f[0],f[2]),np=Math.asin(clamp(f[1],-1,1));
+  const right=[-Math.cos(ny),0,Math.sin(ny)],up=[-Math.sin(ny)*Math.sin(np),Math.cos(np),-Math.cos(ny)*Math.sin(np)];
+  const dot=(a,v)=>a[0]*v[0]+a[1]*v[1]+a[2]*v[2];
+  // Cinema keys interpolate raw angles: keep the yaw on the branch near the next key.
+  const deg=ny/rad;
+  return {yaw:deg+360*Math.round((yaw-deg)/360),pitch:np/rad,bank:Math.atan2(-dot(r,up),dot(r,right))/rad}
+ }
  async function create(ref){
   const o=await StarLink.resolve(ref);
   if(!o)return null;
@@ -28,7 +46,10 @@ const FlightStory=(()=>{
    const drift=[-x*Math.cos(y)-z*Math.sin(y)*Math.sin(b),z*Math.cos(b),x*Math.sin(y)-z*Math.cos(y)*Math.sin(b)];
    return Cinema.key(t,angle+delta,pitch,distance,fov,bank,0,p.map((v,i)=>v-drift[i]))
   }
-  const keys=[Cinema.key(0,angle,0,d*1.84,56,roll,0,p.map(x=>x*.5)),
+  // Opening view turned about the Sun–star line, which moves neither of them on
+  // screen (Sun left, star right) and changes only the stars behind. Degrees.
+  const first=openingCamera(p,angle,roll,ref.catalog==='hyg'?TURN[point.name]||0:0);
+  const keys=[Cinema.key(0,first.yaw,first.pitch,d*1.84,56,first.bank,0,p.map(x=>x*.5)),
    Cinema.key(.31,angle-15,4,d*.66,54,roll+2,0,p),
    arc(.555,-48,11,clamp(d*.12,.6,1.95),48,roll,.039,.022),
    arc(.704,-78,15,.26,44,roll-3,.086,.039),

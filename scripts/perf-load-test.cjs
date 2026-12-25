@@ -1,4 +1,5 @@
 // Review 003 #2 and #6 check: first-load transfer and Studio export pacing.
+// Task 044: the Sol map budget as wired into the page (screen tracking, film cap, releases, the "map unavailable" line).
 // Headless Chromium with software WebGL: byte counts are real, long-task numbers are relative cost, not device speed.
 // Usage: node scripts/perf-load-test.cjs [--record file.json | --compare file.json]
 //   --record writes frame hashes of the mock export; --compare fails if they differ (use to check a cinema.js change).
@@ -53,6 +54,40 @@ const fail=[];const check=(ok,msg)=>{console.log((ok?'ok   ':'FAIL ')+msg);if(!o
    console.log('frame hash digest '+digest+' ('+res.h.length+' frames)');
    if(arg('--record'))fs.writeFileSync(arg('--record'),JSON.stringify(res.h));
    if(arg('--compare')){const ref=JSON.parse(fs.readFileSync(arg('--compare')));check(JSON.stringify(ref)===JSON.stringify(res.h),'frame hashes identical to recorded run ('+ref.length+' frames)')}
+  }
+  // Sol maps as wired into the page, with no deviceMemory (as in Safari). Budget figures are the app's own count.
+  {
+   const ctx=await browser.newContext({viewport:{width:1180,height:820},serviceWorkers:'block'});
+   const sol=await ctx.newPage(),errors=[];sol.on('pageerror',e=>errors.push(e.message));
+   await sol.addInitScript(()=>Object.defineProperty(navigator,'deviceMemory',{get:()=>undefined}));
+   let blocked=false;
+   await sol.route('**/explorer/sol/jupiter-*.webp',r=>blocked?r.abort():r.continue());
+   const settle=()=>sol.waitForTimeout(3500),budget=()=>sol.evaluate(()=>SolMaps.budget());
+   const line=()=>sol.evaluate(()=>{const e=document.getElementById('mapStatus');return !e||e.hidden?'':e.textContent});
+   await sol.goto(BASE+'/explorer/?film=Earth');
+   await sol.waitForFunction(()=>typeof SolSpace!=='undefined'&&cinema.active&&SolSpace.isSettled(cinema.project(false).sol),null,{timeout:60000});await settle();
+   for(const t of [0,5000,10000]){await sol.evaluate(t=>{const s=document.getElementById('csSeek');s.value=t;s.dispatchEvent(new Event('input'))},t);await sol.waitForTimeout(1500)}
+   let b=await budget();
+   const big=await sol.evaluate(()=>SolMaps.cached().filter(c=>c.tier>1024&&!c.key.startsWith('earth/')).map(c=>c.key));
+   check(b.limit===192*1048576&&b.peak<=b.limit,'Sol film: map peak '+(b.peak/1048576).toFixed(0)+' MB within the '+(b.limit/1048576)+' MB budget');
+   check(!big.length,'Sol film: only the subject is larger than 1024'+(big.length?' (also '+big.join(' ')+')':''));
+   // A tight budget: moving between bodies never passes it, and a still view does not keep releasing.
+   await sol.goto(BASE+'/explorer/?space=Solar%20System');await settle();
+   await sol.evaluate(()=>SolMaps.setBudget(110*1048576));
+   for(const n of ['Jupiter','Earth','Mars','Jupiter']){await sol.evaluate(n=>SolSpace.open(n),n);await settle()}
+   b=await budget();
+   check(b.peak<=b.limit,'Sol Space tour at a 110 MB budget: peak '+(b.peak/1048576).toFixed(0)+' MB');
+   await settle();
+   check((await budget()).reclaims===b.reclaims,'a still view does not release maps again and again');
+   blocked=true;
+   await sol.goto(BASE+'/explorer/?space=Jupiter');await sol.waitForTimeout(8000);
+   const said=await line();
+   check(/Map unavailable: Jupiter\./.test(said),'a failed map is named on screen ("'+said+'")');
+   blocked=false;
+   if(said){await sol.click('#mapStatus button');await sol.waitForTimeout(5000)}
+   check(await line()===''&&await sol.evaluate(()=>Sol.surface('jupiter').kind==='map'),'Retry loads the map and clears the line');
+   check(!errors.length,'no page errors'+(errors.length?': '+errors.join('; '):''));
+   await ctx.close()
   }
  }finally{await browser.close();srv.kill()}
  if(fail.length){console.log('PERF_FAIL');process.exit(1)}console.log('PERF_OK')
