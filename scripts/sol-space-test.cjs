@@ -57,6 +57,20 @@ for(const t of [.5,.75,1]){const q=X.shot({kind:'body',body:'saturn',at},t),n=X.
  assert.ok(dot(n,P.map(v=>-v))*dot(n,q.eye.map((v,k)=>v-P[k]))>0,'lit ring face at '+t)}
 assert.deepEqual({...X.target('Saturn')},{kind:'body',body:'saturn'});assert.equal(X.target('Sun').kind,'tour');assert.equal(X.target('TRAPPIST-1'),null);
 assert.ok(!X.valid({kind:'body',body:'vulcan',at})&&!X.valid({kind:'tour',at:NaN}));
+// Task 042. Positions are named by their source: only Saturn's moons are a mean-element approximation.
+const moonOf=n=>model.moons.find(m=>m.name===n);
+for(const p of [by('earth'),by('jupiter'),moonOf('Moon'),moonOf('Io'),moonOf('Callisto')])assert.match(X.info(p).source,/^Position: ephemeris \(astro\.js\)/,p.name);
+for(const n of ['Mimas','Titan','Iapetus'])assert.match(X.info(moonOf(n)).source,/mean-element approximation/,n);
+assert.match(X.info(by('saturn')).source,/ephemeris \(astro\.js\).*moons: mean-element/);
+// The film's closing card credits JPL SSD and Horizons whenever Saturn's moons can be on screen, and only then.
+const card=(kind,body)=>X.provenance({sol:{kind,body,at},duration:20},.6);
+for(const [kind,body] of [['tour',null],['body','saturn'],['body','titan'],['body','mimas']]){
+ const p=card(kind,body),line=p.credits.find(c=>/Saturn/.test(c[0]));
+ assert.ok(line&&/JPL SSD/.test(line[1])&&/Horizons/.test(line[1])&&/SAT441/.test(line[1]),'JPL credit in '+(body||'tour'));
+ assert.match(p.derived[0],/mean-element/)
+}
+for(const body of ['mars','jupiter','europa','moon']){const p=card('body',body);assert.ok(!p.credits.some(c=>/JPL SSD/.test(c[1])),body);assert.doesNotMatch(p.derived[0],/mean-element/)}
+assert.equal(X.target('the sun').kind,'tour');
 console.log('ok   Node: positions on 2 dates, poles, handedness, solar axis, Earth transit '+(c.depth*1e6).toFixed(1)+' ppm / '+(c.duration*24).toFixed(1)+' h, film poses');
 
 // ---- Browser ----
@@ -115,7 +129,65 @@ let chromium;try{({chromium}=require('playwright'))}catch{console.log('SKIP: pla
    const a=await run();await p.evaluate(()=>{const s=document.getElementById('csSeek');s.value=3333;s.dispatchEvent(new Event('input'))});const b=await run();await p.close();
    assert.equal(a.e,'');assert.equal(a.h.length,180);assert.deepEqual(a.h,b.h,'two exports give identical frames');return new Set(a.h).size
   };
+  // Task 042: Systems and Space. Canvas labels are read by recording fillText.
+  const tidy=async()=>{
+   const spy=()=>{window.__text=new Set();const f=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){window.__text.add(String(t));return f.call(this,t,...a)}};
+   const open=async q=>{const p=await browser.newPage({viewport:{width:1180,height:820},reducedMotion:'reduce'});p.on('pageerror',e=>errors.push(q+' '+e.message));await p.addInitScript(spy);await p.goto(base+q);return p};
+   const chip=p=>p.textContent('#xTargetText'),text=p=>p.evaluate(()=>[...window.__text]);
+   let p=await open('?system=Sun&maps=0');
+   await p.waitForFunction(()=>observatory.active&&observatory.snapshot().body==='Sun'&&document.getElementById('xTargetText').textContent==='Sun · Solar System',null,{timeout:40000});
+   assert.equal(await p.textContent('#sysDetails'),'Sun details');
+   await p.waitForURL(/body=Sun/,{timeout:10000});await p.reload();await p.waitForFunction(()=>observatory.active&&observatory.snapshot().body==='Sun',null,{timeout:40000});
+   // Overview with another body selected: the Sun keeps its name.
+   await p.click('#sysBodies button:has-text("Jupiter")');await p.evaluate(()=>{window.__text.clear();document.getElementById('obReset').click()});await p.waitForTimeout(600);
+   const seen=await text(p);assert.ok(seen.includes('Sun')&&!seen.includes('Star'),'overview labels '+seen);
+   await p.close();
+
+   const onMoon=(p,n)=>p.waitForFunction(n=>window.SpaceFlight?.host==='Solar System'&&SpaceFlight.planet?.name===n&&SpaceFlight.camera().state.focused&&!SpaceFlight.camera().state.motion&&document.getElementById('xTargetText').textContent===n+' · Solar System',n,{timeout:40000});
+   const caveat=p=>p.textContent('[data-sh=caveat]');
+   p=await open('?space=Titan&maps=0');await onMoon(p,'Titan');
+   assert.equal(await p.inputValue('[data-sh=select]'),'Titan');assert.match(await caveat(p),/mean-element approximation/);
+   assert.match(await p.textContent('[data-sh=camera]'),/to moon/);assert.ok(await p.isDisabled('[data-sh=transit]'));assert.ok((await text(p)).includes('Titan'),'the followed moon is labelled');
+   await p.waitForURL(/space=Titan/,{timeout:10000});
+   await p.click('[data-sh=science]');await p.waitForFunction(()=>document.getElementById('targetInspector').open&&document.querySelector('#targetInspector h2').textContent==='Titan');
+   assert.ok(await p.isHidden('[data-sh=options]'),'the old dock panel stays closed');await p.evaluate(()=>document.getElementById('targetInspector').close());
+   await p.reload();await onMoon(p,'Titan');
+   await p.click('#dest-sky');await p.waitForFunction(()=>Explorer.top()==='sky'&&!Explorer.busy);await p.click('#dest-space');await onMoon(p,'Titan');
+   // Back to a planet: the moon leaves the list and the caveat says ephemeris again.
+   await p.selectOption('[data-sh=select]','Earth');await onMoon(p,'Earth');
+   assert.match(await caveat(p),/ephemeris \(astro\.js\)/);assert.doesNotMatch(await caveat(p),/mean-element/);
+   assert.ok(!(await p.locator('[data-sh=select] option').allTextContents()).includes('Titan'));await p.close();
+   p=await open('?space=Io&maps=0');await onMoon(p,'Io');assert.match(await caveat(p),/ephemeris \(astro\.js\)/);await p.close();
+   p=await open('?space=Sun&maps=0');await p.waitForFunction(()=>window.SpaceFlight?.camera()?.state.star&&!SpaceFlight.camera().state.motion,null,{timeout:40000});
+   await p.click('[data-sh=science]');await p.waitForFunction(()=>document.querySelector('#targetInspector h2')?.textContent==='Sun');await p.close();
+
+   // Circumbinary host: two stars on the measured orbit about the barycentre, turning the way the planet does.
+   p=await open('?system=TOI-1338%20b');await p.waitForFunction(()=>observatory.active&&window.__text.has('Star A')&&window.__text.has('Star B'),null,{timeout:40000});
+   assert.match(await p.textContent('#obScale'),/Two stars, measured binary orbit/);assert.match(await p.textContent('#sysInfo'),/Kostov et al\. 2020/);
+   const motion=await p.evaluate(async()=>{
+    const got={},sun=Tours.sun,companion=Binary.sun,world=Tours.world,at=(c,x,y)=>[x-c.canvas.width/c.getTransform().a*.49,y-c.canvas.height/c.getTransform().d*.52];
+    Binary.sun=(c,p,x,y,...a)=>{got.b=at(c,x,y);return companion(c,p,x,y,...a)};
+    Tours.sun=(c,p,x,y,...a)=>{if(p.name==='TOI-1338 A')got.a=at(c,x,y);return sun(c,p,x,y,...a)};
+    const view=observatory.snapshot(),out=[];
+    for(const days of [10,10.6]){observatory.restore({...view,rotation:0,tilt:0,days});await new Promise(r=>setTimeout(r,500));
+     const host=hostData.find(h=>h.name==='TOI-1338 A'),planet=Orbits.system(host,await (await fetch('/planets.json')).json()).planets.find(p=>p.name==='TOI-1338 b');
+     out.push({a:got.a,b:got.b,planet:Orbits.position(planet,days)})}
+    Binary.sun=companion;Tours.sun=sun;return {out,mA:Binary.ORBITS['TOI-1338 A'].mA,mB:Binary.ORBITS['TOI-1338 A'].mB}
+   });
+   const turn=(u,v)=>Math.sign(u[0]*v[1]-u[1]*v[0]),[m0,m1]=motion.out;
+   for(const m of motion.out)for(const k of [0,1])assert.ok(Math.abs(motion.mA*m.a[k]+motion.mB*m.b[k])<1e-6,'barycentre at the orbit centre');
+   assert.ok(Math.hypot(m0.b[0]-m1.b[0],m0.b[1]-m1.b[1])>1,'the companion moves');
+   assert.equal(turn(m0.b,m1.b),turn(m0.planet,m1.planet),'binary and planet turn the same way');await p.close();
+
+   // The light curve names the limb law it is computed with.
+   p=await open('?system=WASP-12%20b&transit=1');await p.waitForFunction(()=>/Claret 2017 limb law/.test(document.getElementById('obScale').textContent),null,{timeout:40000});
+   assert.equal(await p.textContent('#uRead'),'quadratic (star)');
+   await p.evaluate(()=>document.getElementById('limb').click());
+   await p.waitForFunction(()=>/uniform disk/.test(document.getElementById('obScale').textContent));assert.equal(await p.textContent('#uRead'),'uniform disk');await p.close()
+  };
   const [one,two,,unique]=await Promise.all([film(),again(),travel(),exported()]);
+  await tidy();
+  console.log('ok   Browser: Sun named and selected; Space opens on a moon (reload, tabs) with its own caveat and Inspector card; circumbinary pair; limb law named');
   assert.equal(two.out[0],one.out[1],'same frame hash in a separate page load');assert.deepEqual(errors,[]);
   console.log('ok   Browser: film frames repeat across order, epoch, page load; export twice identical (180 frames, '+unique+' distinct); Systems > Space > Studio > Back > Sky > Space keeps Saturn');
   console.log('     960x540 film frames, SwiftShader host under parallel load, not a device: overview '+one.ms[0]+' ms, Earth '+one.ms[1]+' ms, Saturn '+one.ms[2]+' ms');

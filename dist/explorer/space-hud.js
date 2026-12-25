@@ -156,7 +156,7 @@ const SpaceHUD=(()=>{
   // Sol (task 039): real scale is exact, dates are UTC, and nothing about the system is assumed.
   const sol=!!model.sol;
   text('size',sol?'Real scale':'True size');text('calendar',sol?'Date · UTC':'Model date · BJD (TDB)');
-  text('caveat',sol?'Positions come from the astro.js ephemeris for this date.':'Linear projection. Timing can drift, especially in interacting systems. Use Research to plan observations.');
+  if(!sol)text('caveat','Linear projection. Timing can drift, especially in interacting systems. Use Research to plan observations.');
   controls.assumed.hidden=controls.ref.hidden=sol;controls.earth.hidden=sol;
   controls.effects.hidden=sol;
   if(sol){
@@ -179,8 +179,13 @@ const SpaceHUD=(()=>{
  }
  function facts(p,model){
   if(model.sol){
-   controls.dated.hidden=false;controls.scenario.hidden=controls.finding.hidden=true;controls.transit.disabled=false;
-   controls.transit.title='Watch this planet cross the Sun as a distant star in its orbital plane would see it';
+   controls.dated.hidden=false;controls.scenario.hidden=controls.finding.hidden=true;controls.transit.disabled=!!p.moon;
+   controls.transit.title=p.moon?'The crossing view is for planets':'Watch this planet cross the Sun as a distant star in its orbital plane would see it';
+   text('caveat',SolSpace.info(p).source+' For this date.');
+   // A followed moon is listed while it is the target; the other entries are the planets.
+   let extra=Array.from(controls.select.options||[]).find(o=>o.dataset.moon);
+   if(extra&&extra.value!==p.name){extra.remove();extra=null}
+   if(p.moon&&!extra){extra=document.createElement('option');extra.value=extra.textContent=p.name;extra.dataset.moon='1';controls.select.append(extra)}
    text('name',p.name);text('details','');text('geometry','');controls.select.value=p.name;controls.select.title=p.name+' · Select a planet';
    attr('science','aria-label','Facts, sources and credits for '+p.name);return
   }
@@ -275,12 +280,18 @@ const SpaceHUD=(()=>{
   if(last.labels!==labels)attr('labels','aria-pressed',!!labels);
   const range=distance<.001?units(distance*149597870.7,'km'):units(distance,'AU');
   const clock=info.epoch==null?'Illustrative phase':eph.date(days).replace('T',' ')+(model.sol?' UTC':' BJD');
-  text('camera',earth?clock:range+' to '+(focused?'planet':model.sol?'Sun':'star')+(star?' · Simulated':(' · '+clock)));
+  text('camera',earth?clock:range+' to '+(focused?planet.moon?'moon':'planet':model.sol?'Sun':'star')+(star?' · Simulated':(' · '+clock)));
   last={model,planet,distance,playing,rate,touring,trueSize,effects,labels,focused,star,earth,aligned,free,rings}
  }
  function hide(){
   if(!root||root.hidden)return;
   options(false);root.hidden=true;ui.classList.remove('inSystem');last={};act=null
  }
- return {show,hide,open:()=>{if(root)options(true)}}
+ // SpaceFlight calls open() for 'The science' in Sol.
+ function open(){
+  if(!root)return;
+  if(current.model?.sol&&typeof TargetInspector!=='undefined'){options(false);return TargetInspector.open(current.star?current.model.star.name:current.planet.name)}
+  options(true)
+ }
+ return {show,hide,open}
 })();

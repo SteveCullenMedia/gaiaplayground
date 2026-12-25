@@ -148,8 +148,9 @@ const SolSpace=(()=>{
    o.r=hypot(o.actual,floorPx);o.enlarged=o.r>o.actual*1.05
   }
   for(const m of model.moons||[]){
-   const parent=objects.find(o=>o.p.id===m.parent);if(!parent)continue;
-   const xyz=where(m.id,ms),sep=hypot(...add(xyz,parent.xyz,-1))*scale/parent.z;if(sep<max(14,parent.r*1.4))continue;
+   // The followed moon is drawn wherever its planet is, even behind the camera.
+   const hero=m.name===selected,parent=objects.find(o=>o.p.id===m.parent);if(!parent&&!hero)continue;
+   const xyz=where(m.id,ms),sep=parent?hypot(...add(xyz,parent.xyz,-1))*scale/parent.z:Infinity;if(!hero&&sep<max(14,parent.r*1.4))continue;
    const o=put(m,xyz,{moon:true,parent});if(o&&!trueSize){o.r=hypot(o.actual,max(1.1,min(2.4,sep*.05)));o.enlarged=o.r>o.actual*1.05}
   }
   // Orbits under the bodies. Homogeneous clipping keeps every coordinate on the canvas next to the camera.
@@ -203,7 +204,7 @@ const SolSpace=(()=>{
    seen.push(o)
   }
   const hits=seen.slice().reverse().filter((o,i,list)=>!o.moon&&!list.slice(0,i).some(a=>hypot(a.x-o.x,a.y-o.y)+o.r<=a.r));
-  if(labels)names(c,w,h,seen.filter(o=>o.moon?o.parent===focus:hits.includes(o)),focus,short,v.top??145,v.bottom??h-150);
+  if(labels)names(c,w,h,seen.filter(o=>o.moon?o===focus||o.parent===focus:hits.includes(o)),focus,short,v.top??145,v.bottom??h-150);
   return hits.map(({p,x,y,r})=>({p,x,y,r}))
  }
  function names(c,w,h,list,focus,short,top,bottom){
@@ -224,9 +225,12 @@ const SolSpace=(()=>{
   c.restore()
  }
  // ---- Space view adapters ------------------------------------------------------------------------------------------
+ // Where a body's position comes from. Only Saturn's moons (sol.js `el`) are not an ephemeris.
+ const positions=p=>p.approx?'Position: mean-element approximation (JPL SSD elements, phases fitted to JPL Horizons), not an ephemeris.':
+  p.id==='saturn'?'Saturn: ephemeris (astro.js). Its moons: mean-element approximation.':'Position: ephemeris (astro.js).';
  function info(p){
   return {inclination:null,catalogInclination:null,derived:false,omega:null,epoch:0,period:p.period||0,transit:!!p.period,duration:0,span:0,
-   source:'Positions: astro.js ephemeris',note:'Spin axes are the measured IAU poles.',geometry:null}
+   source:positions(p),note:'Spin axes are the measured IAU poles.',geometry:null}
  }
  // At 1x ten days pass each second. Beside a planet it turns once in 40 seconds (IAU rotation rate).
  function pace(s){return s.focused&&s.planet.id?min(10,360/abs(row(s.planet.id).pole[5])/40):10}
@@ -241,7 +245,7 @@ const SolSpace=(()=>{
  const turn=b=>{const hours=b.rot?abs(b.rot):360/abs(b.pole[5])*24;return hours<72?nice(hours)+' h':nice(hours/24)+' days'};
  function hud(s){
   const p=s.planet,b=row(p.id),map=surface(p.id),au=hypot(...position(p,s.days));
-  const body=s.star?'Sun  ·  695,700 km radius  ·  5772 K':p.name+'  ·  '+round(b.eq).toLocaleString('en-US')+' km radius  ·  turns in '+turn(b)+(b.rot<0?' (retrograde)':'')+'  ·  '+nice(au,3)+' AU from Sun';
+  const body=s.star?'Sun  ·  695,700 km radius  ·  5772 K':p.name+'  ·  '+round(b.eq).toLocaleString('en-US')+' km radius  ·  turns in '+turn(b)+(b.rot<0?' (retrograde)':'')+'  ·  '+nice(au,3)+' AU from Sun'+(p.approx?'  ·  mean-element position':'');
   return {fact:s.earth?p.name+' crossing the Sun, seen from a distant star in its orbital plane':body,
    scale:s.earth?'Derived: measured radii and ephemeris motion · quiet Sun':(s.trueSize?'Real scale':s.focused?'Real scale here, others enlarged':'Enlarged bodies, true distances')+' · '+
     (s.star?'illustrated surface · IAU pole':(map?'spacecraft map':'illustrated surface')+' · IAU pole'),
@@ -297,7 +301,7 @@ const SolSpace=(()=>{
  const date=ms=>{const d=new Date(ms);return d.getUTCDate()+' '+MONTHS[d.getUTCMonth()]+' '+d.getUTCFullYear()};
  function target(name){
   const hit=typeof Sol!=='undefined'?Sol.match(name):null;if(!hit)return null;
-  if(!hit.planet)return {kind:'tour',body:null};
+  if(!hit.planet||hit.planet==='Sun')return {kind:'tour',body:null};
   return {kind:'body',body:Object.keys({...Sol.BODY,...Sol.MOON}).find(k=>row(k).name===hit.planet)}
  }
  const valid=s=>!!s&&(s.kind==='tour'||s.kind==='body'&&typeof s.body==='string'&&!!row(s.body))&&Number.isFinite(s.at)&&abs(s.at)<3e13;
@@ -404,18 +408,32 @@ const SolSpace=(()=>{
  }
  const SOURCES=['Ephemeris, body data and stars','Positions: Astronomy Engine, Don Cross, MIT licence (github.com/cosinekitty/astronomy). Radii, rotation, rings: NASA NSSDCA Planetary Fact Sheets (nssdc.gsfc.nasa.gov/planetary/factsheet). '+
   'Spin poles: IAU WGCCRE 2015, Archinal et al. 2018 (doi:10.1007/s10569-017-9805-5). Stars: HYG 4.1, David Nash, CC BY-SA 4.0 (github.com/astronexus/HYG-Database).'];
+ // Saturn's moons are drawn beside Saturn and in their own films; their positions are not astro.js.
+ const SATURN_MOONS=['Saturn\u2019s moons','Orbits: JPL SSD Planetary Satellite Mean Elements, SAT441 (ssd.jpl.nasa.gov/sats/elem), phases fitted to JPL Horizons (ssd.jpl.nasa.gov/horizons). Mean-element approximation, not an ephemeris.'];
  function provenance(film,t){
   const s=film.sol,q=shot(s,t),ids=cast(s),mapped=ids.filter(surface),plain=(s.kind==='tour'?TOUR:[s.body]).filter(id=>!surface(id)).map(id=>row(id).name);
+  const saturn=ids.some(id=>id==='saturn'||Sol.MOON[id]?.el);
   return {tag:!q.id?'Ephemeris positions · Bodies enlarged · Illustration':surface(q.id)?'Spacecraft map · Ephemeris position · Modeled light':'Illustrated surface · '+(row(q.id).el?'Mean-element':'Ephemeris')+' position',
    observed:['Radii, oblateness, rotation and spin poles'+(mapped.length?'; spacecraft surface maps':'')+'; naked-eye star positions'],
-   derived:['Positions, spin and sunlight direction from '+date(s.at)+', time-lapse'],
+   derived:['Positions, spin and sunlight direction from '+date(s.at)+', time-lapse'+(saturn?'; Saturn\u2019s moons: mean-element approximation':'')],
    illustrated:['Light and shading, atmospheres, the Sun\u2019s surface, enlarged bodies in wide shots'+(plain.length?'; surface of '+plain.join(', '):'')+(mapped.includes('earth')?'; Earth\u2019s clouds (art-directed)':'')],
-   sources:[],credits:[SOURCES,...(mapped.length?[['Spacecraft maps',grouped(mapped.flatMap(credits))]]:[])]}
+   sources:[],credits:[SOURCES,...(saturn?[SATURN_MOONS]:[]),...(mapped.length?[['Spacecraft maps',grouped(mapped.flatMap(credits))]]:[])]}
  }
  // ---- Entry points ------------------------------------------------------------------------------------------------
+ function enter(name,pass=false,saved=null,view=null){
+  const want=saved?saved.planet:name,moon=Sol.model().moons.find(m=>m.name===want);
+  if(want==='Sun')return SpaceFlight.enter(Sol.host,null,pass,saved,view||'star');
+  if(!moon)return SpaceFlight.enter(Sol.host,name||null,pass,saved,view);
+  // With no name SpaceFlight starts on its third planet, Earth.
+  SpaceFlight.enter(Sol.host,null,pass,saved&&{...saved,planet:Sol.BODY.earth.name},view);
+  const state=SpaceFlight.camera()?.state;if(!state)return;
+  state.planet=state.model.moons.find(m=>m.name===moon.name);
+  // A moon has no crossing view (no orbit period of its own in the model), so it is followed instead.
+  if(saved)state.distance=saved.distance;else state.pending=pass?'tour':view==='transit'?'focus':view||'focus'
+ }
  async function open(name,opt={}){
   await Explorer.go('space',null,{sun:true},opt.save!==false);
-  SpaceFlight.enter(Sol.host,name||null,!!opt.pass,opt.saved||null,opt.view||null)
+  enter(name||null,!!opt.pass,opt.saved||null,opt.view||null)
  }
  function openFilm(name){
   const draft=cinema.active?Explorer.snapshot():Explorer.last.get('studio');
@@ -446,14 +464,14 @@ const SolSpace=(()=>{
     if(id==='sysLocal')open(at.name);
     else if(draft&&draft.project.subject!==(at.name||Sol.host.name))Desk.offer('Open Studio',[['Resume '+draft.project.name,()=>Explorer.go('studio',draft)],['Film '+(at.name||'the Solar System'),()=>openFilm(at.name)]]);
     else if(draft)Explorer.go('studio',draft);else openFilm(at.name)
-   }else if(id==='filmInSpace'&&cinema.active&&cinema.project(false)?.sol){stay(e);const s=cinema.project(false).sol;open(Sol.BODY[s.body]?.name)}
+   }else if(id==='filmInSpace'&&cinema.active&&cinema.project(false)?.sol){stay(e);const s=cinema.project(false).sol;open(row(s.body)?.name)}
    else if(id==='dest-space'&&Explorer.top()!=='space'){const a=Explorer.last.get('space');if(a?.localSystem&&a.pivot===Sol.host.name){stay(e);Explorer.go('space',a)}}
   },true);
   // Back, Forward, reload and the Library restore a view by its host name; finish the restore for Sol.
   const go=Explorer.go;
   Explorer.go=async(k,a,...rest)=>{
    const out=await go(k,a,...rest);
-   if(k==='space'&&a?.localSystem&&a.pivot===Sol.host.name&&Explorer.top()==='space'&&!SpaceFlight.host)SpaceFlight.enter(Sol.host,a.localSystem.planet,false,a.localSystem);
+   if(k==='space'&&a?.localSystem&&a.pivot===Sol.host.name&&Explorer.top()==='space'&&!SpaceFlight.host)enter(a.localSystem.planet,false,a.localSystem);
    return out
   }
  }
