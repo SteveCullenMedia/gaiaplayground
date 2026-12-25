@@ -29,7 +29,7 @@ const A=load(true),B=A.Binary,J2000=2451545;
 }
 // 2. Primary eclipses (B in front of A) at the published conjunction epoch
 // plus whole periods; none half a period later; a secondary eclipse exists.
-for(const name of ['TOI-1338 A','Kepler-453']){
+for(const name of ['TOI-1338 A','Kepler-453','Kepler-16']){
  const o=B.ORBITS[name];
  for(const n of [-40,0,1,57,300]){
   const days=o.T+n*o.P-J2000,e=B.eclipse(name,days);
@@ -42,6 +42,19 @@ for(const name of ['TOI-1338 A','Kepler-453']){
  for(let k=0;k<4000&&secondary==null;k++){const d=o.T-J2000+o.P*k/4000,e=B.eclipse(name,d);if(e.front==='A'&&e.overlap>0)secondary=k/4000}
  assert(secondary!=null,name+' has a secondary eclipse');
  console.log(name,'secondary eclipse phase',secondary.toFixed(4));
+}
+// Kepler-16 (Doyle et al. 2011, Table 1 and Figure 1): the eclipse epochs the paper states, and its values.
+{
+ const o=B.ORBITS['Kepler-16'];
+ assert.deepEqual([o.P,o.e,o.w,o.i,o.au,o.mA,o.mB,o.rB,o.tB],[41.079220,.15944,263.464,90.3401,.22431,.6897,.20255,.22623,null]);
+ assert(/10\.1126\/science\.1210923/.test(o.url));
+ // Conjunction from the mean longitude at the reference epoch: M = lambda - omega.
+ const w=o.w*Math.PI/180,nu=Math.PI/2-w,E=Math.atan2(Math.sqrt(1-o.e*o.e)*Math.sin(nu),o.e+Math.cos(nu));
+ const M=E-o.e*Math.sin(E),M0=(92.3520-o.w)*Math.PI/180,turns=((M-M0)/(2*Math.PI)%1+1)%1,T=2455212.12316+o.P*(turns>.5?turns-1:turns);
+ assert(Math.abs(T-o.T)<1e-4,'conjunction '+T);
+ let best=null;
+ for(let t=2455225;t<2455240;t+=.005){const e=B.eclipse('Kepler-16',t-J2000);if(e.front==='A'&&e.overlap>0&&(!best||e.separation<best.d))best={t,d:e.separation}}
+ assert(best&&Math.abs(best.t-2455232)<1,'secondary eclipse at BJD 2455232 '+best?.t);
 }
 // 3. Barycentre and determinism.
 {
@@ -70,7 +83,7 @@ function frame(lib,name,days){
  return calls.slice()
 }
 const plain=load(false);
-for(const [name,expect] of [['TOI-1338 A','TOI-1338 B'],['Kepler-453','Kepler-453 B'],['Kepler-16',null]]){
+for(const [name,expect] of [['TOI-1338 A','TOI-1338 B'],['Kepler-453','Kepler-453 B'],['Kepler-16','Kepler-16 B'],['Proxima Cen',null]]){
  for(const d of [0,8123.4]){
   const a=frame(A,name,d),b=frame(plain,name,d);
   // Positions are identical; only the decorative marker enlargement may
@@ -99,7 +112,9 @@ for(const name of ['TOI-1338 A','Kepler-453']){
 // 5. Inspector rows and wide pairs.
 {
  const kinds=n=>B.of(n)?.kind;
- assert.equal(kinds('TOI-1338 A'),'circumbinary');assert.equal(kinds('Kepler-16'),'pending');
+ assert.equal(kinds('TOI-1338 A'),'circumbinary');assert.equal(kinds('Kepler-16'),'circumbinary');
+ const k16=B.rows('Kepler-16',2).find(r=>r[0]==='Companion');
+ assert(/temperature not in the cited table/.test(k16[2])&&!/null|undefined/.test(k16[2]),'unknown temperature stays unknown: '+k16[2]);
  assert.equal(kinds('55 Cnc'),'wide');assert.equal(kinds('TOI-2267 A'),'unresolved');
  const w=B.of('55 Cnc');assert(w.au>900&&w.au<1500&&w.pa>=0&&w.pa<360&&w.gaia,'55 Cnc B separation '+w.au);
  const rows=B.rows('TOI-1338 A',2);

@@ -18,12 +18,17 @@ const Binary=(()=>{
    cite:'Kostov et al. 2020, AJ 159, 253 · Table 4 median',url:doi('10.3847/1538-3881/ab8a48')},
   'Kepler-453':{a:'Kepler-453 A',b:'Kepler-453 B',P:27.322037,T:2454965.425987,e:.0510,w:262.86,i:90.275,
    au:.18479,mA:.934,mB:.1938,rB:.2143,tB:3309,tBFrom:'T₂ (Table 3)',
-   cite:'Welsh et al. 2015, ApJ 809, 26 · Table 3',url:doi('10.1088/0004-637X/809/1/26')}
+   cite:'Welsh et al. 2015, ApJ 809, 26 · Table 3',url:doi('10.1088/0004-637X/809/1/26')},
+  // Table 1 read from arXiv:1109.3432 (2026-12-25). T is derived from the mean longitude 92.3520° at BJD 2455212.12316
+  // and lands on that epoch; half an orbit later it gives the paper's secondary eclipse, BJD 2455232. The paper gives
+  // no temperature for B, so B is drawn neutral.
+  'Kepler-16':{a:'Kepler-16 A',b:'Kepler-16 B',P:41.079220,T:2455212.12372,e:.15944,w:263.464,i:90.3401,
+   au:.22431,mA:.6897,mB:.20255,rB:.22623,tB:null,
+   cite:'Doyle et al. 2011, Science 333, 1602 · Table 1 (arXiv:1109.3432)',url:doi('10.1126/science.1210923')}
  };
  // Known circumbinary hosts whose binary orbit is published but not encoded.
  const PENDING={
-  'Kepler-16':{cite:'Doyle et al. 2011, Science 333, 1602',url:doi('10.1126/science.1210923'),
-   why:'the binary orbit table was not machine-readable in this build; companion not drawn'}
+  // None at present: {name:{cite,url,why}}.
  };
  let low=false;
  try{low=/[?&]binary=low\b/.test(globalThis.location?.search||'')||globalThis.localStorage?.getItem('gaia.binary')==='low'}catch{}
@@ -209,7 +214,7 @@ const Binary=(()=>{
   if(snum>1)out.push(['Stars in system (sy_snum)','Observed',String(snum),COLS]);
   if(rec?.kind==='circumbinary'){
    out.push(['Binary orbit','Observed',rec.b+' · P '+rec.P+' d · e '+rec.e+' · i '+rec.i+'° · a '+rec.au+' AU',ref]);
-   out.push(['Companion','Observed','M '+rec.mB+' M☉ · R '+rec.rB+' R☉ · T '+rec.tB+' K ('+rec.tBFrom+')',ref]);
+   out.push(['Companion','Observed','M '+rec.mB+' M☉ · R '+rec.rB+' R☉ · '+(rec.tB?'T '+rec.tB+' K ('+rec.tBFrom+')':'temperature not in the cited table'),ref]);
    out.push(['Planet orbit','Derived','About the barycentre; catalog period, epoch and radius unchanged',ref]);
    out.push(['Transit model','Model','Single-star: transits of '+rec.a+' only. Circumbinary transit timing and depth vary; not modelled',ref]);
    out.push(['Binary sky angle','Illustrative','Node horizontal, Ω offsets and precession omitted; film phase illustrative',ref])

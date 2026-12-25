@@ -181,17 +181,24 @@ const Sol=window.Sol=(()=>{
  // 'Sun', 'Sol', 'Solar System', or a planet name. Returns {host, planet} like ExplorerURL.resolve, else null.
  function match(name){
   const n=norm(name);if(!n)return null;
+  if(n==='sun'||n==='the sun')return {host,planet:'Sun'};
   if(NAMES.includes(n))return {host,planet:null};
   const id=ORDER.find(k=>BODY[k].name.toLowerCase()===n)||Object.keys(MOON).find(k=>MOON[k].name.toLowerCase()===n);
   return id?{host,planet:(BODY[id]||MOON[id]).name}:null
  }
- // ---- Orbit paths sampled from the ephemeris (cached; an orbit changes negligibly over a session) -------------
+ // ---- Orbit paths sampled from the ephemeris (cached) -------------------------------------------------------
+ // One fact-sheet period does not close on the real orbit (perturbations: 4 % of a for Neptune), which left a break at
+ // the body. The samples are centred on the date; the middle half of the loop is the ephemeris as computed, and the
+ // mismatch is spread over the far half so the two ends meet opposite the body. The loop is resampled when the date has
+ // moved by an eighth of a period, though never more often than every ten years of model time (inner planets: mismatch
+ // under 0.2 %), so fast playback does not resample every frame.
  const paths=new Map();
  function orbit(p,days){
   let o=paths.get(p.id);
-  if(!o||Math.abs(days-o.at)>36525){
-   const n=240,pts=[];for(let j=0;j<=n;j++)pts.push(position(p,days+p.period*j/n));
-   o={at:days,pts};paths.set(p.id,o)
+  if(!o||Math.abs(days-o.at)>Math.min(36525,Math.max(3652,p.period/8))){
+   const n=240,pts=[];for(let j=0;j<=n;j++)pts.push(position(p,days+p.period*(j/n-.5)));
+   const gap=pts[n].map((v,k)=>v-pts[0][k]),far=x=>Math.sign(x)*Math.max(0,Math.abs(x)-.25)*2;
+   o={at:days,pts:pts.map((q,j)=>q.map((v,k)=>v-gap[k]*far(j/n-.5)))};paths.set(p.id,o)
   }
   return o.pts
  }

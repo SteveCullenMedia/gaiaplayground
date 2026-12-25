@@ -63,7 +63,23 @@ assert.ok(at(120000)<=.1);assert.ok(at(130000)>=.4&&at(130000)<=1);assert.equal(
 // 5. Names: Sun, Sol, Solar System and planets resolve to Sol; catalog names do not.
 for(const n of ['Sun','sol','Solar System','  solar system ','Earth','saturn','Pluto','Io'])assert.ok(Sol.match(n),n);
 for(const n of ['TRAPPIST-1','WASP-12 b','Kepler-22'])assert.equal(Sol.match(n),null,n);
-assert.equal(Sol.match('Earth').planet,'Earth');assert.equal(Sol.match('Sun').planet,null);
+assert.equal(Sol.match('Earth').planet,'Earth');
+// Task 042: 'Sun' names the Sun itself (?system=Sun selects it); 'Sol' and 'Solar System' stay the whole system.
+assert.equal(Sol.match('Sun').planet,'Sun');assert.equal(Sol.match('the sun').planet,'Sun');
+for(const n of ['Sol','Solar System','solar'])assert.equal(Sol.match(n).planet,null,n);
+
+// Task 042: each drawn orbit closes and passes through its body (one fact-sheet period misses by 4 % of a for Neptune).
+{
+ const days0=0,loop=(p,d)=>{const pts=[],c={beginPath(){},stroke(){},setLineDash(){},moveTo(x,y){pts.push([x,y])},lineTo(x,y){pts.push([x,y])}};
+  let k=0;Sol.path(c,p,q=>{const out=[q[0],q[1],1];pts.push([q[0],q[1],q[2]]);k++;return out},0,true,false,d);return pts.filter(q=>q.length===3)};
+ for(const p of Sol.model().planets){
+  Sol.epoch=Sol.epoch;const pts=loop(p,days0),gap=Math.hypot(...pts[0].map((v,i)=>v-pts.at(-1)[i])),at=Sol.position(p,days0);
+  assert.equal(pts.length,241,p.name);assert.ok(gap<1e-12,p.name+' orbit break of '+gap+' AU');
+  assert.ok(Math.hypot(...pts[120].map((v,i)=>v-at[i]))<1e-12,p.name+' is on its own orbit line');
+  // The middle half is the ephemeris as computed; only the far side absorbs the mismatch.
+  for(const j of [60,90,150,180])assert.ok(Math.hypot(...pts[j].map((v,i)=>v-Sol.position(p,days0+p.period*(j/240-.5))[i]))<1e-12,p.name+' sample '+j)
+ }
+}
 
 // 6. The model has the shape Systems expects, with measured radii and the Earth at 1 R_earth (equatorial).
 const m=Sol.model();
