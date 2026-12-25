@@ -54,13 +54,48 @@ for(const tilt of [0,.88]){
  })
 }
 
-// 4. Saturn's rings at the NSSDCA radii: C from 74,658 km, Cassini Division 117,507-122,340 km thin, A to 136,780 km,
+// 4. Without the measured profile (task 049) the drawn fallback: Saturn's rings at the NSSDCA radii: C from 74,658 km, Cassini Division 117,507-122,340 km thin, A to 136,780 km,
 // empty between the A ring and the F ring.
 const z=[0,0,0],eq=Sol.BODY.saturn.eq,at=km=>Sol.ringAt('saturn',km/eq,eq,1e-6,z)?z[0]:0;
 assert.equal(at(74000),0);assert.ok(at(80000)>=.05&&at(80000)<=.35);assert.ok(at(105000)>=.4);
 assert.ok(at(120000)<=.1);assert.ok(at(130000)>=.4&&at(130000)<=1);assert.equal(at(138500),0);assert.equal(at(150000),0);
 
 // 5. Names: Sun, Sol, Solar System and planets resolve to Sol; catalog names do not.
+
+// 4b. The measured ring profile (task 049): Cassini UVIS optical depth. Gaps and edges come from the data; published
+// places: NSSDCA ring fact sheet (inner edges) and, where the sheet is rounded or off, the data's own archive bins.
+{
+ const c2={...ctx,atob,Float64Array,Uint8Array};c2.window=c2;vm.createContext(c2);
+ vm.runInContext(read('explorer/sol/saturn-rings.js'),c2);vm.runInContext(read('explorer/sol.js'),c2);
+ c2.Sol.epoch=Sol.epoch;
+ const S=c2.Sol,o=[0,0,0],tau=(km,wide=10)=>S.ringAt('saturn',km/eq,eq,wide/eq,o)?o[0]:0;
+ // First radius after `from` where the optical depth crosses `level`, upwards or downwards.
+ const cross=(from,to,level,up)=>{for(let km=from;km<to;km+=5)if(tau(km)>level===up)return km;return NaN};
+ const near=(got,want,tol,name)=>assert.ok(Math.abs(got-want)<=tol,name+' at '+got+' km, published '+want+' +- '+tol);
+ near(cross(74400,75000,.02,true),74658,170,'C inner edge (gradual)');near(cross(91500,92500,.5,true),91975,40,'B inner edge');
+ near(cross(117000,117700,.3,false),117507,40,'B outer edge (Cassini Division starts)');
+ // The sheet puts the A ring's inner edge at 122,340 km; the occultation has it 295 km further in. The data is drawn.
+ near(cross(121500,122500,.3,true),122340,300,'A inner edge (Cassini Division ends)');near(cross(121500,122500,.3,true),122045,15,'A inner edge as measured');
+ near(cross(133000,133500,.3,false),133410,30,'Encke inner edge');near(cross(133500,134000,.3,true),133745,15,'Encke outer edge');
+ near(cross(136400,136520,.3,false),136487,15,'Keeler inner edge');near(cross(136500,136600,.3,true)-cross(136400,136520,.3,false),40,20,'Keeler width');
+ near(cross(136600,137000,.3,false),136780,20,'A outer edge');
+ const mean=(a,b)=>{let n=0,t=0;for(let km=a;km<b;km+=10,n++)t+=tau(km);return t/n};
+ const C=mean(75000,91000),B=mean(92500,117000),CD=mean(117700,121900),A2=mean(122500,133000);
+ assert.ok(CD>.05&&CD<.2&&CD<A2&&C<A2&&A2<B&&C>.05&&C<.2&&A2>.4&&A2<1&&B>2.5,'mean optical depths C '+C.toFixed(2)+' B '+B.toFixed(2)+' Division '+CD.toFixed(2)+' A '+A2.toFixed(2));
+ assert.ok(tau(133585)<.01&&tau(138000)<.005&&tau(140205)>.1&&tau(74000)===0&&tau(150000)===0,'empty Encke gap and Roche division, F ring core, nothing outside');
+ // Transparency never leaves 0..1 and never grows with a longer path through the rings; a coarse pixel averages it.
+ for(let km=74400;km<140690;km+=70){
+  const t=tau(km);assert.ok(t>=0&&t<14,'tau '+t+' at '+km);
+  let last=1;for(const mu of [1,.7,.4,.2,.05]){const T=Math.exp(-t/mu);assert.ok(T<=last+1e-12&&T>=0);last=T}
+ }
+ const wide=tau(136508,400);assert.ok(wide>.3&&wide<tau(136400),'a 400 km pixel over the Keeler gap is a little clearer, not empty: '+wide);
+ assert.match(S.RINGS.saturn.note,/measured by Cassini.*modelled/);assert.equal(S.RINGS.saturn.measured,true);
+ const card=S.facts({id:'saturn',name:'Saturn'},0),links=S.sources({id:'saturn',name:'Saturn'}).map(l=>l.url+' '+l.label).join(' ');
+ assert.ok(card.some(([k,v])=>k==='Ring credit'&&/Cassini UVIS.*PIA11142.*PIA08389.*Public domain/.test(v)),'ring credit in the card');
+ assert.match(links,/pds-rings\.seti\.org.*UVIS_HSP_2008_231_BETCEN_I.*10\.1088\/0004-6256\/140\/6\/1569.*PIA11142.*PIA08389/);
+ assert.match(S.caption({id:'saturn',name:'Saturn'}),/Cassini/);assert.equal(S.RINGS.uranus.measured,undefined);
+ assert.equal(JSON.stringify(S.facts({id:'uranus',name:'Uranus'},0)),JSON.stringify(Sol.facts({id:'uranus',name:'Uranus'},0)))
+}
 for(const n of ['Sun','sol','Solar System','  solar system ','Earth','saturn','Pluto','Io'])assert.ok(Sol.match(n),n);
 for(const n of ['TRAPPIST-1','WASP-12 b','Kepler-22'])assert.equal(Sol.match(n),null,n);
 assert.equal(Sol.match('Earth').planet,'Earth');
