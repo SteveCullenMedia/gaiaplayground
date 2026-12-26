@@ -175,10 +175,12 @@ async function browserPart(){
   const agree=(s,what)=>{
    const f=unit(s.host),r=unit([f[1],-f[0],0]),u=cross(r,f),k=s.loc.scale,AU=648000/Math.PI;  // right on the sky = falling Galactic longitude
    for(const P of [[1,0,0],[0,1,0],[.3,-.4,2],[-2,1,1]].map(v=>v.map(x=>x*.02))){
-    // Directions (right, up, forward), not screen points: dividing by depth blows rounding up without limit for a point
-    // beside the camera. At the screen centre the two are the same, and here a point behind the camera counts as well.
-    const l=unit(P.map((x,i)=>x-s.loc.eye[i])),a=[dot(l,s.loc.r),dot(l,s.loc.u),dot(l,s.loc.f)];
-    const g=unit(s.host.map((x,i)=>x-s.gal.eye[i]+(P[0]*r[i]+P[1]*u[i]+P[2]*f[i])/AU)),b=[dot(g,s.gal.r),dot(g,s.gal.u),dot(g,s.gal.f)];
+    // Directions in each camera's own axes, not tangents: a test point can fall almost side-on (the planet, and so
+    // the camera, move with the time of day), where a tangent magnifies rounding a hundred thousand times. At the
+    // middle of the screen this is the same half pixel; it also tells a point ahead from one behind.
+    const seen=(v,c)=>unit([dot(v,c.r),dot(v,c.u),dot(v,c.f)]);
+    const l=P.map((x,i)=>x-s.loc.eye[i]),a=seen(l,s.loc);
+    const g=s.host.map((x,i)=>x-s.gal.eye[i]+(P[0]*r[i]+P[1]*u[i]+P[2]*f[i])/AU),b=seen(g,s.gal);
     assert.ok(Math.hypot(...a.map((x,i)=>x-b[i]))*k<.5,what+': planets and background stars share one camera '+[a,b])
    }
    assert.ok(dot(cross(s.gal.f,s.gal.u),s.gal.r)>1-1e-9)
