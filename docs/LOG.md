@@ -62,3 +62,5 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-26 07:03 UTC · task 060 Solar System captions, Titan infrared, Charon and Triton · sonnet / medium · cost $3 est · **merged** · gate pass · handoff `sessions/060.md`
 - 2026-12-26 07:22 UTC · task 061 Feature: JWST transmission spectra · sonnet / high · cost $6 est · **merged** · gate pass · handoff `sessions/061.md`
 - 2026-12-26 07:39 UTC · task 059 Earth Transit Zone: toggle for the moving ecliptic · sonnet / medium · cost $2 est · **merged** · gate pass · handoff `sessions/059.md`
+- 2026-12-26 07:56 UTC · task 064 Feature: the sky from another world · sonnet / high · cost $7 est · **merged** · gate pass · handoff `sessions/064.md`
+- 2026-12-26 08:53 UTC · task 074 Earth and Moon zoom is 0.5-6 s a frame on a real Mac (measured): find and fix · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/074.md`

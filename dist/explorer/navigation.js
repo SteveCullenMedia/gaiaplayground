@@ -4,7 +4,7 @@
 // file asks read() what the link means and never parses location itself.
 // Precedence, highest first (one link opens exactly one scene):
 //  journey (#journey= hash, decoded by library.js) > studio (film, studio) > director > flyby > tour
-//  > system > space (local system) > target (star in Space) > constellation > star > earth
+//  > sky from a world (from=, task 064) > system > space (local system) > target (star in Space) > constellation > star > earth
 //  > locate (journey=NAME) > research > scene > none.
 // Panel flags (discover, hosts, min, only) ride along on every route.
 // Canonical form is what href() writes: ?scene=systems&system=WASP-12&body=WASP-12+b&view=3&cycle=2.
@@ -44,6 +44,11 @@ const ExplorerURL=window.ExplorerURL=(()=>{
   if(has('director'))return r('director',{vertical:get('director')==='vertical'});
   if(has('flyby'))return r('flyby',{name:get('flyby')});
   if(get('tour')==='extreme'||get('tour')==='worlds')return r('tour',{tour:get('tour')});
+  if(has('from')){
+   const look=get('look').split(',').map(finite);
+   return r('skyfrom',{name:get('from'),az:look[0]??null,alt:look[1]??null,fov:look[2]??null,
+    stand:['day','dusk','night'].includes(get('stand'))?get('stand'):'day',ground:p.get('ground')!=='0',at:finite(p.get('at'))})
+  }
   if(has('system')){
    const view=finite(p.get('view')),transit=p.get('transit')==='1';
    return r('system',{name:get('system'),body:get('body'),view:transit?3:view!=null&&view>=0&&view<=3?view:0,
@@ -117,6 +122,22 @@ const ExplorerURL=window.ExplorerURL=(()=>{
    history.replaceState(history.state,'',(location.pathname||'')+next+(location.hash||''))
   }catch{}
  }
+ // Sky from a world (sky-from.js) is a layer over whatever view is open: it keeps that view's address and puts it back.
+ let beneath=null;
+ function sky(s){
+  try{
+   const to=q=>history.replaceState(history.state,'',(location.pathname||'')+q+(location.hash||''));
+   if(!s){
+    if(beneath==null)return;
+    holds=Math.max(0,holds-1);to(beneath);beneath=null;return
+   }
+   if(beneath==null){beneath=new URLSearchParams(location.search).has('from')?'':location.search;holds++}
+   const q=new URLSearchParams({from:s.world,look:[s.az,s.alt,s.fov].map(v=>Number(v.toFixed(2))).join(','),stand:s.stand,at:Number(s.at.toFixed(5))});
+   if(!s.ground)q.set('ground','0');
+   if(new URLSearchParams(location.search).get('gl')==='1')q.set('gl','1');
+   to('?'+q)
+  }catch{}
+ }
  function missing(what,name){
   const text=String(name||'').slice(0,60);
   if(window.Desk?.offer)Desk.offer('No '+what+' named “'+text+'”',[['Search Explorer',()=>{$('xSearch').click();$('xTerm').value=text;$('xTerm').oninput?.()}]]);
@@ -127,7 +148,7 @@ const ExplorerURL=window.ExplorerURL=(()=>{
  // While a link is still opening, the address bar keeps the link that was shared.
  let holds=0;
  const hold=p=>{holds++;return Promise.resolve(p).finally(()=>{holds=Math.max(0,holds-1)})};
- return {norm,resolve,read,link,href,sync,missing,hold,launch}
+ return {norm,resolve,read,link,href,sync,sky,missing,hold,launch}
 })();
 // ExplorerURL end
 // The canvas and GPU pages remain mounted while the other views are open.
@@ -501,7 +522,8 @@ const Explorer=(()=>{
   // Our Solar System (task 035): the Sun, Sol and every planet open the real-ephemeris system in Systems.
   if(q&&typeof Sol!=='undefined'){
    const sol=Sol.match($('xTerm').value)||(['sun','sol','solarsystem','oursolarsystem'].some(n=>n.startsWith(q)&&q.length>1)?{host:Sol.host,planet:null}:null);
-   if(sol)entry(sol.planet||'Solar System',sol.planet?'Solar System · real ephemeris and measured data':'The Sun and its planets · real ephemeris',[['System',()=>go('systems',null,{host:sol.planet||'Solar System'})]])
+   if(sol)entry(sol.planet||'Solar System',sol.planet?'Solar System · real ephemeris and measured data':'The Sun and its planets · real ephemeris',[['System',()=>go('systems',null,{host:sol.planet||'Solar System'})],
+    ...(sol.planet&&sol.planet!=='Sun'?[['Sky from here',()=>{D.close();SkyFrom.open(sol.planet)}]]:[])])
   }
   const bright=(i,n)=>entry(n,'Star · Bright sky',[
    ['Space',()=>go('space',null,{target:{catalog:'hyg',key:+i}})],['Earth',()=>go('earth',null,{star:+i})],['Film',()=>Desk.flyby({catalog:'hyg',key:+i})]
@@ -517,7 +539,7 @@ const Explorer=(()=>{
    if(!q||match(h.name)||match(name)||h.id===q){archived=true;entry(name,'Star · '+far(h)+' · '+h.planets.length+(h.planets.length===1?' planet':' planets'),[
     ['Zoom in',()=>go('space',null,{host:h.name,inside:true})],['System',()=>go('systems',null,{host:h.name})],['Fly there',()=>go('space',null,{host:h.name,depart:true})],['Locate',()=>go('earth',null,{locate:h.name})],['Film',()=>Desk.movie(h.name)]])}
    if(q)for(const n of h.planets)if(match(n)){archived=true;entry(n,'Planet · '+far(h),[
-    ['Zoom in',()=>go('space',null,{host:h.name,inside:true,planet:n})],['System',()=>go('systems',null,{host:n})],['Observe',()=>Desk.target(n)],['Film',()=>Desk.movie(h.name,n)]])}
+    ['Zoom in',()=>go('space',null,{host:h.name,inside:true,planet:n})],['System',()=>go('systems',null,{host:n})],['Observe',()=>Desk.target(n)],['Film',()=>Desk.movie(h.name,n)],['Sky from here',()=>{D.close();SkyFrom.open(n)}]])}
   }
   if(l.childElementCount>=45){put('searchTip','First 45 results · narrow your search.');return}
   put('searchTip','Choose an object for actions · up to 45 results');

@@ -175,7 +175,7 @@ void main(){
  function fail(why,error){
   state='failed';reason=why+(error?': '+error.message:'');
   if(typeof console!=='undefined')console.warn('SolGL off, CPU path in use. '+reason);
-  sheets.clear();pools.clear();report();
+  sheets.clear();dropTiles();
   setTimeout(()=>onChange?.('lost'),0);return null
  }
  function init(){
@@ -318,9 +318,17 @@ void main(){
    if(!r.ok)throw Error('tile '+r.status);
    const blob=await r.blob();
    try{img=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}catch{img=await createImageBitmap(blob)}
-   if(mine===serial&&state==='ready')place(key,kind,id,img)
+   if(mine===serial&&state==='ready'){landed.push({key,kind,id,img});onChange?.('tile');return}
   }catch{stats.failed++;missing.set(key,Date.now()+30000)}
-  finally{img?.close?.();if(busy.get(key)===mine)busy.delete(key);pump();if(mine===serial)onChange?.('tile')}
+  img?.close?.();if(busy.get(key)===mine)busy.delete(key);pump();if(mine===serial)onChange?.('tile')
+ }
+ // Tiles wait here, decoded, for the next pictures: at most PLACE of them (about 1 MB each) are uploaded per picture.
+ // They stay in `busy` meanwhile, so no more than six are ever loading or waiting.
+ const PLACE=2;let landed=[];
+ function settleTiles(){
+  if(!landed.length)return;
+  for(const t of landed.splice(0,PLACE)){try{place(t.key,t.kind,t.id,t.img)}catch{stats.failed++;missing.set(t.key,Date.now()+30000)}t.img.close?.();busy.delete(t.key)}
+  pump();if(landed.length)setTimeout(()=>onChange?.('tile'),0)   // after this picture, or the redraw it asks for is lost
  }
  function place(key,kind,id,img){
   const p=pools.get(kind);if(!p)return;
@@ -338,7 +346,7 @@ void main(){
  }
  // Free the tiles (all bodies) or one body's whole-globe textures and tiles.
  function dropTiles(){
-  serial++;queue=[];busy.clear();
+  serial++;queue=[];busy.clear();for(const t of landed)t.img.close?.();landed=[];
   if(gl&&state==='ready'){for(const p of pools.values())gl.deleteTexture(p.tex);for(const g of pages.values())if(g.tex)gl.deleteTexture(g.tex)}
   pools.clear();pages.clear();report()
  }
@@ -352,14 +360,23 @@ void main(){
  // ---- Draw. q: {id, body, x, y, r, R, D, V, L, dpr, moving, days, lights, detail, box}. box: visible part of the
  // caller's plane [x0, y0, x1, y1]; everything outside it is skipped. Returns {width, height} or null. ----
  const kindOf=(id,k)=>id==='earth'?3:id==='moon'?4:AIRLESS.includes(k)?0:GAS.includes(k)?1:2;
- // While the view changes, the picture may drop resolution to keep up, judged by the time between draws; when it stops,
- // one more draw at full resolution follows. Films and stills (detail: false) never take this path, so they repeat.
- let quality=1,limit=Infinity,last=0,ended=0,pose='',lively=false,settle=null;
+ // While the view changes, the picture may drop resolution to keep up; when it stops, one more draw at full resolution
+ // follows. Films and stills (detail: false) never take this path, so they repeat. Judged by how late the frame after a
+ // draw comes, not by the time between draws: a slow finger is not a slow device. One late frame (a map arriving) changes
+ // nothing; three in a row do.
+ let quality=1,limit=Infinity,ended=0,pose='',lively=false,settle=null,timing=false,late=0;
+ function clock(now){
+  if(timing||typeof requestAnimationFrame!=='function')return;
+  timing=true;requestAnimationFrame(()=>{
+   timing=false;const gap=performance.now()-now;late=gap>34?late+1:0;
+   if(late>2)quality=max(.3,quality*.8);else if(gap<20)quality=min(1,quality*1.05)
+  })
+ }
  function pace(q,now){
-  const next=[q.id,q.r,q.x,q.y,...q.V,...q.R,q.L[0]].join(),gap=now-last,changed=next!==pose;last=now;pose=next;
+  const next=[q.id,q.r,q.x,q.y,...q.V,...q.R,q.L[0]].join(),changed=next!==pose;pose=next;
   if(!changed)return lively=false;
   const near=now-ended<250;                   // idle time since the last picture, so a slow one still counts as motion
-  if(near&&lively){quality=gap>34?max(.3,quality*.8):gap<20?min(1,quality*1.05):quality}
+  if(near&&lively)clock(now);
   lively=near||q.moving;
   if(lively&&!q.moving){clearTimeout(settle);settle=setTimeout(()=>onChange?.('tile'),170)}
   return lively
@@ -385,7 +402,7 @@ void main(){
    if(still&&(canvas.width!==W||canvas.height!==H)){canvas.width=W;canvas.height=H;report()}
    else if(canvas.width<W||canvas.height<H){canvas.width=max(canvas.width,W);canvas.height=max(canvas.height,H);report()}
    const rect=[(p.x0-x)/r,(p.y0-y)/r,(p.x0+p.cw-x)/r,(p.y0+p.ch-y)/r],tiled=q.detail!==false&&TILED[id];
-   if(tiled)request(id,q,p.step,rect);
+   if(tiled){settleTiles();request(id,q,p.step,rect)}
    const e=empty(),bind=(i,t,target)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(target,t)};
    ['color','cloudday','water','relief','night'].forEach((n,i)=>bind(i,set.get(n)?.t||e.t,gl.TEXTURE_2D));
    const mine=k=>tiled&&pools.has(k)?page(id,k):null,i1=mine('color'),i2=mine('relief');
