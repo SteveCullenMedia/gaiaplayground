@@ -1,0 +1,17 @@
+/* Task 070: accessibility. Additive only: nothing here changes the picture until something has focus, the reader
+   asks for captions or more contrast, or the page is read by assistive technology. */
+.gx-sr{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.gx-skip{position:fixed;left:8px;top:8px;z-index:100;padding:12px 16px;border-radius:11px;background:#08111f;color:#f3f7ff;border:2px solid #9bf4df;font:700 14px Inter,system-ui,sans-serif;transform:translateY(-200%);clip-path:inset(50%)}
+.gx-skip:focus{transform:none;clip-path:none}
+.gx-skip+.gx-skip:focus{left:200px}
+/* One visible focus ring everywhere (WCAG 2.4.7, 2.4.13): light ring plus dark halo, so it reads on sky and on panels. */
+:is(a,button,input,select,textarea,summary,canvas,[tabindex]):focus-visible{outline:2px solid #9bf4df;outline-offset:2px;box-shadow:0 0 0 5px #040913}
+:is(canvas,#csStage):focus-visible{outline-offset:-4px;box-shadow:none}
+/* Controls inside scrolling panels and the deck keep the ring inside their own box. */
+:is(#deck,#studio,#observatory,#spaceHUD) button:focus-visible{outline-offset:-3px;box-shadow:none}
+#gxCaptions{margin:6px 0;padding:10px 14px;border-radius:10px;background:#000e;color:#fff;font-size:calc(15px * var(--gx-text,1));line-height:1.45;text-align:center}
+#gxCaptions p{margin:0;color:#fff}
+#gxCaptions small{display:block;border:0;background:none;padding:0;letter-spacing:normal;font-weight:400;color:#d7e3f2;font-size:calc(12px * var(--gx-text,1))}
+.gx-pref{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;min-height:44px}
+.gx-pref select{min-height:44px;padding:6px 10px;border-radius:10px;background:#101c2c;color:#f3f7ff;border:1px solid #a6c8ff55}
+@media (prefers-contrast:more){:root{--muted:#dbe7f5;--line:#bddeff88;--edge:#c2def4aa}}
