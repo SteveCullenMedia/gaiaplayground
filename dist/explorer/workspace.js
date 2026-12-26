@@ -274,6 +274,7 @@ window.Desk=(()=>{
   offer('Film which planet?',FILM_PICKS.map(([host,planet,note])=>[planet+' · '+note,()=>movie(host,planet)]))
  };
  $('goDip').onclick=()=>transit();
+ if($('goTimeline'))$('goTimeline').onclick=()=>{dismiss();if(typeof Timeline!=='undefined')Timeline.show()};
  $('exploreTab').onclick=()=>{
   if(researching&&X.top()!=='studio'){capture();leave();after();return}
   if(researching||cinema.active)X.go(explore)

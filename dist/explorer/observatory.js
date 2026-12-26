@@ -814,6 +814,8 @@ observatory=(()=>{
   showPanel(false);needsDraw=true
  };
  api.kind=()=>scene===orbitScene?'systems':'earth';
+ // Where each body was last drawn, in canvas CSS pixels (discovery timeline, task 065).
+ api.marks=()=>scene===orbitScene?hits.map(h=>({name:h.p.name,x:h.x,y:h.y,r:h.r})):[];
  api.snapshot=()=>scene===orbitScene?{kind:'systems',host:host.name,body:body.name,epoch:model.sol?Sol.epoch:undefined,lights:model.sol?Sol.lights:undefined,fromEarth:model.sol&&fromEarth||undefined,rotation,tilt,zoom,days,speed,view,follow,band,labels,effects,phase,wide,assume,ringsOn,limb,dual,linearU,planetPpm,visit:archiveIndex,cycle:view===3?sight?.cycle??requestedCycle:null,rate:+$('sysRate').value||1}:api.earthState();
  api.restore=a=>{
   const p=[model.star,...model.planets,...(model.moons||[])].find(p=>p.name===a.body);

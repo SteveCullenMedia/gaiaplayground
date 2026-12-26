@@ -51,6 +51,11 @@ module.exports=[
  {name:'systems-sol-saturn',url:'/explorer/?system=Saturn&close=1&maps=0',controls:[...deck,'#sysPlay','#sysSeek']},
  {name:'systems-sol-compare',url:'/explorer/?system=55%20Cnc',controls:[...deck,'#sysPlay','#sysSeek'],
   after:async page=>{await page.evaluate(()=>document.getElementById('sysSolar').click());await page.waitForTimeout(300)}},
+ // Task 065: the discovery timeline at a fixed year, on the Sky and on a system.
+ {name:'timeline-sky',url:'/explorer/?scene=sky&tl=2014',controls:[...deck,'#tl','#tlYear','#tlPlay'],
+  after:async page=>{await page.evaluate(()=>{document.getElementById('begin').hidden=true});await page.waitForTimeout(500)}},
+ {name:'timeline-systems',url:'/explorer/?system=55%20Cnc&tl=1999',controls:[...deck,'#tl','#tlYear','#tlFilm'],
+  after:async page=>{await page.waitForTimeout(500)}},
  {name:'earth-horizon',url:'/explorer/?scene=earth',controls:[...deck,'#earthPlay','#earthSeek']},
  {name:'studio-ui',url:'/explorer/?film=HD%20189733%20b',controls:['#exploreTab','#studioTab','#csPlay','#csSeek','#csWide'],gl:true,
   after:async page=>{

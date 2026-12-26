@@ -22,7 +22,7 @@ const OFFLINE=[
  '/explorer/sol/manifest.json',...['callisto-color','earth-cloudday','earth-color','earth-night','earth-relief','earth-water','europa-color','ganymede-color','io-color','jupiter-color','mars-color','mercury-color','moon-color','moon-relief','saturn-color','venus-color','charon-color','dione-color','enceladus-color','iapetus-color','mimas-color','neptune-color','pluto-color','rhea-color','tethys-color','titan-infrared','triton-color','uranus-color'].map(f=>'/explorer/sol/'+f+'-1024.webp'),
  '/explorer/host-params-hosts.json','/explorer/host-params-planets.json','/explorer/limb-darkening.json',
  '/Inter_400Regular.ttf','/Inter_700Bold.ttf','/cullen-studios-logo-white.svg','/cullen-studios-mark-white.svg',
- '/low.jpg','/light-4k.jpg','/count-thumb.jpg','/light.jpg','/count.jpg','/sky.bin','/atlas.json','/hosts7.json','/planets.json','/discovery.json',
+ '/low.jpg','/light-4k.jpg','/count-thumb.jpg','/light.jpg','/count.jpg','/sky.bin','/atlas.json','/explorer/discoveries.json','/hosts7.json','/planets.json','/discovery.json',
  '/local6/p0000.bin','/hyg.json','/hyg-0.bin','/hyg-1.bin',...Array.from({length:10},(_,i)=>'/fields/'+i+'.bin')
 ];
 
