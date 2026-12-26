@@ -69,3 +69,6 @@ PUBLISHED to production Dec 23 07:02 (Steve approved): main 798ed52 -> a16dd1c (
 - Cache busting: DONE in 017. Left: Playground index.html lacks ?v= on geometry.js/photometry.js; code-built URLs (app.js decode.js?v=6) unstamped; SW 3.5 s timeout tested headless only.
 - 017 Preview deploys per branch + manual production promotion (004 section 7). NEEDS STEVE'S YES: preview URLs are public.
 - iPad tier memory guard (003 #1, #3): waits for Steve's device checklist (003 report section 3a).
+
+
+Dec 26 Steve approved: 058 Gaia fetch, 059 ETZ moving-plane toggle, 060 Sol captions/Titan IR/Charon/Triton, all 12 features (061-072); keep Vega 70 deg turn (answer 'yes'). Narration needs ElevenLabs credits: ask first.
