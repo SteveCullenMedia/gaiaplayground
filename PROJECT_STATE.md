@@ -75,3 +75,11 @@ Dec 26 Steve approved: 058 Gaia fetch, 059 ETZ moving-plane toggle, 060 Sol capt
 
 ## Dec 26 ~11:45 UTC: Steve approved publishing the features group
 Steve: "Keep going, publish when the group is merged." The group: 058-070, 073, 074, 076 (all of 058-070 merged and the preview verified), then push main. 071, 072 and 075 go in the next publish unless merged first.
+
+## Dec 26 ~16:30 UTC: features round published (82e29fa -> fc2bc3b)
+On Steve's yes ("Keep going, publish when the group is merged"). All 19 tasks 058-076 merged into the integration branch, then main fast-forwarded to fc2bc3b; Pages run 51973408994 green.
+Verified: preview and live files byte-identical with the commit (165 files plus the 3 shells, device-check and 404); Playwright (headless Chromium, not a device) loaded Playground, Explorer, Earth, Saturn, HD 209458 b, Kepler-16, the Milky Way and Research with 0 errors on both.
+Not verified: any iPad or Mac Safari run of the new features; a real 4K encode; VoiceOver; AR alignment on a real iPad.
+Open for Steve: device-check section 07 on Mac then iPad (074 zoom fix); iPad AR sky checklist (sessions/069.md); Gaia licence (ESA page says CC BY-NC 3.0 IGO, DR4 docs say free with credit: only matters for commercial use); default local radius 299 ly (326 would need 189k stars); Ceres/Vesta maps "cite authors".
+Follow-ups not yet briefed: narration captions/transcript (070); a Studio film of a variable star (068); occasional sol-space-test 40 s timeout (075, cause unknown).
+Tooling: tools/merge-tags.py lets merge-task keep both sides when each only adds script/link tags.
