@@ -68,9 +68,9 @@ const Documentary=(()=>{
  function sequence(a,radius,portrait,square=false){
   const {host,name,tess}=a,p=host.p,k=Cinema.key;
   const d=Math.max(5,host.d/3.26156),start=Math.max(d*1.8,radius/3.26156*1.2);
-  const caption=tess?'TESS Sector '+tess.sector+'  ·  Cycle '+tess.cycle+'  /  Transit model':'A transit seen from Earth';
+  const caption=tess?'TESS Sector '+tess.sector+'  ·  Cycle '+tess.cycle+'  /  Derived transit':'A transit seen from Earth';
   return {id:-3,name,caption,documentary:name,...(tess?{cycle:tess.cycle}:{}),duration:20,portrait,square,titles:true,color:0,light:1,size:1,hosts:false,trails:false,keys:[
-   k(0,-68,34,start,58,-6),k(.22,-26,14,d*.7,50,1,0,p),k(.4,18,6,.14,47,0,0,p),k(1,20,6,.14,47,0,0,p)]}
+   k(0,-68,34,start,58,-6,0,p.map(v=>v*.5)),k(.22,-26,14,d*.7,50,1,0,p),k(.4,18,6,.14,47,0,0,p),k(1,20,6,.14,47,0,0,p)]}
  }
  function observedChart(c,w,h,a,u,flux,stage,dot,text){
   const {cycle,sector,rows,half,lo,hi}=a.tess;
@@ -102,7 +102,7 @@ const Documentary=(()=>{
   c.textAlign='left';dot(left+4,y-6,4,'#a9c7ff');
   text('TESS flux',left+18,y,19,'#bbd5ff',600);
   c.fillStyle=model;c.fillRect(left+139,y-8,23,3);
-  text('Model  '+live.toFixed(3)+'%',left+171,y,19,model,600);
+  text('Derived  '+live.toFixed(3)+'%',left+171,y,19,model,600);
   text('−'+half,left,bottom+27,16,'#bed3ea');
   c.textAlign='right';text('+'+half,right,bottom+27,16,'#bed3ea');
   c.textAlign='center';
@@ -145,11 +145,11 @@ const Documentary=(()=>{
    const draw=({p,x,y,days})=>{
     const chosen=p===planet,r=chosen?13:6,angle=Math.atan2(y,x);
     const env=PlanetPhysics.local(p,Orbits.position(p,days));
+    const phase=-.86*y/Math.max(.0001,Math.hypot(x*.51,y));
     if(chosen&&info.mode){
      const prev=Orbits.position(p,days-.0003*p.period);
-     PlanetPhysics.trace(c,p,x,y,r,angle,Math.atan2(prev[1]*scale*.51-y,prev[0]*scale-x),t,env.ratio)
+     PlanetPhysics.trace(c,p,x,y,r,angle,Math.atan2(prev[1]*scale*.51-y,prev[0]*scale-x),t,env.ratio,phase)
     }
-    const phase=-.86*y/Math.max(.0001,Math.hypot(x*.51,y));
     // The orbit is drawn at a fixed .51 squash, i.e. the Systems projection
     // with rotation 0 and cos(tilt) = .51; the spin axis follows it (task 032).
     Tours.world(c,p,x,y,r,t,phase,angle,env.temp,system.star,p.a/Math.sqrt(env.ratio),{rotation:0,tilt:Math.acos(.51)});
@@ -162,13 +162,13 @@ const Documentary=(()=>{
    marks.filter(m=>m.y>=0).forEach(draw);c.restore();
    if(info.mode){
     c.globalAlpha=intro*(1-ease((t-.46)/.12));
-    text(name+'   /   '+info.status+' · illustrative false color',46,48,17,'#a2efdc')
+    text(name+'   /   '+info.status+(info.mode==='possible'?' (hypothesis, not detected) · no gas drawn':' · colour is illustration'),46,48,17,'#a2efdc')
    }
    if(titles){
     c.globalAlpha=intro*(1-ease((t-.47)/.065));
     text(host.name,46,h-148,38,'#ffffff',700);
     text((Math.hypot(...host.p)*3.26156).toFixed(1)+' light-years from the Sun   /   '+host.planets.length+' known planet'+(host.planets.length===1?'':'s'),46,h-110,21,'#bbd1e9');
-    text('Illustrative phases   ·   Bodies enlarged',46,h-72,16,'#93aecb')
+    text('Illustration: orbital phases   ·   Bodies enlarged',46,h-72,16,'#93aecb')
    }
   }
   if(cross>0){
@@ -184,6 +184,7 @@ const Documentary=(()=>{
     star.addColorStop(z,'rgb('+[255,202,128].map(v=>Math.round(v*b**.6)).join(',')+')')
    }
    dot(x0,cy,R,star);
+   if(cross>.6){c.globalAlpha=ease((cross-.6)/.4);c.textAlign='left';text('Illustration: star surface',x0+R*.88,cy+R*.84,13,'#c9b8ff');c.globalAlpha=ease((t-.505)/.065)}
    if(q.front)dot(x0+q.x*R,cy+q.y*R,R*g.k,'#040613');
    c.globalAlpha=ease((t-.54)/.08);
    const stops=g.contacts.map(v=>v==null?null:.5+v*g.duration/g.unit/duration);
@@ -196,12 +197,12 @@ const Documentary=(()=>{
     text(name,46,62,31,'#f9fbff',700);
     const reveal=ease((t-.535)/.11);
     c.globalAlpha=cross*reveal;
-    text((annotation||(tess?'From Earth   /   Modeled projection':'From Earth   /   Modeled starlight')),46+24*(1-reveal),98,19,'#a4efdd');
+    text((annotation||(tess?'From Earth   /   Derived projection':'From Earth   /   Derived starlight')),46+24*(1-reveal),98,19,'#a4efdd');
     c.globalAlpha=alpha
    }
    if(tess){
     observedChart(c,w,h,a,u,flux,stage,dot,text);
-    c.globalAlpha=intro;text('Transit model: NASA Exoplanet Archive   /   Observed flux: TESS, MAST',46,h-38,14,'#9cafc4');
+    c.globalAlpha=intro;text('Derived transit: NASA Exoplanet Archive   /   Measured flux: TESS, MAST',46,h-38,14,'#9cafc4');
     c.restore();return
    }
    const left=wide&&!square?120:50,span=w-2*left,top=wide?532:880,height=wide?86:146;
@@ -230,7 +231,7 @@ const Documentary=(()=>{
     text((Math.abs(time*1440)<.05?'0.0':(time>0?'+':'')+(time*1440).toFixed(1))+' min from conjunction',left,top+height+37,18,'#c4d9f1')
    }
   }
-  c.globalAlpha=intro;text('NASA Exoplanet Archive   /   Modeled system',46,h-38,14,'#9cafc4');c.restore()
+  c.globalAlpha=intro;text('NASA Exoplanet Archive   /   Derived orbits',46,h-38,14,'#9cafc4');c.restore()
  }
  return {catalog,scene,visit,sequence,render}
 })();

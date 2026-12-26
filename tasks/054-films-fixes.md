@@ -1,7 +1,7 @@
 ---
 id: 054
 title: Film fixes (review 051 M4, S1, S2, S4, S5, N1 plus 052: credits, labels, binary suns, dust phase)
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high

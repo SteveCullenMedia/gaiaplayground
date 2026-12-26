@@ -983,6 +983,8 @@ const Tours=(()=>{
   const period=lead.period>0?(lead.period<1?(lead.period*24).toFixed(1)+' h':lead.period.toFixed(2)+' days'):'period unknown';
   return lead.name+'   /   '+(lead.periodDerived?'est. ':'')+period+'   /   '+(lead.derived?'est. ':'')+Number(lead.a.toPrecision(3))+' AU'+(lead.temp?'   /   '+Math.round(lead.temp)+' K equilibrium':'')
  }
+ // Films use one evidence vocabulary (task 054): measured, derived, hypothesis, illustration.
+ const filmWords=s=>s.replace(/\((observed|inferred|illustrative)\b/g,(all,k)=>'('+({observed:'measured',inferred:'derived',illustrative:'illustration'})[k]).replace(/false[- ]colou?r/gi,'illustration colour');
  function render(c,w,h,f,t,titles){
   const n=f.route.length,i=Math.min(n-1,Math.floor(t*n)),u=t*n-i,name=f.route[i],model=system(name);
   if(!model)return;
@@ -1072,11 +1074,11 @@ const Tours=(()=>{
     if(px<-r||py<-r||px>w+r||py>h+r)return;
     const light=Math.atan2(py-y,px-x);
     const local=PlanetPhysics.local(p,position(p,days));
+    const phase=-z/max(.1,Math.hypot((px-x)/d,(py-y)/d,z));
     if(hero&&gas){
      const prev=project(position(p,days-.0003*(p.period||0)),p,m.indexOf(p));
-     PlanetPhysics.trace(c,p,px,py,r,light,Math.atan2(prev[1]-py,prev[0]-px),u,local.ratio)
+     PlanetPhysics.trace(c,p,px,py,r,light,Math.atan2(prev[1]-py,prev[0]-px),u,local.ratio,phase)
     }
-    const phase=-z/max(.1,Math.hypot((px-x)/d,(py-y)/d,z));
     world(c,p,px,py,r,u,phase,light,local.temp,model.star,p.a/sqrt(local.ratio),{rotation:angle,tilt:Math.acos(-tilt)});
     if(fx.Text&&py-r>83&&py<h-175&&px>68&&px<w-68&&!used.some(([a,b])=>Math.abs(px-a)<138&&Math.abs(py-r-b)<31)){
      c.globalAlpha*=hero?1:ramp((opacity-.42)/.38);
@@ -1117,9 +1119,9 @@ const Tours=(()=>{
     c.fillText(focus.name+'   /   '+study.credit,38,h-43,w-76)
    }
   }
-  if(a>.02){c.globalAlpha=a;c.font='600 16px Inter';c.fillStyle='#cadaee';c.fillText('ILLUSTRATION   /   Enlarged bodies · compressed orbits'+(fx.Disks!==false&&typeof Disk!=='undefined'&&Disk.has(name)?' · imaged dust disk':'')+(gas?' · '+meta.status+' · false color':''),34,38,w-68)
+  if(a>.02){c.globalAlpha=a;c.font='600 16px Inter';c.fillStyle='#cadaee';c.fillText('ILLUSTRATION   /   Enlarged bodies · compressed orbits'+(fx.Disks!==false&&typeof Disk!=='undefined'&&Disk.has(name)?' · imaged dust disk':'')+(gas?' · '+meta.status+(meta.mode==='possible'?' (hypothesis, not detected) · no gas drawn':' · colour is illustration'):''),34,38,w-68)
    // GPU path only: what the close-up draws from measurements or models.
-   const note=push>.5&&typeof PlanetGL!=='undefined'&&PlanetGL.active()&&PlanetGL.caption(focus);
+   const note=push>.5&&typeof PlanetGL!=='undefined'&&PlanetGL.active()&&filmWords(PlanetGL.caption(focus)||'');
    if(note){c.font='14px Inter';c.fillStyle='#a0d6db';c.fillText(note,34,62,w-68)}
   }
   c.restore()
