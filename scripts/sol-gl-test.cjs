@@ -120,7 +120,7 @@ assert.equal(G.drift(9856.5),G.drift(9856.5));assert(G.drift(1)>0&&G.drift(1)<.0
    const b=SolMaps.budget(),s=SolGL.status();return {px,used:b.used,peak:b.peak,limit:b.limit,placed:s.placed,failed:s.failed,state:s.state,gpu:!!Sol.canvas('earth').gpu,most,longest}
   });
   assert(z.most>0&&z.most<=2,'tiles uploaded for one picture: '+z.most);assert(z.longest<3*(640+480),'longest line drawn while zooming: '+z.longest);
-  assert(z.gpu&&z.state==='ready'&&z.failed===0);assert(z.placed>0,'tiles arrived');
+  assert(z.gpu&&z.state==='ready'&&z.failed===0,'zoom: '+JSON.stringify(z));assert(z.placed>0,'tiles arrived: '+JSON.stringify(z));
   assert(Math.max(...z.px)<=1024*1024,'pixels per frame stay capped');assert(z.px.at(-1)<=640*480*1.1,'full-screen Earth costs one screen');
   assert(z.peak<=z.limit,'map memory '+(z.peak/1048576).toFixed(0)+' MB within '+(z.limit/1048576));
   const whole=requests.filter(r=>/sol\/earth-/.test(r));assert.equal(new Set(whole).size,whole.length,'no map read twice while zooming: '+whole.join(' '));
