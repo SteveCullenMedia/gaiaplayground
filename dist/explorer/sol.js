@@ -237,16 +237,41 @@ const Sol=window.Sol=(()=>{
   }
   return o.pts
  }
+ // The part of the caller's plane that is on its canvas, [x0, y0, x1, y1]; null when it cannot be told.
+ function onCanvas(c){
+  const m=c.getTransform?.();
+  return c.canvas&&m&&!m.b&&!m.c&&m.a>0&&m.d>0?[-m.e/m.a,-m.f/m.d,(c.canvas.width-m.e)/m.a,(c.canvas.height-m.f)/m.d]:null
+ }
+ // Only the part on screen is stroked. Close to Earth, Pluto's dashed orbit is 10 to 340 million dashes long, and Safari
+ // walks every one of them: 0.5 to 6 s a frame on a Mac (task 074). `at` is the length along the line, so the dashes
+ // that are drawn keep the places they would have on the whole line.
+ const DASH=[4,5],EDGE=16;
  function path(c,p,project,sunZ,front,selected,days){
-  const pts=orbit(p,days);c.beginPath();let last=null;
-  for(const q of pts){
+  const box=onCanvas(c),dash=p.dwarf?DASH:null,turn=DASH[0]+DASH[1];
+  c.lineWidth=selected?1.6:1;c.strokeStyle=selected?'#9affedcc':p.dwarf?'#8fa3c055':'#8fb4dc66';
+  let last=null,at=0,x0=0,y0=0,pen=false,offset=null;
+  const flush=()=>{if(offset==null)return;if(dash){c.setLineDash(dash);c.lineDashOffset=offset}c.stroke();if(dash){c.setLineDash([]);c.lineDashOffset=0}offset=null};
+  const start=(x,y,o)=>{o=dash?o%turn:0;if(offset!==o){flush();c.beginPath();offset=o}c.moveTo(x,y);pen=true};
+  const move=(x,y)=>{x0=x;y0=y;at=0;pen=false};
+  const line=(x,y)=>{
+   const dx=x-x0,dy=y-y0,length=Math.hypot(dx,dy);let t0=0,t1=1;
+   if(box)for(const [d,near,far] of [[dx,box[0]-EDGE-x0,box[2]+EDGE-x0],[dy,box[1]-EDGE-y0,box[3]+EDGE-y0]]){
+    if(d){t0=Math.max(t0,Math.min(near/d,far/d));t1=Math.min(t1,Math.max(near/d,far/d))}else if(near>0||far<0)t1=-1
+   }
+   if(t0<=t1){
+    if(!pen||t0>0)start(x0+dx*t0,y0+dy*t0,at+length*t0);
+    if(t1<1)c.lineTo(x0+dx*t1,y0+dy*t1);else c.lineTo(x,y);
+    pen=t1===1
+   }else pen=false;
+   at+=length;x0=x;y0=y
+  };
+  for(const q of orbit(p,days)){
    const [x,y,z]=project(q),depth=z-sunZ,use=(depth>=0)===front;
-   if(last&&use!==last.use){const f=last.depth/(last.depth-depth),cx=last.x+(x-last.x)*f,cy=last.y+(y-last.y)*f;if(use)c.moveTo(cx,cy);else c.lineTo(cx,cy)}
-   if(use){if(!last||!last.use)c.moveTo(x,y);else c.lineTo(x,y)}
+   if(last?.use&&!use){const f=last.depth/(last.depth-depth);line(last.x+(x-last.x)*f,last.y+(y-last.y)*f)}
+   if(use){if(last?.use)line(x,y);else move(x,y)}
    last={x,y,depth,use}
   }
-  c.lineWidth=selected?1.6:1;c.strokeStyle=selected?'#9affedcc':p.dwarf?'#8fa3c055':'#8fb4dc66';
-  if(p.dwarf)c.setLineDash([4,5]);c.stroke();c.setLineDash([])
+  flush()
  }
  // ---- Compare overlay: Sol's orbits (Mercury-Jupiter) and the Sun's flux band around any exoplanet host --------
  const COMPARE=['mercury','venus','earth','mars','jupiter'];
@@ -358,7 +383,7 @@ const Sol=window.Sol=(()=>{
   const cv=document.createElement('canvas');cv.width=8;cv.height=4;const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,8,4);
   const px=g.getImageData(0,0,8,4).data,m=[0,0,0];for(let i=0;i<px.length;i++)if(i%4<3)m[i%4]+=px[i]/255/32;return m
  }
- let onMap=null,radar=false,infrared=false;
+ let onMap=null,radar=false,infrared=false,heavy=Promise.resolve();
  let asked=false,waiting=false;
  // City lights are a separate layer, off unless the visitor (or a link with lights=1) asks for them.
  let lights=params.get('lights')==='1',nightOn=lights;
@@ -394,12 +419,17 @@ const Sol=window.Sol=(()=>{
    const tier=SolMaps.tierFor?.(id,size,file,o)??1;
    if((m.tiers[layer]||0)>=tier)continue;
    m.tiers[layer]=tier;
-   jobs.push(SolMaps.get(id,size,o).then(img=>{
+   // A 4096 file is 32 MB while it is a picture and 11 MB once on the graphics chip: one at a time, so three of them
+   // (Earth with city lights) never stand decoded together (task 074).
+   const get=()=>maps.get(id)===m&&m.tiers[layer]===tier?SolMaps.get(id,size,o):null;
+   const job=(tier>2048?heavy.then(get):Promise.resolve(get())).then(img=>{
     if(!img||maps.get(id)!==m||m.tiers[layer]!==tier)return;
     if(layer==='color')m.mean=average(img);
     if(onGL){if(GL().upload(id,layer,img)){m.layers[layer]=true;SolMaps.settle?.(id,file)}}
     else m.layers[layer]=readImage(img,2048,one)
-   }).catch(()=>{}))
+   }).catch(()=>{});
+   if(tier>2048)heavy=job;
+   jobs.push(job)
   }
   if(!jobs.length)return;
   m.waits++;
@@ -556,7 +586,7 @@ const Sol=window.Sol=(()=>{
   const cam=camera(view),F=frame(id,days),E2=cross(F.N,F.M),toB=v=>[dot(v,F.M),dot(v,E2),dot(v,F.N)];
   const hi=Rpx>40,tx=texture(id,hi);
   if(tx.gpu){
-   const m=c.getTransform?.(),box=opts.box||(c.canvas&&m&&!m.b&&!m.c&&m.a>0?[-m.e/m.a,-m.f/m.d,(c.canvas.width-m.e)/m.a,(c.canvas.height-m.f)/m.d]:null);
+   const box=opts.box||onCanvas(c);
    const t0=performance.now(),size=GL().draw(c,{id,body:b,x,y,r,dpr,box,moving:!!opts.moving,detail:opts.detail,days:days2000(days),lights:opts.lights??lights,centric:tx.centric,R:toB(cam.R),D:toB(cam.Dn),V:toB(cam.V),L:toB(L)});
    if(size){const cv={gpu:true,...size,key:'',ms:performance.now()-t0};canvases.set(id,cv);return cv}
    drop(id);return draw(c,p,x,y,r,view,days,opts)
@@ -746,7 +776,7 @@ rows.push(['Disk centre from Earth',Math.abs(q.lon).toFixed(1)+'° '+(q.lon<0?'W
   get infrared(){return infrared},set infrared(v){infrared=!!v;canvases.clear()},
   get lights(){return lights},set lights(v){lights=!!v;if(lights)nightOn=true},
   needLights(){nightOn=true},
-  get epoch(){return epoch},set epoch(v){if(Number.isFinite(v))epoch=v;paths.clear()},
+  get epoch(){return epoch},set epoch(v){if(Number.isFinite(v)&&v!==epoch){epoch=v;paths.clear()}},
   set onMap(f){onMap=f},release(){drop();if(typeof SolMaps!=='undefined')SolMaps.release?.()},
   canvas:id=>canvases.get(id),procedural}
 })();

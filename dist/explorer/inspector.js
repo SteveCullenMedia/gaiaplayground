@@ -222,6 +222,7 @@ const TargetInspector=(()=>{
      for(const [label,path] of [['Earth sky','journey='],['System','system=']]){
       const a=make('a',label);a.href='/explorer/?'+path+encodeURIComponent(host.name)+(label==='System'?'&star=1':'');nav.append(a)
      }
+     if(typeof DirectImages!=='undefined')section.append(...DirectImages.panel(host.name,far?.ly));
      // Sourced stellar values (first host selection loads the hosts file).
      if(typeof HostParams!=='undefined')section.append(HostParams.panel(host.name,{gaiaId:host.id}));
      if(typeof Disk!=='undefined')section.append(...Disk.panel(host.name));
@@ -235,6 +236,7 @@ const TargetInspector=(()=>{
    if(p&&typeof Spectra!=='undefined')section.append(Spectra.entry(name));
    const desk=window.Desk||window.parent?.Desk;
    const act=fn=>{dialog.close();fn()};
+   if(parent&&typeof DirectImages!=='undefined')section.append(...DirectImages.panel(parent.name,StarDistance(parent)?.ly,name));
    if(parent&&p&&typeof Signals!=='undefined'){
     const system=Orbits.system(parent,planets),planet=system.planets.find(o=>o.name===name);
     Signals.show(section,planet,system,tess[name],cycle,n=>{
