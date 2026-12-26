@@ -76,3 +76,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-26 13:10 UTC · task 068 Feature: variable stars · sonnet / high · cost $6 est · **merged** · gate pass · handoff `sessions/068.md`
 - 2026-12-26 13:30 UTC · task 067 Feature: Milky Way context · sonnet / high · cost $6 est · **merged** · gate pass · handoff `sessions/067.md`
 - 2026-12-26 14:08 UTC · task 075 Follow-ups: dashed overlay orbits (074), sky-from in films (064) · sonnet / medium · cost $3 est · **merged** · gate pass · handoff `sessions/075.md`
+- 2026-12-26 14:35 UTC · task 069 Feature: point your iPad at the sky (AR) · sonnet / high · cost $6 est · **merged** · gate pass · handoff `sessions/069.md`
