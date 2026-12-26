@@ -189,7 +189,7 @@ window.SpaceFlight=(()=>{
   center={host};base=hostAt(host);dist=.065;bank=0;lens=1;
   $('layers').classList.add('closed');$('modeHint').hidden=true;PlanetScene.arrival(null);
   const periods=model.plotted.map(timing).filter(n=>n>0);
-  s={model,host,axes:host.sol?SolSpace.axes():basis(host),planet,days:eph.today(host),seconds:0,star:false,earth:false,aligned:false,free:false,rings:false,thrust:0,playing:!reduced(),fastest:periods.length?Math.min(...periods):0,
+  s={model,host,axes:host.sol?SolSpace.axes():basis(host),planet,days:eph.today(host),seconds:0,star:false,earth:false,aligned:false,free:false,rings:false,thrust:0,playing:!host.sol&&!reduced(),fastest:periods.length?Math.min(...periods):0,
    distance:Math.max(dist*AU,SpaceOrbits.range(model)),rate:1,offset:zero,focused:false,
    touring:false,effects:true,labels:true,trueSize:false,act};
   if(saved&&saved.planet===planet.name){
