@@ -335,3 +335,5 @@ await import('./small-bodies-test.cjs')
 await import('./sol-spine-test.cjs')
 await import('./sol-space-test.cjs')
 await (await import('./sky-from-test.cjs')).default
+// Variable stars (task 068): the packed Gaia DR4 light curves against the sample, then the card and marks.
+await (await import('./variables-test.cjs')).default
