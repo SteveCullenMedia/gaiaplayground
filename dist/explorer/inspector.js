@@ -64,8 +64,9 @@ const TargetInspector=(()=>{
   'mars/color':['measured','Processed Viking colour, not a single true-colour photograph.'],
   'mercury/color':['measured','Colour enhanced: real colour differences are exaggerated. Mercury is close to grey-brown.'],'venus/color':['measured','Magellan radar of the ground below the clouds, not visible light. Gaps in coverage are filled with smooth tone.'],
   'jupiter/color':['measured','Cloud pattern from the Cassini flyby of December 2000, not today’s.'],'io/color':['measured','Composite of 1979–2001 images. Volcanism changes the surface.'],
+  'titan/infrared':['measured','NEAR-INFRARED (938 nm) Cassini map, which sees through the haze to the ground; not what an eye would see.'],
   'europa/color':['measured',MONO],'ganymede/color':['measured',MONO],'callisto/color':['measured',MONO]};
- const LAYER_NAMES={color:'Surface map',night:'City lights map',cloudday:'Clouds of one day',water:'Water mask',relief:'Relief'};
+ const LAYER_NAMES={color:'Surface map',infrared:'Infrared map (938 nm)',night:'City lights map',cloudday:'Clouds of one day',water:'Water mask',relief:'Relief'};
  // 'Sol', 'Sun', 'Solar System' or a body name -> the name used on screen ('Sun', 'Earth', 'Solar System'), else null.
  function solName(name){
   if(typeof Sol==='undefined'||!name)return null;
@@ -98,7 +99,7 @@ const TargetInspector=(()=>{
  async function solSurface(box,p){
   if(p.star){solRow(box,'Sun surface','',['illustration']);box.append(cls('p','hp-note',Sol.caption(p)));return}
   // A moon with no map to draw (Titan), and sol.js says what its illustration is drawn from.
-  if(p.approx&&!(typeof SolMaps!=='undefined'&&(await SolMaps.ready(),SolMaps.has(p.id)))){solRow(box,'Surface','',['illustration']);box.append(cls('p','hp-note',Sol.caption(p)));return}
+  if(p.approx&&!(typeof SolMaps!=='undefined'&&(await SolMaps.ready(),SolMaps.has(p.id)||p.id==='titan'&&Sol.infrared))){solRow(box,'Surface','',['illustration']);box.append(cls('p','hp-note',Sol.caption(p)));return}
   const off=typeof ExplorerURL!=='undefined'&&ExplorerURL.launch.params.get('maps')==='0';
   const maps=!off&&typeof SolMaps!=='undefined';
   if(maps){box.replaceChildren(cls('p','hp-note','Loading map credits…'));await SolMaps.ready()}
@@ -231,6 +232,7 @@ const TargetInspector=(()=>{
     return
    }
    const parent=hosts.find(h=>h.planets.includes(name));
+   if(p&&typeof Spectra!=='undefined')section.append(Spectra.entry(name));
    const desk=window.Desk||window.parent?.Desk;
    const act=fn=>{dialog.close();fn()};
    if(parent&&p&&typeof Signals!=='undefined'){

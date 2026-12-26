@@ -5,7 +5,7 @@
 // The precache list in sw.js is: both shells, every asset they load, then OFFLINE below. The cache name is a hash of
 // that list together with each file's content hash, so any change to any listed file gives a new cache name.
 // Idempotent: a second run changes nothing. Playground's own shell (dist/index.html) is never touched.
-import {readFileSync,writeFileSync,existsSync,statSync} from 'fs';
+import {readFileSync,writeFileSync,existsSync,statSync,readdirSync} from 'fs';
 import {createHash} from 'crypto';
 import {join,dirname} from 'path';
 import {fileURLToPath} from 'url';
@@ -20,6 +20,8 @@ const OFFLINE=[
  '/decode.js',
  ...['windows-0.json','windows-1.json','tess.json','targets.json','field-index.json','fields.bin','example.csv'].map(f=>'/explorer/research/'+f),
  '/explorer/sol/manifest.json',...['callisto-color','earth-cloudday','earth-color','earth-night','earth-relief','earth-water','europa-color','ganymede-color','io-color','jupiter-color','mars-color','mercury-color','moon-color','moon-relief','saturn-color','venus-color','charon-color','dione-color','enceladus-color','iapetus-color','mimas-color','neptune-color','pluto-color','rhea-color','tethys-color','titan-infrared','triton-color','uranus-color'].map(f=>'/explorer/sol/'+f+'-1024.webp'),
+ // Published spectra (task 061): whatever scripts/pack-spectra.py wrote.
+ ...readdirSync(join(dist,'explorer/spectra')).filter(f=>f.endsWith('.json')).sort().map(f=>'/explorer/spectra/'+f),
  '/explorer/host-params-hosts.json','/explorer/host-params-planets.json','/explorer/limb-darkening.json',
  '/Inter_400Regular.ttf','/Inter_700Bold.ttf','/cullen-studios-logo-white.svg','/cullen-studios-mark-white.svg',
  '/low.jpg','/light-4k.jpg','/count-thumb.jpg','/light.jpg','/count.jpg','/sky.bin','/atlas.json','/hosts7.json','/planets.json','/discovery.json',
