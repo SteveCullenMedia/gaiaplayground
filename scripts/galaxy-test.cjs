@@ -89,6 +89,13 @@ const {chromium}=require('playwright');
  await p.click('#dest-systems');await isShut(p,'Systems');await is(p,()=>observatory.active&&!Explorer.busy,'Systems view');await settle(p);
  await p.click('#dest-space');await is(p,()=>Explorer.top()==='space'&&!Explorer.busy&&picked?.host?.name==='TRAPPIST-1','carried star');
  assert.equal(await p.evaluate(()=>MilkyWay.isOpen),false);await settle(p);
+ // Research covers the model and leaves it locked underneath; coming back shows it again.
+ await p.click('#dest-sky');await is(p,()=>Explorer.top()==='sky'&&!Explorer.busy,'Sky view');await p.click('#dest-space');await is(p,()=>Explorer.top()==='space'&&!Explorer.busy,'Space view');await settle(p);
+ await p.click('#galaxyOpen');await isOpen(p,'button');await settle(p);
+ await p.click('#researchLink');await is(p,()=>Desk.researching&&!MilkyWay.isOpen,'Research');
+ assert.equal(await p.evaluate(()=>ui.inert),true);
+ await p.click('#exploreTab');await isOpen(p,'leaving Research');await p.click('#milkyWay .mwBack');await isShut(p,'Back to Space');
+ assert.equal(await p.evaluate(()=>ui.inert),false);await settle(p);
  await p.click('#dest-studio').catch(()=>p.click('#studioTab'));await is(p,()=>cinema.active&&!MilkyWay.isOpen,'Studio');
  // Search.
  await p.click('#xSearch');await p.fill('#xTerm','milky way');await p.click('#xHits button:has-text("Milky Way")');await isOpen(p,'search');
@@ -109,6 +116,8 @@ const {chromium}=require('playwright');
  // A link alone, on a phone, with a target beneath it.
  p=await open('?galaxy=1&target=host:TRAPPIST-1',{viewport:{width:390,height:844}});await isOpen(p,'link with target');
  assert.equal(await p.evaluate(()=>MilkyWay.param()),'1');
+ await p.setViewportSize({width:844,height:390});await p.waitForTimeout(600);
+ assert.equal(await p.evaluate(()=>MilkyWay.param()),'1','rotation loses the framing');
  const small=await p.$$eval('#milkyWay button',list=>list.filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.width<44||r.height<44)}).map(e=>e.textContent));
  assert.deepEqual(small,[],'targets under 44 px');
  await p.close();

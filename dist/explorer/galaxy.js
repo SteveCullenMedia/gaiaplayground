@@ -83,7 +83,7 @@ const MilkyWay=window.MilkyWay=(()=>{
  // ---- state ----------------------------------------------------------------------------------------------
  let open=false,root,canvas,c,card,raf=0,timer=0,flight=null,seen='',fadeTimer=0;
  let D0=157,D=157,qEntry=qGalaxy,qUser=[0,0,0,1],pivot0=[0,0,0],lens0=1;
- let cloud=null,sampled=null;
+ let cloud=null,sampled=null,framed=false;
  const narrow=()=>innerWidth<751||innerHeight<530;
  // Room taken by the card, so the framed Galaxy is centred in what is left.
  const room=()=>H>W?{x:0,y:0,w:W,h:H-250}:H<530?{x:W*.08,y:6,w:W*.6,h:H-130}:{x:Math.min(170,W*.14),y:20,w:W-360,h:H-150};
@@ -304,19 +304,20 @@ const MilkyWay=window.MilkyWay=(()=>{
   draw()
  }
  function glide(to,q=[0,0,0,1],ms=3200){
+  framed=true;
   to=Math.min(maxD(),Math.max(D0,to));
   if(reduced()){flight=null;D=to;qUser=q;request();sync();return}
   flight={t:performance.now(),ms,from:D,to,qa:qUser,qb:q};request()
  }
  function zoomBy(factor){
   if(!open||!(factor>0))return;
-  flight=null;
+  flight=null;framed=false;
   const next=D*factor;
   if(factor<1&&next<D0*.985){hide();return}
   D=Math.min(maxD(),next);request();later()
  }
  function turn(dx,dy){
-  flight=null;const {r,u}=view(),k=Math.PI/Math.max(320,Math.min(W,H));
+  flight=null;framed=false;const {r,u}=view(),k=Math.PI/Math.max(320,Math.min(W,H));
   qUser=unit4(qmul(qaxis(r,-dy*k),qmul(qaxis(u,-dx*k),qUser)));request();later()
  }
  let settle=0;
@@ -384,7 +385,7 @@ const MilkyWay=window.MilkyWay=(()=>{
  function about(){
   const ly=fmtN(Math.round(reachLy())),reid=source('https://doi.org/10.3847/1538-4357/ab4a11','Reid et al. 2019'),
    bhg=source('https://doi.org/10.1146/annurev-astro-081915-023441','Bland-Hawthorn &amp; Gerhard 2016');
-  return '<p><b class="Observed">Observed</b>Teal dots are a subset of your '+count()+' from Gaia DR4, at their measured places. The sphere reaches about '+ly+' ly from the Sun, drawn to scale. It is not a complete census.</p>'+
+  return '<p><b class="Observed">Observed</b>Teal dots are a subset of your '+count()+' from Gaia DR4, '+(year?'carried to '+Math.round(year).toLocaleString('en-US')+' years from J2017.5 by straight-line motion':'at their measured places')+'. The sphere reaches about '+ly+' ly from the Sun, drawn to scale. It is not a complete census.</p>'+
    '<p><b class="Derived">Derived</b>The Sun is 26,600 ly (8.15 ± 0.15 kpc) from the Galactic centre and 18 ± 19 ly above the mid-plane. It sits about 1,200 ly inside the fitted centre line of the Local Arm. '+reid+'.</p>'+
    '<p><b class="Model">Model</b>Gold arms are spirals fitted to distances of young massive stars: solid across the measured range, dashed out to where gas marks the arm edge-on. Bands show the fitted width. '+reid+', Table 2.</p>'+
    '<p><b class="Model">Model</b>Long bar about 16,000 ly (5.0 ± 0.2 kpc) from centre to end, 28–33° from the Sun–centre line; central bulge at 27 ± 2°. Disk fading with a scale length of 2.6 ± 0.5 kpc; no sharp edge is established. '+bhg+'.</p>'+
@@ -392,7 +393,7 @@ const MilkyWay=window.MilkyWay=(()=>{
    '<p>Papers: '+source('https://arxiv.org/abs/1910.03357','arXiv:1910.03357')+', '+source('https://arxiv.org/abs/1602.07702','arXiv:1602.07702')+'. Numbers only; no figures or maps are copied.</p>'
  }
  function paintText(){
-  const key=[tier,starCount,previewStars].join(':');
+  const key=[tier,starCount,previewStars,year?Math.round(year):0].join(':');
   if(key===seen)return false;
   seen=key;card.querySelector('.mwBody').innerHTML=about();return true
  }
@@ -400,7 +401,7 @@ const MilkyWay=window.MilkyWay=(()=>{
   if(root)return;
   const style=document.createElement('style');style.textContent=css;document.head.append(style);
   root=document.createElement('div');root.id='milkyWay';root.hidden=true;root.setAttribute('role','region');root.setAttribute('aria-label','Milky Way context');
-  root.innerHTML='<canvas tabindex="0" role="img" aria-label="Model of the Milky Way around the Gaia sample. Drag or arrow keys turn it. Pinch, scroll or plus and minus zoom. Zoom all the way in to return to Space."></canvas>'+
+  root.innerHTML='<canvas tabindex="0" role="application" aria-label="Model of the Milky Way around the Gaia sample. Drag or arrow keys turn it. Pinch, scroll or plus and minus zoom. Zoom all the way in to return to Space."></canvas>'+
    '<div class="mwHead"><h2>Milky Way</h2><p>Model view · Gaia sample to scale</p></div>'+
    '<aside class="mwCard"><button type="button" class="mwToggle" aria-expanded="false">What you are seeing</button><div class="mwBody" hidden></div></aside>'+
    '<div class="mwBar"><button type="button" class="mwIn" aria-label="Zoom in" title="Zoom in">+</button><button type="button" class="mwOut" aria-label="Zoom out" title="Zoom out">−</button>'+
@@ -444,14 +445,14 @@ const MilkyWay=window.MilkyWay=(()=>{
   if(anim?.target)arrive();
   stop();pauseMotion();pop();
   const cam=proj3();
-  qEntry=qbasis(cam.r,cam.u,cam.f);pivot0=base.slice();D0=D=Math.max(.05,dist);lens0=lens;qUser=[0,0,0,1];flight=null;sampled=null;seen='';
+  qEntry=qbasis(cam.r,cam.u,cam.f);pivot0=base.slice();D0=D=Math.max(.05,dist);lens0=lens;qUser=[0,0,0,1];flight=null;framed=false;sampled=null;seen='';
   open=true;clearTimeout(fadeTimer);root.hidden=false;document.body.dataset.galaxy='1';
   ui.inert=true;$('space').inert=true;
   paintText();seat();
   requestAnimationFrame(()=>root.classList.add('on'));
   const restored=typeof at==='string'&&at!=='1'?parse(at):null;
   if(restored){D=restored.D;qUser=restored.q}
-  else if(at==='1')D=Math.max(D0,galaxyD());
+  else if(at==='1'){framed=true;D=Math.max(D0,galaxyD())}
   else if(fly)glide(galaxyD());
   // Stars keep arriving after a link opens; repaint the text and dots when they do.
   clearInterval(timer);timer=setInterval(()=>{if(paintText()||sampled?.key!==sample().key)request()},700);
@@ -462,7 +463,8 @@ const MilkyWay=window.MilkyWay=(()=>{
   if(!open)return;
   open=false;flight=null;clearInterval(timer);clearTimeout(settle);
   if(raf)cancelAnimationFrame(raf);raf=0;
-  root.classList.remove('on');delete document.body.dataset.galaxy;ui.inert=false;$('space').inert=false;
+  root.classList.remove('on');delete document.body.dataset.galaxy;
+  if(document.body.dataset.desk!=='research')ui.inert=$('space').inert=false;
   const gone=()=>{if(!open){root.hidden=true;canvas.width=canvas.height=0}};
   if(reduced())gone();else fadeTimer=setTimeout(gone,460);
   dirty=true;later()
@@ -503,10 +505,19 @@ const MilkyWay=window.MilkyWay=(()=>{
    k==='Home'?()=>glide(galaxyD(),[0,0,0,1],900):k==='ArrowLeft'?()=>turn(-60,0):k==='ArrowRight'?()=>turn(60,0):k==='ArrowUp'?()=>turn(0,-60):k==='ArrowDown'?()=>turn(0,60):null;
   if(act){e.preventDefault();act()}
  },true);
- addEventListener('resize',()=>{if(open)requestAnimationFrame(()=>{seat();request()})});
- // Another workspace opening by any route closes the model.
+ addEventListener('resize',()=>{if(open)requestAnimationFrame(()=>{
+  if(!open)return;
+  if(framed){if(flight)flight.to=galaxyD();else D=Math.max(D0,galaxyD())}
+  seat();request()
+ })});
+ // Another workspace opening by any route closes the model. Research only covers it, so it comes back after.
+ let parked=null;
  if(typeof MutationObserver!=='undefined'&&document.body)try{
-  new MutationObserver(()=>{const b=document.body.dataset;if(open&&(b.scene!=='space'||b.desk==='research'||b.desk==='studio'))hide()})
+  new MutationObserver(()=>{
+   const {scene,desk}=document.body.dataset;
+   if(open&&(scene!=='space'||desk==='research'||desk==='studio')){parked=desk==='research'&&scene==='space'?param():null;hide()}
+   else if(parked&&(scene!=='space'||desk!=='research')){const back=parked;parked=null;if(scene==='space'&&desk==='explore'&&!open)show(back)}
+  })
    .observe(document.body,{attributes:true,attributeFilter:['data-scene','data-desk']})
  }catch{}
 
