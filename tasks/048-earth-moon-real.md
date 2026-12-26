@@ -1,7 +1,7 @@
 ---
 id: 048
 title: Earth and Moon up close: real, fast, zoomable (lights off by default, separate clouds, terrain)
-status: queued
+status: done
 gate: 3
 model: opus
 effort: high
