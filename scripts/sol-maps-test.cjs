@@ -19,7 +19,7 @@ function webpSize(file){
  if(f==='VP8X')return [b.readUIntLE(24,3)+1,b.readUIntLE(27,3)+1];
  throw Error('webp '+f)
 }
-const listed=new Set(['manifest.json','saturn-rings.js']), // the ring profile is a script (task 049)
+const listed=new Set(['manifest.json','saturn-rings.js','small-bodies.json']), // the ring profile is a script (task 049); the orbit list is task 066's
  totals={};
 let layers=0;
 for(const [body,{layers:L}] of Object.entries(manifest.bodies))for(const [layer,e] of Object.entries(L)){
@@ -78,7 +78,9 @@ for(const m of MOONS)assert.match(manifest.bodies[m].layers.color.note,/^ENHANCE
 // Titan's ground is only seen in the infrared: never its default 'color' layer.
 assert.deepEqual(Object.keys(manifest.bodies.titan.layers),['infrared']);assert.match(manifest.bodies.titan.layers.infrared.note,/938 nm.*NOT what an eye would see/);
 // Bodies with no map stay null, never invented.
-for(const b of ['ceres','vesta','phobos','deimos'])assert(!manifest.bodies[b],b+' must not carry an unsourced map');
+for(const b of ['eros','phobos','deimos'])assert(!manifest.bodies[b],b+' must not carry an unsourced map');
+// Task 066: Ceres, Vesta and Bennu have sourced mosaics, and say what they never saw.
+assert(manifest.bodies.bennu.layers.color.noData>.1);assert.match(manifest.bodies.bennu.layers.color.note,/never imaged/);
 
 (async()=>{
  const SolMaps=require('../dist/explorer/sol-maps.js');
@@ -108,12 +110,12 @@ for(const b of ['ceres','vesta','phobos','deimos'])assert(!manifest.bodies[b],b+
  mem(1);assert.equal(SolMaps.tierFor('earth',900,'color',{dpr}),1024);
  mem(2);assert.equal(SolMaps.tierFor('mars',900,'color',{dpr}),2048);
  mem(null);
- assert.equal(SolMaps.tierFor('ceres',100),null);
+ assert.equal(SolMaps.tierFor('phobos',100),null);
  assert.equal(SolMaps.tierFor('uranus',3000,'color',{dpr}),1024,'only one tier');
  assert.equal(SolMaps.tierFor('dione',3000,'color',{dpr}),2048);assert.equal(SolMaps.tierFor('titan',300),null,'no color layer for Titan');
  assert.equal(await SolMaps.get('titan',300),null);assert.equal(SolMaps.has('titan','infrared'),true);
  // get(): null for unknown, shared fetch, cache, upgrade, release.
- assert.equal(await SolMaps.get('ceres',300),null);
+ assert.equal(await SolMaps.get('phobos',300),null);
  assert.equal(await SolMaps.get('earth',300,{layer:'nonexistent'}),null);
  fetches=[];
  const [a,b]=await Promise.all([SolMaps.get('earth',200,{dpr}),SolMaps.get('earth',210,{dpr})]);
@@ -127,7 +129,7 @@ for(const b of ['ceres','vesta','phobos','deimos'])assert(!manifest.bodies[b],b+
  // Saturn (task 049): the PDS Cassini map, its date, its missing latitudes and the turned label are all stated.
  assert.match(SolMaps.credit('saturn'),/Cassini ISS.*11 Aug 2011.*Trammell.*PDS/);assert.match(SolMaps.info('saturn').url,/10\.17189\/rkkb-6y30/);
  assert.match(SolMaps.info('saturn').note,/2011.*No data near the poles.*filled with smooth tone.*label/);
- assert.equal(SolMaps.credit('ceres'),null);assert.equal(SolMaps.tierFor('saturn',3000,'color',{dpr}),2048,'no 4096 for Saturn');
+ assert.equal(SolMaps.credit('phobos'),null);assert.equal(SolMaps.tierFor('saturn',3000,'color',{dpr}),2048,'no 4096 for Saturn');
  assert.equal(SolMaps.info('venus').licence.includes('Public domain'),true);
  assert(/radar/i.test(SolMaps.info('venus').note),'Venus must be labelled radar');
  await SolMaps.release('earth');assert(big.closed&&night.closed);

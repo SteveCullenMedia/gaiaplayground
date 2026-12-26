@@ -126,23 +126,30 @@ const SmallBodies=window.SmallBodies=(()=>{
   const {P,Q}=o;return [x*P[0]+y*Q[0],x*P[1]+y*Q[1],x*P[2]+y*Q[2]]
  }
  // The orbit for Sol.path, in plane coordinates: the whole ellipse, or the arc within about 150 AU of an open one.
- // Points crowd near periapsis, where an elongated orbit turns fastest.
+ // Points crowd near periapsis, where an elongated orbit turns fastest, and toward the body itself, so that the line
+ // still runs through it at any zoom (a chord of a 360-point ellipse passes thousands of km from an asteroid).
+ function around(base,at,step){
+  const u=[...base,at];for(let k=1;k<=20;k++){const d=step*.5**k;u.push(at-d,at+d)}
+  return u.sort((a,b)=>a-b)
+ }
  function orbit(o,days){
-  const out=[];
+  const out=[],t=since(days),steps=n=>Array.from({length:n+1},(_,j)=>2*j/n-1);
   if(o.kind==='moon'){
-   const c=centre(o,days),t=since(days);
-   for(let j=0;j<=180;j++){const m=moonAt(o,t+o.period*(j/180-.5));out.push([c[0]+m[0],-(c[1]+m[1]),c[2]+m[2]])}
+   const c=centre(o,days);
+   for(const dt of around(steps(180).map(u=>u*o.period/2),0,o.period/180)){const m=moonAt(o,t+dt);out.push([c[0]+m[0],-(c[1]+m[1]),c[2]+m[2]])}
    return out
   }
   const {P,Q,e}=o,q=o.kind==='comet'?o.q:o.a*(1-o.e),N=360;
   const put=(x,y)=>out.push([x*P[0]+y*Q[0],-(x*P[1]+y*Q[1]),x*P[2]+y*Q[2]]);
+  const since0=o.kind==='comet'?t-(o.tp-2451545):null;
   if(e<.98){
-   const a=q/(1-e),b=a*Math.sqrt(1-e*e);
-   for(let j=0;j<=N;j++){const u=2*j/N-1,E=Math.PI*(e>.6?u*Math.abs(u):u);put(a*(Math.cos(E)-e),b*Math.sin(E))}
+   const a=q/(1-e),b=a*Math.sqrt(1-e*e),now=eccentric(e,o.kind==='comet'?K/Math.sqrt(a*a*a)*since0:o.M0+o.n*(t-o.t0));
+   for(const E of around(steps(N).map(u=>Math.PI*(e>.6?u*Math.abs(u):u)),now,tau/N))put(a*(Math.cos(E)-e),b*Math.sin(E))
   }else{
    // True anomaly: r = p / (1 + e cos v), out to 150 AU or the far end of the ellipse.
    const p=q*(1+e),far=e<1?Math.min(150,q*(1+e)/(1-e)):150,edge=Math.acos(clamp((p/far-1)/e,-1,1));
-   for(let j=0;j<=N;j++){const u=2*j/N-1,v=edge*u,r=p/(1+e*Math.cos(v));put(r*Math.cos(v),r*Math.sin(v))}
+   const [x0,y0]=conic(e,q,since0),now=Math.atan2(y0,x0),base=steps(N).map(u=>edge*u);
+   for(const v of Math.abs(now)<edge?around(base,now,2*edge/N):base){const r=p/(1+e*Math.cos(v));put(r*Math.cos(v),r*Math.sin(v))}
   }
   return out
  }

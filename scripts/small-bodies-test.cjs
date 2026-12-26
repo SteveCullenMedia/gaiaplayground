@@ -42,7 +42,12 @@ const {Sol,SmallBodies:S}=ctx;
   const line=S.orbit(o,0);assert.ok(line.length>100&&line.every(p=>p.every(Number.isFinite)),o.name+' orbit');
   if(o.kind==='asteroid'){const near=Math.min(...line.map(p=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])));worst=Math.max(worst,near/o.a)}
  }
- assert.ok(worst<.03,'orbit lines pass their bodies: '+worst);
+ // The line has a vertex on the body itself (to rounding), so it runs through it at any zoom.
+ assert.ok(worst<1e-9,'orbit lines pass their bodies: '+worst);
+ for(const name of ['1P/Halley','C/2023 A3 (Tsuchinshan-ATLAS)','Miranda','Nereid']){
+  const o=S.find(name),q=Sol.position(o,0),near=Math.min(...S.orbit(o,0).map(p=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])));
+  assert.ok(near<1e-8,name+' line misses by '+near+' AU')
+ }
  // An open (hyperbolic) path and a parabola's neighbours stay finite far from perihelion.
  for(const [e,q] of [[6.1,1.36],[1,1],[1.0001,.9],[.99999,.5]])for(const dt of [-4e4,-10,0,10,4e4])assert.ok(S.conic(e,q,dt).every(Number.isFinite),'conic '+e+' '+dt);
  assert.ok(Math.abs(Math.hypot(...S.conic(.5,2,0))-2)<1e-9,'periapsis distance');
