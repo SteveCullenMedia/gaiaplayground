@@ -276,12 +276,32 @@ const Sol=window.Sol=(()=>{
  // ---- Compare overlay: Sol's orbits (Mercury-Jupiter) and the Sun's flux band around any exoplanet host --------
  const COMPARE=['mercury','venus','earth','mars','jupiter'];
  function overlay(c,project,s){
+  // Task 075: cut at the canvas edge as path() is, so that zoomed in Safari does not walk millions of unseen dashes.
+  const box=onCanvas(c),turn=7;
   c.save();c.setLineDash([3,4]);c.lineWidth=1;c.font='500 11px Inter, system-ui';c.textAlign='left';
   const drawn=[];
   for(const id of COMPARE){
-   const a=BODY[id].dist*1e6/AU;c.beginPath();
-   for(let j=0;j<=180;j++){const [x,y]=project([a*Math.cos(j*tau/180),a*Math.sin(j*tau/180)]);j?c.lineTo(x,y):c.moveTo(x,y)}
-   c.strokeStyle=id==='earth'?'#ffd58acc':'#ffd58a73';c.stroke();
+   const a=BODY[id].dist*1e6/AU;let at=0,x0,y0,pen=false,open=false;
+   c.strokeStyle=id==='earth'?'#ffd58acc':'#ffd58a73';
+   const flush=()=>{if(open)c.stroke();open=false};
+   for(let j=0;j<=180;j++){
+    const [x,y]=project([a*Math.cos(j*tau/180),a*Math.sin(j*tau/180)]);
+    if(j){
+     const dx=x-x0,dy=y-y0,length=Math.hypot(dx,dy);let t0=0,t1=1;
+     if(box)for(const [d,near,far] of [[dx,box[0]-EDGE-x0,box[2]+EDGE-x0],[dy,box[1]-EDGE-y0,box[3]+EDGE-y0]]){
+      if(d){t0=Math.max(t0,Math.min(near/d,far/d));t1=Math.min(t1,Math.max(near/d,far/d))}else if(near>0||far<0)t1=-1
+     }
+     if(t0<=t1){
+      // A new piece starts its dashes where they would fall on the whole line.
+      if(!pen||t0>0){flush();c.beginPath();c.lineDashOffset=(at+length*t0)%turn;c.moveTo(x0+dx*t0,y0+dy*t0);open=true}
+      if(t1<1)c.lineTo(x0+dx*t1,y0+dy*t1);else c.lineTo(x,y);
+      pen=t1===1
+     }else pen=false;
+     at+=length
+    }
+    x0=x;y0=y
+   }
+   flush();
    const [lx,ly]=project([a,0]);c.fillStyle='#ffe2a8';c.fillText(BODY[id].name,lx+4,ly-3);drawn.push({id,a,px:a*s})
   }
   c.restore();return drawn

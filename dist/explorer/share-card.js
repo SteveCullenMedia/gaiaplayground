@@ -26,6 +26,9 @@ const ShareCard=(()=>{
  function facts(film,m,at){
   const hypothesis=(m.hypothesis||[]).map(s=>fact('hypothesis','Not established',s));
   const out=(title,subtitle,rows)=>({title,subtitle,rows:[...rows,...hypothesis]});
+  // A "Sky from here" frame (task 075) is described as that sky, not as its planet or system.
+  const sky=typeof SkyFrom!=='undefined'?SkyFrom.cardFacts(film,at.t):null;
+  if(sky)return out(sky.title,sky.subtitle,sky.rows);
   if(film.sol&&typeof SolSpace!=='undefined'&&SolSpace.valid(film.sol)){
    const view=SolSpace.facts(SolSpace.shot(film.sol,at.t,at.tall));
    const names={measured:'Body',derived:'Position',illustration:'Picture'};

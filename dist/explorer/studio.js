@@ -26,6 +26,8 @@ cinema=(()=>{
  // Discovery timeline film (task 065): timeline.js paints every pixel from (project, t).
  const discFilm=f=>!!f?.disc&&typeof Timeline!=='undefined'&&Timeline.valid(f.disc);
  const persists=f=>!!f&&(f.id===-1||f.id===-3);
+ // "Sky from here" shots (task 075): sky-from.js loads after this file, so it is looked up when used.
+ const skyFilm=f=>!!f&&!!window.SkyFrom?.has(f);
  const storage=()=>{
   try{
    const data=JSON.parse(localStorage.getItem(slot));
@@ -102,7 +104,7 @@ cinema=(()=>{
   getEl('VisitActions').hidden=film.cycle==null;
   const sol=solFilm(film);getEl('SolBox').hidden=!sol;
   if(sol)getEl('SolDate').value=new Date(film.sol.at).toISOString().slice(0,16);
-  write('FilmStatus',discFilm(film)?'Discovery records from the NASA Exoplanet Archive, year by year. Colours and glows are illustration.':sol?'Real positions for the film date, measured sizes and poles, spacecraft maps where they exist. The film flies its own camera.':film.documentary?film.cycle==null?'Modeled transit · '+film.documentary:
+  write('FilmStatus',discFilm(film)?'Discovery records from the NASA Exoplanet Archive, year by year. Colours and glows are illustration.':sol&&skyFilm(film)?'The sky from '+film.sol.sky.world+' on the film date: derived directions and sizes. Ground, glare and colours are illustration.':sol?'Real positions for the film date, measured sizes and poles, spacecraft maps where they exist. The film flies its own camera.':film.documentary?film.cycle==null?'Modeled transit · '+film.documentary:
     'TESS cycle '+film.cycle+' · Archived flux and default transit model.':'Fly to a star, follow its orbits and watch the planet cross.');
   updateVisits(film.cycle);
   getEl('Title').value=film.name;write('Name',film.name)
@@ -166,7 +168,7 @@ cinema=(()=>{
    getEl('Duration').value=film.duration||20;sec=+getEl('Duration').value||20
   }
   if(!keepAudio)sound?.load(film);
-  if(solFilm(film)||discFilm(film))filmReady().catch(()=>{});
+  if(solFilm(film)||skyFilm(film)||discFilm(film))filmReady().catch(()=>{});
   lastKey=null;highlight();pins();seek(0);resize();drawer(false);
   if(!restoring)pane(film.documentary||film.subject?'Planet':film.route||!persists(film)?'Guided':'Mine');
   if(film.id===-3&&!restoring)storeCut()
@@ -292,6 +294,8 @@ cinema=(()=>{
   if(typeof Photometry!=='undefined'&&typeof Photometry.load==='function')waits.push(Photometry.load('/explorer/limb-darkening.json'));
   //  - Sol films: the naked-eye star catalog and one fixed map resolution per body (sol-space.js).
   if(solFilm(film))waits.push(SolSpace.filmReady(film.sol));
+  //  - Sky shots: the host and planet, its measured parameters and the star sample (sky-from.js).
+  if(skyFilm(film))waits.push(SkyFrom.filmReady(film));
   if(discFilm(film))waits.push(Timeline.load());
   if(!waits.length){filmSettled=true;return Promise.resolve()}
   return Promise.allSettled(waits).then(()=>{filmSettled=true})
@@ -306,7 +310,7 @@ cinema=(()=>{
   const later=(wait,text)=>{const ticket=++waitingPlay;note(text);wait.then(()=>{if(ticket===waitingPlay&&state.active&&!rendering&&!state.playing)play(preview)})};
   if(needsHosts()&&!hostData.length)return later(hostsReady(),'Loading exoplanet hosts…');
   // Every asset that changes film pixels must be in place before the first frame so the film is the same whenever it starts.
-  const waiting=()=>!filmSettled||discFilm(film)&&!Timeline.ready()||solFilm(film)&&!SolSpace.isSettled(film.sol);
+  const waiting=()=>!filmSettled||discFilm(film)&&!Timeline.ready()||solFilm(film)&&!SolSpace.isSettled(film.sol)||skyFilm(film)&&!SkyFrom.isSettled(film);
   if(waiting()){const wait=filmReady();if(waiting())return later(wait,'Loading measured star data…')}
   commit();if(nowAt>=1)seek(0);
   sound?.play(nowAt,sec,+getEl('Speed').value);
@@ -452,6 +456,7 @@ cinema=(()=>{
   const doc=film.documentary,observed=doc&&film.cycle!=null,point=film.point;
   const hosts=!!(activeLook.hosts||needsHosts());
   if(discFilm(film))return Timeline.provenance(film,t);
+  if(solFilm(film)&&skyFilm(film))return SkyFrom.provenance(film,t);
   if(solFilm(film)){const q=SolSpace.provenance(film,t);return {...q,tag:q.tag.replace('Modeled light','Illustration: light').replace('Illustrated surface','Illustration: surface')}}
   const m={tag:'',observed:[],derived:[],hypothesis:[],illustrated:[],sources:[]};
   // A possible escape is a screening of catalog values, not a detection, and no gas is drawn for it.
@@ -481,7 +486,13 @@ cinema=(()=>{
    if(film.shots?.some(s=>s.clip?.frames.some(a=>a[10]&4)))m.hypothesis.push('Ring system in a recorded camera shot');
    if(film.fx?.Field===true)m.illustrated.push('Magnetic field lines: a measured ZDI dipole tilt where published, otherwise assumed');
    if(film.shots?.some(s=>s.type==='recording'))m.illustrated.push('Camera paths you recorded in Space');
-   m.tag='Illustration · NASA Exoplanet Archive / Gaia DR4'
+   m.tag='Illustration · NASA Exoplanet Archive / Gaia DR4';
+   if(skyFilm(film)){
+    const sky=SkyFrom.provenance(film);
+    for(const k of ['observed','derived','hypothesis','illustrated'])m[k].push(...sky[k]);
+    m.sources=[...new Set([...m.sources,...sky.sources])];
+    if(SkyFrom.shotAt(film,t))m.tag=sky.tag
+   }
   }else if(point){
    const hyg=point.ref?.catalog==='hyg';
    m.sources=[hyg?'hyg':'gaia'];
@@ -620,6 +631,13 @@ cinema=(()=>{
    if(discFilm(film)){
     ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;buffer.hidden=true;
     Timeline.render(ctx,W,H,film,t,titles);stamp(ctx,W,H,t);ctx.restore();dirty=false;return
+   }
+   // A sky shot paints every pixel itself from (project, t) too.
+   if(skyFilm(film)&&SkyFrom.shotAt(film,t)){
+    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;buffer.hidden=true;
+    SkyFrom.render(ctx,W,H,film,t,titles,sec,bare);
+    if(film.route)director?.fade(ctx,W,H,film,t);
+    ctx.globalAlpha=1;if(!bare){stamp(ctx,W,H,t);if(film.route)credit(ctx,W,H)}ctx.restore();dirty=false;return
    }
    // A Sol film paints every pixel itself from (project, t); the Gaia field and its keyframes stay out of it.
    if(solFilm(film)){
@@ -1036,7 +1054,7 @@ cinema=(()=>{
    const data=ShareCard.facts(film,m,{t:at,tall:H>W,years:year,stars:starCount,eye:Math.hypot(...proj3().eye)});
    ctx.save();
    // Where each kind of film puts its subject, as its renderer lays it out; a transit film's chart is left out.
-   const focus=film.documentary?{y:H>W?.367:W===H?.404:.364,span:.62}:{y:solFilm(film)?H>W?.42:W===H?.44:.47:film.route?.length?.425:.5};
+   const focus=skyFilm(film)&&SkyFrom.shotAt(film,at)?{y:.5}:film.documentary?{y:H>W?.367:W===H?.404:.364,span:.62}:{y:solFilm(film)?H>W?.42:W===H?.44:.47:film.route?.length?.425:.5};
    ShareCard.render(ctx,width,height,{frame,data,credits,focus,caption:(film.documentary?surface+' · film':'Film')+' frame at '+(at*sec).toFixed(1)+' s'+(film.documentary?'':' · illustration and models')});
    ctx.restore();
    const blob=await new Promise(resolve=>cv.toBlob(resolve,'image/png'));check();
@@ -1080,12 +1098,12 @@ cinema=(()=>{
    getEl('Shot').value=choice;getEl('Transition').value=film.transition||'travel';
    for(const opt of getEl('Shot').options){
     opt.disabled=opt.value==='recording'?!shot?.clip:opt.value==='transit'?!SpaceEphemeris.info(p).transit:
-     opt.value==='star'?!m.star.radius:opt.value==='sweep'?!p.radius:false
+     opt.value==='star'?!m.star.radius:opt.value==='sweep'?!p.radius:opt.value==='sky'?!window.SkyFrom?.canShot(film.route[i],p):false
    }
    getEl('ShotLabel').hidden=choice==='auto';
    getEl('ShotTitle').value=shot?.caption||'';
    select.disabled=choice==='recording'||choice==='star';
-   write('ShotNote',choice==='recording'?'Replaying your Space camera. Each stop shares equal film time.':choice==='auto'?'Choose a camera shot for this stop. Record your own shots in Space under Film.':'The shot controls the close pass. Keyframes steer the journey between systems.');
+   write('ShotNote',choice==='sky'?'The sky from the featured planet, facing its star today. For another view or date, open Sky from here and tap Film.':choice==='recording'?'Replaying your Space camera. Each stop shares equal film time.':choice==='auto'?'Choose a camera shot for this stop. Record your own shots in Space under Film.':'The shot controls the close pass. Keyframes steer the journey between systems.');
   }
   select.replaceChildren();link.hidden=true;$('featureLabel').hidden=!p;
   $('featureScience').hidden=!p;
@@ -1125,7 +1143,9 @@ cinema=(()=>{
   if(!film?.route||rendering)return;
   pause();commit();snapshot();const i=stopIndex();
   film.shots??=film.route.map(()=>({type:'auto'}));
-  film.shots[i].type=getEl('Shot').value;
+  const type=getEl('Shot').value,old=film.shots[i];
+  // A sky shot stores its own date and look; choosing it again keeps them.
+  film.shots[i]=type==='sky'&&!window.SkyFrom.validShot({...old,type})?{...old,...SkyFrom.defaultShot(film.route[i])}:{...old,type};
   seek((i+.5)/film.route.length);featurePanel();storeCut();dirty=true
  };
  getEl('Transition').onchange=()=>{
@@ -1140,7 +1160,7 @@ cinema=(()=>{
   if(film.route.length===1)film.subject=id;
   const shot=film.shots?.[i],m=Tours.system(film.route[i]);
   const p=m.plotted.find(w=>w.name===id);
-  if(shot&&(shot.type==='transit'&&!SpaceEphemeris.info(p).transit||shot.type==='sweep'&&!p.radius))shot.type='auto';
+  if(shot&&(shot.type==='transit'&&!SpaceEphemeris.info(p).transit||shot.type==='sweep'&&!p.radius||shot.type==='sky'&&!window.SkyFrom?.canShot(film.route[i],p)))shot.type='auto';
   seek((i+.59)/film.route.length);featurePanel();storeCut();dirty=true
  };
  function syncStops(){
