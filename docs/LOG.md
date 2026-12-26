@@ -70,3 +70,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-26 10:41 UTC · task 058 Fetch the ~20k missing nearby Gaia stars and repack the local sample · sonnet / high · cost $6 est · **merged** · gate pass · handoff `sessions/058.md`
 - 2026-12-26 10:58 UTC · task 063 Feature: solar and lunar eclipses · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/063.md`
 - 2026-12-26 11:16 UTC · task 074 Earth and Moon zoom is 0.5-6 s a frame on a real Mac (measured): find and fix · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/074.md`
+- 2026-12-26 11:52 UTC · task 065 Feature: discovery timeline · sonnet / medium · cost $4 est · **merged** · gate pass · handoff `sessions/065.md`

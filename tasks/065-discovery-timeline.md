@@ -1,7 +1,7 @@
 ---
 id: 065
 title: Feature: discovery timeline
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: medium
