@@ -218,7 +218,7 @@ const Timeline=(()=>{
 `;
  let ui=null,raf=0,signature='',pulseAt=0,playAt=0,picked=null;
  const view=()=>{
-  if(typeof Explorer==='undefined'||window.Desk?.researching||cinema?.active)return '';
+  if(typeof Explorer==='undefined'||window.Desk?.researching||cinema?.active||window.SkyFrom?.isOpen)return '';
   if(observatory?.active){const a=observatory.snapshot();return a.kind==='systems'?'systems':''}
   return Explorer.top()==='sky'&&!$('chrome').hidden?'sky':''
  };
