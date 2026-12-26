@@ -61,6 +61,9 @@ module.exports=[
   after:async page=>{await page.waitForFunction(()=>window.SkyFrom?.isOpen,null,{timeout:30000});await page.click('#skyFrom >> text="TRAPPIST-1"');await page.waitForTimeout(500)}},
  {name:'sky-from-europa',url:'/explorer/?from=Europa&at=1798300000000&maps=0',controls:['#sfHead','#sfFoot'],
   after:async page=>{await page.waitForFunction(()=>window.SkyFrom?.isOpen,null,{timeout:30000});await page.click('#skyFrom >> text="Jupiter"');await page.waitForTimeout(500)}},
+ // Task 067: the Milky Way model over Space, framed (reduced motion, so no glide). The grain is seeded.
+ {name:'space-milkyway',url:'/explorer/?galaxy=1',controls:[...deck,'#milkyWay .mwBack','#milkyWay .mwToggle'],gl:true,
+  after:async page=>{await page.waitForFunction(()=>window.MilkyWay?.isOpen&&!previewStars,null,{timeout:30000});await page.clock.runFor(2000)}},
  {name:'earth-horizon',url:'/explorer/?scene=earth',controls:[...deck,'#earthPlay','#earthSeek']},
  // Eclipses (task 063): the Moon's shadow and path on the Earth with the view from the ground (2 Aug 2027), and the Moon in
  // Earth's umbra (31 Dec 2028). Compared once the spacecraft map is in use.
