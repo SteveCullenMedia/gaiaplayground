@@ -470,7 +470,9 @@ observatory=(()=>{
  function solToggles(p,card){
   const add=(text,on,f)=>{const b=document.createElement('button');b.className='earthWide';b.type='button';b.setAttribute('aria-pressed',String(on));b.textContent=text;b.onclick=()=>{f();refresh();needsDraw=true};card.append(b);return b};
   if(p.id==='earth')add('City lights',Sol.lights,()=>{Sol.lights=!Sol.lights}).id='solLights';
-  if(p.id==='moon')add('As seen from Earth',fromEarth,()=>{fromEarth=!fromEarth}).id='solFromEarth'
+  if(p.id==='moon')add('As seen from Earth',fromEarth,()=>{fromEarth=!fromEarth}).id='solFromEarth';
+  // Titan: the haze an eye sees is the default; the 938 nm map of the ground is a separate, labelled view.
+  if(p.id==='titan'&&typeof SolMaps!=='undefined'&&SolMaps.has?.('titan','infrared'))add('Infrared (938 nm)',Sol.infrared,()=>{Sol.infrared=!Sol.infrared}).id='solInfrared'
  }
  function setView(n){
   stopAt=null;$('transitReadout').hidden=true;
@@ -795,7 +797,7 @@ observatory=(()=>{
   const bar=10**Math.floor(Math.log10(115/s)),length=bar*s;
   c.fillStyle='#adcedc';c.fillRect(19,h-53,length,1);c.fillRect(19,h-56,1,7);c.fillRect(19+length,h-56,1,7);
   textLine(fmt(bar)+' AU',length+27,h-49,'#c6d6e6','left',12);
-  if(model.sol){put('obScale',(view===1?'True radii (measured)':'Bodies enlarged')+' · '+(solMapped(body.star?'earth':body.id)?'spacecraft maps':'illustrative surfaces')+' · measured poles'+(hidden?' · '+hidden.name+' is in front, not drawn':''));return}
+  if(model.sol){put('obScale',(view===1?'True radii (measured)':'Bodies enlarged')+' · '+(body.id==='titan'&&Sol.infrared&&Sol.surface('titan').kind==='map'?'infrared map (938 nm)':solMapped(body.star?'earth':body.id)?body.id==='uranus'||body.id==='neptune'?'Hubble telescope maps':'spacecraft maps':'illustrative surfaces')+' · measured poles'+(hidden?' · '+hidden.name+' is in front, not drawn':''));return}
   const escape=!body.star&&PlanetPhysics.profile(body).mode;
   put('obScale',(view===1?'True radii where known':'Bodies enlarged')+(pair?' · Two stars, measured binary orbit':'')+
    (escape==='possible'?' · Possible escape: hypothesis, not detected, no gas drawn · Illustrative surfaces':effects&&escape?' · Illustrative '+(escape.startsWith('dust')?'dust':'gas'):' · Illustrative surfaces'))

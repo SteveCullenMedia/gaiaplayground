@@ -101,7 +101,7 @@ const SolSpace=(()=>{
  // a no-op when the map is in place, and brings back a body whose copy was released to make room.
  function prime(id,tier=1024){
   const M=maps();if(!M)return;
-  if(!M.has(id)){if(!M.manifest)M.ready().then(()=>{dirty=true});return}
+  if(!M.has(id,id==='titan'&&Sol.infrared?'infrared':'color')){if(!M.manifest)M.ready().then(()=>{dirty=true});return}
   Sol.onMap=()=>{dirty=true};Sol.want(id,tier*2,tier);
   if((held.get(id)||0)<tier)held.set(id,tier)
  }
@@ -217,7 +217,8 @@ const SolSpace=(()=>{
  // ---- Space view adapters ------------------------------------------------------------------------------------------
  // Where a body's position comes from. Only Saturn's moons (sol.js `el`) are not an ephemeris.
  const positions=p=>p.approx?'Position: mean-element approximation (JPL SSD elements, phases fitted to JPL Horizons), not an ephemeris.':
-  p.id==='saturn'?'Saturn: ephemeris (astro.js). Its moons: mean-element approximation.':'Position: ephemeris (astro.js).';
+  p.id==='saturn'?'Saturn: ephemeris (astro.js). Its moons: mean-element approximation.':
+  p.id==='pluto'||p.id==='neptune'?p.name+': ephemeris (astro.js). '+(p.id==='pluto'?'Charon':'Triton')+': mean-element approximation.':'Position: ephemeris (astro.js).';
  function info(p){
   return {inclination:null,catalogInclination:null,derived:false,omega:null,epoch:0,period:p.period||0,transit:!!p.period,duration:0,span:0,
    source:positions(p),note:'Spin axes are the measured IAU poles.',geometry:null}
@@ -238,11 +239,13 @@ const SolSpace=(()=>{
   const body=s.star?'Sun  ·  695,700 km radius  ·  5772 K':p.name+'  ·  '+round(b.eq).toLocaleString('en-US')+' km radius  ·  turns in '+turn(b)+(b.rot<0?' (retrograde)':'')+'  ·  '+nice(au,3)+' AU from Sun'+(p.approx?'  ·  mean-element position':'');
   return {fact:s.earth?p.name+' crossing the Sun, seen from a distant star in its orbital plane':body,
    scale:s.earth?'Derived: measured radii and ephemeris motion · quiet Sun':(s.trueSize?'Real scale':s.focused?'Real scale here, others enlarged':'Enlarged bodies, true distances')+' · '+
-    (s.star?'illustrated surface · IAU pole':(map?'spacecraft map':'illustrated surface')+' · IAU pole'),
+    (s.star?'illustrated surface · IAU pole':(map?mapName(p.id):'illustrated surface')+' · IAU pole'),
    motion:s.earth?'At 1× the crossing window takes 20 seconds. Positions come from the real ephemeris, radii from the NASA fact sheets, limb darkening from Claret (2017).':
     s.focused?'At 1×, '+p.name+' turns once in about 40 seconds.':'At 1×, ten days pass each second.'}
  }
  const surface=id=>Sol.surface(id).kind==='map';
+ const HUBBLE=id=>id==='uranus'||id==='neptune';
+ const mapName=id=>HUBBLE(id)?'Hubble telescope map':id==='titan'?'infrared map (938 nm)':'spacecraft map';
  // Facts, credits and provenance for the options panel; everything is Sol's own wording.
  function panel(p,t){
   const box=document.createElement('div'),d=daysOf(msOf(t)),line=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
@@ -306,7 +309,7 @@ const SolSpace=(()=>{
   return {id:-3,name:tour?'Tour of the Solar System':name+' · Close-up',subject:name,caption:'',sol:{kind:want.kind,body:want.body,at:floor(at/6e4)*6e4,...(Sol.lights?{lights:true}:{})},
    keys:[k(0,20,16,.2,50),k(1,60,16,.2,50)],duration:tour?60:20,playhead:tour?.7:.6,portrait,square,titles:true,color:0,light:1,size:1,hosts:false,trails:false}
  }
- const cast=s=>s.kind==='tour'?[...TOUR,'moon','io','europa','ganymede','callisto']:[s.body,...Object.keys(Sol.MOON).filter(m=>Sol.MOON[m].parent===s.body),...(Sol.MOON[s.body]?[Sol.MOON[s.body].parent]:[])];
+ const cast=s=>s.kind==='tour'?[...TOUR,'moon','io','europa','ganymede','callisto','triton']:[s.body,...Object.keys(Sol.MOON).filter(m=>Sol.MOON[m].parent===s.body),...(Sol.MOON[s.body]?[Sol.MOON[s.body].parent]:[])];
  const tierOf=(s,id)=>s.kind==='body'&&id===s.body?SUBJECT:1024;
  let settled='';
  const token=s=>s.kind+':'+s.body+(s.lights?':lights':''),isSettled=s=>settled===token(s);
@@ -358,11 +361,12 @@ const SolSpace=(()=>{
  function facts(q){
   if(!q.id)return {title:'The Solar System',rows:[['derived','Positions on '+date(q.ms)+' from the ephemeris (astro.js)'],['illustration','Bodies enlarged. Distances and orbits to scale']]};
   const b=row(q.id),map=surface(q.id),au=hypot(...where(q.id,q.ms));
-  const note={earth:'; clouds of 22 Sep 2026, not of this date',mercury:' (colour enhanced)',venus:': cloud deck, no visible-light map here',uranus:': procedural. Rings at measured radii, brightened ×25',neptune:': procedural. Rings at measured radii, brightened ×25'}[q.id]||'';
+  const rings=HUBBLE(q.id)?'. Rings at measured radii, brightened ×25':'';
+  const note={earth:'; clouds of 22 Sep 2026, not of this date',mercury:' (colour enhanced)',venus:': cloud deck, no visible-light map here',uranus:', 19 Oct 2026',neptune:', 31 Aug 2026'}[q.id]||'';
   return {title:b.name,rows:[
    ['measured',(b.eq===b.polar?'Radius ':'Equatorial radius ')+nice(b.eq,6)+' km · turns in '+turn(b)+(b.rot<0?', retrograde':'')+(b.obl!=null?' · axis tilt '+nice(b.obl,3)+'°':'')],
    ['derived',nice(au,4)+' AU from the Sun on '+date(q.ms)+(b.el?' (mean-element approximation)':' (ephemeris)')],
-   map?['measured','Surface: spacecraft map'+note]:['illustration','Surface'+(note||': procedural, no spacecraft map here')]]}
+   map?['measured','Surface: '+mapName(q.id)+note+rings]:['illustration','Surface'+(HUBBLE(q.id)?': procedural'+rings:note||': procedural, no spacecraft map here')]]}
  }
  // "Europa: X" and "Callisto: X" share one entry on the closing card.
  function grouped(list){
@@ -374,7 +378,7 @@ const SolSpace=(()=>{
  function render(c,w,h,film,t,titles){
   const s=film.sol;if(!valid(s))return;
   // Films always show Venus's cloud deck; the radar switch belongs to Systems.
-  const radar=Sol.radar;if(radar)Sol.radar=false;
+  const radar=Sol.radar,infrared=Sol.infrared;if(radar)Sol.radar=false;if(infrared)Sol.infrared=false;
   try{
    const tall=h>w,square=h===w,q=shot(s,t,tall),k=h/720*(tall?.5625*1.15:1),cx=w*(tall||square?.5:.57),cy=h*(tall?.42:square?.44:.47),x=tall?44:54;
    c.save();c.globalAlpha=1;c.shadowBlur=0;
@@ -398,7 +402,7 @@ const SolSpace=(()=>{
    if(small.length){c.globalAlpha=1;c.font=(tall?13:12.5)+'px Inter, sans-serif';c.fillStyle='#b5c7da';small.forEach((l,i,all)=>c.fillText(l,x,h-36-(all.length-1-i)*16,w-2*x))}
    if(q.cut<1){c.globalAlpha=1-q.cut;c.fillStyle='#01040b';c.fillRect(0,0,w,h)}
    c.restore();return hits
-  }finally{if(radar)Sol.radar=true}
+  }finally{if(radar)Sol.radar=true;if(infrared)Sol.infrared=true}
  }
  function lines(c,text,room){
   const out=[];let line='';
@@ -409,15 +413,17 @@ const SolSpace=(()=>{
   'Spin poles: IAU WGCCRE 2015, Archinal et al. 2018 (doi:10.1007/s10569-017-9805-5). Stars: HYG 4.1, David Nash, CC BY-SA 4.0 (github.com/astronexus/HYG-Database).'];
  // Saturn's moons are drawn beside Saturn and in their own films; their positions are not astro.js. The credit joins the
  // sources paragraph: a block of its own pushed the map credits off the closing card.
- const SATURN_SOURCES=[SOURCES[0],SOURCES[1]+' Saturn\u2019s moons: JPL SSD mean elements (SAT441), fitted to JPL Horizons.'];
+ const moonSources=list=>list.length?[SOURCES[0],SOURCES[1]+list.join('')]:SOURCES;
+ const SATURN_SOURCE=' Saturn\u2019s moons: JPL SSD mean elements (SAT441), fitted to JPL Horizons.';
+ const OUTER_SOURCE={charon:' Charon: orbit fitted to JPL Horizons (PLU060).',triton:' Triton: orbit fitted to JPL Horizons (NEP098).'};
  function provenance(film,t){
   const s=film.sol,q=shot(s,t),ids=cast(s),mapped=ids.filter(surface),plain=(s.kind==='tour'?TOUR:[s.body]).filter(id=>!surface(id)).map(id=>row(id).name);
-  const saturn=ids.some(id=>id==='saturn'||Sol.MOON[id]?.el),shown=ids.flatMap(credits),rings=ids.includes('saturn')&&Sol.RINGS.saturn.measured;
-  return {tag:!q.id?'Ephemeris positions · Bodies enlarged · Illustration':surface(q.id)?'Spacecraft map · Ephemeris position · Illustration: light':'Illustration: surface · '+(row(q.id).el?'Mean-element':'Ephemeris')+' position',
-   observed:['Radii, oblateness, rotation and spin poles'+(mapped.length?'; spacecraft surface maps':'')+(rings?'; how much light Saturn\u2019s rings block':'')+'; naked-eye star positions'],
-   derived:['Positions, spin and sunlight direction from '+date(s.at)+', time-lapse'+(mapped.includes('earth')?'; Earth\u2019s clouds, from one day of satellite images (22 Sep 2026)':'')+(saturn?'; Saturn\u2019s moons: mean-element approximation':'')],
+  const saturn=ids.some(id=>id==='saturn'||Sol.MOON[id]?.parent==='saturn'),outer=['charon','triton'].filter(id=>ids.includes(id)),shown=ids.flatMap(credits),rings=ids.includes('saturn')&&Sol.RINGS.saturn.measured;
+  return {tag:!q.id?'Ephemeris positions · Bodies enlarged · Illustration':surface(q.id)?(HUBBLE(q.id)?'Hubble telescope map':'Spacecraft map')+' · Ephemeris position · Illustration: light':'Illustration: surface · '+(row(q.id).el?'Mean-element':'Ephemeris')+' position',
+   observed:['Radii, oblateness, rotation and spin poles'+(mapped.length?mapped.some(HUBBLE)?'; spacecraft and Hubble telescope maps':'; spacecraft surface maps':'')+(rings?'; how much light Saturn\u2019s rings block':'')+'; naked-eye star positions'],
+   derived:['Positions, spin and sunlight direction from '+date(s.at)+', time-lapse'+(mapped.includes('earth')?'; Earth\u2019s clouds, from one day of satellite images (22 Sep 2026)':'')+(saturn?'; Saturn\u2019s moons: mean-element approximation':'')+(outer.length?'; '+outer.map(id=>row(id).name).join(' and ')+': mean-element approximation':'')],
    illustrated:['Light and shading, atmospheres, the Sun\u2019s surface, enlarged bodies in wide shots'+(plain.length?'; surface of '+plain.join(', '):'')+(mapped.includes('earth')?'; Earth\u2019s air and Sun glint (calculated, not photographed), drift of its clouds'+(s.lights?'; city lights brightened':''):'')],
-   sources:[],credits:[saturn?SATURN_SOURCES:SOURCES,...(shown.length?[['Spacecraft data',grouped(shown)]]:[])]}
+   sources:[],credits:[moonSources([...(saturn?[SATURN_SOURCE]:[]),...outer.map(id=>OUTER_SOURCE[id])]),...(shown.length?[['Spacecraft data',grouped(shown)]]:[])]}
  }
  // ---- Entry points ------------------------------------------------------------------------------------------------
  function enter(name,pass=false,saved=null,view=null){
