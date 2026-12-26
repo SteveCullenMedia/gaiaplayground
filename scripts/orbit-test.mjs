@@ -205,6 +205,14 @@ await run(`(async()=>{
  await StarLink.apply('space',target,false,()=>false);assert.equal(picked.index,32);
  console.log('Alnitak and Sun in frame at four sizes, observer, catalog identity and navigation cancellation verified')
 })()`)
+// Two suites run first, one at a time, each in its own process; the ones below share an event loop and overlap. The audio mux
+// suite has a 15 s wall-clock stall limit that their synchronous parts can exceed, and the Earth and Moon renderer keeps the
+// processor busy (software graphics) while other suites count frames in a fixed time.
+for(const name of ['studio-mux-test.cjs','sol-gl-test.cjs']){
+ const {spawnSync}=await import('node:child_process'),{fileURLToPath}=await import('node:url');
+ const r=spawnSync(process.execPath,[fileURLToPath(new URL('./'+name,import.meta.url))],{stdio:'inherit'});
+ if(r.status!==0)throw Error(name+' failed ('+(r.status??r.signal)+')')
+}
 await import('./route-test.cjs')
 await import('./studio-test.mjs')
 await import('./systems-test.mjs')
@@ -307,13 +315,6 @@ await import('./escape-test.cjs')
 await import('./panel-science-test.cjs')
 await import('./flight-director-test.cjs')
 await import('./studio-sound-test.cjs')
-// In its own process: it has a 15 s wall-clock stall limit, and the suites here share one event loop that their synchronous
-// parts can block for longer than that.
-{
- const {spawnSync}=await import('node:child_process'),{fileURLToPath}=await import('node:url');
- const r=spawnSync(process.execPath,[fileURLToPath(new URL('./studio-mux-test.cjs',import.meta.url))],{stdio:'inherit'});
- if(r.status!==0)throw Error('studio-mux-test failed ('+(r.status??r.signal)+')')
-}
 
 await import('./host-population-test.cjs')
 await import('./observed-film-test.cjs')
@@ -324,6 +325,5 @@ await import('./spine-test.cjs')
 await import('./studio-trust-test.cjs')
 await import('./binary-test.cjs')
 await import('./sol-test.cjs')
-await import('./sol-gl-test.cjs')
 await import('./sol-spine-test.cjs')
 await import('./sol-space-test.cjs')
