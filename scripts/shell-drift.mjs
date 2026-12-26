@@ -15,7 +15,7 @@ import {execFileSync} from 'child_process';
 const self=fileURLToPath(import.meta.url),root=join(dirname(self),'..');
 // <base> Playground file -> [Explorer source, git blob id of the reconciled Playground file, sha256 of it normalised]
 const BASE={
- 'dist/index.html':['dist/explorer/index.html','7798e8cfe2bf465a14ac9db19d95c1c493f11a1e','25936ce43d17ff92029e074353f76b618b3bfe17be1bf2c9be30dc7e486c27b8'],
+ 'dist/index.html':['dist/explorer/index.html','7e8ea6843a3c0d59d0b28859ce707ab237fe96e6','c6a9228275c4a9c2fa4e1f1ae22d0e958e276f54915ea067cea68a5e68b2b520'],
  'dist/studio.js':['dist/explorer/studio.js','0c853d936f2b03c40f2033bed88ea2f250a0d44e','12adc6fbefa63fdf7888cfebb1eb7c9408c8345bb928cb5da0a27c54dfadb54b'],
 };
 // </base>
