@@ -6,6 +6,10 @@ const dir=path.join(__dirname,'../dist/explorer/sol/'),manifest=JSON.parse(fs.re
 const MB=1024*1024,TOTAL_2048_MAX=12*MB;
 // 4096 only where the source resolves it (Jupiter's is 3601 wide) and relief, whose finer levels are the zoom tiles.
 const FOUR_K=new Set(['earth/color','earth/night','earth/cloudday','earth/water','moon/color','mars/color']);
+// Task 047. Hubble's maps are 721 px wide, so a 2048 file would add nothing. CC BY needs its attribution in the credit.
+const ONLY_1K=new Set(['uranus/color','neptune/color']);
+const MOONS=['mimas','enceladus','tethys','dione','rhea','iapetus'];
+const NEW=['pluto/color','charon/color','titan/infrared',...MOONS.map(m=>m+'/enhanced'),'triton/color','uranus/color','neptune/color'];
 function webpSize(file){
  const b=fs.readFileSync(file);
  assert.equal(b.toString('latin1',0,4),'RIFF');assert.equal(b.toString('latin1',8,12),'WEBP');
@@ -22,10 +26,12 @@ for(const [body,{layers:L}] of Object.entries(manifest.bodies))for(const [layer,
  layers++;
  for(const f of ['source','mission','licence','url','retrieved','credit'])assert(typeof e[f]==='string'&&e[f].length>3,body+'/'+layer+' lacks '+f);
  assert(/^https:\/\//.test(e.url),body+' url');
- assert(/public domain/i.test(e.licence),body+'/'+layer+' licence must be public domain: '+e.licence);
+ if(ONLY_1K.has(body+'/'+layer))assert(/^CC BY 4\.0 /.test(e.licence)&&/CC BY 4\.0/.test(e.credit)&&/NASA, ESA/.test(e.credit)&&/10\.17909\/T9G593/.test(e.credit),body+' needs the CC BY licence and attribution');
+ else assert(/public domain/i.test(e.licence),body+'/'+layer+' licence must be public domain: '+e.licence);
  assert(/^\d{4}-\d\d-\d\d$/.test(e.retrieved));
  const tiers=Object.keys(e.tiers).map(Number).sort((a,b)=>a-b);
- assert(tiers.includes(1024)&&tiers.includes(2048),body+'/'+layer+' needs 1024 and 2048');
+ if(ONLY_1K.has(body+'/'+layer))assert.deepEqual(tiers,[1024],body+' source is narrower than 1024');
+ else assert(tiers.includes(1024)&&tiers.includes(2048),body+'/'+layer+' needs 1024 and 2048');
  assert.equal(tiers.includes(4096),FOUR_K.has(body+'/'+layer),body+'/'+layer+' 4096 tier policy');
  for(const t of tiers){
   const file=body+'-'+layer+'-'+t+'.webp';listed.add(file);
@@ -57,8 +63,21 @@ assert(sw.includes('/explorer/sol/manifest.json'));
 for(const f of listed)if(f.endsWith('-1024.webp'))assert(sw.includes('/explorer/sol/'+f),f+' should be offline');
 assert(!/sol\/[^']*-(2048|4096)\.webp/.test(sw),'2048/4096 tiers must stay out of the offline pack');
 assert(sw.includes('/explorer/sol/saturn-rings.js'),'the ring profile works offline');
-// Uranus and Neptune have no global map. They stay null, never invented.
-for(const b of ['uranus','neptune'])assert(!manifest.bodies[b],b+' must not carry an unsourced map');
+// Task 047: every new entry states what it shows, where it came from and how much of the globe was never imaged.
+for(const id of NEW){
+ const [body,layer]=id.split('/'),e=manifest.bodies[body]?.layers?.[layer];assert(e,id+' missing');
+ assert(e.retrieved==='2026-12-26'&&e.note.length>40&&e.credit.startsWith(body[0].toUpperCase()+body.slice(1)+': '),id+' caption, date or credit');
+ assert(/^[0-9a-f]{64}$/.test(e.sourceSha256),id+' source hash');
+ assert(e.noData>=0&&e.noData<.6&&(e.noData<.001||e.note.includes((+(e.noData*100).toFixed(1))+' % of the globe was never imaged')),id+' must state its gap');
+}
+for(const b of ['pluto','charon','triton','uranus','neptune'])assert(manifest.bodies[b].layers.color.noData>.1,b+' has a large unimaged area');
+assert.match(manifest.bodies.pluto.layers.color.note,/not what an eye would see/);
+// Saturn's moons are not 'color' until sol.js and inspector.js stop calling a mapped moon an illustration.
+for(const m of MOONS){assert.deepEqual(Object.keys(manifest.bodies[m].layers),['enhanced']);assert.match(manifest.bodies[m].layers.enhanced.note,/^ENHANCED colour/)}
+// Titan's ground is only seen in the infrared: never its default 'color' layer.
+assert.deepEqual(Object.keys(manifest.bodies.titan.layers),['infrared']);assert.match(manifest.bodies.titan.layers.infrared.note,/938 nm.*NOT what an eye would see/);
+// Bodies with no map stay null, never invented.
+for(const b of ['ceres','vesta','phobos','deimos'])assert(!manifest.bodies[b],b+' must not carry an unsourced map');
 
 (async()=>{
  const SolMaps=require('../dist/explorer/sol-maps.js');
@@ -88,9 +107,12 @@ for(const b of ['uranus','neptune'])assert(!manifest.bodies[b],b+' must not carr
  mem(1);assert.equal(SolMaps.tierFor('earth',900,'color',{dpr}),1024);
  mem(2);assert.equal(SolMaps.tierFor('mars',900,'color',{dpr}),2048);
  mem(null);
- assert.equal(SolMaps.tierFor('uranus',100),null);
+ assert.equal(SolMaps.tierFor('ceres',100),null);
+ assert.equal(SolMaps.tierFor('uranus',3000,'color',{dpr}),1024,'only one tier');
+ assert.equal(SolMaps.tierFor('dione',3000,'enhanced',{dpr}),2048);assert.equal(SolMaps.has('dione'),false,'not drawn yet');assert.equal(SolMaps.tierFor('titan',300),null,'no color layer for Titan');
+ assert.equal(await SolMaps.get('titan',300),null);assert.equal(SolMaps.has('titan','infrared'),true);
  // get(): null for unknown, shared fetch, cache, upgrade, release.
- assert.equal(await SolMaps.get('neptune',300),null);
+ assert.equal(await SolMaps.get('ceres',300),null);
  assert.equal(await SolMaps.get('earth',300,{layer:'nonexistent'}),null);
  fetches=[];
  const [a,b]=await Promise.all([SolMaps.get('earth',200,{dpr}),SolMaps.get('earth',210,{dpr})]);
@@ -104,7 +126,7 @@ for(const b of ['uranus','neptune'])assert(!manifest.bodies[b],b+' must not carr
  // Saturn (task 049): the PDS Cassini map, its date, its missing latitudes and the turned label are all stated.
  assert.match(SolMaps.credit('saturn'),/Cassini ISS.*11 Aug 2011.*Trammell.*PDS/);assert.match(SolMaps.info('saturn').url,/10\.17189\/rkkb-6y30/);
  assert.match(SolMaps.info('saturn').note,/2011.*No data near the poles.*filled with smooth tone.*label/);
- assert.equal(SolMaps.credit('uranus'),null);assert.equal(SolMaps.tierFor('saturn',3000,'color',{dpr}),2048,'no 4096 for Saturn');
+ assert.equal(SolMaps.credit('ceres'),null);assert.equal(SolMaps.tierFor('saturn',3000,'color',{dpr}),2048,'no 4096 for Saturn');
  assert.equal(SolMaps.info('venus').licence.includes('Public domain'),true);
  assert(/radar/i.test(SolMaps.info('venus').note),'Venus must be labelled radar');
  await SolMaps.release('earth');assert(big.closed&&night.closed);

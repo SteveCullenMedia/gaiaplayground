@@ -1,6 +1,6 @@
 # Sol maps (task 036): real spacecraft surface maps for the Solar System
 
-Status: shipped. API contract was published first so task 035 could code against it; `SolMaps.get()` resolves to `null` for any body or layer without a map (Uranus, Neptune), so 035 must always keep its procedural fallback.
+Status: shipped. API contract was published first so task 035 could code against it; `SolMaps.get()` resolves to `null` for any body or layer without a map, so callers must always keep their procedural fallback.
 
 Files: `dist/explorer/sol-maps.js` (global `SolMaps`), images in `dist/explorer/sol/<body>[-<layer>]-<tier>.webp` (or `.jpg`), manifest `dist/explorer/sol/manifest.json` (also inlined as `SolMaps.manifest` after load).
 
@@ -19,15 +19,14 @@ SolMaps.release(body?)             // -> Promise; drop cached images (all bodies
 SolMaps.bodies()                   // -> string[]
 ```
 
-- `body`: lowercase id: `earth moon mars mercury venus jupiter saturn uranus neptune io europa ganymede callisto`. Unknown id or no map: resolves `null` (never rejects, never throws), so `await SolMaps.get(...) ?? procedural()` is the whole fallback.
+- `body`: lowercase id: `earth moon mars mercury venus jupiter saturn uranus neptune pluto io europa ganymede callisto mimas enceladus tethys dione rhea titan iapetus` (and `charon triton`, which Sol does not draw yet). Unknown id or no map: resolves `null` (never rejects, never throws), so `await SolMaps.get(...) ?? procedural()` is the whole fallback.
 - `sizePx`: the body's **on-screen diameter in CSS pixels** (what the camera currently shows, including the planned zoom target if you want to preload). The tier is the smallest available width >= `sizePx * PI * devicePixelRatio` (the equator of a sphere that wide spans PI*diameter pixels), then capped by device memory (below). Ask again with a larger `sizePx` to upgrade; a cached larger tier is returned for a smaller request.
-- `opts.layer`: default `'color'`. Earth also has `'cloudday'` (cloud cover, one channel, square root of opacity), `'water'` (water mask), `'relief'` (slopes) and `'night'` (city lights); the Moon has `'relief'`. Venus has only `'color'`, which is Magellan **radar**, not visible light (035 keeps its procedural cloud deck). Everything else has `'color'` only. Check `SolMaps.layers(body)`.
+- `opts.layer`: default `'color'`. Earth also has `'cloudday'` (cloud cover, one channel, square root of opacity), `'water'` (water mask), `'relief'` (slopes) and `'night'` (city lights); the Moon has `'relief'`. Venus has only `'color'`, which is Magellan **radar**, not visible light (035 keeps its procedural cloud deck). Titan has only `'infrared'` (938 nm) and Saturn's six other mapped moons only `'enhanced'`, so sol.js draws none of them yet (below). Everything else has `'color'` only. Check `SolMaps.layers(body)`.
 - Memory cap (task 044, rule and figures in `docs/reviews/003-performance.md` section 8): one budget for decoded maps, the renderer's copies, zoom tiles and the GL caches that report in: 192 MB where `deviceMemory` is not reported (Safari, iPad), 64/128/256/384 MB by class otherwise, 512 MB with `?detail=high`. Chosen limits, not measured ceilings. Colour maps stop at 2048 unless the device reports 8 GB or high detail is on; a one-channel GPU texture (`opts.copy` under 2 bytes a pixel) may be 4096. `opts.maxTier` lowers it further. If a size does not fit, room is made in this order: bitmaps of bodies off screen, then whole bodies off screen, longest unseen first (`onEvict(body)`, task 048), then a smaller tier, then none ("Map not loaded (memory limit)").
 - `opts.copy`: bytes per pixel of the caller's own copy (sol.js: 1 or 4 on the CPU, 4/3 or 16/3 as a GPU texture with mipmaps). `SolMaps.settle(body, layer)`: the copy is made, close the bitmap.
 - Decode: `fetch` + `createImageBitmap` (off the main thread) with an `<img>.decode()` fallback. Concurrent calls for the same file share one promise. Upload to a texture with `texImage2D(..., bitmap)` and call `bitmap.close()` only if you are done with it: `SolMaps.release()` closes every bitmap it still holds.
 - Not in the offline precache by default (too big). The 1024 tier files may be listed in `sw.js` `OFFLINE`; whatever is listed there is served from the pack offline, the rest loads on demand and needs the network.
-- Uranus and Neptune: **no map shipped** (see Not shipped). Saturn has one since task 049; its rings are a profile, not a map (`saturn-rings.js`, docs/design/SOL.md). `get()` resolves `null`; 035 draws a labelled procedural illustration with measured radii and tilt.
-- Honesty rules for display: show `SolMaps.credit()` in the Inspector next to the surface. Uranus and Neptune have no global map from Voyager 2 (only a hemisphere seen at a few phases): they stay `null` and 035 draws a labelled procedural illustration. Venus `color` is radar altimetry/backscatter and must be captioned as such, not as what an eye would see.
+- Uranus and Neptune have Hubble maps since task 047 (below; 1024 tier only). Saturn has one since task 049; its rings are a profile, not a map (`saturn-rings.js`, docs/design/SOL.md). - Honesty rules for display: show `SolMaps.credit()` in the Inspector next to the surface. Venus `color` is radar altimetry/backscatter and must be captioned as such, not as what an eye would see.
 
 ## Manifest (retrieved 2026-12-21)
 
@@ -78,9 +77,47 @@ in longitude. Rows are planetocentric (r falls to 0.08 if read as planetographic
 - **Saturn (globe) and its rings:** no global cylindrical map of Saturn's cloud tops from a primary mission source was found in this task (Photojournal and USGS carry Cassini maps of its moons and of Jupiter, not of Saturn). Third-party texture sets are composites of unclear provenance, so none were used. A ring radial brightness profile needs a Cassini RSS/UVIS/VIMS data product; not found in budget. 035 uses its measured ring radii and a procedural illustration.
 - **Saturn, updated by task 049:** both layers exist after all (above, and docs/design/SOL.md); the paragraph above records what 036 found. The
   bundle also has a complete 728 nm map (MT2, Oct 2009), one near-infrared band, not used.
-- **Uranus and Neptune:** Voyager 2 saw one hemisphere at low contrast; there is no global map. They stay `null`.
+- **Uranus and Neptune:** updated by task 047: Hubble OPAL maps ship (below), with the unseen latitudes left flat.
 - **Clouds of today:** the shipped clouds are one fixed day. Live GIBS imagery would make the picture depend on a third-party server and on the date of viewing; not done.
-- **Titan and other moons:** out of scope for this task.
+- **Titan and other moons:** out of scope for task 036; task 047 added them (below).
+
+## Pluto, the moons, Uranus and Neptune (task 047, retrieved 2026-12-26)
+
+`python3 scripts/fetch-sol-maps.py CACHE` rebuilds every file and manifest entry below (numpy and Pillow). Exact URLs,
+licences, captions, the unimaged fraction (`noData`) and a source hash are in `manifest.json`.
+
+| body/layer | source | what it shows | no data |
+|---|---|---|---|
+| pluto/color | Photojournal PIA11707 (New Horizons MVIC) | colour from three filters, not what an eye sees | 21.5 % |
+| charon/color | USGS WMS NEWHORIZONS_CHARON_MOSAIC | monochrome | 26.1 % |
+| mimas, enceladus, tethys, dione, rhea, iapetus /enhanced | Photojournal PIA18437, 18435, 18439, 18434, 18438, 18436 (P. Schenk) | ENHANCED colour (IR, green, UV) | 0 |
+| titan/infrared | USGS WMS CASSINI (PIA19658) | Cassini ISS 938 nm, through the haze; not VIMS | 0 |
+| triton/color | USGS WMS TRITON_VOYAGER2 (PIA18668) | orange/green/blue, contrast enhanced | 33.2 % |
+| uranus/color | Hubble OPAL 2026a, 19 Oct 2026 (doi:10.17909/T9G593) | F657N/F547M/F467M as R/G/B | 48.9 % |
+| neptune/color | Hubble OPAL 2026a, 31 Aug 2026 (same DOI) | as above | 14.6 % |
+
+- **Licences.** NASA mission products: public domain under the NASA media usage guidelines (read 2026-12-26). That this
+  covers the partner credits (Space Science Institute, LPI, SwRI) follows the guidelines' general statement; the JPL and
+  USGS policy pages refused this session's requests. OPAL is CC BY 4.0 (in every FITS header): the credit line carries the
+  attribution and says Gaia Explorer composed the colour.
+- **Gaps** are a flat tone, 60 % of the median, so they cannot be read as terrain (slivers are interpolated). Uranus south
+  of 1 S and Neptune north of 45 N are cut although the source has pixels there: the filters disagree and streak.
+- **Not the USGS basemaps for Saturn's moons:** they are high-pass filtered and lose Iapetus's and Dione's dark sides.
+- **Uranus and Neptune** are 721 x 361 at source: one 1024 file, no 2048. I/F is encoded as sRGB with one common scale.
+  F657N is a narrow filter in a methane-affected region, not a true red, so the colour is approximate.
+- **Saturn's moons are not switched on yet.** sol.js draws any `color` layer at once, but its caption for these moons
+  says "procedural illustration" and the inspector returns before listing map credits. To switch them on: in the script set
+  `MOON_LAYER = 'color'` and rerun it, remove the `-enhanced` files, update the names in `stamp-versions.mjs` and
+  `sol-maps-test.cjs`; in `sol.js` `caption()` say "spacecraft map (enhanced colour)" when `surface(p.id).kind==='map'`;
+  in `inspector.js` make `if(p.approx)` read `if(p.approx&&!(typeof SolMaps!=='undefined'&&SolMaps.has(p.id)))`.
+- **Titan** is layer `infrared`, so it is never drawn as Titan's appearance. An optional surface view (like Venus radar)
+  would need a hook in sol.js.
+- **Longitudes** were checked against the 0-centred USGS mosaics and named features (Herschel, Odysseus, Menrva,
+  Iapetus's dark side).
+- **Not added:** Phobos, Deimos (no such bodies in Sol, irregular shapes, and USGS's Phobos layer is shaded relief), Vesta
+  and Ceres (not in Sol). Charon and Triton ship as data for when Sol has them.
+- **Sizes:** all maps now total 2.80 MB at 1024 (offline pack), 10.26 MB at 2048; 4096 unchanged (no new 4096 files,
+  although the Schenk and Pluto sources would resolve it).
 
 ## Earth and Moon up close (task 048, sources read 2026-12-25)
 

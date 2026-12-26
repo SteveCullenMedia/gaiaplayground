@@ -43,7 +43,8 @@ const audit=async([name,days,selector])=>{
   if(days==null&&['Distance now','Axial tilt','Tilt to the ecliptic','Disk centre from Earth','Spin pole (IAU 2015)'].includes(k))continue;
   if(!rows.some(r=>r[0]===k&&r[1]===v))missing.push(k+' = '+v)
  }
- const credits=p.star?[]:SolMaps.layers(p.id).map(l=>SolMaps.credit(p.id,l));
+ // Saturn's moons and Titan ship maps under other layer names that nothing draws yet (task 047): no credit is due.
+ const credits=p.star||p.approx&&!SolMaps.has(p.id)?[]:SolMaps.layers(p.id).map(l=>SolMaps.credit(p.id,l));
  return {missing,credits,facts:facts.length,untagged:rows.filter(r=>!r[2].length).map(r=>r[0]),
   badges:[...new Set(rows.flatMap(r=>r[2]))],text:card.textContent}
 };
@@ -96,7 +97,7 @@ const audit=async([name,days,selector])=>{
   await shot('card-earth.png');
   await closeCard();
   const CAPTIONS={Sun:/sunspot number above does not set them/,Titan:/orange haze hides the ground/,Mimas:/mean-element approximation/i,Iapetus:/measured albedos/,Mercury:/Colour enhanced/,Venus:/radar of the ground below the clouds, not visible light/,Moon:/Spacecraft mosaic/,Mars:/Processed Viking colour/,Jupiter:/December 2000/,
-   Saturn:/one day in 2011.*filled with smooth tone/,Uranus:/no spacecraft map/,Neptune:/no spacecraft map/,Pluto:/no spacecraft map/,Io:/Volcanism/,Europa:/Monochrome/,Ganymede:/Monochrome/,Callisto:/Monochrome/};
+   Saturn:/one day in 2011.*filled with smooth tone/,Uranus:/19 Oct 2026, not today/,Neptune:/31 Aug 2026, not today/,Pluto:/not what an eye would see/,Io:/Volcanism/,Europa:/Monochrome/,Ganymede:/Monochrome/,Callisto:/Monochrome/};
   const names=await p.evaluate(()=>(m=>[m.star,...m.planets,...m.moons])(Sol.model()).map(b=>b.name));
   for(const name of names){
    await p.evaluate(n=>TargetInspector.open(n),name);
@@ -106,7 +107,7 @@ const audit=async([name,days,selector])=>{
    assert.deepEqual(r.untagged,[],name+': every row is tagged');
    for(const c of r.credits)assert.ok(r.text.includes(c),name+' credit: '+c);
    if(CAPTIONS[name])assert.match(r.text,CAPTIONS[name],name+' caption');
-   if(['Uranus','Neptune','Pluto','Titan','Mimas'].includes(name))assert.equal(r.credits.length,0,name+' has no map credit')
+   if(['Titan','Mimas'].includes(name))assert.equal(r.credits.length,0,name+' has no map credit')
   }
   await p.evaluate(()=>TargetInspector.open('Solar System'));
   const overview=await p.evaluate(()=>document.querySelector('#targetInspector .sol-card').textContent);
