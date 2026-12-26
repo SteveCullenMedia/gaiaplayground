@@ -60,3 +60,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-26 03:15 UTC · task 057 Layer labels, catalog magnitudes, one distance source, remaining touch targets (follow-ups 048, 053, 055) · sonnet / medium · cost $4 est · **merged** · gate pass · handoff `sessions/057.md`
 - 2026-12-26 03:59 UTC · task 047 More real spacecraft maps (Pluto, Charon, Titan, Saturn's moons, Triton and others) · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/047.md`
 - 2026-12-26 07:03 UTC · task 060 Solar System captions, Titan infrared, Charon and Triton · sonnet / medium · cost $3 est · **merged** · gate pass · handoff `sessions/060.md`
+- 2026-12-26 07:22 UTC · task 061 Feature: JWST transmission spectra · sonnet / high · cost $6 est · **merged** · gate pass · handoff `sessions/061.md`

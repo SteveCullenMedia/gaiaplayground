@@ -1,7 +1,7 @@
 ---
 id: 061
 title: Feature: JWST transmission spectra
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
