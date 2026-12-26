@@ -1,7 +1,7 @@
 ---
 id: 064
 title: Feature: the sky from another world
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
