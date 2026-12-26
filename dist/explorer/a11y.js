@@ -72,9 +72,11 @@
    if(!n.hasAttribute('aria-label')&&!n.hasAttribute('aria-labelledby')){
     const title=n.querySelector('.title,h2,h3');attr(n,'aria-label',clean(title?.textContent)||(n.id==='inspector'?'Star details':'Panel'))}
   }
+  // The guide's sections sit directly under its title, so they are second-level headings.
+  for(const n of all('#guide > h3'))attr(n,'aria-level','2');
   const quick=$('quick');if(quick&&$('helpName'))attr(quick,'aria-labelledby','helpName');
   const drawer=$('drawer');if(drawer&&$('xTitle'))attr(drawer,'aria-labelledby','xTitle');
-  for(const n of all(PRESSED)){if(!managed.has(n)){if(n.hasAttribute('aria-pressed'))continue;managed.add(n)}attr(n,'aria-pressed',String(n.classList.contains('active')))}
+  for(const n of research?[]:all(PRESSED)){if(!managed.has(n)){if(n.hasAttribute('aria-pressed'))continue;managed.add(n)}attr(n,'aria-pressed',String(n.classList.contains('active')))}
   for(const n of all(CURRENT)){
    const on=n.classList.contains('active')||n.classList.contains('on');
    if(on)attr(n,'aria-current','page');else if(n.getAttribute('aria-current')==='page')n.removeAttribute('aria-current')
