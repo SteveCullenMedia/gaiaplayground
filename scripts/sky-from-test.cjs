@@ -60,7 +60,14 @@ U.sky({world:'TRAPPIST-1 e',az:1,alt:2,fov:70,stand:'dusk',ground:true,at:9855.1
 assert.equal(U.read(url.location.search).name,'TRAPPIST-1 e');assert.equal(U.read(url.location.search).at,9855.12346);
 U.sync({kind:'sky'});assert.ok(url.location.search.startsWith('?from='),'the view underneath cannot overwrite the open sky');
 U.sky(null);assert.equal(url.location.search,'?space=TRAPPIST-1+e','closing puts the address back');
-console.log('OK · sky-from geometry, reprojection, Solar System scene and links');
+// Film shots (task 075): a look is valid only with sane numbers; a Sol film carries its own.
+const good={type:'sky',at:9855.5,az:null,alt:null,fov:70,stand:'day',ground:true};
+assert.ok(S.validShot(good));assert.ok(S.validShot({...good,az:-180,alt:19.25}));
+for(const bad of [{at:NaN},{fov:999},{alt:90},{stand:'noon'},{ground:1},{type:'sweep'}])assert.ok(!S.validShot({...good,...bad}),JSON.stringify(bad));
+const solFilm={sol:{kind:'body',body:'europa',at:Sol.epoch,sky:{...good,type:undefined,at:undefined,world:'Europa'}}};
+assert.ok(S.has(solFilm));assert.equal(S.shotAt(solFilm,.5).at,Sol.epoch);assert.ok(!S.has({sol:{kind:'body',body:'europa',at:Sol.epoch}}));
+assert.ok(!S.has({sol:{...solFilm.sol,sky:{...solFilm.sol.sky,world:'Vulcan'}}}));
+console.log('OK · sky-from geometry, reprojection, Solar System scene, links and film shots');
 
 // Part 2: the app.
 let chromium;try{({chromium}=require('playwright'))}catch{console.log('SKIP: sky-from browser checks (playwright not available)')}
@@ -109,10 +116,9 @@ async function browserChecks(){
   assert.equal(kept.planet,space.planet);assert.equal(kept.distance,space.distance,'Space camera kept');
   // Search result action, a Solar System moon and the film handoff.
   await p.click('#xSearch');await p.fill('#xTerm','Europa');await p.locator('#xHits button',{hasText:/^Sky from here$/}).first().click();await opened();
-  assert.equal((await state()).title,'Europa');assert.ok(await p.locator('#skyFrom button',{hasText:/^Film$/}).isHidden(),'no film button for the Solar System');
+  assert.equal((await state()).title,'Europa');assert.ok(await p.locator('#skyFrom button',{hasText:/^Film$/}).isVisible(),'Solar System skies film too');
   await p.keyboard.press('Escape');
-  await p.goto(base+'?from=TRAPPIST-1+e');await opened();await p.click('#skyFrom >> text="Film"');
-  await p.waitForFunction('document.body.dataset.scene==="studio"',null,{timeout:60000});assert.ok(!(await p.evaluate(()=>SkyFrom.isOpen)));
+  await films(browser,base,errors);
   // Phone: every control reachable and at least 44 px.
   const q=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});q.on('pageerror',e=>errors.push(e.message));
   await q.goto(base+'?from=Europa&at=1798300000000');await q.waitForFunction('window.SkyFrom&&SkyFrom.isOpen',null,{timeout:60000});
@@ -125,5 +131,70 @@ async function browserChecks(){
   assert.deepEqual(errors,[],'page errors');
   console.log('OK · sky-from in the app: link, reload, keyboard, Systems, Space, search, Studio, phone')
  }finally{await browser?.close();srv.kill()}
+}
+ // Task 075: Studio films of a sky. Same saved body, time and look; preview, playback and export agree.
+async function films(browser,base,errors){
+ const p=await browser.newPage({viewport:{width:1366,height:1024}});p.on('pageerror',e=>errors.push('film '+e.message));
+ // Studio's own export with a recording encoder: one hash per encoded frame.
+ await p.addInitScript(()=>{window.__h=[];window.VideoEncoder=class{static async isConfigSupported(c){return {supported:true,config:c}}
+  constructor(o){this.o=o;this.state='unconfigured';this.encodeQueueSize=0;this.c=document.createElement('canvas')}configure(){this.state='configured'}
+  encode(f){const c=this.c;c.width=320;c.height=180;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(f,0,0,320,180);const d=x.getImageData(0,0,320,180).data;let h=2166136261;for(let i=0;i<d.length;i++)h=Math.imul(h^d[i],16777619);window.__h.push(h>>>0);
+   this.o.output({type:'key',timestamp:f.timestamp,byteLength:8,copyTo(){}},{decoderConfig:{description:new Uint8Array([1,2,3])}})}async flush(){}close(){this.state='closed'}}});
+ const ready=()=>p.waitForFunction('document.body.dataset.scene==="studio"&&cinema.active&&SkyFrom.has(cinema.project(false))&&SkyFrom.isSettled(cinema.project(false))&&!previewStars&&requested===tier',null,{timeout:120000});
+ const fromSky=async world=>{
+  await p.goto(base+'?from='+world);await p.waitForFunction('window.SkyFrom&&SkyFrom.isOpen',null,{timeout:120000});
+  await p.keyboard.press('ArrowRight');
+  const look=await p.evaluate(()=>{const s=SkyFrom.state;return {az:((s.az*180/Math.PI)%360+540)%360-180,alt:s.alt*180/Math.PI,fov:s.fov,at:s.sol?s.ms:s.days}});
+  await p.click('#skyFrom >> text="Film"');await ready();assert.ok(!(await p.evaluate(()=>SkyFrom.isOpen)));
+  return look
+ };
+ // Frames drawn directly: the order and the screen's Sol.epoch do not matter.
+ const frames=(ts,titles=true)=>p.evaluate(([ts,titles])=>{
+  const film=cinema.project(false),cv=document.createElement('canvas');cv.width=960;cv.height=540;const g=cv.getContext('2d',{willReadFrequently:true}),words=[];
+  const fill=g.fillText.bind(g);g.fillText=(t,...a)=>{words.push(String(t));fill(t,...a)};
+  const out=ts.map(t=>{g.setTransform(.75,0,0,.75,0,0);SkyFrom.render(g,1280,720,film,t,titles,10);const d=new Uint32Array(g.getImageData(0,0,960,540).data.buffer);let h=2166136261;for(let i=0;i<d.length;i++)h=Math.imul(h^d[i],16777619);return h>>>0});
+  return {out,words:words.join(' | ')}
+ },[ts,titles]);
+ const repeats=async()=>{
+  const one=await frames([.05,.5,.9]),two=await frames([.9,.5,.05]);
+  assert.deepEqual(two.out.reverse(),one.out,'same frames in any order');assert.equal(new Set(one.out).size,3,'the push-in moves');
+  assert.match(one.words,/Illustration: ground and horizon/);assert.match(one.words,/Gaia DR4.*HYG 4\.1/);assert.match(one.words,/Derived directions and sizes/);
+  const bare=await frames([.5],false);
+  assert.match(bare.words,/Illustration: ground and horizon/,'label stays with Titles off');assert.match(bare.words,/Gaia DR4/,'credits stay');assert.doesNotMatch(bare.words,/Derived directions and sizes/)
+ };
+ const exported=async()=>{
+  await p.evaluate(()=>{window.__h=[];const s=document.getElementById('csDuration');s.value=6;s.dispatchEvent(new Event('change'));document.getElementById('csOutput').click()});
+  await p.waitForFunction(()=>!document.getElementById('csRender').disabled,null,{timeout:120000});
+  await p.evaluate(()=>{document.getElementById('csRate').value='30';document.getElementById('csPixels').value='1';document.getElementById('csRate').onchange()});
+  await p.waitForFunction(()=>!document.getElementById('csRender').disabled,null,{timeout:120000});
+  await p.evaluate(()=>document.getElementById('csRender').click());
+  await p.waitForFunction(()=>!document.getElementById('csResult').hidden&&/MB/.test(document.getElementById('csSize').textContent)||document.getElementById('csError').textContent,null,{timeout:240000});
+  const r=await p.evaluate(()=>({h:window.__h,e:document.getElementById('csError').textContent}));await p.evaluate(()=>document.getElementById('csClose').click());
+  assert.equal(r.e,'');assert.equal(r.h.length,180);return r.h
+ };
+ // A planet of another star: a route film whose shot is the sky.
+ const look=await fromSky('TRAPPIST-1+e');
+ const film=await p.evaluate(()=>cinema.project(false));
+ assert.equal(film.name,'Sky from TRAPPIST-1 e');assert.deepEqual(film.route,['TRAPPIST-1']);assert.deepEqual(film.featured,['TRAPPIST-1 e']);
+ const shot=film.shots[0];assert.equal(shot.type,'sky');near(shot.az,look.az,.001);near(shot.alt,look.alt,.001);near(shot.fov,look.fov,.001);near(shot.at,look.at,1e-9);
+ // Studio's saved-project check accepts it (and still rejects a broken shot).
+ assert.ok(await p.evaluate(()=>FlightDirector.validate(cinema.project(false))&&Journeys.protect(Explorer.snapshot())));
+ assert.ok(!(await p.evaluate(()=>{const f=cinema.project(false);f.shots[0].fov=999;return FlightDirector.validate(f)})));
+ await repeats();
+ const first=await exported();await p.evaluate(()=>{const s=document.getElementById('csSeek');s.value=7777;s.dispatchEvent(new Event('input'))});
+ assert.deepEqual(await exported(),first,'two exports give identical frames');
+ // The shot list: switch away and back, the sky shot is a choice at a route stop.
+ const types=await p.evaluate(()=>{const s=document.getElementById('csShot'),set=v=>{s.value=v;s.dispatchEvent(new Event('change'));return cinema.project(false).shots[0]};return [set('sweep'),set('sky')]});
+ assert.equal(types[0].type,'sweep');assert.equal(types[1].type,'sky');near(types[1].at,look.at,1e-9,'kept date');
+ // A Solar System moon: the film date is the shot's time.
+ const moon=await fromSky('Europa');
+ const sol=await p.evaluate(()=>cinema.project(false).sol);
+ assert.equal(sol.sky.world,'Europa');near(sol.sky.az,moon.az,.001);assert.ok(Math.abs(sol.at-moon.at)<=6e4,'date to the minute');
+ await repeats();
+ const before=await frames([.5]);
+ await p.evaluate(()=>{const d=document.getElementById('csSolDate');d.value='2027-03-01T00:00';d.dispatchEvent(new Event('change'))});
+ await ready();assert.notDeepEqual((await frames([.5])).out,before.out,'another date, another sky');
+ await p.close();
+ console.log('OK · sky films: saved look and date, frames repeat, two identical exports (180 frames), shot list, Solar System sky')
 }
 module.exports=chromium?browserChecks():Promise.resolve();

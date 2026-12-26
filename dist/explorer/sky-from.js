@@ -224,7 +224,7 @@ const SkyFrom=window.SkyFrom=(()=>{
   const sun=s.sunMark;
   if(sun)out.push(R('Derived','Our Sun',(sun.m<=EYE_V?'V '+mag(sun.m)+' · visible to the naked eye':'V '+mag(sun.m)+' · too faint to see without a telescope')+', '+num(sun.dist*LY,3)+' ly away',['Solar M_V, NSSDCA','https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html']));
   const n=s.field.stars.filter(x=>x.m<=EYE_V).length+(sun&&sun.m<=EYE_V?1:0);
-  out.push(R('Derived','Catalog stars to V 6.5',num(n,6)+' · earthbound catalogs only: a faint star near this world can be missing',['HYG 4.1 (CC BY-SA 4.0) and Gaia DR3','https://codeberg.org/astronexus/hyg']));
+  out.push(R('Derived','Catalog stars to V 6.5',num(n,6)+' · earthbound catalogs only: a faint star near this world can be missing',['HYG 4.1 (CC BY-SA 4.0) and Gaia DR4','https://codeberg.org/astronexus/hyg']));
   if(scene.suns.length>1){
    const rec=typeof Binary!=='undefined'?Binary.of(s.host.name):null;
    out.push(R('Model','Companion stars','Drawn from the measured orbit or separation; which way it lies on the sky is assumed',rec?.url?[rec.cite||'Source',rec.url]:arch))
@@ -323,7 +323,10 @@ const SkyFrom=window.SkyFrom=(()=>{
    // Screen direction of Sol's right vector, so the disc is not rolled against the sky.
    const right=galactic([cos(pose.rotation),sin(pose.rotation),0]);
    c.save();c.translate(x,y);c.rotate(atan2(-dot(right,cam.u),dot(right,cam.r)));
-   Sol.draw(c,w.body,0,0,R,pose,F,{box:[-cam.w,-cam.h,cam.w,cam.h]});
+   // A film frame draws with the maps already in place and its own globe canvas: nothing that arrives late, or that was
+   // drawn for another frame, may change it (as sol-space.js does).
+   if(S.film){const kept=Sol.canvas?.(w.body.id);if(kept)kept.key=''}
+   Sol.draw(c,w.body,0,0,R,pose,F,{box:[-cam.w,-cam.h,cam.w,cam.h],...(S.film?{load:false,detail:false}:{})});
    c.restore()
   }else if(R>=2){
    c.save();c.translate(x,y);c.rotate(turn);
@@ -351,6 +354,7 @@ const SkyFrom=window.SkyFrom=(()=>{
    else{let lo=0,hi=h;for(let i=0;i<11;i++){const m=(lo+hi)/2;if(under(xx,m))hi=m;else lo=m}top=hi}
    tops.push([xx,top])
   }
+  S.horizonY=tops[tops.length>>1][1];
   c.moveTo(0,h+2);for(const [x,y] of tops)c.lineTo(x,y);c.lineTo(w,h+2);c.closePath();
   c.fillStyle=groundColour(S);c.fill();
   const lowest=min(...tops.map(t=>t[1]));
@@ -388,7 +392,12 @@ const SkyFrom=window.SkyFrom=(()=>{
  function draw(){
   raf=0;if(!S)return;
   const {dpr,w,h}=size(),c=ctx;
-  c.setTransform(dpr,0,0,dpr,0,0);c.globalCompositeOperation='source-over';c.globalAlpha=1;
+  c.setTransform(dpr,0,0,dpr,0,0);
+  paint(c,w,h)
+ }
+ // The picture of state S on any context, w x h: the screen view, its saved image and Studio films all use it.
+ function paint(c,w,h){
+  c.globalCompositeOperation='source-over';c.globalAlpha=1;
   c.fillStyle='#02040c';c.fillRect(0,0,w,h);
   const cam=camera(w,h);
   paintStars(c,cam);
@@ -442,7 +451,7 @@ const SkyFrom=window.SkyFrom=(()=>{
   }
   if(S.stamp){
    c.font='12px Inter,system-ui,sans-serif';c.fillStyle='#e8eef8';c.lineWidth=3;c.strokeStyle='#000c';
-   const lines=['Sky from '+S.title+' · '+S.when,'Stars: Gaia DR3 (ESA/Gaia/DPAC), HYG 4.1 (CC BY-SA 4.0) · '+(S.scene.sol?'Solar System: NASA, IAU, Astronomy Engine':'NASA Exoplanet Archive'),'Ground, glare and colours are illustration; directions and sizes are derived.'];
+   const lines=['Sky from '+S.title+' · '+S.when,'Stars: Gaia DR4 (ESA/Gaia/DPAC), HYG 4.1 (CC BY-SA 4.0) · '+(S.scene.sol?'Solar System: NASA, IAU, Astronomy Engine':'NASA Exoplanet Archive'),'Ground, glare and colours are illustration; directions and sizes are derived.'];
    lines.forEach((t,i)=>{const y=h-14-(lines.length-1-i)*16;c.strokeText(t,12,y);c.fillText(t,12,y)})
   }
   c.globalAlpha=1
@@ -496,7 +505,7 @@ const SkyFrom=window.SkyFrom=(()=>{
   const time=document.createElement('div');time.className='sfRow';time.setAttribute('role','group');time.setAttribute('aria-label','Time');
   els.back=button('−',()=>step(-1),{'aria-label':'Earlier'});els.play=button('Play',()=>play(!S.playing),{'aria-pressed':'false'});
   els.forward=button('+',()=>step(1),{'aria-label':'Later'});els.when=document.createElement('span');els.when.id='sfWhen';
-  els.save=button('Save image',save);els.film=button('Film',film,{'aria-label':'Film this planet in Studio'});
+  els.save=button('Save image',save);els.film=button('Film',film,{'aria-label':'Film this sky in Studio'});
   time.append(els.back,els.play,els.forward,els.when,els.save,els.film);
   foot.append(els.targets,stand,time);
   dialog.append(canvas,head,els.facts,foot);document.body.append(dialog);
@@ -631,10 +640,149 @@ const SkyFrom=window.SkyFrom=(()=>{
   },'image/png');
   S.stamp=false;redraw()
  }
- function film(){
-  if(!S||S.sol||!window.Desk)return;
-  const host=S.host.name,planet=S.planet.name;
-  dialog.close();Desk.movie(host,planet)
+ // ---- Studio films (task 075) ------------------------------------------------------------------------------------
+ // A sky shot is {world, time, look direction}: the world is the featured planet of a route-film stop (shot type
+ // 'sky'), or film.sol.sky.world for a Solar System body; the time is shot.at (model days) or film.sol.at (ms); the look
+ // is az, alt, fov (degrees, az/alt null = facing the star), stand and ground. A frame is a pure function of these, the
+ // loaded star sample and t: preview, playback and export agree.
+ const finiteIn=(x,a,b)=>Number.isFinite(x)&&x>=a&&x<=b;
+ const validLook=s=>!!s&&(s.az==null||finiteIn(s.az,-360,360))&&(s.alt==null||finiteIn(s.alt,-89,89))&&
+  finiteIn(s.fov,MIN_FOV,MAX_FOV)&&Object.hasOwn(STANDS,s.stand)&&typeof s.ground==='boolean';
+ const validShot=s=>validLook(s)&&s.type==='sky'&&finiteIn(s.at,-1e14,1e14);
+ const solShot=film=>{const s=film?.sol?.sky;return validLook(s)&&resolveSol(s.world)&&Number.isFinite(film.sol.at)?s:null};
+ const has=film=>!!(solShot(film)||film?.route&&film.shots?.some(validShot));
+ // The sky shot on screen at film time t, or null.
+ function shotAt(film,t){
+  const s=solShot(film);
+  if(s)return {shot:s,world:s.world,at:film.sol.at,u:clamp(t,0,1),i:0};
+  if(!film?.route||!film.shots)return null;
+  const n=film.route.length,i=clamp(floor(t*n),0,n-1),shot=film.shots[i];
+  if(!validShot(shot))return null;
+  const world=Tours.featured(film,i)?.name;
+  return world?{shot,world,at:shot.at,u:clamp(t*n-i,0,1),i}:null
+ }
+ const worlds=film=>solShot(film)?[film.sol.sky.world]:film.shots.map((s,i)=>validShot(s)?Tours.featured(film,i)?.name:null).filter(Boolean);
+ // Can a route stop show the sky from this planet: it needs a place on its orbit and a distance to its star.
+ const canShot=(hostName,planet)=>!!(planet&&Tours.system(hostName)?.plotted.some(p=>p.name===planet.name)&&hypot(...(Tours.host(hostName)?.p||[]))>0);
+ function defaultShot(hostName){
+  const host=Tours.host(hostName);
+  return {type:'sky',at:SpaceEphemeris.today(host),az:null,alt:null,fov:70,stand:'day',ground:true}
+ }
+ const prepared=new Map(),loadingWorlds=new Map();
+ const starsReady=()=>!!(typeof visibility==='undefined'||visibility.bright)&&!(typeof previewStars!=='undefined'&&previewStars);
+ const isSettled=film=>starsReady()&&worlds(film).every(w=>prepared.has(w));
+ // Never rejects: a world that cannot load stays a dark frame with its reason, the same every time.
+ async function filmReady(film){
+  if(!has(film))return;
+  try{
+   if(typeof Explorer!=='undefined')await Explorer.ready();
+   await Tours.ready();
+   for(const name of new Set(worlds(film))){
+    if(prepared.has(name))continue;
+    if(!loadingWorlds.has(name))loadingWorlds.set(name,prepare(name).then(base=>prepared.set(name,base)).finally(()=>loadingWorlds.delete(name)));
+    await loadingWorlds.get(name)
+   }
+   await loadStars()
+  }catch(e){console.warn(e)}
+  if(typeof dirty!=='undefined')dirty=true
+ }
+ const CREDIT_STARS='Stars: Gaia DR4 (ESA/Gaia/DPAC), HYG 4.1 (CC BY-SA 4.0)';
+ const stampText=(sol,ms,days)=>new Date(sol?ms:J2000+days*DAY).toISOString().slice(0,16).replace('T',' ')+(sol?' UTC':' BJD (model)');
+ function creditsFor(ids){
+  const out=new Set();
+  for(const id of ids){const q=id&&Sol.surface?.(id);if(q?.kind==='map')for(const line of q.credit||[])out.add(line)}
+  return [...out]
+ }
+ // The sources card credits every body the sky shows as a disc (about 3 px or more at 720 lines).
+ function mapCredits(world,at,fov){
+  if(!resolveSol(world))return [];
+  return creditsFor(solScene(Sol.model(),resolveSol(world),at).worlds.filter(w=>w.size/rad/fov*720>3).map(w=>w.body.id))
+ }
+ // Draw one film frame, W x H, over the whole context. `seconds` is the film's length (the star's surface moves by it).
+ function render(c,w,h,film,t,titles,seconds=film.duration||20){
+  const q=shotAt(film,t);if(!q)return false;
+  const base=prepared.get(q.world),x=w*.054;
+  if(!base||!starsReady()){
+   c.fillStyle='#02040c';c.fillRect(0,0,w,h);
+   c.fillStyle='#cedce9';c.font='17px Inter, sans-serif';c.fillText('Loading the sky from '+q.world+'…',x,h/2,w-2*x);
+   return false
+  }
+  const shot=q.shot,keep=S,ease=q.u*q.u*(3-2*q.u);
+  // A slow push-in along the saved look direction; time stands still.
+  S={...base,film:true,stand:shot.stand,ground:shot.ground,compare:true,seconds:t*seconds,toursReady:true,
+   fov:clamp(shot.fov*(1.08-.08*ease),MIN_FOV,MAX_FOV)};
+  try{
+   if(S.sol)S.ms=q.at;else S.days=q.at;
+   compute();buildField();frameStar();
+   if(shot.az!=null)S.az=shot.az*rad;
+   if(shot.alt!=null)S.alt=shot.alt*rad;
+   c.save();c.textAlign='left';c.textBaseline='alphabetic';
+   paint(c,w,h);
+   const route=!!film.route,text=route?titles&&film.fx?.Text!==false:titles;
+   c.lineJoin='round';c.strokeStyle='#02040ccc';c.lineWidth=3.5;
+   const line=(t,px,py,font,colour)=>{c.font=font;c.fillStyle=colour;c.strokeText(t,px,py,w-px-x);c.fillText(t,px,py,w-px-x)};
+   const top=h*.8;
+   if(text){
+    line(shot.caption||'Sky from '+S.title,x,top,'bold 32px Inter, sans-serif','#f5fbff');
+    line(stampText(S.sol,S.ms,S.days)+'  ·  Derived directions and sizes',x,top+29,'17px Inter, sans-serif','#9cf1df')
+   }
+   // The illustration label sits on the ground, under the horizon. It and the credits stay with Titles off.
+   const seen=S.ground&&S.horizonY<h-12,foot=h-64;
+   let y=seen?clamp(S.horizonY+22,h*.12,foot):foot;
+   if(text&&y>top-48&&y<top+48)y=top-48;
+   line(seen?'Illustration: ground and horizon, glare and colours':'Illustration: glare and colours',x,y,'600 14px Inter, sans-serif','#d8ccff');
+   line(CREDIT_STARS+' · '+(S.sol?'Solar System: NASA, IAU, Astronomy Engine':'NASA Exoplanet Archive'),x,h-43,'12px Inter, sans-serif','#cedce9');
+   // Credit the maps of the discs that are in this frame.
+   const maps=S.sol?creditsFor(S.hits.filter(d=>d.R>=1.5&&d.x>-d.R&&d.x<w+d.R&&d.y>-d.R&&d.y<h+d.R).map(d=>S.scene.worlds.find(o=>o.name===d.name)?.body.id)):[];
+   if(maps.length)line('Map: '+maps.join('; '),x,h-28,'11px Inter, sans-serif','#b5c7da');
+   // Between systems a travelling route film has no flight to cross-fade with here: dip to black.
+   if(route&&(!film.transition||film.transition==='travel')&&film.route.length>1){
+    const a=min(1,q.u/.1,(1-q.u)/.1);
+    if(a<1){c.fillStyle='rgba(1,4,11,'+(1-a)+')';c.fillRect(0,0,w,h)}
+   }
+   c.restore()
+  }finally{S=keep}
+  return true
+ }
+ // What the sources card and the frame's tag say about sky shots.
+ function provenance(film,t=0){
+  const sol=solShot(film),names=worlds(film);
+  const m={tag:'Derived sky · Illustration: ground · '+(sol?'NASA, IAU':'NASA Exoplanet Archive')+' · Gaia DR4 · HYG 4.1',
+   observed:['Catalog star positions and magnitudes (Gaia DR4 sample, HYG 4.1); '+(sol?'measured radii and spin poles':'catalog host radius, temperature and magnitude')],
+   derived:['Sky from '+[...new Set(names)].join(', ')+': directions, distances, apparent sizes, brightness and phases'],
+   hypothesis:sol?[]:['Orbit orientation on the sky, and any orbit phase without a transit epoch'],
+   illustrated:['Ground, horizon, glare and colours in the sky views; where you stand is chosen, not measured'],
+   sources:['gaia','hyg',...(sol?[]:['nea'])],credits:[]};
+  if(sol){
+   m.credits.push(['Ephemeris and body data','Positions: Astronomy Engine, Don Cross, MIT licence (github.com/cosinekitty/astronomy). Radii and poles: NASA NSSDCA fact sheets; IAU WGCCRE 2015 (doi:10.1007/s10569-017-9805-5).']);
+   const maps=mapCredits(sol.world,film.sol.at,sol.fov);
+   if(maps.length)m.credits.push(['Spacecraft maps',maps.join('; ')])
+  }
+  return m
+ }
+ // The view as it stands, as shot fields.
+ const lookNow=()=>({az:+(((S.az/rad)%360+540)%360-180).toFixed(5),alt:+(S.alt/rad).toFixed(5),fov:+S.fov.toFixed(4),stand:S.stand,ground:S.ground});
+ async function film(){
+  if(!S||!window.Desk)return;
+  const state=S,look=lookNow();
+  dialog.close();
+  await new Promise(done=>setTimeout(done,0));   // the dialog's close event restores the address first
+  try{
+   await Tours.ready();
+   let project;
+   if(state.sol){
+    project=SolSpace.sequence(SolSpace.target(state.title),{at:state.ms});
+    project.sol.sky={world:state.title,...look}
+   }else{
+    project=Tours.create([state.host.name],false,false,undefined,state.planet.name);
+    project.featured=[state.planet.name];
+    project.shots=[{type:'sky',at:state.days,...look}]
+   }
+   Object.assign(project,{name:'Sky from '+state.title,duration:10,playhead:.3});
+   const draft=Explorer.last.get('studio');
+   if(draft&&!Journeys.protect(draft))return say('Save or export your Studio draft first.');
+   await Explorer.go('studio',{kind:'studio',tier,project,title:project.name})
+  }catch(e){console.warn(e);say('Could not start the film.')}
  }
  function closed(){
   if(!S)return;
@@ -661,6 +809,30 @@ const SkyFrom=window.SkyFrom=(()=>{
   S.field=fieldCache.value;S.sunMark=S.sol?null:solar(S.host.p)
  }
  const say=t=>window.note?.(t);
+ // Everything about one world that does not depend on the date or the look.
+ async function prepare(world){
+  const solId=resolveSol(world);
+  if(solId){
+   const model=Sol.model(),planet=[...model.planets,...model.moons].find(p=>p.id===solId);
+   return {sol:true,id:solId,model,planet,title:planet.name,seed:hash(solId),step:Sol.MOON[solId]?.05:1,host:{name:'Solar System',p:[0,0,0],d:0},tone:groundFor({sol:true},solId,0)}
+  }
+  const hit=ExplorerURL.resolve(hostData.filter(h=>h.name!=='Solar System'),world);
+  if(!hit||!hit.planet)throw Error('No world named “'+String(world).slice(0,60)+'”.');
+  const host=hit.host,model=Tours.system(host.name),planet=model?.plotted.find(p=>p.name===hit.planet);
+  if(!planet)throw Error('No orbital distance for '+hit.planet+', so its sky cannot be placed.');
+  if(!(hypot(...(host.p||[]))>0))throw Error('No distance to '+host.name+', so its sky cannot be drawn.');
+  SpaceEphemeris.prepare(model);
+  // HostParams values arrive if the file does; otherwise the catalog values stand.
+  const extra={host:host.p,dist:hypot(...host.p),vmag:planet.sy_vmag};
+  const par=await Promise.resolve(typeof HostParams!=='undefined'?HostParams.load('hosts').then(()=>HostParams.host(host.name)):null).catch(()=>null);
+  if(par){extra.rs=par.rs?.v;extra.teff=par.teff?.v;extra.lum=par.lum?Math.pow(10,par.lum.v):undefined}
+  const P=SpaceEphemeris.info(planet).period;
+  return {sol:false,model,planet,host,extra,title:planet.name,seed:hash(planet.name),step:P>0?P/60:1,tone:groundFor({sol:false},planet,planet.temp)}
+ }
+ async function loadStars(){
+  if(typeof visibility!=='undefined'&&!visibility.bright)await visibility.loadBright();
+  if(typeof getLocal==='function'&&typeof previewStars!=='undefined'&&previewStars){getLocal();await wait(()=>!previewStars||!loading,20000)}
+ }
  // world: a planet or moon name. opts: az/alt (deg), fov, stand, ground, at (ms for the Solar System, else days).
  async function open(world,opts={}){
   const mine=++token;
@@ -670,28 +842,10 @@ const SkyFrom=window.SkyFrom=(()=>{
   try{
    if(typeof Explorer!=='undefined')await Explorer.ready();
    await Tours.ready().catch(()=>null);
-   const solId=resolveSol(world);
-   if(solId){
-    const model=Sol.model(),planet=[...model.planets,...model.moons].find(p=>p.id===solId);
-    state={sol:true,id:solId,model,planet,title:planet.name,ms:Number.isFinite(opts.at)?opts.at:Date.now(),
-     seed:hash(solId),step:Sol.MOON[solId]?.05:1,host:{name:'Solar System',p:[0,0,0],d:0}}
-   }else{
-    const hit=ExplorerURL.resolve(hostData.filter(h=>h.name!=='Solar System'),world);
-    if(!hit||!hit.planet)throw Error('No world named “'+String(world).slice(0,60)+'”.');
-    const host=hit.host,model=Tours.system(host.name),planet=model?.plotted.find(p=>p.name===hit.planet);
-    if(!planet)throw Error('No orbital distance for '+hit.planet+', so its sky cannot be placed.');
-    if(!(hypot(...(host.p||[]))>0))throw Error('No distance to '+host.name+', so its sky cannot be drawn.');
-    SpaceEphemeris.prepare(model);
-    // HostParams values arrive if the file does; otherwise the catalog values stand.
-    const extra={host:host.p,dist:hypot(...host.p),vmag:planet.sy_vmag};
-    const par=await Promise.resolve(typeof HostParams!=='undefined'?HostParams.load('hosts').then(()=>HostParams.host(host.name)):null).catch(()=>null);
-    if(par){extra.rs=par.rs?.v;extra.teff=par.teff?.v;extra.lum=par.lum?Math.pow(10,par.lum.v):undefined}
-    const P=SpaceEphemeris.info(planet).period;
-    state={sol:false,model,planet,host,extra,title:planet.name,days:Number.isFinite(opts.at)?opts.at:SpaceEphemeris.today(host),
-     seed:hash(planet.name),step:P>0?P/60:1}
-   }
-   if(typeof visibility!=='undefined'&&!visibility.bright)await visibility.loadBright();
-   if(typeof getLocal==='function'&&typeof previewStars!=='undefined'&&previewStars){getLocal();await wait(()=>!previewStars||!loading,20000)}
+   state=await prepare(world);
+   if(state.sol)state.ms=Number.isFinite(opts.at)?opts.at:Date.now();
+   else state.days=Number.isFinite(opts.at)?opts.at:SpaceEphemeris.today(state.host);
+   await loadStars()
   }catch(e){
    if(!stale()){say(e.message||'Could not open that sky.');ExplorerURL.sky?.(null)}
    return false
@@ -700,7 +854,6 @@ const SkyFrom=window.SkyFrom=(()=>{
   build();
   Object.assign(state,{stand:STANDS[opts.stand]!=null?opts.stand:'day',ground:opts.ground!==false,compare:true,playing:false,seconds:0,
    fov:clamp(opts.fov||70,MIN_FOV,MAX_FOV),toursReady:typeof Tours!=='undefined'});
-  state.tone=groundFor({sol:state.sol},state.sol?state.id:state.planet,state.sol?0:state.planet.temp);
   opener=dialog.open?opener:from;
   S=state;
   // Sol redraws us when a map arrives; the old hook returns on close.
@@ -711,7 +864,7 @@ const SkyFrom=window.SkyFrom=(()=>{
   if(Number.isFinite(opts.alt))S.alt=clamp(opts.alt*rad,-89*rad,89*rad);
   els.title.textContent='Sky from '+S.title;
   const sub=document.createElement('span');sub.textContent=S.sol?'Solar System · derived from measured positions':hostName(S.host)+' · '+num(S.host.d,3)+' ly from the Sun';els.title.append(sub);
-  els.film.hidden=S.sol||!window.Desk;
+  els.film.hidden=!window.Desk;
   targets();
   if(!dialog.open)dialog.showModal();
   showFacts(innerWidth>=1180);
@@ -743,8 +896,14 @@ const SkyFrom=window.SkyFrom=(()=>{
   const link=typeof ExplorerURL!=='undefined'&&ExplorerURL.launch;
   if(link?.kind==='skyfrom')ExplorerURL.hold(open(link.name,{az:link.az,alt:link.alt,fov:link.fov,stand:link.stand,ground:link.ground,at:link.at}))
  }
+ if(typeof FlightDirector!=='undefined'){
+  const check=FlightDirector.validate;
+  FlightDirector.validate=f=>Array.isArray(f.shots)&&f.shots.some(s=>s?.type==='sky')?
+   check({...f,shots:f.shots.map(s=>validShot(s)?{type:'auto',caption:s.caption}:s)}):check(f)
+ }
  if(typeof document!=='undefined'&&document.addEventListener)document.readyState==='loading'?document.addEventListener('DOMContentLoaded',launch):launch();
  return {open,close:()=>dialog?.close(),get isOpen(){return !!dialog?.open},get state(){return S},
   // pure functions, for tests
+  validShot,has,shotAt,canShot,defaultShot,filmReady,isSettled,render,provenance,
   basis,toWorld,toLocal,moved,angle,luminosity,flux,bolometric,litFraction,horizon,view,altaz,field,solar,exoScene,solScene,place,resolveSol,factRows,STANDS,SUN_MV,SUN_MBOL}
 })();
