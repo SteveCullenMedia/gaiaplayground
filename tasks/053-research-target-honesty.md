@@ -1,7 +1,7 @@
 ---
 id: 053
 title: Research honesty and target pinning (review 051 M2, M1, M3, S13, N3)
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
