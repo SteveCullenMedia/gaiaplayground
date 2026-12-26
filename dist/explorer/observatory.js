@@ -389,6 +389,11 @@ observatory=(()=>{
   $('sysDetails').onclick=()=>TargetInspector.open(p.star?host.name:p.name,p.star?host:null,view===3?sight?.cycle??requestedCycle:null);
   const card=$('sysCard');card.replaceChildren();starNote=null;
   const title=document.createElement('h2');title.textContent=p.star&&!model.sol?hostName(host):p.name;card.append(title);
+  // Task 064: stand on this world and look around.
+  if(!p.star&&(model.sol||p.a>0)&&typeof SkyFrom!=='undefined'){
+   const b=document.createElement('button');b.type='button';b.id='sysSky';b.className='earthWide';b.textContent='See the sky from '+p.name;
+   b.onclick=()=>SkyFrom.open(p.name,model.sol?{at:Sol.epoch+days*864e5}:{});card.append(b)
+  }
   const fact=(key,value)=>{
    const row=document.createElement('div'),b=document.createElement('b');row.className='ob-fact';
    row.textContent=key;

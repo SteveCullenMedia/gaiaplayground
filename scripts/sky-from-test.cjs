@@ -1,0 +1,129 @@
+// Sky from another world (task 064). Part 1 (Node): geometry, magnitudes, star reprojection, the Solar System scene and
+// the link format. Part 2 (headless Chromium, SwiftShader; skipped without Playwright): every way in, URL, reload, close.
+// Nothing printed here is a device measurement.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{spawn}=require('node:child_process');
+const read=n=>fs.readFileSync(path.join(__dirname,'../dist',n),'utf8'),A=require('../dist/explorer/astro.js');
+const D=Math.PI/180,dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(...a);
+const near=(a,b,e,m)=>assert.ok(Math.abs(a-b)<=e,(m||'')+' '+a+' vs '+b);
+const ctx={Astronomy:A,location:{search:''},Date,Math,Number,String,Object,Array,Float32Array,Int16Array,Map,Set,URLSearchParams,performance,console,setTimeout,Promise};
+ctx.window=ctx;vm.createContext(ctx);
+vm.runInContext(read('explorer/sol.js')+';'+read('explorer/sky-from.js'),ctx);
+const {Sol,SkyFrom:S}=ctx;
+
+// Frames: the system basis is orthonormal and its z axis points away from us (the Sun is at -z from any host).
+const host=[2.376,6.429,-10.415],axes=S.basis(host);
+for(let i=0;i<3;i++)for(let j=0;j<3;j++)near(dot(axes[i],axes[j]),i===j?1:0,1e-12,'basis');
+near(dot(axes[2],host)/len(host),1,1e-12,'z away from the Sun');
+near(len(S.toLocal(axes,S.toWorld(axes,[1,2,3])).map((v,i)=>v-[1,2,3][i])),0,1e-12,'round trip');
+// Horizon: the star stands at the chosen altitude; screen right = look x up; altaz inverts view.
+for(const alt of [35,1,-25]){
+ const star=[.3,-.8,.52],h=S.horizon(star,[0,0,1],alt*D);
+ near(S.altaz(h,star)[1]/D,alt,1e-9,'star altitude');
+ const v=S.view(h,70*D,20*D),[az,a]=S.altaz(h,v.f);near(az/D,70,1e-9,'az');near(a/D,20,1e-9,'alt');
+ for(const k of [dot(v.f,v.r),dot(v.f,v.u),dot(v.r,v.u)])near(k,0,1e-12,'camera orthogonal');
+ const c=[v.f[1]*v.u[2]-v.f[2]*v.u[1],v.f[2]*v.u[0]-v.f[0]*v.u[2],v.f[0]*v.u[1]-v.f[1]*v.u[0]];near(len(c.map((x,i)=>x-v.r[i])),0,1e-12,'right = f x u');
+ near(dot(S.view(h,0,0).r,h.east),1,1e-12,'facing north, east is to the right')
+}
+// Sizes and brightness. The Sun from 1 au: 0.533 deg, 1x flux, m_bol -26.832 (IAU 2015 B2).
+const RS=695700/149597870.7;
+near(S.angle(RS,1)/D,.533,.001,'Sun diameter');near(S.luminosity(1,5772),1,1e-12);near(S.flux(1,1),1,1e-12);near(S.bolometric(1),-26.832,1e-12);
+near(S.moved(10,10,100),15,1e-12,'ten times farther is 5 magnitudes fainter');
+near(S.solar([10,0,0]).m,S.SUN_MV,1e-12,'absolute magnitude at 10 pc');assert.deepEqual(Array.from(S.solar([10,0,0]).d),[-1,-0,-0]);
+near(S.litFraction([1,0,0],[0,0,0],[0,0,0]),1,1e-12,'full');near(S.litFraction([1,0,0],[0,0,0],[2,0,0]),0,1e-12,'new');near(S.litFraction([1,0,0],[0,0,0],[1,1,0]),.5,1e-12,'half');
+// Field: a star seen from twice as far is 1.5 magnitudes fainter; the host is left out; Gaia copies of HYG stars are dropped.
+const page=list=>{const v=new Float32Array(7*list.length),s=new Int16Array(14*list.length);list.forEach((p,i)=>{v.set(p.p,i*7);s[i*14+10]=p.g*1000;s[i*14+11]=600});return {v,s,n:list.length}};
+const hyg=[{p:[10,0,0],mag:4,color:.6,name:'Near'},{p:[0,20,0],mag:2,color:0,name:'Host'}];
+const got=S.field([-10,0,0],{hyg,pages:[page([{p:[10,0,0],g:4},{p:[0,0,30],g:5},{p:[0,20,0],g:2}])],visual:null},[0,20,0]);
+assert.equal(got.stars.length,2,'host and duplicate removed');assert.equal(got.gaia,1);
+const n=got.stars.find(x=>x.name==='Near');near(n.m,4+5*Math.log10(2),1e-6,'moved magnitude');near(dot(n.d,[1,0,0]),1,1e-9,'direction');
+for(const x of got.stars)near(len(x.d),1,1e-6,'unit direction');
+// Solar System scene: from Europa, Jupiter spans about 12 deg and the Sun about 0.1 deg; from Earth 0.53 deg.
+Sol.epoch=Date.parse('2026-12-26T00:00:00Z');
+const model=Sol.model(),europa=S.solScene(model,'europa',Sol.epoch),earth=S.solScene(model,'earth',Sol.epoch);
+const jup=europa.worlds.find(w=>w.name==='Jupiter');
+near(jup.size/D,12.2,.3,'Jupiter from Europa');near(europa.primary.size/D,.1,.01,'Sun from Europa');near(earth.primary.size/D,.54,.01,'Sun from Earth');
+near(europa.primary.flux,1/europa.primary.dist**2,1e-9);near(earth.primary.V,-26.74,.04,'Sun V from Earth');
+assert.ok(earth.worlds.some(w=>w.name==='Moon'),'Earth has its Moon');assert.ok(!earth.worlds.some(w=>w.name==='Io'),'no other planet moons');
+for(const w of europa.worlds){near(len(w.dir),1,1e-9);assert.ok(w.lit>=0&&w.lit<=1)}
+// Where you stand is a latitude and longitude on the body's IAU frame.
+const h=S.horizon(europa.primary.dir,europa.hint,35*D),where=S.place(europa,h);assert.ok(Math.abs(where.lat)<=90&&Math.abs(where.lon)<=180);
+assert.equal(S.resolveSol('Europa'),'europa');assert.equal(S.resolveSol('earth'),'earth');assert.equal(S.resolveSol('TRAPPIST-1 e'),null);
+
+// Links: from= is its own route, above system/space; the writer keeps the address it sits on and restores it.
+const url={location:{search:'?space=TRAPPIST-1+e',pathname:'/explorer/',hash:''},history:{state:null,replaceState(s,t,u){url.location.search=u.slice(u.indexOf('?')<0?u.length:u.indexOf('?'))}},URLSearchParams,Number,String,Array,Object,Math};
+url.window=url;vm.createContext(url);vm.runInContext(require('./url-module.cjs').source+';this.U=ExplorerURL',url);
+const U=url.U;
+const r=U.read('?from=Europa&look=12,-3,40&stand=night&ground=0&at=1798300000000&system=WASP-12');
+assert.equal(r.kind,'skyfrom');assert.equal(r.name,'Europa');assert.deepEqual([r.az,r.alt,r.fov,r.stand,r.ground,r.at],[12,-3,40,'night',false,1798300000000]);
+assert.deepEqual((o=>[o.az,o.alt,o.fov,o.stand,o.ground,o.at])(U.read('?from=Europa')),[null,null,null,'day',true,null]);
+U.sky({world:'TRAPPIST-1 e',az:1,alt:2,fov:70,stand:'dusk',ground:true,at:9855.123456});
+assert.equal(U.read(url.location.search).name,'TRAPPIST-1 e');assert.equal(U.read(url.location.search).at,9855.12346);
+U.sync({kind:'sky'});assert.ok(url.location.search.startsWith('?from='),'the view underneath cannot overwrite the open sky');
+U.sky(null);assert.equal(url.location.search,'?space=TRAPPIST-1+e','closing puts the address back');
+console.log('OK · sky-from geometry, reprojection, Solar System scene and links');
+
+// Part 2: the app.
+let chromium;try{({chromium}=require('playwright'))}catch{console.log('SKIP: sky-from browser checks (playwright not available)')}
+async function browserChecks(){
+ const port=8798,srv=spawn('python3',['-m','http.server',String(port),'--bind','127.0.0.1','--directory',path.join(__dirname,'../dist')],{stdio:'ignore'});
+ let browser;
+ try{
+  await new Promise(r=>setTimeout(r,800));
+  try{browser=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})}catch{console.log('SKIP: sky-from browser checks (no browser)');return}
+  const base='http://127.0.0.1:'+port+'/explorer/';
+  const p=await browser.newPage({viewport:{width:1366,height:1024}}),errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  // The dialog's close event, which restores the address, is delivered just after close().
+  const closed=()=>p.waitForFunction('!SkyFrom.isOpen&&!SkyFrom.state',null,{timeout:30000});
+  const opened=()=>p.waitForFunction('window.SkyFrom&&SkyFrom.isOpen',null,{timeout:60000});
+  const state=()=>p.evaluate(()=>{const s=SkyFrom.state;return {title:s.title,az:s.az,alt:s.alt,fov:s.fov,stand:s.stand,ground:s.ground,days:s.days,ms:s.ms,stars:s.field.stars.length,sun:s.sunMark?.m}});
+  // A link opens it; reload restores the same look and date.
+  await p.goto(base+'?from=TRAPPIST-1+e');await opened();
+  const first=await state();assert.equal(first.title,'TRAPPIST-1 e');assert.ok(first.stars>3000,'star field '+first.stars);near(first.sun,5.31,.05,'Sun from TRAPPIST-1');
+  await p.keyboard.press('ArrowRight');await p.keyboard.press('ArrowUp');await p.keyboard.press('-');await p.waitForTimeout(500);
+  const moved=await state();assert.ok(moved.az!==first.az&&moved.alt!==first.alt&&moved.fov>first.fov,'keyboard looks and zooms');
+  const link=await p.evaluate(()=>location.search);assert.ok(link.startsWith('?from=TRAPPIST-1+e'),link);
+  await p.reload();await opened();const again=await state();
+  near(again.az,moved.az,.001,'az');near(again.alt,moved.alt,.001,'alt');near(again.fov,moved.fov,.02,'fov');near(again.days,moved.days,1e-4,'date');
+  // Time, ground and stand controls.
+  await p.click('#skyFrom button[aria-label="Later"]');assert.ok((await state()).days>again.days);
+  await p.click('#skyFrom >> text="Night"');assert.equal((await state()).stand,'night');
+  await p.click('#skyFrom >> text="Ground"');assert.equal((await state()).ground,false);
+  // Escape closes and the address goes back to the view beneath.
+  await p.keyboard.press('Escape');await closed();
+  assert.ok(!(await p.evaluate(()=>location.search)).includes('from='),'address restored');
+  // Systems card and back.
+  await p.goto(base+'?system=TRAPPIST-1&body=TRAPPIST-1+e');
+  await p.waitForSelector('#sysSky',{state:'attached',timeout:60000});
+  const before=await p.evaluate(()=>location.search);
+  await p.evaluate(()=>document.getElementById('sysSky').click());await opened();assert.equal((await state()).title,'TRAPPIST-1 e');
+  await p.click('#skyFrom button[aria-label="Close the sky view"]');await closed();
+  assert.equal(await p.evaluate(()=>location.search),before,'same Systems link after closing');
+  // Space HUD: same planet and date; Space is untouched underneath.
+  await p.goto(base+'?space=TRAPPIST-1+e');
+  await p.waitForSelector('#sfFromSpace',{state:'visible',timeout:60000});await p.waitForTimeout(3000);
+  const space=await p.evaluate(()=>SpaceFlight.save());
+  await p.click('#sfFromSpace');await opened();
+  const fromSpace=await state();assert.equal(fromSpace.title,space.planet);near(fromSpace.days,space.days,Math.abs(space.days)*1e-3+5,'same date');
+  await p.keyboard.press('Escape');await closed();const kept=await p.evaluate(()=>SpaceFlight.save());
+  assert.equal(kept.planet,space.planet);assert.equal(kept.distance,space.distance,'Space camera kept');
+  // Search result action, a Solar System moon and the film handoff.
+  await p.click('#xSearch');await p.fill('#xTerm','Europa');await p.locator('#xHits button',{hasText:/^Sky from here$/}).first().click();await opened();
+  assert.equal((await state()).title,'Europa');assert.ok(await p.locator('#skyFrom button',{hasText:/^Film$/}).isHidden(),'no film button for the Solar System');
+  await p.keyboard.press('Escape');
+  await p.goto(base+'?from=TRAPPIST-1+e');await opened();await p.click('#skyFrom >> text="Film"');
+  await p.waitForFunction('document.body.dataset.scene==="studio"',null,{timeout:60000});assert.ok(!(await p.evaluate(()=>SkyFrom.isOpen)));
+  // Phone: every control reachable and at least 44 px.
+  const q=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});q.on('pageerror',e=>errors.push(e.message));
+  await q.goto(base+'?from=Europa&at=1798300000000');await q.waitForFunction('window.SkyFrom&&SkyFrom.isOpen',null,{timeout:60000});
+  const small=await q.evaluate(()=>[...document.querySelectorAll('#skyFrom button')].filter(b=>b.offsetParent).filter(b=>{const r=b.getBoundingClientRect();return r.height<43.5||r.width<43.5}).map(b=>b.textContent));
+  assert.deepEqual(small,[],'touch targets');
+  const off=await q.evaluate(()=>[...document.querySelectorAll('#sfFoot .sfRow:not(:first-child) button')].filter(b=>b.offsetParent).filter(b=>{const r=b.getBoundingClientRect();return r.left<0||r.right>innerWidth}).map(b=>b.textContent));
+  assert.deepEqual(off,[],'controls on screen');
+  // A world that does not exist says so and opens nothing.
+  await q.goto(base+'?from=Vulcan');await q.waitForTimeout(3000);assert.equal(await q.evaluate(()=>SkyFrom.isOpen),false);
+  assert.deepEqual(errors,[],'page errors');
+  console.log('OK · sky-from in the app: link, reload, keyboard, Systems, Space, search, Studio, phone')
+ }finally{await browser?.close();srv.kill()}
+}
+module.exports=chromium?browserChecks():Promise.resolve();
