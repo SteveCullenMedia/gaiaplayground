@@ -256,6 +256,7 @@ function select(v,force=false){
  if(v.practice&&!['simulator','light','other'].includes(tab))tab='simulator';
  e=v;list();const p=e.p;if(!v.practice)predict();
  put('night',dayname(e.mid)+' '+time(e.mid,{year:'numeric'})+' · '+clock(e.mid)+' midpoint');put('planet',p.name);
+ if(typeof Spectra!=='undefined')Spectra.slot($('spectrumSlot'),p.name);
  put('summary',p.band+' '+fmt(p.mag,2)+'   ·   '+fmt(p.period,3)+' day orbit   ·   '+(e.ok?'Full window above '+s.cut+'°':badge(e)));
  show('visit',!!allPlanets[p.name]);show('makeFilm',!!Workbench.template(p,allPlanets[p.name]));
 
@@ -1148,18 +1149,27 @@ $('scanPeriod').onclick=()=>{try{$('period').value=Astrometry.period(userSeries?
 
 // ---- Who can see Earth transit? (task 050, ../earth-transit-zone.js). It takes the planner's place; the planner keeps
 // its state underneath. ?etz=1 opens it directly.
-let hostFile=null,etz=null;
+let hostFile=null,etz=null,etzPlane='fixed';
+// ?etz=1[&plane=moving] in this page's address, so a reload or a copied link opens the same view.
+function etzURL(on){
+ const u=new URL(location.href);
+ if(on)u.searchParams.set('etz','1');else u.searchParams.delete('etz');
+ if(on&&etzPlane==='moving')u.searchParams.set('plane','moving');else u.searchParams.delete('plane');
+ if(u.href!==location.href)history.replaceState(history.state,'',u)
+}
 const hostList=()=>hostFile||=fetch('/hosts7.json').then(r=>r.json()).catch(()=>[]);
 const etzShown=()=>!!etz&&!etz.box.hidden;
 function showEtz(on){
  if(on&&!etz){
   etz=EarthTransitZone.mount(document.querySelector('main'),{hosts:hostList(),sight:typeof Sightlines==='undefined'?{}:Sightlines,
+   plane:q.get('plane'),onPlane:p=>{etzPlane=p;etzURL(true)},
    explorer:()=>{try{return parent!==window&&parent.ExplorerNav?parent:null}catch{return null}}});
+  etzPlane=q.get('plane')||etz.plane;
   etz.back.onclick=()=>showEtz(false)
  }
  if(!etz)return;
  if(on){pauseSim();stopBlink()}else etz.stop();
- etz.box.hidden=!on;document.body.classList.toggle('etz-view',on);
+ etz.box.hidden=!on;document.body.classList.toggle('etz-view',on);etzURL(on);
  // A reload of this tab comes back to the same view.
  try{sessionStorage.setItem('gx.etz.open',on?'1':'')}catch{}
  if(on){etz.draw();scrollTo(0,0)}else if(e)draw()
