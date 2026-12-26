@@ -68,3 +68,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-26 10:05 UTC · task 066 Feature: asteroids, comets and minor moons · sonnet / high · cost $8 est · **merged** · gate pass · handoff `sessions/066.md`
 - 2026-12-26 10:23 UTC · task 073 Independent science review of the JWST spectra readings (061), plus its follow-ups · sonnet / high · cost $4 est · **merged** · gate pass · handoff `sessions/073.md`
 - 2026-12-26 10:41 UTC · task 058 Fetch the ~20k missing nearby Gaia stars and repack the local sample · sonnet / high · cost $6 est · **merged** · gate pass · handoff `sessions/058.md`
+- 2026-12-26 10:58 UTC · task 063 Feature: solar and lunar eclipses · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/063.md`
