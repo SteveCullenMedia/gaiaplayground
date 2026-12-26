@@ -128,3 +128,35 @@ body{padding-top:0}header{display:none}#setup{justify-self:stretch;min-height:44
 #siteCard{grid-column:1/-1;border:1px solid #84ffe345;border-radius:14px;padding:10px;background:#0f2630;display:grid;gap:8px}#siteCard strong{font-size:15px}#siteCard label{display:grid;gap:6px}#siteCard input{font-size:16px;min-height:44px}#siteCard button{min-height:44px}#siteCard details{border-top:0;padding-top:0}#placeNote{color:var(--muted);font-size:12px;line-height:1.4}
 #results .unobservable{color:var(--sun);grid-column:1/-1}
 #placeForm{display:grid;gap:10px}#siteCard input,#siteCard label{width:100%;box-sizing:border-box}
+
+/* Who can see Earth transit? (task 050) */
+#etzOpen{grid-column:1/-1;flex-shrink:0;color:var(--sun);background:linear-gradient(115deg,#2c2417,#14263d);border-color:#ffcc8b50}
+body.etz-view main>aside,body.etz-view #workspace{display:none!important}
+#etz{grid-column:1/-1;min-width:0;display:flex;flex-direction:column;gap:12px}
+#etz h1{font-size:clamp(24px,3vw,36px);line-height:1.2}
+.etz-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.etz-lead,.etz-sub,#etzFacts{color:var(--muted);font-size:14px;line-height:1.55}
+.etz-now{color:var(--sea);font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
+.etz-time{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.etz-time label{display:block;flex:1;min-width:150px}.etz-time output{color:var(--fg);font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.etz-time input{flex-basis:100%;min-height:44px;border:0;background:transparent;padding:0}
+#etzSky,#etzStrip{display:block;width:100%;border:1px solid var(--edge);border-radius:14px}
+#etzStrip{touch-action:pan-y;cursor:grab}
+.etz-zoom{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.etz-zoom button{min-width:44px;min-height:44px}
+#etzCard{border:1px solid #84ffe345;border-radius:16px;background:#0f2430;padding:14px 16px;display:grid;gap:10px}
+#etzCard h2{overflow-wrap:anywhere}
+#etzCard dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+#etzCard dl>div{background:#0a1422;border:1px solid var(--edge);border-radius:12px;padding:10px 12px;min-width:0}
+#etzCard dt,#etzCard dl small{font-size:12px;color:var(--muted)}#etzCard dd{margin:4px 0;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#etzTabs{display:flex;flex-wrap:wrap;gap:4px;background:#050d18;border:1px solid var(--edge);padding:4px;border-radius:16px}
+#etzTabs button{flex:1;min-height:44px;border:0;background:transparent;color:var(--muted);font-size:14px;padding:5px 8px}
+#etzTabs button[aria-pressed=true]{background:#214344;color:var(--sea)}
+#etzList{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px}
+#etzList button{width:100%;height:100%;display:grid;grid-template-columns:1fr auto;gap:4px 8px;text-align:left;align-content:start}
+#etzList b{font-size:14px;overflow-wrap:anywhere}#etzList span,#etzList small{color:var(--muted);font-size:13px}#etzList small{grid-column:1/-1}
+#etzList .in small{color:var(--sea)}#etzList [aria-current=true]{border-color:var(--sea);background:#12353a}
+#etzMore{align-self:center}
+#etzFacts details{margin-bottom:8px}#etzFacts ul{padding-left:18px}#etzFacts li{margin-bottom:8px}
+#etzFacts table{width:100%;border-collapse:collapse;margin:10px 0;font-variant-numeric:tabular-nums}
+#etzFacts th,#etzFacts td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--edge)}#etzFacts th:first-child,#etzFacts td:first-child{text-align:left}
+@media(max-width:500px){.etz-time #etzZero{font-size:13px;padding:8px}#etzList{grid-template-columns:1fr}}

@@ -51,3 +51,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-25 22:33 UTC · task 042 Systems and Sol tidy-up (labels, deep links, credits, captions, limb law) · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/042.md`
 - 2026-12-25 22:52 UTC · task 051 Full end-to-end usability review (read-only) · sonnet / high · cost $5 est · **merged** · gate pass · handoff `sessions/051.md`
 - 2026-12-25 23:15 UTC · task 049 Real Saturn: Cassini ring radial profile and a Cassini global map · opus / high · cost $6 est · **merged** · gate pass · handoff `sessions/049.md`
+- 2026-12-25 23:41 UTC · task 050 Who can see Earth transit? (Earth Transit Zone, past and future, with Gaia motions) · sonnet / high · cost $7 est · **merged** · gate pass · handoff `sessions/050.md`
