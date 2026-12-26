@@ -498,6 +498,63 @@
      }
     }
    }
+  },
+  "ceres": {
+   "layers": {
+    "color": {
+     "source": "DLR Dawn Framing Camera global mosaic, 400 m/pixel (Roatsch et al.), USGS Astrogeology",
+     "mission": "Dawn (NASA), Framing Camera, 2015",
+     "licence": "No access restriction stated; cite the authors (USGS Astropedia record)",
+     "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Ceres_Dawn_FC_DLR_global_20ppd_Oct2015.tif",
+     "credit": "Ceres: NASA/JPL-Caltech/UCLA/MPS/DLR/IDA, Dawn Framing Camera mosaic (DLR, Roatsch et al. 2015), USGS Astrogeology",
+     "note": "Clear-filter (grey) mosaic, contrast as the producer stretched it: brightness differences are real, their scale is not calibrated. 0.3 % of the globe was never imaged: it is a flat darker tone, not terrain.",
+     "retrieved": "2026-12-26",
+     "noData": 0.003,
+     "sourceSha256": "920f65e7d0718c9f8d5e86783f35e0b466096251a8c1f2d01a7748a6d534c154",
+     "tiers": {
+      "1024": 111790,
+      "2048": 305862
+     }
+    }
+   }
+  },
+  "vesta": {
+   "layers": {
+    "color": {
+     "source": "DLR Dawn Framing Camera HAMO global mosaic, 60 m/pixel (DLR Institute of Planetary Research), USGS Astrogeology",
+     "mission": "Dawn (NASA), Framing Camera, high altitude mapping orbit, 2011-2012",
+     "licence": "No access restriction stated; cite the authors (USGS Astropedia record)",
+     "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Vesta_Dawn_FC_HAMO_Mosaic_Global_74ppd.tif",
+     "credit": "Vesta: NASA/JPL-Caltech/UCLA/MPS/DLR/IDA, Dawn Framing Camera HAMO mosaic (DLR, 2013), USGS Astrogeology",
+     "note": "Grey mosaic. Parts of the north were lit at a low angle or not at all during the mapping, so they look dark. Shown 1.6 times brighter.",
+     "retrieved": "2026-12-26",
+     "noData": 0.0,
+     "sourceSha256": "e7a5dab2924ed590947230e70b11fd42e61e6582f94c01180ddb64b3a9f86ff4",
+     "tiers": {
+      "1024": 81068,
+      "2048": 185698
+     }
+    }
+   }
+  },
+  "bennu": {
+   "layers": {
+    "color": {
+     "source": "OSIRIS-REx OCAMS global albedo mosaic, 6.25 cm/pixel (Golish et al. 2021), USGS Astrogeology",
+     "mission": "OSIRIS-REx (NASA), MapCam and PolyCam, 2019",
+     "licence": "Public domain (USGS Astropedia record; cite the authors)",
+     "url": "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/Bennu/Bennu_global_ShapeV20_GndControl_ROLOphase_ALBEDO_8bit_v6.tif",
+     "credit": "Bennu: NASA/Goddard/University of Arizona, OSIRIS-REx albedo mosaic (Golish et al. 2021, doi:10.1016/j.icarus.2020.114133), USGS Astrogeology",
+     "note": "Grey albedo mosaic, projected from the shape model on to a sphere. 18.6 % of the globe was never imaged: it is a flat darker tone, not terrain.",
+     "retrieved": "2026-12-26",
+     "noData": 0.1855,
+     "sourceSha256": "71bfeecce5615a5602d16d176c4cc17cc2550b2dc8c7cdac1332dea8d9f3da36",
+     "tiers": {
+      "1024": 59272,
+      "2048": 198108
+     }
+    }
+   }
   }
  },
  "tiles": {
