@@ -232,6 +232,7 @@ const TargetInspector=(()=>{
     return
    }
    const parent=hosts.find(h=>h.planets.includes(name));
+   if(p&&typeof Spectra!=='undefined')section.append(Spectra.entry(name));
    const desk=window.Desk||window.parent?.Desk;
    const act=fn=>{dialog.close();fn()};
    if(parent&&p&&typeof Signals!=='undefined'){

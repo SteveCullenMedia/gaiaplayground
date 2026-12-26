@@ -256,6 +256,7 @@ function select(v,force=false){
  if(v.practice&&!['simulator','light','other'].includes(tab))tab='simulator';
  e=v;list();const p=e.p;if(!v.practice)predict();
  put('night',dayname(e.mid)+' '+time(e.mid,{year:'numeric'})+' · '+clock(e.mid)+' midpoint');put('planet',p.name);
+ if(typeof Spectra!=='undefined')Spectra.slot($('spectrumSlot'),p.name);
  put('summary',p.band+' '+fmt(p.mag,2)+'   ·   '+fmt(p.period,3)+' day orbit   ·   '+(e.ok?'Full window above '+s.cut+'°':badge(e)));
  show('visit',!!allPlanets[p.name]);show('makeFilm',!!Workbench.template(p,allPlanets[p.name]));
 
