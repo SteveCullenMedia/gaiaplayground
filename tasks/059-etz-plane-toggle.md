@@ -1,7 +1,7 @@
 ---
 id: 059
 title: Earth Transit Zone: toggle for the moving ecliptic
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: medium
