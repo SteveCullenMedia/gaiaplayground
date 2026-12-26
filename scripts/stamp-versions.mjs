@@ -20,6 +20,8 @@ const OFFLINE=[
  '/decode.js',
  ...['windows-0.json','windows-1.json','tess.json','targets.json','field-index.json','fields.bin','example.csv'].map(f=>'/explorer/research/'+f),
  '/explorer/sol/manifest.json',...['callisto-color','earth-cloudday','earth-color','earth-night','earth-relief','earth-water','europa-color','ganymede-color','io-color','jupiter-color','mars-color','mercury-color','moon-color','moon-relief','saturn-color','venus-color','charon-color','dione-color','enceladus-color','iapetus-color','mimas-color','neptune-color','pluto-color','rhea-color','tethys-color','titan-infrared','triton-color','uranus-color'].map(f=>'/explorer/sol/'+f+'-1024.webp'),
+ // Variable stars (task 068): whatever scripts/pack-variables.py wrote.
+ ...(existsSync(join(dist,'explorer/variables'))?readdirSync(join(dist,'explorer/variables')).filter(f=>f.endsWith('.json')).sort().map(f=>'/explorer/variables/'+f):[]),
  // Published spectra (task 061): whatever scripts/pack-spectra.py wrote.
  ...readdirSync(join(dist,'explorer/spectra')).filter(f=>f.endsWith('.json')).sort().map(f=>'/explorer/spectra/'+f),
  '/explorer/host-params-hosts.json','/explorer/host-params-planets.json','/explorer/limb-darkening.json',

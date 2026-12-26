@@ -216,6 +216,7 @@ const TargetInspector=(()=>{
     if(star.rv!=null)pair('Radial velocity',value(star.rv,'km/s',2));
     if(source?.mag!=null||source?.g!=null)pair('G magnitude',value(source.mag??source.g,'mag'));
     if(source?.l!=null)pair('Galactic ℓ / b',value(source.l,'°',5)+' / '+value(source.b,'°',5));
+    if(typeof Variables!=='undefined'&&star.id)section.append(...Variables.panel(star.id));
     if(host){
      pair('Catalog planets',host.planets.length);
      const nav=make('nav');nav.setAttribute('aria-label','Explore this star');
