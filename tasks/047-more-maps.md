@@ -1,7 +1,7 @@
 ---
 id: 047
 title: More real spacecraft maps (Pluto, Charon, Titan, Saturn's moons, Triton and others)
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
