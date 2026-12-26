@@ -51,6 +51,11 @@ module.exports=[
  {name:'systems-sol-saturn',url:'/explorer/?system=Saturn&close=1&maps=0',controls:[...deck,'#sysPlay','#sysSeek']},
  {name:'systems-sol-compare',url:'/explorer/?system=55%20Cnc',controls:[...deck,'#sysPlay','#sysSeek'],
   after:async page=>{await page.evaluate(()=>document.getElementById('sysSolar').click());await page.waitForTimeout(300)}},
+ // Task 064: the sky from another world. A fixed date and look; maps=0 keeps Jupiter procedural.
+ {name:'sky-from-trappist1e',url:'/explorer/?from=TRAPPIST-1+e&at=9852&stand=day',controls:['#sfHead','#sfFoot'],gl:false,
+  after:async page=>{await page.waitForFunction(()=>window.SkyFrom?.isOpen,null,{timeout:30000});await page.click('#skyFrom >> text="TRAPPIST-1"');await page.waitForTimeout(500)}},
+ {name:'sky-from-europa',url:'/explorer/?from=Europa&at=1798300000000&maps=0',controls:['#sfHead','#sfFoot'],
+  after:async page=>{await page.waitForFunction(()=>window.SkyFrom?.isOpen,null,{timeout:30000});await page.click('#skyFrom >> text="Jupiter"');await page.waitForTimeout(500)}},
  {name:'earth-horizon',url:'/explorer/?scene=earth',controls:[...deck,'#earthPlay','#earthSeek']},
  // Eclipses (task 063): the Moon's shadow and path on the Earth with the view from the ground (2 Aug 2027), and the Moon in
  // Earth's umbra (31 Dec 2028). Compared once the spacecraft map is in use.
