@@ -218,3 +218,40 @@
  // sol-maps.js and sol-space.js load after this file.
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',wire);else wire()
 })();
+
+// Task 056: say when a download failed, with a way to try again, and keep the wording plain.
+(()=>{
+ const wire=()=>{
+  // "Observe from Sirius" needs a word on what observing means here.
+  const sirius=document.getElementById('sirius'),run=sirius?.onclick;
+  if(run)sirius.onclick=async e=>{
+   await run.call(sirius,e);
+   if(sirius.textContent==='Observe from Sirius')sirius.textContent='See the sky from Sirius'
+  };
+  if(typeof readPart!=='function'||typeof setInterval!=='function')return;
+  // A star page (local6/) that fails twice leaves the starter or current sample on screen.
+  let missed=null;
+  const read=readPart;
+  readPart=async(part,signal)=>{
+   const bytes=await read(part,signal);
+   if(!bytes&&!signal.aborted)missed=part.tier;
+   else if(bytes&&missed===part.tier)missed=null;
+   return bytes
+  };
+  const line=document.createElement('div'),text=document.createElement('span'),retry=document.createElement('button');
+  line.id='starStatus';line.hidden=true;line.setAttribute('role','alert');
+  line.style.cssText='position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:calc(env(safe-area-inset-bottom,0px) + 168px);z-index:40;display:flex;gap:10px;align-items:center;max-width:min(92vw,560px);padding:6px 8px 6px 12px;border-radius:10px;background:#0b1626ee;border:1px solid #6b5a33;color:#ffe2a8;font:13px/1.35 Inter,system-ui,sans-serif';
+  retry.type='button';retry.textContent='Retry';
+  retry.style.cssText='min-width:44px;min-height:44px;border-radius:8px;border:1px solid #6b5a33;background:transparent;color:inherit;font:inherit';
+  retry.onclick=()=>{const tier=missed??0;missed=null;line.hidden=true;requestTier(tier)};
+  line.append(text,retry);document.body.append(line);
+  setInterval(()=>{
+   // previewStars with nothing loading also covers a first download that failed before this file ran.
+   const down=mode&&!loading&&(missed!==null||previewStars)&&!cinema?.active&&!record&&!observatory?.active;
+   if(line.hidden===!down)return;
+   line.hidden=!down;
+   if(down)text.textContent=previewStars?'Stars did not download. Showing the 4K preview.':'The larger star sample did not download. Keeping '+sampleTitle(starCount)+'.'
+  },700)
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',wire);else wire()
+})();

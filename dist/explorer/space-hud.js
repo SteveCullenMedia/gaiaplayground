@@ -220,6 +220,10 @@ const SpaceHUD=(()=>{
  function show(state){
   if(!root)build();
   if(root.hidden){ui.classList.add('inSystem');root.hidden=false}
+  // The Solar System opens on today's date and holds it. A restored or played
+  // view has moved off today, or is a transit, and keeps what it was doing.
+  if(last.model!==state.model&&state.model.sol&&state.playing&&!state.earth&&
+     Math.abs(state.days-SpaceEphemeris.today(Sol.host))<1){state.act('play');state={...state,playing:false}}
   const {model,planet,days,distance,playing,rate,touring,trueSize,effects,labels,focused,star,earth,aligned,free,rings}=state;
   act=state.act;
   if(typeof FlightDirector!=='undefined'){
