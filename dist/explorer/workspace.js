@@ -489,7 +489,7 @@ window.Desk=(()=>{
     const k=route.scene;
     if(k==='research')research('',false);else if(X.last.has(k))restore(X.last.get(k));else if(['earth','space','systems','discover','studio'].includes(k))X.go(k,null,null,false)
     break}
-   case 'none':if(!location.hash&&!location.search){if(!read('seen',false))welcome();capture()}
+   case 'none':if(!location.hash&&!location.search){if(!window.FirstVisit?.offer(welcome)&&!read('seen',false))welcome();capture()}
   }
   paint()
  });

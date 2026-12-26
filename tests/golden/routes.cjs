@@ -21,7 +21,7 @@ const mapsIn=id=>async page=>{
 module.exports=[
  {name:'sky',url:'/explorer/',controls:deck,
   // The first-run welcome card covers the sky on a fresh profile. Dismiss it so the golden shows the sky itself.
-  after:async page=>{await page.evaluate(()=>{document.getElementById('begin').hidden=true})}},
+  after:async page=>{await page.evaluate(()=>{FirstVisit.close();document.getElementById('begin').hidden=true})}},
  {name:'space-orion',url:'/explorer/?constellation=Orion',controls:deck,gl:true},
  {name:'systems-wasp12b-orbit',url:'/explorer/?system=WASP-12%20b',controls:[...deck,'#sysPlay','#sysSeek']},
  {name:'systems-wasp12b-transit',url:'/explorer/?system=WASP-12%20b&transit=1',controls:[...deck,'#sysPlay','#sysSeek']},

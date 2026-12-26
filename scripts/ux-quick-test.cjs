@@ -23,6 +23,8 @@ const shots=process.env.UX_SHOTS;
   const ctx=await browser.newContext({viewport:size,deviceScaleFactor:1});
   const page=await ctx.newPage();page.setDefaultTimeout(45000);
   page.on('pageerror',e=>errors.push(e.message));
+  // The first-visit guide (task 072, scripts/first-visit-test.cjs) is already seen: this checks the card behind it.
+  await ctx.addInitScript(()=>localStorage.setItem('gx.guide.seen','1'));
   await page.goto(base+url,{waitUntil:'domcontentloaded'});
   return page
  }
