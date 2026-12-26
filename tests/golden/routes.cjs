@@ -63,7 +63,8 @@ module.exports=[
  // Two suns (task 031): TOI-1338 A and B on their measured orbit around the barycentre, in Space and a flyby film.
  {name:'flyby-toi1338-binary',url:'/explorer/?flyby=TOI-1338%20A',controls:['#exploreTab','#studioTab'],gl:true},
  {name:'flyby-toi1338-frame',same:'flyby-toi1338-binary',shot:frame},
- {name:'research-plan',url:'/explorer/research/?tab=plan',controls:['#exploreTab','#researchLink','#studioTab'],frameControls:{match:'/research/',selectors:['#date','#tonight','#fortnight','#browse']}},
+ // 640 px is under the 790 px planet-first layout (task 057): the planet card is on screen, site and calendar follow.
+ {name:'research-plan',url:'/explorer/research/?tab=plan',controls:['#exploreTab','#researchLink','#studioTab'],frameControls:{match:'/research/',selectors:['#hero','#heroSite']}},
  // Task 050: the Earth Transit Zone view. It does not depend on the date; reduced motion hides its Play button.
  {name:'research-etz',url:'/explorer/research/?etz=1',controls:['#exploreTab','#researchLink','#studioTab'],frameControls:{match:'/research/',selectors:['#etzStrip','#etzIn','#etzAll']},
   // Scrolled so the zoomed band and its controls are in the picture.
