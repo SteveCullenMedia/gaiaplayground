@@ -117,9 +117,12 @@ async function browserPart(){
  const port=await new Promise(r=>{const s=require('node:net').createServer().listen(0,'127.0.0.1',()=>{const {port}=s.address();s.close(()=>r(port))})}),srv=spawn('python3',['-m','http.server',String(port),'--bind','127.0.0.1','--directory',dist],{stdio:'ignore'}),base='http://127.0.0.1:'+port;
  await new Promise(r=>setTimeout(r,800));let browser;
  try{browser=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})}catch(e){console.log('SKIP handedness browser part: '+e.message.split('\n')[0]);srv.kill();return}
+ const NOW=+process.env.GAIA_HAND_NOW||Date.UTC(2026,11,26,9);
  const errors=[],open=async(url,seed)=>{
   const c=await browser.newContext({viewport:{width:1100,height:800},reducedMotion:'reduce',serviceWorkers:'block'}),p=await c.newPage();p.setDefaultTimeout(60000);
   p.on('pageerror',e=>errors.push(url+' '+e.message));if(seed)await p.addInitScript(([k,v])=>localStorage.setItem(k,v),seed);
+  // The planets open at today's positions and the camera follows one: every run starts at the same moment (task 076).
+  await p.addInitScript(at=>{const Real=Date,from=Real.now(),now=()=>at+Real.now()-from;window.Date=class extends Real{constructor(...a){a.length?super(...a):super(now())}static now(){return now()}}},NOW);
   await p.goto(base+url);await p.evaluate(helpers);return p
  };
  const loaded=p=>p.waitForFunction(()=>typeof starCount!=='undefined'&&!previewStars&&requested===tier&&starCount>0);
@@ -172,9 +175,11 @@ async function browserPart(){
   const agree=(s,what)=>{
    const f=unit(s.host),r=unit([f[1],-f[0],0]),u=cross(r,f),k=s.loc.scale,AU=648000/Math.PI;  // right on the sky = falling Galactic longitude
    for(const P of [[1,0,0],[0,1,0],[.3,-.4,2],[-2,1,1]].map(v=>v.map(x=>x*.02))){
-    const l=P.map((x,i)=>x-s.loc.eye[i]),a=[dot(l,s.loc.r)/dot(l,s.loc.f),dot(l,s.loc.u)/dot(l,s.loc.f)];
-    const g=s.host.map((x,i)=>x-s.gal.eye[i]+(P[0]*r[i]+P[1]*u[i]+P[2]*f[i])/AU),b=[dot(g,s.gal.r)/dot(g,s.gal.f),dot(g,s.gal.u)/dot(g,s.gal.f)];
-    assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])*k<.5,what+': planets and background stars share one camera '+[a,b])
+    // Directions (right, up, forward), not screen points: dividing by depth blows rounding up without limit for a point
+    // beside the camera. At the screen centre the two are the same, and here a point behind the camera counts as well.
+    const l=unit(P.map((x,i)=>x-s.loc.eye[i])),a=[dot(l,s.loc.r),dot(l,s.loc.u),dot(l,s.loc.f)];
+    const g=unit(s.host.map((x,i)=>x-s.gal.eye[i]+(P[0]*r[i]+P[1]*u[i]+P[2]*f[i])/AU)),b=[dot(g,s.gal.r),dot(g,s.gal.u),dot(g,s.gal.f)];
+    assert.ok(Math.hypot(...a.map((x,i)=>x-b[i]))*k<.5,what+': planets and background stars share one camera '+[a,b])
    }
    assert.ok(dot(cross(s.gal.f,s.gal.u),s.gal.r)>1-1e-9)
   };
