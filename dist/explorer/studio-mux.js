@@ -147,3 +147,108 @@ const StudioMux=(()=>{
  }
  return {canEncode,add}
 })();
+
+// A small GIF89a writer for short loops (task 071). No dependency. One palette for the whole loop (median cut over a
+// 15-bit histogram), a fixed 4×4 ordered dither and unchanged pixels left transparent, so the same frames always give
+// the same bytes. Delays are in hundredths of a second.
+const StudioGif=(()=>{
+ const CLEAR=255;   // palette index kept for "same as the previous frame"
+ const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v-7.5)*.9);
+ const key=(r,g,b)=>(r>>3)<<10|(g>>3)<<5|b>>3;
+ function palette(frames){
+  const count=new Uint32Array(32768);
+  for(const rgba of frames)for(let i=0;i<rgba.length;i+=4)count[key(rgba[i],rgba[i+1],rgba[i+2])]++;
+  const cells=[];
+  for(let k=0;k<32768;k++)if(count[k])cells.push([k>>10,k>>5&31,k&31,count[k]]);
+  function box(list){
+   let axis=0,range=-1,total=0;
+   for(const c of list)total+=c[3];
+   for(let a=0;a<3;a++){
+    let lo=31,hi=0;for(const c of list){if(c[a]<lo)lo=c[a];if(c[a]>hi)hi=c[a]}
+    if(hi-lo>range){range=hi-lo;axis=a}
+   }
+   return {list,axis,range,total}
+  }
+  const boxes=[box(cells)];
+  while(boxes.length<CLEAR){
+   let best=-1,score=0;
+   boxes.forEach((b,i)=>{const s=b.list.length>1?b.range*Math.sqrt(b.total):0;if(s>score){score=s;best=i}});
+   if(best<0)break;
+   const {list,axis,total}=boxes[best];
+   list.sort((a,b)=>a[axis]-b[axis]||(a[0]<<10|a[1]<<5|a[2])-(b[0]<<10|b[1]<<5|b[2]));
+   let half=0,cut=1;
+   for(;cut<list.length-1;cut++){half+=list[cut-1][3];if(half>=total/2)break}
+   boxes.splice(best,1,box(list.slice(0,cut)),box(list.slice(cut)))
+  }
+  const colors=new Uint8Array(768);
+  boxes.forEach((b,i)=>{
+   const sum=[0,0,0];for(const c of b.list)for(let a=0;a<3;a++)sum[a]+=(c[a]*8+4)*c[3];
+   for(let a=0;a<3;a++)colors[i*3+a]=Math.round(sum[a]/b.total)
+  });
+  return {colors,used:boxes.length}
+ }
+ function indexer({colors,used}){
+  const near=new Int16Array(32768).fill(-1);
+  return (r,g,b)=>{
+   const k=key(r,g,b);
+   if(near[k]<0){
+    let best=0,d=Infinity;
+    for(let i=0;i<used;i++){
+     const x=colors[i*3]-r,y=colors[i*3+1]-g,z=colors[i*3+2]-b,e=2*x*x+4*y*y+3*z*z;
+     if(e<d){d=e;best=i}
+    }
+    near[k]=best
+   }
+   return near[k]
+  }
+ }
+ // Variable-width LZW with 8-bit symbols, written in sub-blocks of at most 255 bytes.
+ function lzw(pixels,out){
+  const table=new Map();
+  let size=9,next=258,bits=0,value=0,block=[];
+  const byte=b=>{block.push(b);if(block.length===255){out.push(255,...block);block=[]}};
+  const emit=code=>{value|=code<<bits;bits+=size;while(bits>=8){byte(value&255);value>>>=8;bits-=8}};
+  out.push(8);emit(256);
+  let prefix=pixels[0];
+  for(let i=1;i<pixels.length;i++){
+   const p=pixels[i],k=prefix*256+p,code=table.get(k);
+   if(code!==undefined){prefix=code;continue}
+   emit(prefix);
+   if(next<4096){table.set(k,next);if(next++===1<<size&&size<12)size++}
+   else{emit(256);table.clear();next=258;size=9}
+   prefix=p
+  }
+  emit(prefix);emit(257);
+  if(bits)byte(value&255);
+  if(block.length)out.push(block.length,...block);
+  out.push(0)
+ }
+ // frames: RGBA byte arrays, all width × height. Loops forever.
+ async function encode({width,height,frames,delay},check=()=>{},update=()=>{}){
+  if(!frames.length||frames.some(f=>f.length!==width*height*4))throw Error('GIF frames must match the loop size.');
+  const table=palette(frames),index=indexer(table);
+  const short=n=>[n&255,n>>8&255],str=s=>Array.from(s,c=>c.charCodeAt(0));
+  const parts=[Uint8Array.from([...str('GIF89a'),...short(width),...short(height),0xf7,0,0,...table.colors,
+   0x21,0xff,11,...str('NETSCAPE2.0'),3,1,0,0,0])];
+  let previous=null;
+  for(let n=0;n<frames.length;n++){
+   check();
+   const rgba=frames[n],full=new Uint8Array(width*height);
+   for(let y=0,i=0;y<height;y++)for(let x=0;x<width;x++,i++){
+    const d=BAYER[(y&3)*4+(x&3)];
+    full[i]=index(Math.max(0,Math.min(255,Math.round(rgba[i*4]+d))),Math.max(0,Math.min(255,Math.round(rgba[i*4+1]+d))),
+     Math.max(0,Math.min(255,Math.round(rgba[i*4+2]+d))))
+   }
+   const delta=previous?full.map((v,i)=>v===previous[i]?CLEAR:v):full;
+   previous=full;
+   const out=[0x21,0xf9,4,n?0x05:0x04,...short(delay),n?CLEAR:0,0,0x2c,0,0,0,0,...short(width),...short(height),0];
+   lzw(delta,out);
+   parts.push(Uint8Array.from(out));
+   update(n+1,frames.length);
+   await new Promise(resolve=>setTimeout(resolve,0))
+  }
+  parts.push(Uint8Array.of(0x3b));
+  return new Blob(parts,{type:'image/gif'})
+ }
+ return {encode,palette}
+})();

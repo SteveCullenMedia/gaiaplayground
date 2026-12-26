@@ -126,3 +126,9 @@
 #studio #csLookTime{color:var(--a)}
 @media(max-width:650px){#csNowLook{display:none}#csJump{justify-content:space-between}#csIndex{width:auto}}
 @media(max-height:530px){#csJump{margin:2px 0}#csEdit{padding-top:2px}#studio #csJump button{min-height:30px}}
+/* Task 071: share card and loop controls. */
+#csVideo[hidden],#csPicture[hidden]{display:none}
+#csPicture{display:block;max-width:100%;max-height:50dvh;margin:10px auto 0;border-radius:11px;background:black}
+#studio .cs-loop select{width:auto;flex-shrink:0;margin-top:6px}
+#studio #csSetup .cs-label{margin:16px 0 4px}
+@media(max-width:420px){.cs-meta .cs-tabs:has(#csFeed) button{padding:0 4px}}

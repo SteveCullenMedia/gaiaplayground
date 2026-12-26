@@ -33,9 +33,15 @@ cinema=(()=>{
   return null
  };
  let activeLook={},lastKey=null,entrySignature='',resume=null;
- let saved=storage(),prev,film,films,origin,point,retiming=-1,free=false,changed=false,nowAt=0,last=0,sec=20,repeat=false,portrait=false,square=false,titles=true,watch=false;
+ let saved=storage(),prev,film,films,origin,point,retiming=-1,free=false,changed=false,nowAt=0,last=0,sec=20,repeat=false,portrait=false,square=false,feed=false,titles=true,watch=false;
+ // Set only while a loop or a share card renders: a larger source tag for small pictures, and no tag or credit line.
+ let minTag=0,bare=false;
  let rendering=false,job=0,probe=0,outputUrl,wavUrl,shareFile,recipe,shownTier=-1,drawerTab=0;
  const clone=v=>JSON.parse(JSON.stringify(v));
+ // Formats. 4:5 keeps portrait=true (the tall layout) and adds `feed`, stored only when set.
+ const framed=p=>{if(feed&&p.portrait&&!p.square)p.feed=true;else delete p.feed;return p};
+ const logical=()=>[portrait||square?720:1280,portrait?feed?900:1280:720];
+ const formatName=()=>square?'1:1':portrait?feed?'4:5':'9:16':'16:9';
  const radFov=2*Math.atan(.5/.92)/rad;
  const capture=t=>Cinema.key(t,yaw/rad,pitch/rad,dist,2*Math.atan(.5/(.92*lens))/rad,bank/rad,year,base);
  function apply(k){
@@ -51,14 +57,14 @@ cinema=(()=>{
    if(!state.archive({kind:'studio',project:saved,tier,title:saved.name})){note('Save or export your last cut first. The Library is unavailable or full.');return}
   }
   film.uid??=uid();film.version=SCHEMA;
-  film.duration=sec;film.portrait=portrait;film.square=square;film.titles=titles;film.playhead=nowAt;saved=clone(film);
+  film.duration=sec;film.portrait=portrait;film.square=square;framed(film);film.titles=titles;film.playhead=nowAt;saved=clone(film);
   try{localStorage.setItem(slot,JSON.stringify(saved))}catch{note('This browser can only keep your flight in this tab.')}
   getEl('Mine').disabled=false
  }
  // One history entry per user edit, holding the whole project: keys, looks, duration, format, sound, shots and effects.
  function snapshot(){
   if(!film)return;
-  const p=clone({...film,playhead:nowAt,duration:sec,portrait,square,titles}),k=JSON.stringify({...p,playhead:0});
+  const p=clone(framed({...film,playhead:nowAt,duration:sec,portrait,square,titles})),k=JSON.stringify({...p,playhead:0});
   if(undo.length&&undo.at(-1).k===k)return;
   undo.push({p,k});if(undo.length>40)undo.shift();
   getEl('Undo').disabled=false
@@ -154,7 +160,7 @@ cinema=(()=>{
    })
   }
   if(film.id===-1||film.id===-3){
-   square=!!film.square;portrait=!square&&!!film.portrait;titles=film.titles!==false;
+   square=!!film.square;portrait=!square&&!!film.portrait;feed=portrait&&!!film.feed;titles=film.titles!==false;
    getEl('Duration').value=film.duration||20;sec=+getEl('Duration').value||20
   }
   if(!keepAudio)sound?.load(film);
@@ -168,7 +174,7 @@ cinema=(()=>{
  function restore(p,t){
   restoring=true;
   try{
-   sec=p.duration;getEl('Duration').value=sec;portrait=!!p.portrait&&!p.square;square=!!p.square;titles=p.titles!==false;
+   sec=p.duration;getEl('Duration').value=sec;portrait=!!p.portrait&&!p.square;square=!!p.square;feed=portrait&&!!p.feed;titles=p.titles!==false;
    choose(p,true);sound?.apply?.(p.sound);seek(t);resize();pins();
    if(persists(film))storeCut();else getEl('Mine').disabled=!saved
   }finally{restoring=false}
@@ -196,7 +202,7 @@ cinema=(()=>{
   if(type===3)b.distance=Math.max(.15,a.distance*.07);
   const target=fromExplore||type===2?origin:'My flight';
   const original=originalLook();
-  const cut={...(fromExplore?original:activeLook),id:-1,name:target,caption:'',keys:[a,b],duration:sec,portrait,square,titles};
+  const cut=framed({...(fromExplore?original:activeLook),id:-1,name:target,caption:'',keys:[a,b],duration:sec,portrait,square,titles});
   choose(cut);storeCut();tab(1);note('New sequence · '+target)
  }
  function enter(index=null){
@@ -230,7 +236,7 @@ cinema=(()=>{
  }
  function exit(){
   if(!state.active)return;
-  commit();storeCut();resume={film:clone({...film,square,portrait,titles,duration:sec}),t:nowAt};cancelExport();pause();watching(false);pointers.clear();
+  commit();storeCut();resume={film:clone(framed({...film,square,portrait,titles,duration:sec})),t:nowAt};cancelExport();pause();watching(false);pointers.clear();
   sound?.exit();root.hidden=true;state.active=false;ui.before(buffer,cv);ui.hidden=false;
   if(typeof StarGL!=='undefined')StarGL.film?.(false);
   if(solFilm(film))SolSpace.release();
@@ -244,13 +250,13 @@ cinema=(()=>{
  }
  function resize(){
   if(!state.active)return;
-  const w=portrait||square?720:1280,h=portrait?1280:720;
+  const [w,h]=logical();
   const r=Math.min(viewport.clientWidth/w,viewport.clientHeight/h);
   stage.style.width=w*r+'px';stage.style.height=h*r+'px';
   if(rendering)return;
   W=w;H=h;dpr=clamp(r*devicePixelRatio,.55,1.5);
   cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
-  put('spec',sec+' s  ·  '+(square?'1:1':portrait?'9:16':'16:9'));press('Square',square);press('Wide',!portrait&&!square);press('Tall',portrait);dirty=true
+  put('spec',sec+' s  ·  '+formatName());press('Square',square);press('Wide',!portrait&&!square);press('Tall',portrait&&!feed);press('Feed',feed);dirty=true
  }
  function drawer(show){root.classList.toggle('drawer',show);resize()}
  function tab(i){
@@ -322,7 +328,7 @@ cinema=(()=>{
  }
  function sync(){
   if(film.route)syncStops();
-  put('spec',sec+' s  ·  '+(square?'1:1':portrait?'9:16':'16:9'));
+  put('spec',sec+' s  ·  '+formatName());
   if(film.route)all('#itinerary>div').forEach((b,i)=>b.classList.toggle('now',i===Math.min(film.route.length-1,Math.floor(nowAt*film.route.length))));
 
   write('Clock',(nowAt*sec).toFixed(2).padStart(5,'0')+' s');
@@ -380,7 +386,7 @@ cinema=(()=>{
   const own=cycle==null&&typeof SolSpace!=='undefined'?SolSpace.target(name):null;
   if(own){
    if(!state.active||rendering)return;
-   pause();commit();snapshot();choose(SolSpace.sequence(own,{portrait,square}));seek(film.playhead);return
+   pause();commit();snapshot();choose(framed(SolSpace.sequence(own,{portrait,square})));seek(film.playhead);return
   }
   try{
    if(cycle==null)await Documentary.catalog();
@@ -388,7 +394,7 @@ cinema=(()=>{
    if(token!==filmTicket||prior!==film)return;
    if(!a)throw Error('Choose a planet with a modeled transit.');
    if(!state.active||rendering)return;
-   pause();commit();snapshot();choose(Documentary.sequence(a,tiers[tier].radius,portrait,square));
+   pause();commit();snapshot();choose(framed(Documentary.sequence(a,tiers[tier].radius,portrait,square)));
    seek(.795)
   }catch(err){
    if(token!==filmTicket||prior!==film)return;
@@ -524,9 +530,11 @@ cinema=(()=>{
  function stamp(c,w,h,t){
   const m=provenance(t),tall=h>w;
   c.save();c.globalAlpha=1;c.textBaseline='alphabetic';c.shadowColor='#020518';c.shadowBlur=5;
-  const size=Math.max(11,Math.round(w*.0098));
+  const size=Math.max(11,Math.round(w*.0098),Math.ceil(minTag));
   c.font='600 '+size+'px Inter, sans-serif';c.textAlign='right';
-  const edge=28,y=(tall?Math.round(w*.12):34)+(film.point?.ref?.catalog==='hyg'?24:0),width=Math.min(w-2*edge,c.measureText(m.tag)?.width??m.tag.length*size*.55);
+  // A loop's larger tag moves down, clear of the film's own headings.
+  const top=tall?Math.round(w*.12):34,clear=!minTag?top:film.documentary?tall?106:126:Math.max(top,86);
+  const edge=28,y=clear+(film.point?.ref?.catalog==='hyg'?24:0),width=Math.min(w-2*edge,c.measureText(m.tag)?.width??m.tag.length*size*.55);
   c.shadowBlur=0;c.fillStyle='rgba(2,6,16,.5)';c.fillRect(w-edge-width-8,y-size-3,width+16,size+9);
   c.shadowBlur=5;c.fillStyle='#d4e3f2';c.fillText(m.tag,w-edge,y,w-2*edge);
   const alpha=clamp((t-(1-CARD_SECONDS/sec))*sec/.4,0,1);
@@ -553,7 +561,7 @@ cinema=(()=>{
   if(film.route){
    if(shot)director.draw(ctx,W,H,shot,film,titles);
    else Tours.render(ctx,W,H,film,t,titles);
-   director?.fade(ctx,W,H,film,t);ctx.globalAlpha=1;stamp(ctx,W,H,t);credit(ctx,W,H);ctx.restore();return
+   director?.fade(ctx,W,H,film,t);ctx.globalAlpha=1;attribute(t);ctx.restore();return
   }
   if(titles){
    const fade=clamp(((film.documentary?.26:.31)-t)*12,0,1);
@@ -583,10 +591,16 @@ cinema=(()=>{
   }
   if(film.documentary){
    const scene=Documentary.scene(film.documentary,film.cycle);
-   if(scene)Documentary.render(ctx,W,H,scene,t,titles,film.annotation)
+   // Documentary's tall layout needs 9:16's height. For 4:5, draw it on a 1024×1280 sheet and scale that to the frame.
+   if(scene){
+    const k=H>W&&H<1280?H/1280:1;
+    ctx.save();ctx.scale(k,k);Documentary.render(ctx,W/k,H/k,scene,t,titles,film.annotation);ctx.restore()
+   }
   }
-  ctx.globalAlpha=1;stamp(ctx,W,H,t);credit(ctx,W,H);ctx.restore()
+  ctx.globalAlpha=1;attribute(t);ctx.restore()
  }
+ // The source tag and catalog credit line of every film picture. A share card prints them in its own text instead.
+ function attribute(t){if(!bare){stamp(ctx,W,H,t);credit(ctx,W,H)}}
  // A film carries its own "Magnetic field (model)" switch (film.fx.Field, task 034):
  // preview, playback, stills and export draw with the film's value whatever the
  // global Systems switch says; old projects have none and draw without it.
@@ -597,7 +611,7 @@ cinema=(()=>{
    // A Sol film paints every pixel itself from (project, t); the Gaia field and its keyframes stay out of it.
    if(solFilm(film)){
     ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;buffer.hidden=true;
-    SolSpace.render(ctx,W,H,film,t,titles);stamp(ctx,W,H,t);ctx.restore();dirty=false;return
+    SolSpace.render(ctx,W,H,film,t,titles);if(!bare)stamp(ctx,W,H,t);ctx.restore();dirty=false;return
    }
    const shot=director?.scene(film,t,sec);
    if(shot)SpaceFlight.backdrop(shot,Tours.host(film.route[shot.i]),draw);
@@ -746,9 +760,10 @@ cinema=(()=>{
  bind('Watch',()=>{pause();if(film.sol||film.route||film.point||film.documentary||nowAt>=1)seek(0);play(true)});
  bind('Return',()=>{watching(false);pause()});bind('Play',()=>play());
  bind('Loop',()=>{repeat=!repeat;press('Loop',repeat)});
- for(const format of ['Wide','Tall','Square'])bind(format,()=>{
-  if(rendering||portrait===(format==='Tall')&&square===(format==='Square'))return;
-  snapshot();portrait=format==='Tall';square=format==='Square';resize();storeCut()
+ for(const format of ['Wide','Tall','Feed','Square'])bind(format,()=>{
+  const tall=format==='Tall'||format==='Feed';
+  if(rendering||portrait===tall&&square===(format==='Square')&&feed===(format==='Feed'))return;
+  snapshot();portrait=tall;square=format==='Square';feed=format==='Feed';resize();storeCut()
  });
  bind('Orbit',()=>setFree(false));bind('Free',()=>setFree(true));
  bind('Back',()=>travel(-.24));bind('Fwd',()=>travel(.24));
@@ -794,12 +809,12 @@ cinema=(()=>{
  }
  function dispose(){
   if(outputUrl){video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(outputUrl)}
-  getEl('Download').removeAttribute('href');outputUrl=null;shareFile=null;
+  getEl('Download').removeAttribute('href');getEl('Picture').removeAttribute('src');outputUrl=null;shareFile=null;
   if(wavUrl){URL.revokeObjectURL(wavUrl);wavUrl=null}
   getEl('Wav').hidden=true;getEl('Wav').removeAttribute('href')
  }
  function cancelExport(){
-  probe++;job++;rendering=false;stillShot=false;modal.hidden=true;desk.inert=false;
+  probe++;job++;rendering=false;stillShot=false;minTag=0;bare=false;lastKey=null;modal.hidden=true;desk.inert=false;
   root.querySelector('.cs-top').inert=false;dispose();resize();seek(nowAt);
   if(state.active)getEl('Output').focus({preventScroll:true})
  }
@@ -807,43 +822,70 @@ cinema=(()=>{
   getEl('Progress').value=i/n;
   write('Percent',Math.floor(i/n*100)+'%  ·  '+i+' of '+n+(recipe.encoder?' frames':' seconds'))
  }
+ // 4K (task 071). Working memory is computed from the picture size, never read from the device: the 2D canvas and
+ // the GPU canvas at 4 B/px each, and up to five queued video frames at 1.5 B/px. It must fit in what task 044's
+ // budget (SolMaps) has free, and the finished film, held in memory, in three quarters of that budget. Chosen
+ // limits, not measured ceilings.
+ const MiB=1048576,UHD_BYTES=15.5,mb=n=>Math.ceil(n/MiB);
+ function uhdBlocker(width,height,bitrate,seconds){
+  const memory=typeof navigator!=='undefined'?navigator.deviceMemory:undefined;
+  if(memory<=4)return 'This device reports '+memory+' GB of memory.';
+  const budget=typeof SolMaps!=='undefined'&&SolMaps.budget?SolMaps.budget():{limit:192*MiB,used:0};
+  const working=width*height*UHD_BYTES,free=Math.max(0,budget.limit-budget.used),file=bitrate*seconds/8;
+  if(working>free)return '4K needs about '+mb(working)+' MB of working memory and '+Math.floor(free/MiB)+' MB of the app’s '+mb(budget.limit)+' MB budget is free.';
+  if(file>budget.limit*.75)return 'A '+seconds+' s 4K film would hold about '+mb(file)+' MB in memory. Choose a shorter duration for 4K.';
+  return ''
+ }
+ // H.264 level 4.0 ends at 1080p; 4K needs level 5.1 or 5.2.
+ async function findEncoder(width,height,bitrate,fps,uhd){
+  for(const codec of uhd?['avc1.640033','avc1.4d0033','avc1.420033','avc1.640034']:['avc1.420028','avc1.4d0028','avc1.640028']){
+   const encoder={codec,width,height,bitrate,framerate:fps,latencyMode:'realtime',avc:{format:'avc'}};
+   try{if((await VideoEncoder.isConfigSupported(encoder)).supported)return encoder}catch{}
+  }
+  return null
+ }
  // Video is always rendered offline when the browser can encode H.264, so a film exports the same frames every time.
  // The soundtrack is a pure function of the project (sound.mix). With AAC it is muxed into the MP4. Without AAC
  // (no AudioEncoder, as on Safari before 26) the MP4 stays silent and the same mix is offered as a WAV. Wall-clock
  // live recording never replaces offline rendering silently; it is a separate button that says it is not repeatable.
  async function prepare(){
-  const id=++probe,r=+getEl('Pixels').value,fps=+getEl('Rate').value;
-  const width=W*r,height=H*r,bitrate=(r===1?18000000:30000000)*(sec>30?.75:1);
+  const id=++probe,fps=+getEl('Rate').value;
+  let r=+getEl('Pixels').value,notice='',encoder=null;
+  const sizes=()=>({width:W*r,height:H*r,bitrate:(r===1?18000000:r===3?40000000:30000000)*(sec>30?.75:1)});
+  // 4K falls back to 1080p, and says why.
+  const fallBack=why=>{r=1.5;getEl('Pixels').value='1.5';notice='4K is not available here, so this exports at 1080p. '+why+' '};
+  if(r===3){const s=sizes(),why=uhdBlocker(s.width,s.height,s.bitrate,sec);if(why)fallBack(why)}
   const wanted=!!sound?.enabled()&&getEl('Mix').checked;
-  recipe={width,height,bitrate,fps,r,seconds:sec,audio:wanted,mux:false,wav:false};
   getEl('Render').disabled=true;getEl('Live').hidden=true;write('Support','Checking video formats…');
+  if(r===3&&window.VideoEncoder&&window.VideoFrame){
+   const s=sizes();encoder=await findEncoder(s.width,s.height,s.bitrate,fps,true);
+   if(id!==probe)return;
+   if(!encoder)fallBack('This browser cannot encode H.264 at 4K.')
+  }else if(r===3)fallBack('This browser cannot encode video offline.');
+  const {width,height,bitrate}=sizes();
+  recipe={width,height,bitrate,fps,r,seconds:sec,audio:wanted,mux:false,wav:false,notice};
   write('Summary',film.name+' · '+width+' × '+height+' · '+sec+' s · '+sampleTitle(starCount)+' sample');
   const aac=wanted&&await StudioMux.canEncode();
   if(id!==probe)return;
   const types=window.MediaRecorder&&cv.captureStream?(wanted?['video/mp4','video/webm;codecs=vp9,opus','video/webm']:['video/mp4','video/webm;codecs=vp9','video/webm']).filter(s=>MediaRecorder.isTypeSupported(s)):[];
   const type=types[0];
   if(window.VideoEncoder&&window.VideoFrame){
-   for(const codec of ['avc1.420028','avc1.4d0028','avc1.640028']){
-    const encoder={codec,width,height,bitrate,framerate:fps,latencyMode:'realtime',avc:{format:'avc'}};
-    try{
-     const can=await VideoEncoder.isConfigSupported(encoder);
-     if(id!==probe)return;
-     if(can.supported){
-      recipe.encoder=encoder;recipe.mux=aac;recipe.wav=wanted&&!aac;
-      write('Support',fps*sec+' frames · H.264 · '+(aac?'with AAC soundtrack.':recipe.wav?
-       'silent MP4. This browser cannot encode AAC audio, so your soundtrack saves as a separate WAV of the same length. The video frames are identical on every export.':'without sound.')+' Each frame renders at full detail.');
-      write('Render',recipe.wav?'Render MP4 + WAV':'Render MP4');getEl('Render').disabled=false;
-      if(recipe.wav&&type){recipe.liveType=type;write('Live','Record live with sound · not repeatable');getEl('Live').hidden=false}
-      return
-     }
-    }catch{}
+   encoder??=await findEncoder(width,height,bitrate,fps,false);
+   if(id!==probe)return;
+   if(encoder){
+    recipe.encoder=encoder;recipe.mux=aac;recipe.wav=wanted&&!aac;
+    write('Support',notice+fps*sec+' frames · H.264 · '+(aac?'with AAC soundtrack.':recipe.wav?
+     'silent MP4. This browser cannot encode AAC audio, so your soundtrack saves as a separate WAV of the same length. The video frames are identical on every export.':'without sound.')+' Each frame renders at full detail.');
+    write('Render',recipe.wav?'Render MP4 + WAV':'Render MP4');getEl('Render').disabled=false;
+    if(recipe.wav&&type){recipe.liveType=type;write('Live','Record live with sound · not repeatable');getEl('Live').hidden=false}
+    return
    }
   }
   if(id!==probe)return;
   if(type){
    recipe.type=type;write('Render','Record live · '+(type.includes('mp4')?'MP4':'WebM'));getEl('Render').disabled=false;
-   write('Support',(wanted?'This browser cannot render offline, so Studio records live with audio. ':'This browser cannot render offline, so Studio records live. ')+'The frame count varies between runs. Slow frames can cause stutter. Try a smaller star sample.')
-  }else{write('Render','Video unavailable');write('Support',wanted?'Clear Include soundtrack to try silent video. Download the WAV mix under Sound.':'This browser can save a still frame. Try a browser with H.264 encoding.')}
+   write('Support',notice+(wanted?'This browser cannot render offline, so Studio records live with audio. ':'This browser cannot render offline, so Studio records live. ')+'The frame count varies between runs. Slow frames can cause stutter. Try a smaller star sample.')
+  }else{write('Render','Video unavailable');write('Support',notice+(wanted?'Clear Include soundtrack to try silent video. Download the WAV mix under Sound.':'This browser can save a still frame. Try a browser with H.264 encoding.'))}
  }
  async function live(cfg,check,audio){
   const stream=cv.captureStream(cfg.fps),parts=[];
@@ -869,12 +911,15 @@ cinema=(()=>{
    stream.getTracks().forEach(t=>t.stop())
   }
  }
- function ready(blob,wav=null){
+ // A film (video), or a loop or card (`picture`: {width, height, kind, note}).
+ function ready(blob,wav=null,picture=null){
   section('Result');outputUrl=URL.createObjectURL(blob);
-  const ext=blob.type.includes('mp4')?'mp4':'webm';
-  const name='Gaia-'+film.name.replace(/[^a-z0-9]+/gi,'-')+'-'+recipe.width+'x'+recipe.height+'.'+ext;
-  video.src=outputUrl;
-  write('Size',ext.toUpperCase()+' · '+recipe.width+' × '+recipe.height+' · '+(blob.size/1e6).toFixed(1)+' MB'+(wav?' · Silent video. Your soundtrack is the WAV below, the same length. Add it in any video editor.':''));
+  const ext=picture?blob.type.split('/')[1]:blob.type.includes('mp4')?'mp4':'webm',{width,height}=picture||recipe;
+  const name='Gaia-'+film.name.replace(/[^a-z0-9]+/gi,'-')+(picture?'-'+picture.kind:'')+'-'+width+'x'+height+'.'+ext;
+  const image=getEl('Picture');video.hidden=!!picture;image.hidden=!picture;
+  if(picture){image.src=outputUrl;image.alt=(picture.kind==='card'?'Share card for ':'Short loop of ')+film.name;write('ExportTitle',picture.kind==='card'?'Share card ready':'Loop ready')}
+  else video.src=outputUrl;
+  write('Size',ext.toUpperCase()+' · '+width+' × '+height+' · '+(blob.size/1e6).toFixed(1)+' MB'+(picture?' · '+picture.note:'')+(wav?' · Silent video. Your soundtrack is the WAV below, the same length. Add it in any video editor.':''));
   if(wav){
    wavUrl=URL.createObjectURL(wav);const w=getEl('Wav');
    w.href=wavUrl;w.download=name.replace(/\.\w+$/,'')+'-soundtrack.wav';w.hidden=false
@@ -896,6 +941,7 @@ cinema=(()=>{
    if(!still&&cfg.audio&&!cfg.encoder){stage='audio';audio=await sound.stream(sec);stage='video';check()}
    await document.fonts?.ready;check();
    dpr=cfg.r;cv.width=cfg.width;cv.height=cfg.height;
+   if(!still&&cfg.r===3&&!holds(cfg.width,cfg.height))throw Error('This browser did not provide a 4K canvas.');
    if(still){
     paint(nowAt);const b=await new Promise(resolve=>cv.toBlob(resolve,'image/png'));check();
     if(!b)throw Error('Empty frame');save(b,'png');section('Setup')
@@ -905,10 +951,85 @@ cinema=(()=>{
     stage='file';check();ready(blob,cfg.wav?sound.wavBlob(sec):null)
    }
   }catch(e){
-   if(id===job){console.warn(e);section('Setup');write('Error',(cfg.mux?'Soundtrack step failed. Clear Include soundtrack for silent video and save the WAV under Sound.':'Export interrupted at the '+stage+' step. Try 720p or a smaller sample.'))}
+   if(id===job){
+    console.warn(e);section('Setup');
+    if(cfg.r===3&&stage!=='soundtrack'){getEl('Pixels').value='1.5';write('Error','The 4K export stopped, likely for lack of memory. 1080p is selected now.');prepare()}
+    else write('Error',(cfg.mux?'Soundtrack step failed. Clear Include soundtrack for silent video and save the WAV under Sound.':'Export interrupted at the '+stage+' step. Try 720p or a smaller sample.'))
+   }
   }finally{
    audio?.stop();if(id===job){rendering=false;stillShot=false;resize();seek(nowAt)}
   }
+ }
+ // Did the browser really give a canvas of this size? A refused one stays blank.
+ function holds(width,height){
+  if(cv.width!==width||cv.height!==height)return false;
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#fff';ctx.fillRect(width-1,height-1,1,1);
+  const pixel=ctx.getImageData?.(width-1,height-1,1,1)?.data;ctx.restore();
+  return !pixel||pixel[3]>0
+ }
+ // Short loop and share card (task 071). Both are pure functions of the project and the playhead, like the video.
+ // They wait for the same assets, draw through the same paint(), and release the canvas the same way.
+ async function picture(kind,draw){
+  if(rendering)return;
+  const id=++job,check=()=>{if(id!==job||!state.active)throw Error('Cancelled')};
+  const at=nowAt;
+  rendering=true;stillShot=true;section('Busy');write('Error','');write('Percent','Preparing the camera…');getEl('Progress').value=0;
+  try{
+   await filmReady();check();await document.fonts?.ready;check();
+   const out=await draw(at,check);check();
+   ready(out.blob,null,{kind,...out})
+  }catch(e){
+   if(id===job){console.warn(e);section('Setup');write('Error','The '+(kind==='card'?'share card':'loop')+' could not be made. Try a smaller star sample.')}
+  }finally{
+   if(id===job){rendering=false;stillShot=false;minTag=0;bare=false;lastKey=null;resize();seek(at)}
+  }
+ }
+ // GIF: 12.5 frames a second (8/100 s each) from the playhead, ending before the closing source card. Every frame
+ // carries the source tag, enlarged to stay readable at this size.
+ const GIF={fps:12.5,delay:8,width:{'16:9':640,'9:16':405,'4:5':432,'1:1':480}};
+ function loop(){
+  return picture('loop',async(at,check)=>{
+   const length=Math.min(+getEl('GifSec').value||4,sec),count=Math.round(length*GIF.fps);
+   const start=clamp(Math.min(at,1-(CARD_SECONDS+length)/sec),0,1);
+   const width=GIF.width[formatName()],height=Math.round(H*width/W),frames=[];
+   dpr=width/W;cv.width=width;cv.height=height;minTag=10/dpr;
+   for(let i=0;i<count;i++){
+    check();paint(Math.min(1,start+i/GIF.fps/sec));
+    frames.push(ctx.getImageData(0,0,width,height).data);
+    getEl('Progress').value=i/count/2;write('Percent','Drawing frame '+(i+1)+' of '+count);
+    await new Promise(resolve=>setTimeout(resolve,0))
+   }
+   const blob=await StudioGif.encode({width,height,frames,delay:GIF.delay},check,(n,total)=>{
+    getEl('Progress').value=.5+n/total/2;write('Percent','Packing frame '+n+' of '+total)
+   });
+   return {blob,width,height,note:length+' s loop from '+(start*sec).toFixed(1)+' s · 256 colours · no sound'}
+  })
+ }
+ // Share card: the current frame without its titles and tags, beside facts that each carry an evidence label.
+ function shareCard(){
+  return picture('card',async(at,check)=>{
+   const width=W*1.5,height=H*1.5;
+   dpr=1.5;cv.width=width;cv.height=height;bare=true;
+   apply(Cinema.sample(film.keys,at));lookSettings(at,true);const shown=titles;titles=false;
+   // A transit film writes "Illustration: star surface" beside the disk, which a crop can cut in half: the card's
+   // caption says it instead.
+   const surface='Illustration: star surface',write=ctx.fillText;
+   if(film.documentary)ctx.fillText=function(text,...rest){if(text!==surface)write.call(this,text,...rest)};
+   try{sceneAt(at)}finally{titles=shown;if(film.documentary)delete ctx.fillText}
+   const frame=document.createElement('canvas');frame.width=width;frame.height=height;
+   frame.getContext('2d').drawImage(cv,0,0);
+   const m=provenance(at),credits=[...m.sources.map(key=>SOURCES[key]),...(m.credits||[])];
+   if(typeof visibility!=='undefined'&&visibility.active&&!m.sources.includes('hyg'))credits.push(SOURCES.hyg);
+   const data=ShareCard.facts(film,m,{t:at,tall:H>W,years:year,stars:starCount,eye:Math.hypot(...proj3().eye)});
+   ctx.save();
+   // Where each kind of film puts its subject, as its renderer lays it out; a transit film's chart is left out.
+   const focus=film.documentary?{y:H>W?.367:W===H?.404:.364,span:.62}:{y:solFilm(film)?H>W?.42:W===H?.44:.47:film.route?.length?.425:.5};
+   ShareCard.render(ctx,width,height,{frame,data,credits,focus,caption:(film.documentary?surface+' · film':'Film')+' frame at '+(at*sec).toFixed(1)+' s'+(film.documentary?'':' · illustration and models')});
+   ctx.restore();
+   const blob=await new Promise(resolve=>cv.toBlob(resolve,'image/png'));check();
+   if(!blob)throw Error('Empty card');
+   return {blob,width,height,note:'Facts, evidence labels and credits are part of the picture.'}
+  })
  }
  bind('SolTour',()=>{if(protect())loadDocumentary('Solar System')});
  getEl('SolDate').onchange=()=>{
@@ -925,10 +1046,10 @@ cinema=(()=>{
   modal.hidden=false;desk.inert=true;root.querySelector('.cs-top').inert=true;getEl('Close').focus();prepare()
  });
  getEl('Mix').onchange=getEl('Pixels').onchange=getEl('Rate').onchange=prepare;
- bind('Close',cancelExport);bind('Abort',cancelExport);bind('Render',()=>render());bind('Live',()=>render(false,true));bind('Png',()=>render(true));
+ bind('Close',cancelExport);bind('Abort',cancelExport);bind('Render',()=>render());bind('Live',()=>render(false,true));bind('Png',()=>render(true));bind('Gif',loop);bind('Card',shareCard);
  bind('Share',async()=>{try{await navigator.share({files:[shareFile]})}catch(e){if(e.name!=='AbortError')write('Error','Sharing unavailable. Use Download.')}});
  if(deep.has('studio'))requestAnimationFrame(()=>enter(clamp(parseInt(deep.get('studio'))-1||0,0,4)));
- state.project=(save=true)=>{if(save)commit();return clone({...film,playhead:nowAt,duration:sec,portrait,square,titles,version:SCHEMA})};
+ state.project=(save=true)=>{if(save)commit();return clone(framed({...film,playhead:nowAt,duration:sec,portrait,square,titles,version:SCHEMA}))};
  state.openProject=f=>{if(!state.active)enter();snapshot();choose({...migrate(f),id:-3});seek(f.playhead||0)};
  function protect(){
   if(!film||film.id>=0||film.id===-2||!state.archive)return true;
@@ -1075,7 +1196,7 @@ cinema=(()=>{
  }
  async function route(names,subject){
   await Tours.ready();if(!state.active||rendering)return;
-  pause();commit();snapshot();choose(Tours.create(names,portrait,square,undefined,subject));tab(0);seek(.51/names.length)
+  pause();commit();snapshot();choose(framed(Tours.create(names,portrait,square,undefined,subject)));tab(0);seek(.51/names.length)
  }
  function revise(names,j,featured,shots){
   if(rendering||!protect())return;
@@ -1087,7 +1208,7 @@ cinema=(()=>{
   if(shots||film.shots)cut.shots=names.map((_,i)=>(shots||film.shots)[i]||{type:'auto'});
   if(film.transition)cut.transition=film.transition;
   if(film.sound)cut.sound=film.sound;
-  choose(cut,true);seek((j+.51)/names.length);put('routeMessage','');if(innerWidth<851)drawer(true)
+  choose(framed(cut),true);seek((j+.51)/names.length);put('routeMessage','');if(innerWidth<851)drawer(true)
  }
  $('nextSun').oninput=async e=>{
   const map=await Tours.ready(),q=$('nextSun').value.toLowerCase().trim();$('allHosts').replaceChildren();
@@ -1108,6 +1229,6 @@ cinema=(()=>{
  };
  $('extremeTrip').onclick=()=>{if(protect())route(Tours.extremes)};
  $('newTrip').onclick=()=>{if(protect())route(['GJ 436','TRAPPIST-1','55 Cnc'])};
- state.pause=pause;state.documentary=loadDocumentary;state.route=route;state.provenance=provenance;
+ state.pause=pause;state.uhdBlocker=uhdBlocker;state.documentary=loadDocumentary;state.route=route;state.provenance=provenance;
  return state
 })();
