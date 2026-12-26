@@ -81,7 +81,14 @@ let chromium;try{({chromium}=require('playwright'))}catch{console.log('SKIP: pla
  let browser;try{browser=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})}catch(e){console.log('SKIP: no browser');srv.kill();process.exit(0)}
  const base='http://127.0.0.1:'+port+'/explorer/',errors=[];
  const open=async q=>{const p=await browser.newPage({viewport:{width:1180,height:820},reducedMotion:'reduce'});p.on('pageerror',e=>errors.push(q+' '+e.message));await p.goto(base+q);return p};
- const sol=p=>p.waitForFunction(()=>typeof SolSpace!=='undefined'&&cinema.active&&cinema.project(false)?.sol,null,{timeout:40000});
+ // Wait on what the page says, not on a clock (task 075): the limit only ends a hung run, and then says what the page
+ // showed. A predicate that throws rejects at once, so globals the page has not set yet are guarded (see `up`).
+ const until=async(p,what,fn,arg)=>{try{await p.waitForFunction(fn,arg,{timeout:180000})}catch(e){
+  const seen=await p.evaluate(()=>({url:location.search,observatory:typeof observatory!=='undefined'&&!!observatory?.active,target:document.getElementById('xTargetText')?.textContent,scale:document.getElementById('obScale')?.textContent,note:document.getElementById('note')?.textContent})).catch(String);
+  throw Error(what+' · page showed '+JSON.stringify(seen)+' · errors '+JSON.stringify(errors)+' · '+e.message)
+ }};
+ const up='typeof observatory!=="undefined"&&!!observatory?.active';
+ const sol=p=>p.waitForFunction(()=>typeof SolSpace!=='undefined'&&cinema.active&&cinema.project(false)?.sol,null,{timeout:180000});
  // Hash the film canvas at given times through SolSpace.render, the one path preview, playback and export share.
  const hashes=(p,at,ts)=>p.evaluate(async([at,ts])=>{
   const film={...cinema.project(false)};film.sol={...film.sol,at};await SolSpace.filmReady(film.sol);
@@ -99,12 +106,12 @@ let chromium;try{({chromium}=require('playwright'))}catch{console.log('SKIP: pla
   };
   const again=async()=>{const p=await open('?film=Solar%20System');await sol(p);const r=await hashes(p,at,[.4]);await p.close();return r};
   const travel=async()=>{
-   const p=await open('?system=Saturn'),inside=n=>p.waitForFunction(n=>window.SpaceFlight?.host==='Solar System'&&(!n||SpaceFlight.planet?.name===n)&&!SpaceFlight.camera().state.motion,n,{timeout:40000});
-   await p.waitForFunction(()=>observatory.active&&document.getElementById('sysLocal').offsetParent,null,{timeout:40000});
+   const p=await open('?system=Saturn'),inside=n=>p.waitForFunction(n=>window.SpaceFlight?.host==='Solar System'&&(!n||SpaceFlight.planet?.name===n)&&!SpaceFlight.camera().state.motion,n,{timeout:180000});
+   await until(p,'Saturn in Systems',up+'&&!!document.getElementById("sysLocal").offsetParent');
    assert.ok(await p.isVisible('#filmObject'),'Film button shown for Sol');
    await p.click('#sysLocal');await inside('Saturn');await p.waitForTimeout(300);
    const mode=await p.evaluate(()=>[document.querySelector('[data-sh=scale]').textContent,document.querySelector('[data-sh=size]').textContent]);
-   assert.match(mode[0],/real scale/i);assert.equal(mode[1],'Real scale');await p.waitForURL(/space=Saturn/,{timeout:10000});
+   assert.match(mode[0],/real scale/i);assert.equal(mode[1],'Real scale');await p.waitForURL(/space=Saturn/,{timeout:60000});
    await p.click('#studioTab');await sol(p);assert.equal(await p.evaluate(()=>cinema.project(false).sol.body),'saturn');
    await p.click('#xBack');await inside('Saturn');
    await p.click('#dest-sky');await p.waitForFunction(()=>Explorer.top()==='sky'&&!Explorer.busy);assert.deepEqual(await p.evaluate(()=>SolSpace.held),{},'maps released on leaving');
@@ -121,8 +128,8 @@ let chromium;try{({chromium}=require('playwright'))}catch{console.log('SKIP: pla
    await p.goto(base+'?film=Mars');await sol(p);
    await p.evaluate(()=>{const s=document.getElementById('csDuration');s.value=6;s.dispatchEvent(new Event('change'))});
    const run=async()=>{
-    await p.waitForFunction(()=>{const b=document.getElementById('csOutput');return !b.disabled&&!previewStars&&requested===tier},null,{timeout:30000});
-    await p.evaluate(()=>{window.__h=[];document.getElementById('csOutput').click()});await p.waitForFunction(()=>!document.getElementById('csRender').disabled,null,{timeout:30000});
+    await p.waitForFunction(()=>{const b=document.getElementById('csOutput');return !b.disabled&&!previewStars&&requested===tier},null,{timeout:180000});
+    await p.evaluate(()=>{window.__h=[];document.getElementById('csOutput').click()});await p.waitForFunction(()=>!document.getElementById('csRender').disabled,null,{timeout:180000});
     await p.evaluate(()=>{document.getElementById('csRate').value='30';document.getElementById('csPixels').value='1';document.getElementById('csRate').onchange()});await p.waitForTimeout(300);
     await p.evaluate(()=>document.getElementById('csRender').click());
     await p.waitForFunction(()=>/MB/.test(document.getElementById('csSize').textContent)&&!document.getElementById('csResult').hidden||document.getElementById('csError').textContent,null,{timeout:120000});
@@ -137,20 +144,21 @@ let chromium;try{({chromium}=require('playwright'))}catch{console.log('SKIP: pla
    const open=async q=>{const p=await browser.newPage({viewport:{width:1180,height:820},reducedMotion:'reduce'});p.on('pageerror',e=>errors.push(q+' '+e.message));await p.addInitScript(spy);await p.goto(base+q);return p};
    const chip=p=>p.textContent('#xTargetText'),text=p=>p.evaluate(()=>[...window.__text]);
    let p=await open('?system=Sun&maps=0');
-   await p.waitForFunction(()=>observatory.active&&observatory.snapshot().body==='Sun'&&document.getElementById('xTargetText').textContent==='Sun · Solar System',null,{timeout:40000});
+   await until(p,'Sun selected',up+'&&observatory.snapshot().body==="Sun"&&document.getElementById("xTargetText").textContent==="Sun · Solar System"');
    assert.equal(await p.textContent('#sysDetails'),'Sun details');
-   await p.waitForURL(/body=Sun/,{timeout:10000});await p.reload();await p.waitForFunction(()=>observatory.active&&observatory.snapshot().body==='Sun',null,{timeout:40000});
+   await p.waitForURL(/body=Sun/,{timeout:60000});await p.reload();await until(p,'Sun after reload',up+'&&observatory.snapshot().body==="Sun"');
    // Overview with another body selected: the Sun keeps its name.
-   await p.click('#sysBodies button:has-text("Jupiter")');await p.evaluate(()=>{window.__text.clear();document.getElementById('obReset').click()});await p.waitForTimeout(600);
+   await p.click('#sysBodies button:has-text("Jupiter")');await p.evaluate(()=>{window.__text.clear();document.getElementById('obReset').click()});
+   await until(p,'overview drawn',()=>window.__text.has('Sun'));await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    const seen=await text(p);assert.ok(seen.includes('Sun')&&!seen.includes('Star'),'overview labels '+seen);
    await p.close();
 
-   const onMoon=(p,n)=>p.waitForFunction(n=>window.SpaceFlight?.host==='Solar System'&&SpaceFlight.planet?.name===n&&SpaceFlight.camera().state.focused&&!SpaceFlight.camera().state.motion&&document.getElementById('xTargetText').textContent===n+' · Solar System',n,{timeout:40000});
+   const onMoon=(p,n)=>p.waitForFunction(n=>window.SpaceFlight?.host==='Solar System'&&SpaceFlight.planet?.name===n&&SpaceFlight.camera().state.focused&&!SpaceFlight.camera().state.motion&&document.getElementById('xTargetText').textContent===n+' · Solar System',n,{timeout:180000});
    const caveat=p=>p.textContent('[data-sh=caveat]');
    p=await open('?space=Titan&maps=0');await onMoon(p,'Titan');
    assert.equal(await p.inputValue('[data-sh=select]'),'Titan');assert.match(await caveat(p),/mean-element approximation/);
    assert.match(await p.textContent('[data-sh=camera]'),/to moon/);assert.ok(await p.isDisabled('[data-sh=transit]'));assert.ok((await text(p)).includes('Titan'),'the followed moon is labelled');
-   await p.waitForURL(/space=Titan/,{timeout:10000});
+   await p.waitForURL(/space=Titan/,{timeout:60000});
    await p.click('[data-sh=science]');await p.waitForFunction(()=>document.getElementById('targetInspector').open&&document.querySelector('#targetInspector h2').textContent==='Titan');
    assert.ok(await p.isHidden('[data-sh=options]'),'the old dock panel stays closed');await p.evaluate(()=>document.getElementById('targetInspector').close());
    await p.reload();await onMoon(p,'Titan');
@@ -160,18 +168,20 @@ let chromium;try{({chromium}=require('playwright'))}catch{console.log('SKIP: pla
    assert.match(await caveat(p),/ephemeris \(astro\.js\)/);assert.doesNotMatch(await caveat(p),/mean-element/);
    assert.ok(!(await p.locator('[data-sh=select] option').allTextContents()).includes('Titan'));await p.close();
    p=await open('?space=Io&maps=0');await onMoon(p,'Io');assert.match(await caveat(p),/ephemeris \(astro\.js\)/);await p.close();
-   p=await open('?space=Sun&maps=0');await p.waitForFunction(()=>window.SpaceFlight?.camera()?.state.star&&!SpaceFlight.camera().state.motion,null,{timeout:40000});
+   p=await open('?space=Sun&maps=0');await p.waitForFunction(()=>window.SpaceFlight?.camera()?.state.star&&!SpaceFlight.camera().state.motion,null,{timeout:180000});
    await p.click('[data-sh=science]');await p.waitForFunction(()=>document.querySelector('#targetInspector h2')?.textContent==='Sun');await p.close();
 
    // Circumbinary host: two stars on the measured orbit about the barycentre, turning the way the planet does.
-   p=await open('?system=TOI-1338%20b');await p.waitForFunction(()=>observatory.active&&window.__text.has('Star A')&&window.__text.has('Star B'),null,{timeout:40000});
+   p=await open('?system=TOI-1338%20b');await until(p,'TOI-1338 pair',up+'&&window.__text.has("Star A")&&window.__text.has("Star B")');
    assert.match(await p.textContent('#obScale'),/Two stars, measured binary orbit/);assert.match(await p.textContent('#sysInfo'),/Kostov et al\. 2020/);
    const motion=await p.evaluate(async()=>{
     const got={},sun=Tours.sun,companion=Binary.sun,world=Tours.world,at=(c,x,y)=>[x-c.canvas.width/c.getTransform().a*.49,y-c.canvas.height/c.getTransform().d*.52];
     Binary.sun=(c,p,x,y,...a)=>{got.b=at(c,x,y);return companion(c,p,x,y,...a)};
     Tours.sun=(c,p,x,y,...a)=>{if(p.name==='TOI-1338 A')got.a=at(c,x,y);return sun(c,p,x,y,...a)};
     const view=observatory.snapshot(),out=[];
-    for(const days of [10,10.6]){observatory.restore({...view,rotation:0,tilt:0,days});await new Promise(r=>setTimeout(r,500));
+    for(const days of [10,10.6]){observatory.restore({...view,rotation:0,tilt:0,days});delete got.a;delete got.b;
+     // The next frame draws the new date: wait for both stars, however long this host takes.
+     for(let n=0;n<600&&!(got.a&&got.b);n++)await new Promise(r=>requestAnimationFrame(r));
      const host=hostData.find(h=>h.name==='TOI-1338 A'),planet=Orbits.system(host,await (await fetch('/planets.json')).json()).planets.find(p=>p.name==='TOI-1338 b');
      out.push({a:got.a,b:got.b,planet:Orbits.position(planet,days)})}
     Binary.sun=companion;Tours.sun=sun;return {out,mA:Binary.ORBITS['TOI-1338 A'].mA,mB:Binary.ORBITS['TOI-1338 A'].mB}
@@ -181,24 +191,24 @@ let chromium;try{({chromium}=require('playwright'))}catch{console.log('SKIP: pla
    assert.ok(Math.hypot(m0.b[0]-m1.b[0],m0.b[1]-m1.b[1])>1,'the companion moves');
    assert.equal(turn(m0.b,m1.b),turn(m0.planet,m1.planet),'binary and planet turn the same way');await p.close();
 
-   p=await open('?system=Kepler-16%20b');await p.waitForFunction(()=>observatory.active&&window.__text.has('Star A')&&window.__text.has('Star B'),null,{timeout:40000});
+   p=await open('?system=Kepler-16%20b');await until(p,'Kepler-16 pair',up+'&&window.__text.has("Star A")&&window.__text.has("Star B")');
    assert.match(await p.textContent('#sysInfo'),/Doyle et al\. 2011/);await p.close();
 
    // A screened 'possible escape' planet (none detected, no gas drawn) is not labelled as illustrated gas.
-   p=await open('?system=51%20Peg%20b');await p.waitForFunction(()=>observatory.active&&/Possible escape/.test(document.getElementById('obScale').textContent),null,{timeout:40000});
+   p=await open('?system=51%20Peg%20b');await until(p,'51 Peg b escape line',up+'&&/Possible escape/.test(document.getElementById("obScale").textContent)');
    const line=await p.textContent('#obScale');assert.match(line,/hypothesis, not detected, no gas drawn/);assert.doesNotMatch(line,/Illustrative gas/);
    assert.equal(await p.textContent('#cueName'),'51 Peg b  ·  Possible escape (hypothesis)');assert.doesNotMatch(await p.textContent('#cueText'),/False color/);
    assert.ok(await p.isDisabled('#sysEffects'));
    await p.evaluate(()=>{window.__text.clear();document.getElementById('obSnap').click()});
    assert.ok((await text(p)).includes('51 Peg b · Possible escape (hypothesis, not detected) · no gas drawn · Illustration'),'snapshot line');await p.close();
    // A detected outflow keeps its label.
-   p=await open('?system=WASP-69%20b');await p.waitForFunction(()=>observatory.active&&/Illustrative gas/.test(document.getElementById('obScale').textContent),null,{timeout:40000});await p.close();
+   p=await open('?system=WASP-69%20b');await until(p,'WASP-69 b outflow line',up+'&&/Illustrative gas/.test(document.getElementById("obScale").textContent)');await p.close();
 
    // The light curve names the limb law it is computed with.
-   p=await open('?system=WASP-12%20b&transit=1');await p.waitForFunction(()=>/Claret 2017 limb law/.test(document.getElementById('obScale').textContent),null,{timeout:40000});
+   p=await open('?system=WASP-12%20b&transit=1');await until(p,'WASP-12 b limb law',()=>/Claret 2017 limb law/.test(document.getElementById('obScale')?.textContent||''));
    assert.equal(await p.textContent('#uRead'),'quadratic (star)');
    await p.evaluate(()=>document.getElementById('limb').click());
-   await p.waitForFunction(()=>/uniform disk/.test(document.getElementById('obScale').textContent));assert.equal(await p.textContent('#uRead'),'uniform disk');await p.close()
+   await until(p,'uniform disk',()=>/uniform disk/.test(document.getElementById('obScale').textContent));assert.equal(await p.textContent('#uRead'),'uniform disk');await p.close()
   };
   const [one,two,,unique]=await Promise.all([film(),again(),travel(),exported()]);
   await tidy();
