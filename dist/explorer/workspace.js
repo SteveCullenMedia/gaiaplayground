@@ -181,7 +181,10 @@ window.Desk=(()=>{
  function after(save=true){
   if(save&&!restoring){
    index++;furthest=index;write(at('last'),index);
-   history.pushState({gx:index,visit},'',location.pathname+U.href(researching?{kind:'research'}:X.snapshot(false)))
+   // A view that arrives under the open spectrum viewer goes beneath it: take the viewer's entry, then cover again.
+   const under=window.Spectra?.covering();
+   history[under?'replaceState':'pushState']({gx:index,visit},'',location.pathname+U.href(researching?{kind:'research'}:X.snapshot(false)));
+   if(under)window.Spectra.cover()
   }
   paint();capture();$('changing').hidden=true
  }
@@ -429,11 +432,14 @@ window.Desk=(()=>{
  if(!history.state?.visit)history.replaceState({gx:index,visit},'',location.href);
  const restart=history.state?.gx>=0&&performance.getEntriesByType('navigation')[0]?.type==='reload';
  const saved=entry(index);
- const api={paint,before,after,research,back,move,recent,movie,flyby,constellation,target,sessions,system,offer,get researching(){return researching}};
+ const api={paint,before,after,research,back,move,recent,movie,flyby,constellation,target,sessions,system,offer,get researching(){return researching},get index(){return index}};
  queueMicrotask(()=>{
   // A reload restores the saved view in full, unless the address names a different target.
   const direct=['journey','studio','director','system','space','target'].includes(route.kind);
-  const same=saved&&U.href(saved)===location.search;
+  // The open spectrum viewer adds its own keys to the address; they do not name a different view.
+  let address=location.search;const q=new URLSearchParams(address);
+  if(q.has('spectrum')){q.delete('spectrum');q.delete('spectrumSet');address=q.size?'?'+q:''}
+  const same=saved&&U.href(saved)===address;
   if(restart&&saved&&(!direct||same))restore(saved);
   else switch(route.kind){
    case 'director':
