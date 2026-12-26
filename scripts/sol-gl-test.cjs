@@ -99,13 +99,17 @@ assert.equal(G.drift(9856.5),G.drift(9856.5));assert(G.drift(1)>0&&G.drift(1)<.0
   await gp.evaluate(()=>observatory.restore({...observatory.snapshot(),lights:false}));assert.equal(await gp.evaluate(()=>Sol.lights),false,'a saved view brings its own setting');
   assert.equal(await gp.evaluate(()=>{Sol.lights=true;const a=SolSpace.sequence({kind:'body',body:'earth'}).sol.lights;Sol.lights=false;return a===true&&SolSpace.sequence({kind:'body',body:'earth'}).sol.lights===undefined}),true,'a Studio film keeps the setting it was made with');
   // Task 074. Orbit lines cut at the edge of the canvas look like the whole lines, dashes included.
+  // The date is fixed, or the dashes fall elsewhere on every run. Above 2000 px/AU the whole line is no reference: its
+  // points lie a million pixels away, where the browser's 32-bit numbers round (up to 4 % of the ink at 20000; an error
+  // of 0.1 px in the dashes gives 11 %, and the cut line stays under 0.5 % at the scales below).
   const cut=await gp.evaluate(()=>{
+   const date=Sol.epoch;Sol.epoch=Date.UTC(2026,11,25);
    const W=640,H=480,pluto=Sol.model().planets.at(-1),at=Sol.position(pluto,0),worst=[];
-   for(const s of [6,60,400,2000,2e4]){
+   for(const s of [6,60,400,2000]){
     const [a,b]=[true,false].map(clip=>{const cv=document.createElement('canvas');cv.width=2*W;cv.height=2*H;const c=cv.getContext('2d',{willReadFrequently:true});c.setTransform(2,0,0,2,0,0);if(!clip)c.getTransform=undefined;
      for(const p of Sol.model().planets)for(const front of [false,true])Sol.path(c,p,q=>[W/2+s*(q[0]-at[0]),H/2+s*(q[1]-at[1]),q[2]],0,front,false,0);return c.getImageData(0,0,2*W,2*H).data});
     let n=0,sum=0,ink=0;for(let i=3;i<a.length;i+=4){const d=Math.abs(a[i]-b[i]);sum+=d;ink+=b[i];if(d>40)n++}worst.push([s,n,sum/ink,ink])
-   }return worst});
+   }Sol.epoch=date;return worst});
   for(const [s,n,share,ink] of cut)assert(ink>0&&n<12&&share<.02,'orbit lines at '+s+' px/AU: '+n+' pixels differ, '+(100*share).toFixed(2)+' % of the ink');
   // Zooming: each map layer is read once per size, the pixels shaded stop growing, and the budget holds with tiles in.
   requests=[];
