@@ -311,7 +311,7 @@
   },
   "mimas": {
    "layers": {
-    "enhanced": {
+    "color": {
      "source": "NASA/JPL Photojournal PIA18437, Color Maps of Mimas - 2014 (P. Schenk, LPI), 200 m per pixel (https://photojournal.jpl.nasa.gov/catalog/PIA18437)",
      "mission": "Cassini ISS",
      "licence": "Public domain (NASA media usage guidelines, https://www.nasa.gov/nasa-brand-center/images-and-media/)",
@@ -330,7 +330,7 @@
   },
   "enceladus": {
    "layers": {
-    "enhanced": {
+    "color": {
      "source": "NASA/JPL Photojournal PIA18435, Color Maps of Enceladus - 2014 (P. Schenk, LPI), 100 m per pixel (https://photojournal.jpl.nasa.gov/catalog/PIA18435)",
      "mission": "Cassini ISS",
      "licence": "Public domain (NASA media usage guidelines, https://www.nasa.gov/nasa-brand-center/images-and-media/)",
@@ -349,7 +349,7 @@
   },
   "tethys": {
    "layers": {
-    "enhanced": {
+    "color": {
      "source": "NASA/JPL Photojournal PIA18439, Color Maps of Tethys - 2014 (P. Schenk, LPI), 250 m per pixel (https://photojournal.jpl.nasa.gov/catalog/PIA18439)",
      "mission": "Cassini ISS",
      "licence": "Public domain (NASA media usage guidelines, https://www.nasa.gov/nasa-brand-center/images-and-media/)",
@@ -368,7 +368,7 @@
   },
   "dione": {
    "layers": {
-    "enhanced": {
+    "color": {
      "source": "NASA/JPL Photojournal PIA18434, Color Maps of Dione - 2014 (P. Schenk, LPI), 250 m per pixel (https://photojournal.jpl.nasa.gov/catalog/PIA18434)",
      "mission": "Cassini ISS",
      "licence": "Public domain (NASA media usage guidelines, https://www.nasa.gov/nasa-brand-center/images-and-media/)",
@@ -387,7 +387,7 @@
   },
   "rhea": {
    "layers": {
-    "enhanced": {
+    "color": {
      "source": "NASA/JPL Photojournal PIA18438, Color Maps of Rhea - 2014 (P. Schenk, LPI), 400 m per pixel (https://photojournal.jpl.nasa.gov/catalog/PIA18438)",
      "mission": "Cassini ISS",
      "licence": "Public domain (NASA media usage guidelines, https://www.nasa.gov/nasa-brand-center/images-and-media/)",
@@ -406,7 +406,7 @@
   },
   "iapetus": {
    "layers": {
-    "enhanced": {
+    "color": {
      "source": "NASA/JPL Photojournal PIA18436, Color Maps of Iapetus - 2014 (P. Schenk, LPI), 400 m per pixel (https://photojournal.jpl.nasa.gov/catalog/PIA18436)",
      "mission": "Cassini ISS",
      "licence": "Public domain (NASA media usage guidelines, https://www.nasa.gov/nasa-brand-center/images-and-media/)",

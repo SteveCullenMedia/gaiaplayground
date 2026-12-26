@@ -9,7 +9,7 @@ const FOUR_K=new Set(['earth/color','earth/night','earth/cloudday','earth/water'
 // Task 047. Hubble's maps are 721 px wide, so a 2048 file would add nothing. CC BY needs its attribution in the credit.
 const ONLY_1K=new Set(['uranus/color','neptune/color']);
 const MOONS=['mimas','enceladus','tethys','dione','rhea','iapetus'];
-const NEW=['pluto/color','charon/color','titan/infrared',...MOONS.map(m=>m+'/enhanced'),'triton/color','uranus/color','neptune/color'];
+const NEW=['pluto/color','charon/color','titan/infrared',...MOONS.map(m=>m+'/color'),'triton/color','uranus/color','neptune/color'];
 function webpSize(file){
  const b=fs.readFileSync(file);
  assert.equal(b.toString('latin1',0,4),'RIFF');assert.equal(b.toString('latin1',8,12),'WEBP');
@@ -72,8 +72,7 @@ for(const id of NEW){
 }
 for(const b of ['pluto','charon','triton','uranus','neptune'])assert(manifest.bodies[b].layers.color.noData>.1,b+' has a large unimaged area');
 assert.match(manifest.bodies.pluto.layers.color.note,/not what an eye would see/);
-// Saturn's moons are not 'color' until sol.js and inspector.js stop calling a mapped moon an illustration.
-for(const m of MOONS){assert.deepEqual(Object.keys(manifest.bodies[m].layers),['enhanced']);assert.match(manifest.bodies[m].layers.enhanced.note,/^ENHANCED colour/)}
+for(const m of MOONS)assert.match(manifest.bodies[m].layers.color.note,/^ENHANCED colour/);
 // Titan's ground is only seen in the infrared: never its default 'color' layer.
 assert.deepEqual(Object.keys(manifest.bodies.titan.layers),['infrared']);assert.match(manifest.bodies.titan.layers.infrared.note,/938 nm.*NOT what an eye would see/);
 // Bodies with no map stay null, never invented.
@@ -109,7 +108,7 @@ for(const b of ['ceres','vesta','phobos','deimos'])assert(!manifest.bodies[b],b+
  mem(null);
  assert.equal(SolMaps.tierFor('ceres',100),null);
  assert.equal(SolMaps.tierFor('uranus',3000,'color',{dpr}),1024,'only one tier');
- assert.equal(SolMaps.tierFor('dione',3000,'enhanced',{dpr}),2048);assert.equal(SolMaps.has('dione'),false,'not drawn yet');assert.equal(SolMaps.tierFor('titan',300),null,'no color layer for Titan');
+ assert.equal(SolMaps.tierFor('dione',3000,'color',{dpr}),2048);assert.equal(SolMaps.tierFor('titan',300),null,'no color layer for Titan');
  assert.equal(await SolMaps.get('titan',300),null);assert.equal(SolMaps.has('titan','infrared'),true);
  // get(): null for unknown, shared fetch, cache, upgrade, release.
  assert.equal(await SolMaps.get('ceres',300),null);

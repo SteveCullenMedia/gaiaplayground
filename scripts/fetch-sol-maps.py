@@ -37,13 +37,8 @@ def pia(n):
     return f'https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia{n[:2]}/pia{n}/PIA{n}.jpg'
 
 
-# Not 'color' on purpose: sol.js draws any 'color' layer at once, and for Saturn's moons its card still says the surface
-# is an illustration (and the inspector shows no credit). Make this 'color' in the change that fixes those two.
-MOON_LAYER = 'enhanced'
-
-
 def schenk(name, n, metres, extra=''):
-    return dict(layer=MOON_LAYER, url=pia(n), roll=True, mission='Cassini ISS',
+    return dict(url=pia(n), roll=True, mission='Cassini ISS',
                 source=f'NASA/JPL Photojournal PIA{n}, Color Maps of {name} - 2014 (P. Schenk, LPI), {metres} m per pixel '
                        f'(https://photojournal.jpl.nasa.gov/catalog/PIA{n})',
                 licence=NASA, credit=f'{name}: NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute, '

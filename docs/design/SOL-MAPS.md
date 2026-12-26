@@ -21,7 +21,7 @@ SolMaps.bodies()                   // -> string[]
 
 - `body`: lowercase id: `earth moon mars mercury venus jupiter saturn uranus neptune pluto io europa ganymede callisto mimas enceladus tethys dione rhea titan iapetus` (and `charon triton`, which Sol does not draw yet). Unknown id or no map: resolves `null` (never rejects, never throws), so `await SolMaps.get(...) ?? procedural()` is the whole fallback.
 - `sizePx`: the body's **on-screen diameter in CSS pixels** (what the camera currently shows, including the planned zoom target if you want to preload). The tier is the smallest available width >= `sizePx * PI * devicePixelRatio` (the equator of a sphere that wide spans PI*diameter pixels), then capped by device memory (below). Ask again with a larger `sizePx` to upgrade; a cached larger tier is returned for a smaller request.
-- `opts.layer`: default `'color'`. Earth also has `'cloudday'` (cloud cover, one channel, square root of opacity), `'water'` (water mask), `'relief'` (slopes) and `'night'` (city lights); the Moon has `'relief'`. Venus has only `'color'`, which is Magellan **radar**, not visible light (035 keeps its procedural cloud deck). Titan has only `'infrared'` (938 nm) and Saturn's six other mapped moons only `'enhanced'`, so sol.js draws none of them yet (below). Everything else has `'color'` only. Check `SolMaps.layers(body)`.
+- `opts.layer`: default `'color'`. Earth also has `'cloudday'` (cloud cover, one channel, square root of opacity), `'water'` (water mask), `'relief'` (slopes) and `'night'` (city lights); the Moon has `'relief'`. Venus has only `'color'`, which is Magellan **radar**, not visible light (035 keeps its procedural cloud deck). Titan has only `'infrared'` (938 nm), so nothing draws it as Titan's appearance. Everything else has `'color'` only. Check `SolMaps.layers(body)`.
 - Memory cap (task 044, rule and figures in `docs/reviews/003-performance.md` section 8): one budget for decoded maps, the renderer's copies, zoom tiles and the GL caches that report in: 192 MB where `deviceMemory` is not reported (Safari, iPad), 64/128/256/384 MB by class otherwise, 512 MB with `?detail=high`. Chosen limits, not measured ceilings. Colour maps stop at 2048 unless the device reports 8 GB or high detail is on; a one-channel GPU texture (`opts.copy` under 2 bytes a pixel) may be 4096. `opts.maxTier` lowers it further. If a size does not fit, room is made in this order: bitmaps of bodies off screen, then whole bodies off screen, longest unseen first (`onEvict(body)`, task 048), then a smaller tier, then none ("Map not loaded (memory limit)").
 - `opts.copy`: bytes per pixel of the caller's own copy (sol.js: 1 or 4 on the CPU, 4/3 or 16/3 as a GPU texture with mipmaps). `SolMaps.settle(body, layer)`: the copy is made, close the bitmap.
 - Decode: `fetch` + `createImageBitmap` (off the main thread) with an `<img>.decode()` fallback. Concurrent calls for the same file share one promise. Upload to a texture with `texImage2D(..., bitmap)` and call `bitmap.close()` only if you are done with it: `SolMaps.release()` closes every bitmap it still holds.
@@ -90,7 +90,7 @@ licences, captions, the unimaged fraction (`noData`) and a source hash are in `m
 |---|---|---|---|
 | pluto/color | Photojournal PIA11707 (New Horizons MVIC) | colour from three filters, not what an eye sees | 21.5 % |
 | charon/color | USGS WMS NEWHORIZONS_CHARON_MOSAIC | monochrome | 26.1 % |
-| mimas, enceladus, tethys, dione, rhea, iapetus /enhanced | Photojournal PIA18437, 18435, 18439, 18434, 18438, 18436 (P. Schenk) | ENHANCED colour (IR, green, UV) | 0 |
+| mimas, enceladus, tethys, dione, rhea, iapetus /color | Photojournal PIA18437, 18435, 18439, 18434, 18438, 18436 (P. Schenk) | ENHANCED colour (IR, green, UV) | 0 |
 | titan/infrared | USGS WMS CASSINI (PIA19658) | Cassini ISS 938 nm, through the haze; not VIMS | 0 |
 | triton/color | USGS WMS TRITON_VOYAGER2 (PIA18668) | orange/green/blue, contrast enhanced | 33.2 % |
 | uranus/color | Hubble OPAL 2026a, 19 Oct 2026 (doi:10.17909/T9G593) | F657N/F547M/F467M as R/G/B | 48.9 % |
@@ -105,11 +105,8 @@ licences, captions, the unimaged fraction (`noData`) and a source hash are in `m
 - **Not the USGS basemaps for Saturn's moons:** they are high-pass filtered and lose Iapetus's and Dione's dark sides.
 - **Uranus and Neptune** are 721 x 361 at source: one 1024 file, no 2048. I/F is encoded as sRGB with one common scale.
   F657N is a narrow filter in a methane-affected region, not a true red, so the colour is approximate.
-- **Saturn's moons are not switched on yet.** sol.js draws any `color` layer at once, but its caption for these moons
-  says "procedural illustration" and the inspector returns before listing map credits. To switch them on: in the script set
-  `MOON_LAYER = 'color'` and rerun it, remove the `-enhanced` files, update the names in `stamp-versions.mjs` and
-  `sol-maps-test.cjs`; in `sol.js` `caption()` say "spacecraft map (enhanced colour)" when `surface(p.id).kind==='map'`;
-  in `inspector.js` make `if(p.approx)` read `if(p.approx&&!(typeof SolMaps!=='undefined'&&SolMaps.has(p.id)))`.
+- **Saturn's moons** are drawn like any other body. Their Systems caption says "spacecraft map, enhanced colour" once the
+  map is in (sol.js `caption()`), and the inspector lists their credit (inspector.js); `sol-spine-test.cjs` checks both.
 - **Titan** is layer `infrared`, so it is never drawn as Titan's appearance. An optional surface view (like Venus radar)
   would need a hook in sol.js.
 - **Longitudes** were checked against the 0-centred USGS mosaics and named features (Herschel, Odysseus, Menrva,
