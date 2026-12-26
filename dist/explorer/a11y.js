@@ -5,6 +5,8 @@
 // scientific value of its own.
 (()=>{
  'use strict';
+ // The DOM test harnesses have no layout engine; there is nothing to do without one.
+ if(typeof getComputedStyle!=='function'||typeof MutationObserver!=='function')return;
  const $=id=>document.getElementById(id);
  const all=(q,root=document)=>[...root.querySelectorAll(q)];
  const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
