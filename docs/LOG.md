@@ -72,3 +72,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-26 11:16 UTC · task 074 Earth and Moon zoom is 0.5-6 s a frame on a real Mac (measured): find and fix · opus / high · cost $8 est · **merged** · gate pass · handoff `sessions/074.md`
 - 2026-12-26 11:52 UTC · task 065 Feature: discovery timeline · sonnet / medium · cost $4 est · **merged** · gate pass · handoff `sessions/065.md`
 - 2026-12-26 12:13 UTC · task 071 Feature: Studio formats, 4K and share card · sonnet / medium · cost $5 est · **merged** · gate pass · handoff `sessions/071.md`
+- 2026-12-26 12:51 UTC · task 072 Feature: guided first visit · sonnet / medium · cost $4 est · **merged** · gate pass · handoff `sessions/072.md`
