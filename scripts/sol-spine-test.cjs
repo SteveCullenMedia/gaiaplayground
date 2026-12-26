@@ -97,7 +97,7 @@ const audit=async([name,days,selector])=>{
   await shot('card-earth.png');
   await closeCard();
   const CAPTIONS={Sun:/sunspot number above does not set them/,Titan:/orange haze hides the ground/,Mimas:/ENHANCED colour/,Iapetus:/dark leading and bright trailing sides are real/,Mercury:/Colour enhanced/,Venus:/radar of the ground below the clouds, not visible light/,Moon:/Spacecraft mosaic/,Mars:/Processed Viking colour/,Jupiter:/December 2000/,
-   Saturn:/one day in 2011.*filled with smooth tone/,Uranus:/19 Oct 2026, not today/,Neptune:/31 Aug 2026, not today/,Pluto:/not what an eye would see/,Io:/Volcanism/,Europa:/Monochrome/,Ganymede:/Monochrome/,Callisto:/Monochrome/};
+   Saturn:/one day in 2011.*filled with smooth tone/,Uranus:/19 Oct 2026, not today/,Neptune:/31 Aug 2026, not today/,Charon:/26\.1 % of the globe was never imaged/,Triton:/33\.2 % of the globe was never imaged/,Pluto:/not what an eye would see/,Io:/Volcanism/,Europa:/Monochrome/,Ganymede:/Monochrome/,Callisto:/Monochrome/};
   const names=await p.evaluate(()=>(m=>[m.star,...m.planets,...m.moons])(Sol.model()).map(b=>b.name));
   for(const name of names){
    await p.evaluate(n=>TargetInspector.open(n),name);
@@ -117,6 +117,12 @@ const audit=async([name,days,selector])=>{
    if(id==='titan'){assert.match(text,/no surface map/);continue}
    assert.match(text,/Surface: spacecraft map \(Cassini\), enhanced colour/,id);assert.doesNotMatch(text,/procedural illustration/,id)
   }
+  // Task 060: Titan's infrared view is off by default, toggles from the Systems card and says what it is.
+  const ir=await p.evaluate(async()=>{Sol.infrared=true;Sol.want('titan',200);await Sol.ready('titan');const on={caption:Sol.caption({id:'titan'}),kind:Sol.surface('titan').kind};Sol.infrared=false;return {on,off:Sol.surface('titan').kind}});
+  assert.match(ir.on.caption,/INFRARED map \(938 nm/);assert.equal(ir.on.kind,'map');assert.equal(ir.off,'illustration');
+  const outer=await p.evaluate(async()=>{const out={};for(const id of ['pluto','uranus','neptune','charon','triton']){Sol.want(id,200);await Sol.ready(id);out[id]=Sol.caption({id})}return out});
+  assert.match(outer.pluto,/July 2015.*21\.5 % was never imaged/);assert.match(outer.uranus,/Hubble telescope map.*19 Oct 2026.*48\.9 % was never imaged/);
+  assert.match(outer.neptune,/Hubble telescope map.*31 Aug 2026.*14\.6 % was never imaged/);assert.match(outer.charon,/monochrome.*26\.1 %/);assert.match(outer.triton,/Voyager 2.*33\.2 %/);
   await p.evaluate(()=>TargetInspector.open('Solar System'));
   const overview=await p.evaluate(()=>document.querySelector('#targetInspector .sol-card').textContent);
   assert.match(overview,/8 planets/);assert.match(overview,/IAU WGCCRE 2015/);assert.match(overview,/Titan.*Mean-element approximation, not an ephemeris/);
