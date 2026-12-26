@@ -13,14 +13,6 @@ async function scan(){
  let out;const self={postMessage:d=>{out=d}};
  vm.runInNewContext(read('decode.js'),{self,Blob,Response,DecompressionStream});
  const host=new Map(hosts.filter(h=>h.v).map(h=>[h.id,h])),round=(x,k)=>+x.toFixed(k);
- // Earth's orbit normal in J2000 ecliptic axes at a calendar year (Astronomy Engine, Earth-Moon barycentre).
- const eps=23.4392911*D;
- const normal=year=>{
-  const days=(year-2000)*365.25,[a,b]=[0,20].map(x=>A.HelioVector(A.Body.EMB,new A.AstroTime(days+x)));
-  const n=[a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x],m=Math.hypot(...n),[x,y,z]=n.map(v=>v/m);
-  return [x,Math.cos(eps)*y+Math.sin(eps)*z,-Math.sin(eps)*y+Math.cos(eps)*z]
- };
- const moving=[-5000,5000].map(t=>({t,n:normal(Z.EPOCH+t),fixed:0,moving:0,both:0}));
  const rows=[],rv0={now:0,ever:0},sine=Math.sin(Z.HALF*D);
  let start=0,scanned=0;
  for(const {path:url,n} of tiers.flatMap(t=>t.parts)){
@@ -44,22 +36,18 @@ async function scan(){
    const radial=(vel[0]*p[0]+vel[1]*p[1]+vel[2]*p[2])/(d*d),flat=Z.windows(p,vel.map((x,j)=>x-radial*p[j]));
    if(flat.length)rv0.ever++;
    if(Z.inside(flat,0))rv0.now++;
-   for(const m of moving){
-    const e=Z.ecliptic(Z.at(p,vel,m.t)),fixed=Math.abs(e[2])<=sine*Math.hypot(...e);
-    const tilted=Math.abs(e[0]*m.n[0]+e[1]*m.n[1]+e[2]*m.n[2])<=sine*Math.hypot(...e);
-    m.fixed+=fixed;m.moving+=tilted;m.both+=fixed&&tilted
-   }
-   if(spans.length)rows.push([start+i,id,names[start+i]||0,...p,...vel,round(rv,3),round(s[k+10]*.001,3),round(s[k+11]*.001,3),s[k+12]&65535])
+   if(spans.length||Z.windowsMoving(p,vel).length)rows.push([start+i,id,names[start+i]||0,...p,...vel,round(rv,3),round(s[k+10]*.001,3),round(s[k+11]*.001,3),s[k+12]&65535])
   }
   start+=n
  }
  assert.equal(start,1e6);
- const tilt=n=>round(Math.acos(Math.min(1,n[2]))/D,3);
- return {meta:{scanned,rv0,moving:moving.map(m=>({t:m.t,tilt:tilt(m.n),fixed:m.fixed,moving:m.moving,both:m.both}))},rows}
+ return {meta:{scanned,rv0},rows}
 }
 const block=data=>'/*<etz-data>*/{"meta":'+JSON.stringify(data.meta)+',"rows":[\n'+data.rows.map(r=>JSON.stringify(r)).join(',\n')+'\n]}/*</etz-data>*/';
 const marked=/\/\*<etz-data>\*\/[\s\S]*?\/\*<\/etz-data>\*\//;
 
+const REF=[[-2982.5,[.0014179625081125822,-.4083852610473454,.9128085604011484]],[2000,[0,-.397776969112606,.9174821430652418]],
+ [2017.5,[.000003591409605248574,-.39774053742018045,.9174979372618816]],[7017.5,[.003227697703553024,-.38815231219045104,.9215895857206401]]];
 // A point given in J2000 ecliptic coordinates (pc), in the app's Galactic frame.
 function galactic([x,y,z]){
  const e=23.4392911*D,q=[x,Math.cos(e)*y-Math.sin(e)*z,Math.sin(e)*y+Math.cos(e)*z];
@@ -112,6 +100,26 @@ async function main(){
    if(Math.abs(lat-.264)>1e-6)assert.equal(Z.inside(got,t),lat<.264,'star '+n+' at '+t)
   }
  }
+ // Moving ecliptic (Vondrak et al. 2011): reference vectors from ERFA eraLtpecl (pyerfa), J2000 mean equatorial.
+ for(const [epoch,want] of REF)Z.pole(epoch).forEach((x,i)=>close(x,want[i],1e-12,'ecliptic pole '+epoch));
+ // Independent check: Astronomy Engine's orbit of the Earth-Moon barycentre. Its shortened planet series is built
+ // for recent centuries and drifts from Vondrak's model (0.15 degrees by 5,000 years), so only within 1,000 years.
+ const eps=23.4392911*D;
+ for(const t of [-1000,0,1000]){
+  const days=(Z.EPOCH+t-2000)*365.25,[a,b]=[0,20].map(x=>A.HelioVector(A.Body.EMB,new A.AstroTime(days+x)));
+  const n=[a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x],m=Math.hypot(...n);
+  close(Math.acos(Math.min(1,Z.pole(Z.EPOCH+t).reduce((s,x,i)=>s+x*n[i]/m,0)))/D,0,.02,'agrees with Astronomy Engine at '+t)
+ }
+ close(Math.acos(Z.pole(Z.EPOCH+5000)[1]*-Math.sin(eps)+Z.pole(Z.EPOCH+5000)[2]*Math.cos(eps))/D,.6275,.001,'tilt after 5,000 yr');
+ // Stepping through time agrees with the moving-plane intervals.
+ for(let n=0;n<200;n++){
+  const q=sky(rnd()*720,rnd()*2.6,2+Math.abs(rnd())*60),w=[rnd()*120,rnd()*120,rnd()*120],got=Z.windowsMoving(q,w);
+  for(let t=-5000;t<=5000;t+=130){
+   const [x,y,z]=Z.eclipticOfDate(Z.at(q,w,t),t),lat=Math.abs(Math.atan2(z,Math.hypot(x,y))/D);
+   if(Math.abs(lat-.264)>1e-5)assert.equal(Z.inside(got,t),lat<.264,'moving star '+n+' at '+t)
+  }
+ }
+
  // Transit: depth and duration from real radii, computed.
  close(Z.depth()*1e6,(6378.1/695700)**2*1e6,1e-9,'depth');close(Z.depth()*1e6,84.05,.05,'about 84 ppm');
  const mid=Z.transit(0,102.95+90);
@@ -142,7 +150,17 @@ async function main(){
  const planets=JSON.parse(read('planets.json'));
  for(const s of list.filter(s=>s.host&&s.spans.length&&!Object.hasOwn(Z.PAPER.hosts,s.host)))assert.ok(s.planets.every(n=>planets[n].discovery>2021),s.host);
  const c=Z.counts(list,0);
- assert.equal(c.ever,data.rows.length,'every snapshot star is in the zone at some time');
+ const m=Z.counts(list,0,true);
+ assert.equal(list.filter(s=>s.sample&&(s.spans.length||s.mspans.length)).length,data.rows.length,'every snapshot star is in one of the zones at some time');
+ assert.ok(c.ever<data.rows.length&&m.ever<data.rows.length);
+ // The plane of 2017.5 is 8 arcseconds from J2000, so the two nearly agree at the catalog epoch and not at the ends.
+ assert.ok(Math.abs(m.now-c.now)<c.now*.05,JSON.stringify({c,m}));
+ for(const t of [-5000,5000]){
+  const fixed=Z.counts(list,t).now,moving=Z.counts(list,t,true).now,both=list.filter(s=>s.sample&&Z.inside(s.spans,t)&&Z.inside(s.mspans,t)).length;
+  assert.ok(both<fixed/2&&both<moving/2,'the planes part: '+[t,fixed,moving,both]);
+  console.log('etz-test: year',t,JSON.stringify({fixed,moving,both}))
+ }
+ console.log('etz-test: fixed',JSON.stringify(c),'\netz-test: moving',JSON.stringify(m));
  assert.ok(c.now<Z.PAPER.now&&c.now>500&&c.restricted<c.now&&c.ever===c.now+c.past+c.future,JSON.stringify(c));
  console.log('etz-test: ok',JSON.stringify({scanned:data.meta.scanned,...c,hosts:list.filter(s=>s.host&&s.spans.length).map(s=>s.host)}))
 }
