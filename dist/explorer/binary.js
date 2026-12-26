@@ -156,7 +156,7 @@ const Binary=(()=>{
    if(!r)return {body,xy:[0,0]};
    const v=relative(r.rec,r.rec.T+days);
    // Rotate the sky-frame relative orbit back into its own plane.
-   const g=geometry(r.rec),inPlane=-v[2]/g.si||0;
+   const g=geometry(r.rec),inPlane=v[2]/g.si||0;
    return {body,xy:[v[0]*r.k,inPlane*r.k]}
   })
  }
@@ -202,7 +202,7 @@ const Binary=(()=>{
   if(near.length>1&&text){
    c.save();c.globalAlpha=alpha*.85;c.font='13px Inter';c.textAlign='left';c.fillStyle='#a0d6db';
    const rec=of(host.name);
-   c.fillText('Two suns: measured binary period, eccentricity and mass ratio ('+(rec?.cite||'').split(' · ')[0]+') · phase and sizes illustrative',34,84,w-68);
+   c.fillText('Two suns: measured binary period, eccentricity and mass ratio ('+(rec?.cite||'').split(' · ')[0]+') · Illustration: phase and sizes',34,84,w-68);
    c.restore()
   }
   return true

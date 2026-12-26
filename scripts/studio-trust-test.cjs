@@ -151,8 +151,8 @@ const setTitles=(page,on)=>page.evaluate(on=>{const b=document.getElementById('c
   check(r.end.calls.some(s=>/NASA Exoplanet Archive/.test(s)),'documentary: closing card lists the NASA Exoplanet Archive');
   r=await film('TESS documentary',async()=>{await page.evaluate(async()=>{await cinema.documentary('GJ 436 b',1650)})},.8);
   const mid=await frame(page,.8),early=await frame(page,.2);
-  check(/^Observed: TESS/.test(mid.tag)&&!/^Observed/.test(early.tag),'TESS film: tag says "Observed: TESS" only in the observed segment ("'+mid.tag+'" / "'+early.tag+'")');
-  check(mid.calls.some(s=>/Transit model: NASA Exoplanet Archive/.test(s)),'TESS film: NASA Exoplanet Archive credit is on the observed-flux frames');
+  check(/^Measured: TESS/.test(mid.tag)&&!/^Measured/.test(early.tag),'TESS film: tag says "Measured: TESS" only in the measured segment ("'+mid.tag+'" / "'+early.tag+'")');
+  check(mid.calls.some(s=>/Derived transit: NASA Exoplanet Archive/.test(s)),'TESS film: NASA Exoplanet Archive credit is on the observed-flux frames');
   check(r.end.calls.some(s=>/TESS photometry/.test(s))&&r.end.calls.some(s=>/NASA Exoplanet Archive/.test(s))&&r.end.calls.some(s=>/17909\/t9-nmc8-f686/.test(s)),'TESS film: closing card lists TESS/MAST and the Exoplanet Archive with DOIs');
   r=await film('star flyby',async()=>{await page.evaluate(async()=>{let cut=null;for(const key of [1,2,3,4,5,100,500]){cut=await FlightStory.create({catalog:'hyg',key}).catch(()=>null);if(cut)break}cinema.openProject(cut)})},.5);
   check(r.end.calls.some(s=>/HYG 4\.1/.test(s)),'star flyby: closing card lists HYG 4.1');

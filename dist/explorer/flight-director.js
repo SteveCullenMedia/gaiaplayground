@@ -165,10 +165,10 @@ const FlightDirector=(()=>{
    const x=w*.054,y=h*.83;
    c.fillStyle='#f5fbff';c.font='bold 32px Inter, sans-serif';c.fillText(film.shots[s.i].caption||(s.star?s.model.star.name:s.p.name),x,y,w-2*x);
    c.font='17px Inter, sans-serif';c.fillStyle='#9cf1df';
-   const subtitle=s.earth?'Modeled transit from Earth':s.star?'Simulated stellar activity':s.rings?'Hypothetical ring system':s.model.star.name+'  ·  Artist’s interpretation';
+   const subtitle=s.earth?'Derived transit from Earth  ·  Illustration: star surface':s.star?'Illustration: stellar activity':s.rings?'Hypothesis: ring system':s.model.star.name+'  ·  Illustration';
    c.fillText(subtitle,x,y+29,w-2*x)
   }
-  c.font='12px Inter, sans-serif';c.fillStyle='#cedce9';c.fillText('NASA Exoplanet Archive  ·  Illustrated system',w*.054,h-43,w*.89);
+  c.font='12px Inter, sans-serif';c.fillStyle='#cedce9';c.fillText('NASA Exoplanet Archive  ·  Illustration of the system',w*.054,h-43,w*.89);
   c.restore()
  }
  function fade(c,w,h,film,t){
