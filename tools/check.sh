@@ -28,6 +28,20 @@ tools/golden.sh >/tmp/gaia-golden.log 2>&1; rc=$?
 if [ "$rc" = 77 ] && [ "${ALLOW_NO_GOLDEN:-0}" = 1 ]; then cat /tmp/gaia-golden.log; echo "CHECK_WARN: golden suite skipped (ALLOW_NO_GOLDEN=1), visible regressions are NOT guarded in this run"
 elif [ "$rc" = 77 ]; then cat /tmp/gaia-golden.log; fail "golden suite could not run (Playwright/Chromium not found). Cloud sessions have them preinstalled; set ALLOW_NO_GOLDEN=1 only where they truly are not"
 elif [ "$rc" != 0 ]; then tail -40 /tmp/gaia-golden.log; fail "tools/golden.sh (diff PNGs are in /tmp/golden-diff)"; fi
+# Feature tests that neither this file nor orbit-test.mjs names (a task that landed without wiring its own, such as
+# timeline-test or galaxy-test) still run here. BASE_URL serves dist/ for the ones with browser checks.
+extra=""
+for t in scripts/*-test.cjs; do grep -qE "[/'\"]$(basename "$t")" tools/check.sh scripts/orbit-test.mjs || extra="$extra $t"; done
+if [ -n "$extra" ]; then
+  port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')
+  python3 -m http.server "$port" --bind 127.0.0.1 --directory dist >/dev/null 2>&1 & server=$!
+  trap 'kill $server 2>/dev/null' EXIT
+  sleep 1
+  for t in $extra; do
+    echo "check: $t"
+    BASE_URL="http://127.0.0.1:$port" node "$t" >/tmp/gaia-extra.log 2>&1 || { tail -30 /tmp/gaia-extra.log; fail "$(basename "$t")"; }
+  done
+fi
 # DOM harnesses need linkedom and @napi-rs/canvas (pinned, test-only, never in the repo). When they are not resolvable,
 # install them once into a cache outside the repository and put it on NODE_PATH. Only an install failure (offline) skips.
 DEPS="${TMPDIR:-/tmp}/gaia-testdeps"

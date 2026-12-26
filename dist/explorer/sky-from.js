@@ -669,21 +669,27 @@ const SkyFrom=window.SkyFrom=(()=>{
   return {type:'sky',at:SpaceEphemeris.today(host),az:null,alt:null,fov:70,stand:'day',ground:true}
  }
  const prepared=new Map(),loadingWorlds=new Map();
- const starsReady=()=>!!(typeof visibility==='undefined'||visibility.bright)&&!(typeof previewStars!=='undefined'&&previewStars);
+ // A catalog or a world that cannot load must not leave Play waiting for ever: it settles as failed, the frame says so,
+ // and the next filmReady tries again.
+ let starsFailed=false;
+ const starsReady=()=>starsFailed||!!(typeof visibility==='undefined'||visibility.bright)&&!(typeof previewStars!=='undefined'&&previewStars);
  const isSettled=film=>starsReady()&&worlds(film).every(w=>prepared.has(w));
- // Never rejects: a world that cannot load stays a dark frame with its reason, the same every time.
+ // Never rejects.
  async function filmReady(film){
   if(!has(film))return;
+  starsFailed=false;
   try{
    if(typeof Explorer!=='undefined')await Explorer.ready();
    await Tours.ready();
    for(const name of new Set(worlds(film))){
+    if(prepared.get(name)?.error)prepared.delete(name);
     if(prepared.has(name))continue;
-    if(!loadingWorlds.has(name))loadingWorlds.set(name,prepare(name).then(base=>prepared.set(name,base)).finally(()=>loadingWorlds.delete(name)));
+    if(!loadingWorlds.has(name))loadingWorlds.set(name,prepare(name).catch(e=>({error:e.message})).then(base=>prepared.set(name,base)).finally(()=>loadingWorlds.delete(name)));
     await loadingWorlds.get(name)
    }
-   await loadStars()
   }catch(e){console.warn(e)}
+  await loadStars().catch(e=>console.warn(e));
+  if(!starsReady())starsFailed=true;
   if(typeof dirty!=='undefined')dirty=true
  }
  const CREDIT_STARS='Stars: Gaia DR4 (ESA/Gaia/DPAC), HYG 4.1 (CC BY-SA 4.0)';
@@ -702,9 +708,9 @@ const SkyFrom=window.SkyFrom=(()=>{
  function render(c,w,h,film,t,titles,seconds=film.duration||20){
   const q=shotAt(film,t);if(!q)return false;
   const base=prepared.get(q.world),x=w*.054;
-  if(!base||!starsReady()){
+  if(!base||base.error||!starsReady()){
    c.fillStyle='#02040c';c.fillRect(0,0,w,h);
-   c.fillStyle='#cedce9';c.font='17px Inter, sans-serif';c.fillText('Loading the sky from '+q.world+'…',x,h/2,w-2*x);
+   c.fillStyle='#cedce9';c.font='17px Inter, sans-serif';c.fillText(base?.error?'No sky from '+q.world+': '+base.error:'Loading the sky from '+q.world+'…',x,h/2,w-2*x);
    return false
   }
   const shot=q.shot,keep=S,ease=q.u*q.u*(3-2*q.u);

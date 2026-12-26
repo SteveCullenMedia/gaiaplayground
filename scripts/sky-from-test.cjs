@@ -197,4 +197,11 @@ async function films(browser,base,errors){
  await p.close();
  console.log('OK · sky films: saved look and date, frames repeat, two identical exports (180 frames), shot list, Solar System sky')
 }
-module.exports=chromium?browserChecks():Promise.resolve();
+// A star catalog that cannot load must settle the film (Play would otherwise wait and retry for ever).
+async function offline(){
+ ctx.visibility={bright:null,loadBright:()=>Promise.reject(Error('offline (expected in this test)'))};ctx.Tours={ready:()=>Promise.resolve()};
+ assert.ok(!S.isSettled(solFilm));await S.filmReady(solFilm);assert.ok(S.isSettled(solFilm),'settles without the catalog');
+ delete ctx.visibility;delete ctx.Tours;
+ console.log('OK · sky film settles when the star catalog cannot load')
+}
+module.exports=offline().then(()=>chromium?browserChecks():null);
