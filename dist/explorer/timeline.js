@@ -261,7 +261,7 @@ const Timeline=(()=>{
   const milestone=el('p',{class:'tlKey',id:'tlMilestone'});
   const canvas=el('canvas',{id:'tlMap',width:720,height:360,role:'img',hidden:'','aria-label':'All-sky map of the planet hosts known by the chosen year'});
   const pick=el('div',{id:'tlPick'}),system=el('div',{id:'tlSystem'});
-  const film=el('button',{type:'button',id:'tlFilm'},'Make a film in Studio');
+  const film=el('button',{type:'button',id:'tlFilm'},'Film the timeline');
   const atlas=el('button',{type:'button',id:'tlAtlas','aria-pressed':'false','aria-controls':'tlMap'},'All-sky map');
   const note_=el('p',{id:'tlNote'});
   root.append(el('div',{class:'tlHead'},year,count,close),el('div',{class:'tlScrub'},play,range),methods,marks,milestone,system,canvas,pick,el('div',{class:'tlRow'},film,atlas),note_);
