@@ -100,6 +100,13 @@ observatory=(()=>{
   else if(e.key===' '&&!e.target.matches('button,select,input')){e.preventDefault();scene.play();needsDraw=true}
  });
  const fmt=x=>Number(x.toPrecision(4)).toLocaleString('en-US',{maximumSignificantDigits:4});
+ // The shared distance rule (inspector.js), with its source; harnesses without it read the archive value.
+ // Whether this body's surface is a spacecraft map, loaded yet or not: a map is only fetched once its disc is drawn.
+ // Venus's map is radar, not what is drawn unless it is switched on; a map that failed or was refused is not claimed.
+ const solMapped=id=>{const s=Sol.surface(id);if(s.kind==='map')return true;
+  if(s.missing||id==='venus'||typeof SolMaps==='undefined'||typeof ExplorerURL!=='undefined'&&ExplorerURL.launch.params.get('maps')==='0')return false;
+  return !!SolMaps.has?.(id)};
+ const distanceText=h=>typeof StarDistance==='function'&&StarDistance(h)?.text||fmt(h.d)+' ly · archive distance';
  let solar=false,starNote=null,starSeconds=0,effects=true,catalog,local,host,model,body,running=false,days=0,speed=1,rotation=0,tilt=0,zoom=1,view=0,labels=true,band=false,follow=false,hits=[];
  // Sol (task 035) takes its positions from the astro.js ephemeris; every other system from Orbits.
  const pos=(p,d)=>model?.sol?Sol.position(p,d):Orbits.position(p,d);
@@ -266,7 +273,7 @@ observatory=(()=>{
   }
   if(view===3)refreshSight(changed);
   else if(model.sol)put('obMeta','Our Solar System · '+Sol.dateLabel(days)+(body?.approx?' · mean-element position':' · real ephemeris'));
-  else put('obMeta',(Math.hypot(...host.p)*3.26156).toFixed(1)+' ly from the Sun · '+host.planets.length+' confirmed planet'+(host.planets.length===1?'':'s')+(ringsOn?' · Hypothetical rings':''));
+  else put('obMeta',distanceText(host)+' · '+host.planets.length+' confirmed planet'+(host.planets.length===1?'':'s')+(ringsOn?' · Hypothetical rings':''));
  }
  $('sysRings').onclick=()=>{ringsOn=!ringsOn;select(body);showPanel(false)};
  $('sysEye').onclick=()=>{if(view!==3)setView(3);showPanel(false)};
@@ -492,7 +499,7 @@ observatory=(()=>{
   $('sysSpeed').value=speed;
   // Our own system opens on today's date and holds it: play is one tap.
   running=!h.sol&&!!model.cycle&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  put('obName',h.sol?'Solar System':hostName(h));put('obMeta',h.sol?'Our Solar System':fmt(h.d)+' ly (archive) · '+h.planets.length+' confirmed planet'+(h.planets.length===1?'':'s'));
+  put('obName',h.sol?'Solar System':hostName(h));put('obMeta',h.sol?'Our Solar System':distanceText(h)+' · '+h.planets.length+' confirmed planet'+(h.planets.length===1?'':'s'));
   $('sysQuery').value='';$('sysMatches').hidden=true;$('sysBodies').replaceChildren();
   for(const p of [model.star,...model.planets,...(model.moons||[])]){
    const b=document.createElement('button');b.textContent=p.sol?p.name:p.star?(pair?'Star A':'Star'):p.name.split(' ').at(-1);
@@ -788,7 +795,7 @@ observatory=(()=>{
   const bar=10**Math.floor(Math.log10(115/s)),length=bar*s;
   c.fillStyle='#adcedc';c.fillRect(19,h-53,length,1);c.fillRect(19,h-56,1,7);c.fillRect(19+length,h-56,1,7);
   textLine(fmt(bar)+' AU',length+27,h-49,'#c6d6e6','left',12);
-  if(model.sol){put('obScale',(view===1?'True radii (measured)':'Bodies enlarged')+' · '+(Sol.surface(body.star?'earth':body.id).kind==='map'?'spacecraft maps':'illustrative surfaces')+' · measured poles'+(hidden?' · '+hidden.name+' is in front, not drawn':''));return}
+  if(model.sol){put('obScale',(view===1?'True radii (measured)':'Bodies enlarged')+' · '+(solMapped(body.star?'earth':body.id)?'spacecraft maps':'illustrative surfaces')+' · measured poles'+(hidden?' · '+hidden.name+' is in front, not drawn':''));return}
   const escape=!body.star&&PlanetPhysics.profile(body).mode;
   put('obScale',(view===1?'True radii where known':'Bodies enlarged')+(pair?' · Two stars, measured binary orbit':'')+
    (escape==='possible'?' · Possible escape: hypothesis, not detected, no gas drawn · Illustrative surfaces':effects&&escape?' · Illustrative '+(escape.startsWith('dust')?'dust':'gas'):' · Illustrative surfaces'))

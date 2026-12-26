@@ -1,5 +1,13 @@
 'use strict';
 // The same target and provenance appear in Research, Systems and Studio.
+// One distance per catalog host, the one the scene is drawn with, so the chip, host card, search hits and Systems
+// header agree. Hosts with a Gaia velocity (h.v) have a Gaia position; the others sit at the archive's distance.
+function StarDistance(h){
+ const gaia=!!h.v&&Array.isArray(h.p),ly=Array.isArray(h.p)?Math.hypot(...h.p)*3.26156:h.d;
+ if(!(Number.isFinite(ly)&&ly>0))return null;
+ const short=gaia?'Gaia parallax':'archive distance';
+ return {ly,short,source:gaia?'Gaia parallax distance, J2017.5':'NASA Exoplanet Archive distance',text:ly.toFixed(1)+' ly · '+short}
+}
 const TargetInspector=(()=>{
  let pending,token=0;
  const make=(tag,t)=>{const e=document.createElement(tag);if(t!=null)e.textContent=t;return e};
@@ -10,7 +18,7 @@ const TargetInspector=(()=>{
  // Reading notes for what the GPU planet renderer draws (planet-gl.js), shown in
  // the planet's Inspector in the Measured values style. Collapsed; a planet with
  // no cited note gets no panel. A note without a citation is never shown.
- const TAGS={observed:['Observed','Measured for this planet and published.'],inferred:['Derived','Calculated from measured quantities or a published model, with assumptions stated in the note.'],illustrative:['Illustration','Artistic. It never changes a measured value.']};
+ const TAGS={observed:['Measured','Measured for this planet and published.'],inferred:['Derived','Calculated from measured quantities or a published model, with assumptions stated in the note.'],illustrative:['Illustration','Artistic. It never changes a measured value.']};
  const cls=(tag,c,t)=>{const e=make(tag,t);e.className=c;return e};
  // Which renderer draws what a panel describes. Escaping gas and dust tails are
  // drawn on the CPU path too (planet-physics.js); the other notes need the GPU
@@ -38,7 +46,7 @@ const TargetInspector=(()=>{
    const who=cls('span','hp-k',n.credit);
    tags.append(badge,a);v.append(who,tags);row.append(k,v);body.append(row)
   }
-  body.append(cls('p','hp-note',drawnBy(planet,notes)+' Observed, Derived and Illustration are labelled per note. The transit chart and light curve are not changed by any of them.'));
+  body.append(cls('p','hp-note',drawnBy(planet,notes)+' Measured, Derived and Illustration are labelled per note. The transit chart and light curve are not changed by any of them.'));
   return [box]
  }
  // ---- Our Solar System (task 037) --------------------------------------------------------------------------
@@ -47,12 +55,17 @@ const TargetInspector=(()=>{
  const BADGE={measured:['Measured','observed','Published measurement or published model from the cited source.'],derived:['Derived','derived','Calculated from measured quantities or an ephemeris.'],illustration:['Illustration','illustrative','Artistic. It never changes a measured value.']};
  // One line per shipped map layer (docs/design/SOL-MAPS.md). A layer without a line shows its manifest note.
  const MONO='Monochrome albedo mosaic. Polar gaps are filled with smooth tone, which is not data.';
- const LAYERS={'earth/color':['measured','Cloud-free spacecraft mosaic of surface reflectance.'],'earth/night':['measured','City lights composite. The faint continent shading in the product is not light.'],'earth/clouds':['illustration','Clouds are an art-directed composite, not the weather of any real day.'],
-  'moon/color':['measured','Spacecraft mosaic. Exposure and white balance were adjusted by the source.'],'mars/color':['measured','Processed Viking colour, not a single true-colour photograph.'],
+ const LAYERS={'earth/color':['measured','Cloud-free spacecraft mosaic of surface reflectance for July 2004.'],
+  'earth/cloudday':[['measured','derived'],'Observed VIIRS imagery of one day, 22 September 2026. The cloud cover is DERIVED from one real day, not today, by comparing it with clear views; none is shown over polar ice. Its slow drift is illustrative.'],
+  'earth/water':['measured','Land and water mask (MODIS MOD44W). It only decides where the modelled Sun glint can appear.'],
+  'earth/relief':['derived','Slopes derived from an elevation model (NOAA NCEI), not exaggerated.'],
+  'earth/night':['measured','City lights composite observed by the DMSP satellites, a year’s average; NASA’s page for it does not state the year. The faint continent shading is not light. Off by default, brightened when on.'],
+  'moon/color':['measured','Spacecraft mosaic. Exposure and white balance were adjusted by the source.'],'moon/relief':['derived','Slopes derived from LRO laser altimeter elevation, not exaggerated.'],
+  'mars/color':['measured','Processed Viking colour, not a single true-colour photograph.'],
   'mercury/color':['measured','Colour enhanced: real colour differences are exaggerated. Mercury is close to grey-brown.'],'venus/color':['measured','Magellan radar of the ground below the clouds, not visible light. Gaps in coverage are filled with smooth tone.'],
   'jupiter/color':['measured','Cloud pattern from the Cassini flyby of December 2000, not today’s.'],'io/color':['measured','Composite of 1979–2001 images. Volcanism changes the surface.'],
   'europa/color':['measured',MONO],'ganymede/color':['measured',MONO],'callisto/color':['measured',MONO]};
- const LAYER_NAMES={color:'Surface map',night:'Night lights map',clouds:'Cloud layer'};
+ const LAYER_NAMES={color:'Surface map',night:'City lights map',cloudday:'Clouds of one day',water:'Water mask',relief:'Relief'};
  // 'Sol', 'Sun', 'Solar System' or a body name -> the name used on screen ('Sun', 'Earth', 'Solar System'), else null.
  function solName(name){
   if(typeof Sol==='undefined'||!name)return null;
@@ -99,9 +112,11 @@ const TargetInspector=(()=>{
   }
   for(const layer of layers){
    const [tag,note]=LAYERS[p.id+'/'+layer]||['measured',SolMaps.info(p.id,layer)?.note||''];
-   solRow(box,LAYER_NAMES[layer]||layer,'',[tag]);
+   solRow(box,LAYER_NAMES[layer]||layer,'',[tag].flat());
    box.append(cls('p','hp-note',note),cls('p','hp-credit','Credit: '+SolMaps.credit(p.id,layer)))
   }
+  // Not a map: the air is calculated while drawing.
+  if(p.id==='earth'){solRow(box,'Atmosphere (model)','',['derived']);box.append(cls('p','hp-note','Calculated single scattering with an assumed haze, not photographed. Sun glint on water is modelled too.'))}
  }
  function solCard(name){
   const card=cls('article','hp-panel sol-card'),body=cls('div','hp-body'),buttons=cls('div','sol-bodies'),model=Sol.model(),days=solDays();
@@ -194,8 +209,9 @@ const TargetInspector=(()=>{
     if(host)heading.textContent=host.name;
     if(star.id)pair('Gaia source',star.id);
     if(star.temp)pair('Temperature',value(star.temp,'K',0));
-    const distance=star.d??(source?.x!=null?Math.hypot(source.x,source.y,source.z)*3.26156:null);
-    if(distance)pair('Distance',value(distance,'ly',2));
+    const far=host&&StarDistance(host);
+    const distance=far?far.ly:star.d??(source?.x!=null?Math.hypot(source.x,source.y,source.z)*3.26156:null);
+    if(distance)pair(far?far.short==='archive distance'?'Archive distance':'Gaia parallax distance, J2017.5':'Distance',value(distance,'ly',1));
     if(star.rv!=null)pair('Radial velocity',value(star.rv,'km/s',2));
     if(source?.mag!=null||source?.g!=null)pair('G magnitude',value(source.mag??source.g,'mag'));
     if(source?.l!=null)pair('Galactic ℓ / b',value(source.l,'°',5)+' / '+value(source.b,'°',5));

@@ -199,11 +199,11 @@ const Activity=(()=>{
   }
   c.stroke();
   if(side>0&&r>=44){
-   // On-canvas label so stills and films carry "model" with the lines.
+   // On-canvas label so stills and films carry the evidence word with the lines.
    c.globalCompositeOperation='source-over';
    c.font='500 '+Math.round(Math.min(14,Math.max(10,r*.12)))+'px Inter, system-ui';c.textAlign='center';
    c.fillStyle='rgba(190,232,255,.92)';
-   c.textBaseline='top';c.fillText('Magnetic field · model'+(f.measured?' · ZDI dipole '+f.dipole+' G, '+f.tilt+'° tilt':''),0,r*1.08+6)
+   c.textBaseline='top';c.fillText(f.measured?'Derived: magnetic field · ZDI dipole '+f.dipole+' G, '+f.tilt+'° tilt':'Illustration: magnetic field',0,r*1.08+6)
   }
   c.restore()
  }

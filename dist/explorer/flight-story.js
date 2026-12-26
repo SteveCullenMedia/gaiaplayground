@@ -113,7 +113,7 @@ const FlightStory=(()=>{
     c.font='bold 27px Inter,system-ui';c.fillText(point.name,46,h-123,w-92);
     c.font='17px Inter,system-ui';c.fillStyle='#bae8e5';
     c.fillText(kind.regime==='pulsar'?'Neutron star  ·  Marker, not to scale':kind.regime==='unknown'?'Temperature unknown  ·  Neutral placeholder disk  ·  Radius enlarged':
-     (point.temp?Math.round(point.temp).toLocaleString('en-US')+' K  ·  ':kind.tempEstimated?'Colour from B−V  ·  ':'')+'Illustrated surface  ·  Radius enlarged',46,h-93,w-92)
+     (point.temp?Math.round(point.temp).toLocaleString('en-US')+' K  ·  ':kind.tempEstimated?'Colour from B−V  ·  ':'')+'Illustration: surface  ·  Radius enlarged',46,h-93,w-92)
    }
   }
   if(point.ref.catalog==='hyg'){

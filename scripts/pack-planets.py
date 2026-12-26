@@ -1,4 +1,5 @@
 """Rebuild the local system supplement from two NASA PSCompPars CSV exports.
+Then run scripts/pack-vmag.py, which adds sy_vmag.
 Pass planet.csv then refs.csv, in the column orders below, via the command line.
 https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+...+from+pscomppars&format=csv
 """
