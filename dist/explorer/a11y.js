@@ -60,7 +60,8 @@
   skyFrom:'Sky from another world',begin:'Where to first',galaxy:'Galaxy locator',deck:'Explorer navigation',layers:'Map layers'};
  // Buttons whose on/off state is shown only by the "active" class.
  const PRESSED='#light,#density,#confirmed,#candidate,#orbitAll,#starModes button,#fx button';
- const CURRENT='#destinations button,#worktabs button,nav a#sky,nav a#local';
+ // The workspace tabs set their own aria-current (and are styled by it), so they are not listed.
+ const CURRENT='#destinations button,nav a#sky,nav a#local';
  const managed=new WeakSet();
  function names(){
   for(const [id,name] of Object.entries(NAMES)){const n=$(id);if(n&&name&&!n.hasAttribute('aria-label'))n.setAttribute('aria-label',name)}
@@ -79,7 +80,9 @@
   for(const n of research?[]:all(PRESSED)){if(!managed.has(n)){if(n.hasAttribute('aria-pressed'))continue;managed.add(n)}attr(n,'aria-pressed',String(n.classList.contains('active')))}
   for(const n of all(CURRENT)){
    const on=n.classList.contains('active')||n.classList.contains('on');
-   if(on)attr(n,'aria-current','page');else if(n.getAttribute('aria-current')==='page')n.removeAttribute('aria-current')
+   // Only ever remove what this file added.
+   if(on&&!n.hasAttribute('aria-current')){n.setAttribute('aria-current','page');managed.add(n)}
+   else if(!on&&managed.has(n)){n.removeAttribute('aria-current');managed.delete(n)}
   }
   const layers=$('layers');if(layers)attr($('collapse'),'aria-expanded',String(!layers.classList.contains('closed')));
   // Research's night buttons: the accessible name must contain the visible text (WCAG 2.5.3).
@@ -200,7 +203,8 @@
    skip('Skip to the view',()=>[$('csStage'),$('obCanvas'),$('space')].find(shown)?.focus()),
    skip('Read about this view',()=>{about.focus()})];
   // Before the deck, so they are the first two Tab stops. <base href="/"> makes "#..." links leave the page, hence buttons by script.
-  const wrap=el('nav',{},...links);wrap.setAttribute('aria-label','Skip links');document.body.prepend(wrap)
+  // Not a <nav> element: the shells style that tag, which would give the hidden links a visible box.
+  const wrap=el('div',{},...links);wrap.setAttribute('role','navigation');wrap.setAttribute('aria-label','Skip links');document.body.prepend(wrap)
  }
  function describe(){
   const s=scene(),next=s.view+(s.target?'. '+s.target:'');
