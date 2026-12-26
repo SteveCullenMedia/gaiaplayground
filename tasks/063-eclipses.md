@@ -1,7 +1,7 @@
 ---
 id: 063
 title: Feature: solar and lunar eclipses
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
