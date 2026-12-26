@@ -45,4 +45,20 @@ else
   tail -5 /tmp/gaia-testdeps.log 2>/dev/null
   echo "CHECK_WARN: explorer-dom and research-dom skipped (could not install linkedom 0.18.12 and @napi-rs/canvas 0.1.100 into $DEPS)"
 fi
+# Accessibility audit (task 070): axe-core over Explorer and Research plus keyboard checks, about a minute.
+# axe-core is pinned and test-only, installed next to the DOM harness modules; only an install failure skips.
+AXE="$DEPS/axe/node_modules/axe-core/axe.min.js"
+[ -f "$AXE" ] || npm install --no-save --no-audit --no-fund --no-package-lock --prefix "$DEPS/axe" axe-core@4.14.1 >/tmp/gaia-axe-install.log 2>&1
+if [ -f "$AXE" ]; then
+  PORT=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
+  python3 -m http.server "$PORT" --bind 127.0.0.1 --directory dist >/dev/null 2>&1 &
+  SERVER=$!
+  trap 'kill $SERVER 2>/dev/null' EXIT
+  for _ in $(seq 1 50); do curl -sf "http://127.0.0.1:$PORT/explorer/" >/dev/null && break; sleep 0.1; done
+  AXE="$AXE" BASE_URL="http://127.0.0.1:$PORT" node scripts/a11y-audit.cjs >/tmp/gaia-a11y.log 2>&1 || { grep -v '^ok' /tmp/gaia-a11y.log | tail -20; fail "a11y-audit.cjs"; }
+  kill $SERVER 2>/dev/null
+else
+  tail -5 /tmp/gaia-axe-install.log 2>/dev/null
+  echo "CHECK_WARN: accessibility audit skipped (could not install axe-core 4.14.1 into $DEPS/axe)"
+fi
 echo "CHECK_OK"

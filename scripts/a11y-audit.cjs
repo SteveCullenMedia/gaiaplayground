@@ -1,5 +1,5 @@
 // Task 070: accessibility audit and keyboard smoke test for Explorer and Research (headless Chromium, not a device).
-// Test-only: axe-core is not in the repo. Install it in a temp dir and point AXE at it:
+// Test-only: axe-core is not in the repo. tools/check.sh installs it in a temp dir and runs this; by hand:
 //   npm install --prefix /tmp/gaia-axe axe-core@4.14.1
 //   python3 -m http.server 8765 --bind 127.0.0.1 --directory dist
 //   AXE=/tmp/gaia-axe/node_modules/axe-core/axe.min.js node scripts/a11y-audit.cjs
@@ -29,7 +29,8 @@ const check=(ok,what)=>{console.log((ok?'ok   ':'FAIL ')+what);if(!ok)failed++};
  };
  if(AXE){
   let total=0;
-  for(const [name,url,after] of states){
+  // Three pages at a time keeps the audit near a minute; the keyboard checks below run alone.
+  const audit=async([name,url,after])=>{
    const page=await open(url);if(after){await after(page);await page.waitForTimeout(1500)}
    const found=[];
    for(const frame of page.frames()){
@@ -40,7 +41,8 @@ const check=(ok,what)=>{console.log((ok?'ok   ':'FAIL ')+what);if(!ok)failed++};
    }
    check(!found.length&&!page.errors.length,'axe '+name+' '+[...found,...page.errors].join(' | '));total+=found.length;
    await page.context().close()
-  }
+  };
+  for(let i=0;i<states.length;i+=3)await Promise.all(states.slice(i,i+3).map(audit));
   console.log('axe rule violations: '+total)
  }else console.log('AXE not set: keyboard checks only');
 
