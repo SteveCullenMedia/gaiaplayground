@@ -1,5 +1,5 @@
 # 076 handedness-test clock-dependent failure
-status: open
+status: done
 model: opus
 effort: high
 budget_usd: 3
