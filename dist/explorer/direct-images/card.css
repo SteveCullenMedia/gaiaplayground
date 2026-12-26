@@ -1,0 +1,12 @@
+/* Direct-image card (direct-images.js) on the Object details dialog. Reuses the .hp-panel tokens. */
+#targetInspector .di-card .di-head{display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px}
+#targetInspector .di-card .di-head b{color:#b8fff4;font-size:15px}
+.di-card .di-wait{padding:0 14px 12px}
+.di-figure{margin:0;background:#000;border:1px solid #85bad536;border-radius:12px;overflow:hidden}
+.di-figure img{display:block;width:100%;height:auto}
+.di-scale{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px 0;background:#06101e}
+/* The bar's width is a fraction of the picture, so the picture and this row must be equally wide. */
+.di-scale .di-bar{flex:0 0 auto;height:3px;background:#f2f6fc;border-radius:2px;margin:0 2px 0 8px}
+#targetInspector .di-scale .di-bar-text{color:#f2f6fc;font-size:12px}
+.di-card .di-au{display:flex;flex-basis:100%;justify-content:flex-end;gap:6px;align-items:baseline}
+#targetInspector .di-card a.di-link{display:inline;min-height:0;padding:0;background:none;border:0;border-radius:0;color:#98ecd9;font:inherit;text-decoration:underline;text-underline-offset:3px;white-space:normal}

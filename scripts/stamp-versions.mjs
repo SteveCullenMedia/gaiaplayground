@@ -20,6 +20,7 @@ const OFFLINE=[
  '/decode.js',
  ...['windows-0.json','windows-1.json','tess.json','targets.json','field-index.json','fields.bin','example.csv'].map(f=>'/explorer/research/'+f),
  '/explorer/sol/manifest.json',...['callisto-color','earth-cloudday','earth-color','earth-night','earth-relief','earth-water','europa-color','ganymede-color','io-color','jupiter-color','mars-color','mercury-color','moon-color','moon-relief','saturn-color','venus-color','charon-color','dione-color','enceladus-color','iapetus-color','mimas-color','neptune-color','pluto-color','rhea-color','tethys-color','titan-infrared','triton-color','uranus-color'].map(f=>'/explorer/sol/'+f+'-1024.webp'),
+ '/explorer/direct-images/index.json',...['2MASS-J12073346-3932539','51-Eri','AF-Lep','HD-95086','HR-8799','PDS-70','TWA-7','TYC-8998-760-1','bet-Pic','eps-Ind-A'].map(f=>'/explorer/direct-images/'+f+'.jpg'),
  '/explorer/host-params-hosts.json','/explorer/host-params-planets.json','/explorer/limb-darkening.json',
  '/Inter_400Regular.ttf','/Inter_700Bold.ttf','/cullen-studios-logo-white.svg','/cullen-studios-mark-white.svg',
  '/low.jpg','/light-4k.jpg','/count-thumb.jpg','/light.jpg','/count.jpg','/sky.bin','/atlas.json','/hosts7.json','/planets.json','/discovery.json',
