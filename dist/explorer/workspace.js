@@ -254,7 +254,7 @@ window.Desk=(()=>{
    await visibility.loadBright();
    const h=visibility.bright?.find(s=>s.name==='Sirius');if(!h)throw Error();
    visibility.restore({enabled:true,band:'V',limit:first.enabled&&first.band==='V'?first.limit:6,origin:{name:h.name,p:h.p.slice(),v:h.v.slice(),h:h.h}});
-   put('sirius','Observe from Sirius');
+   put('sirius','See the sky from Sirius');
   }catch{put('sirius','Retry Sirius');note('Bright-star supplement unavailable. Reconnect to try again.')}
  };
  function welcome(){ $('layers').classList.add('closed');$('begin').hidden=false }
