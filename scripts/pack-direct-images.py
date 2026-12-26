@@ -9,7 +9,7 @@ index.json. Needs Pillow (pack time only; nothing new ships). Only CC BY 4.0 rel
 Angular scale: the releases mostly give no scale, so it is DERIVED here from a published star-planet separation
 and the positions in the picture: `star` and each planet `at` were read off the source image (pixels) and the planet
 positions are refined to a brightness centroid. With several planets the scale is the mean and `scaleSpread` is half the
-range, relative. eps Ind uses the publisher's stated field of view instead. See sessions/062.md.
+range, relative (51 Eri is set to 8 %: the publisher's star symbol sits about 5 px off on the companion HR 8799 picture). eps Ind uses the publisher's stated field of view instead. See sessions/062.md.
 """
 import hashlib, io, json, math, pathlib, sys, urllib.request
 from PIL import Image
@@ -33,11 +33,11 @@ SYSTEMS = [
       colour='Colours are assigned to infrared filters: blue 4.1 µm, green 4.3 µm, red 4.6 µm. The star symbol and labels are the publisher’s.',
       orient=None, offsets=True, planets=[
    P('b', (89, 280), off(1.616, .531), 13, '2023', BALMER), P('c', (399, 217), off(-.291, .911), 4, '2023', BALMER),
-   P('d', (447, 418), off(-.61, -.348), 8, '2023', BALMER), P('e', (397, 304), off(-.226, .332), 15, '2023', BALMER)]),
+   P('d', (447, 418), off(-.61, -.348), 7, '2023', BALMER), P('e', (397, 304), off(-.226, .332), 15, '2023', BALMER)]),
  dict(host='51 Eri', id='weic2504b', pub=WEBB, instrument='James Webb Space Telescope, NIRCam coronagraph', epoch='2023 (Oct-Nov)',
       credit='NASA, ESA, CSA, STScI, W. Balmer (JHU), L. Pueyo (STScI), M. Perrin (STScI)', star=(355, 350),
       colour='Red is 4.1 µm infrared light. The star symbol and label are the publisher’s; faint blobs are left-over starlight and noise.',
-      orient=None, offsets=True, planets=[P('b', (290, 370), off(.286, -.099), 10, '2023', BALMER)]),
+      orient=None, offsets=True, spread=.08, planets=[P('b', (290, 370), off(.286, -.099), 10, '2023', BALMER)]),
  dict(host='bet Pic', id='eso2609a', pub=ESO, instrument='Very Large Telescope, ERIS', epoch='3 December 2025', crop=(300, 0, 1300, 1000),
       credit='ESO/B. Sutlieff, M. Bonse et al.', star=(800, 500),
       colour='False colour for brightness in infrared (L′) light. The horizontal band is the edge-on debris disc. Star symbol and arrow are ESO’s.',
@@ -45,14 +45,14 @@ SYSTEMS = [
    P('d', (1139, 499), 1127, 4, '3 December 2025', doi('10.3847/2041-8213/ae80a0')), P('b', (645, 505))]),
  dict(host='HD 95086', id='eso1324a', pub=ESO, instrument='Very Large Telescope, NACO', epoch='January 2012',
       credit='ESO/J. Rameau', star=(822, 630),
-      colour='False colour, infrared (L′) light, starlight removed. The star mark and blue circle (size of Neptune’s orbit) are ESO’s; use the scale bar for distances.',
+      colour='False colour, infrared (L′) light, starlight removed. The star mark and blue circle are ESO’s. ESO captions the circle as the size of Neptune’s orbit (30 AU across the radius), but on this card’s scale its radius is about 36 AU: read distances from the scale bar.',
       orient='North up, east left.', planets=[P('b', (648, 957), 624, 7, 'January 2012', doi('10.1088/2041-8205/772/2/L15'))]),
  dict(host='TYC 8998-760-1', id='eso2011a', pub=ESO, instrument='Very Large Telescope, SPHERE coronagraph', epoch='16 February 2020',
       credit='ESO/Bohn et al.', star=(193, 198),
       colour='False colour, near-infrared. The rings around the star (top left) are optical artefacts.',
       orient='North up, east left.', planets=[
    P('b', (490, 673), 1708, 3, '16 February 2020', doi('10.3847/2041-8213/aba27e')),
-   P('c', (920, 1027), 3380, 1, '16 February 2020', doi('10.3847/2041-8213/aba27e'))]),
+   P('c', (920, 1027), 3380, 6, '16 February 2020', doi('10.3847/2041-8213/aba27e'))]),
  dict(host='PDS 70', id='eso1821a', pub=ESO, instrument='Very Large Telescope, SPHERE coronagraph', epoch='(night not stated by ESO; released July 2018)',
       credit='ESO/A. Müller et al.', star=(992, 822),
       colour='False colour, near-infrared. The black disc is the coronagraph mask. The ring is the dusty disc around the young star.',
@@ -60,7 +60,7 @@ SYSTEMS = [
    P('b', (1167, 932), 192, 8, '24 February 2018', doi('10.1051/0004-6361/201833584'))]),
  dict(host='AF Lep', id='potw2308a', pub=ESO, instrument='Very Large Telescope, SPHERE', epoch='2022 (one of two teams’ pictures)',
       crop=(2096, 80, 4095, 2079), credit='ESO/Mesa, De Rosa et al.', star=(3115, 1087),
-      colour='False colour, near-infrared. Right-hand panel only; ESO’s caption does not say which team made which panel. The black disc and star mark are ESO’s.',
+      colour='False colour, near-infrared. Right-hand panel only; ESO’s caption does not say which team made which panel. The separation below is De Rosa and colleagues’ measurement; Mesa and colleagues (arXiv:2302.06213) measured 0.332″ to 0.335″. The black disc and star mark are ESO’s.',
       orient=None, planets=[P('b', (2498, 908), 339, 6, '20 October 2022', doi('10.1051/0004-6361/202345877'))]),
  dict(host='2MASS J12073346-3932539', id='26a_big-vlt', pub=ESO, instrument='Very Large Telescope, NACO', epoch='27 April 2004',
       credit='ESO', star=(1163, 1064),
@@ -68,13 +68,13 @@ SYSTEMS = [
       orient='North up, east left.', planets=[P('b', (378, 1639), 772, 4, '27 April 2004', doi('10.1051/0004-6361:200500116'))]),
  dict(host='TWA 7', id='weic2512', pub=WEBB, instrument='James Webb Space Telescope, MIRI, with the disc from VLT SPHERE', epoch='21 June 2024 (MIRI)',
       credit='ESA/Webb, NASA, CSA, A.M. Lagrange, M. Zamani (ESA/Webb)', star=(930, 920),
-      colour='Orange is one mid-infrared band (MIRI); blue is the disc from a separate VLT SPHERE observation. The fainter orange spot far left is a background star. Star mark is the publisher’s.',
+      colour='Orange is one mid-infrared band (MIRI); blue is the disc from a separate VLT SPHERE observation. The discovery paper calls the planet the best explanation for its source, and the fainter orange spot far left a background star. Star mark is the publisher’s.',
       orient='North up, east left.', offsets=True, planets=[P('b', (1117, 752), off(-1.10, 1.01), 30, '21 June 2024', doi('10.1038/s41586-025-09150-4'))]),
  dict(host='eps Ind A', id='weic2421a', pub=WEBB, instrument='James Webb Space Telescope, MIRI coronagraph', epoch='3 July 2023',
       credit='ESA/Webb, NASA, CSA, STScI, E. Matthews (Max Planck Institute for Astronomy)', star=(1079, 1082),
       colour='Blue is 10.6 µm and orange 15.5 µm mid-infrared light. The dashed circle and star mark are the publisher’s.',
       orient='North is 72.7° left of up (publisher).', fov=18.6,
-      planets=[P('b', (628, 1250), source=doi('10.1038/s41586-024-07837-8'))]),
+      planets=[P('b', (628, 1250), 4114, 10, '3 July 2023', doi('10.1038/s41586-024-07837-8'))]),
 ]
 
 def centroid(im, at, r):
@@ -107,7 +107,7 @@ def main():
         if s.get('fov'): per_arcsec, spread = im.width / s['fov'], .02
         else:
             per_arcsec = sum(scales) / len(scales)
-            spread = max(.05, (max(scales) - min(scales)) / 2 / per_arcsec)
+            spread = s.get('spread') or max(.05, (max(scales) - min(scales)) / 2 / per_arcsec)
         out = im.crop(crop); out.thumbnail((MAX, MAX), Image.LANCZOS)
         buf = io.BytesIO(); out.save(buf, 'JPEG', quality=82, optimize=True, progressive=True)
         file = s['host'].replace(' ', '-') + '.jpg'; (OUT / file).write_bytes(buf.getvalue())

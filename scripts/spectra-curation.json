@@ -67,7 +67,7 @@
    {"name": "MIRI LRS, eclipse 1", "paper": "inglis2024", "files": ["3.11185_5533_1"],
     "reading": "The authors combine two eclipses (this is the first). They report water, hydrogen sulfide and a dip at 8.7 µm that small quartz (SiO₂) cloud grains can explain. Their models do not fit well beyond 9 µm.",
     "finds": [["H₂O", "detected", "", [[6.5]]], ["SiO₂ clouds", "detected", "6 to 7σ over other models", [[8.7]]], ["H₂S", "detected", "", []]]}]},
-  "K2-18 b": {"note": "These molecule claims are disputed. Other teams analysing the same kind of data reach weaker conclusions, linked below.",
+  "K2-18 b": {"note": "These molecule claims are disputed. Other teams analysing the same kind of data reach weaker conclusions, linked below. None of these results shows that there is life.",
    "sets": [
    {"name": "NIRSpec G395H", "paper": "madhusudhan2023", "files": ["3.11793_5255_1"],
     "reading": "The authors report methane and carbon dioxide, find no ammonia, and say the mix is consistent with an ocean under a hydrogen-rich atmosphere. They call dimethyl sulfide (DMS) a potential sign only.",
@@ -78,23 +78,24 @@
     "finds": [["CH₄", "detected", "5σ", []], ["CO₂", "detected", "3σ, at longer wavelengths", []], ["DMS", "tentative", "potential sign", []]],
     "dissent": [["schmidt2025", "A reanalysis with several pipelines confirms methane (about 4σ) but finds no reliable evidence for CO₂ or DMS."]]},
    {"name": "MIRI LRS", "paper": "madhusudhan2025", "files": ["3.11793_5638_1"],
-    "reading": "The authors report 3σ evidence for dimethyl sulfide (DMS) and/or dimethyl disulfide (DMDS), and say more observations are needed. This is not evidence that there is life.",
+    "reading": "The authors report 3σ evidence for dimethyl sulfide (DMS) and/or dimethyl disulfide (DMDS). They say more observations are needed, and more work on whether these gases can form without life.",
     "finds": [["DMS / DMDS", "tentative", "3σ", [[6.8, 8], [9.8], [10.5]]]],
     "dissent": [["taylor2025", "A test of the same points finds no strong statistical evidence for any spectral feature."]]}]},
   "TRAPPIST-1 b": {"sets": [
    {"name": "MIRI eclipses", "paper": "ducrot2025", "files": ["3.11876_5572_1"],
-    "reading": "Two heat measurements, at 12.8 and 15 µm. The authors find two explanations that fit: a bare rock with a fresh surface, or, with caveats, a thick carbon dioxide atmosphere with hazes. Two points cannot settle it.",
+    "reading": "Two heat measurements, at 12.8 and 15 µm. The authors find two explanations that fit: a bare rock with a fresh surface, or, with caveats, a thick carbon dioxide atmosphere with hazes. They call the bare rock physically more plausible, and say whether there is an atmosphere is still open.",
     "finds": []},
    {"name": "NIRSpec PRISM transit", "paper": "rathcke2025", "files": ["3.11876_5704_1"],
-    "reading": "The authors find that features shared by planets b and c come from spots and bright patches on the star, not from the planets, and use b to correct c.",
-    "finds": [["Stellar spots and faculae", "detected", "from the star, not the planet", []]]}]},
-  "TRAPPIST-1 c": {"sets": [
+    "reading": "The authors find matching features for planets b and c and take them to come from spots and bright patches on the star, which assumes both are bare rocks or have only thin air. They use b to correct c.",
+    "finds": [["Stellar spots and faculae", "detected", "attributed to the star", []]]}]},
+  "TRAPPIST-1 c": {"note": "The Archive table does not say which processing step the transit points are.",
+   "sets": [
    {"name": "MIRI eclipse", "paper": "zieba2023", "files": ["3.11877_5196_1"],
     "reading": "One heat measurement at 15 µm (dayside brightness temperature 380 ± 31 K). The authors say it disfavours a thick carbon dioxide atmosphere; a thin atmosphere or bare rock fits.",
     "finds": [["Thick CO₂ atmosphere", "notseen", "disfavoured", []]]},
    {"name": "NIRSpec PRISM transit", "paper": "rathcke2025", "files": ["3.11877_5704_2"],
-    "reading": "The authors find that this planet’s transit spectrum is shaped by the star’s surface and correct it using planet b. The Archive table does not say which processing step these points are.",
-    "finds": [["Stellar spots and faculae", "detected", "from the star, not the planet", []]]}]},
+    "reading": "The authors take this planet’s transit features to come from the star’s surface, assuming b and c are bare rocks or have only thin air, and correct them using planet b.",
+    "finds": [["Stellar spots and faculae", "detected", "attributed to the star", []]]}]},
   "TRAPPIST-1 e": {"note": "The star’s spots change these spectra from visit to visit.",
    "sets": [
    {"name": "NIRSpec PRISM, visit 1", "paper": "espinoza2025", "files": ["3.11990_5756_1"], "set": "e"},
@@ -102,9 +103,9 @@
    {"name": "NIRSpec PRISM, visit 3", "paper": "espinoza2025", "files": ["3.11990_5756_3"], "set": "e"},
    {"name": "NIRSpec PRISM, visit 4", "paper": "espinoza2025", "files": ["3.11990_5756_4"], "set": "e"}],
    "shared": {"e": {
-    "reading": "The authors find strong contamination from the star. After allowing for it, they rule out a cloudy atmosphere made mostly of hydrogen (above 3σ). A companion study finds no strong evidence for or against any other atmosphere.",
+    "reading": "The authors find strong contamination from the star. After allowing for it, they rule out a cloudy atmosphere made mostly of hydrogen (above 3σ). A companion study finds no strong evidence for or against an atmosphere.",
     "finds": [["Stellar contamination", "detected", "from the star, not the planet", []], ["Cloudy H₂ atmosphere", "notseen", "ruled out, more than 3σ", []]],
-    "dissent": [["glidden2025", "Companion study: a bare rock and a nitrogen-rich atmosphere both fit; CO₂-rich atmospheres are weakly disfavoured."]]}}},
+    "dissent": [["glidden2025", "Companion study: a bare rock and a nitrogen-rich atmosphere both fit, though neither explains every feature; CO₂-rich atmospheres are weakly disfavoured."]]}}},
   "LHS 475 b": {"sets": [
    {"name": "NIRSpec G395H", "paper": "lustigyaeger2023", "files": ["3.13814_5239_4"],
     "reading": "The authors report a featureless spectrum. It rules out a hydrogen-rich or cloudless pure-methane atmosphere, but cannot tell high clouds, a thin atmosphere and no atmosphere apart.",
@@ -112,21 +113,21 @@
   "WASP-17 b": {"sets": [
    {"name": "MIRI LRS", "paper": "grant2023", "files": ["3.11446_5275_2"],
     "reading": "The authors identify extra absorption at 8.6 µm as clouds of tiny quartz (SiO₂) crystals, and find less water than expected.",
-    "finds": [["SiO₂ clouds", "detected", "3.5 to 4.2σ over no clouds", [[8.6]]]]},
+    "finds": [["SiO₂ clouds", "detected", "3.5 to 4.2σ over no clouds, 2.6σ over a generic haze", [[8.6]]]]},
    {"name": "NIRISS SOSS, R=100", "paper": "louie2025", "files": ["3.11446_5567_2"],
-    "reading": "The authors report several water features and more water than the Sun’s mix would give, evidence for H⁻ opacity, and a potassium abundance.",
+    "reading": "The authors report several water features and more water than the Sun’s mix would give, evidence for H⁻ opacity (not expected if the gas were in chemical balance), and a potassium abundance.",
     "finds": [["H₂O", "detected", "several bands", []], ["H⁻", "detected", "5.1σ", []], ["K", "constrained", "abundance estimated", []]]}]},
   "WASP-107 b": {"sets": [
    {"name": "MIRI LRS", "paper": "dyrek2024", "files": ["3.12045_5285_1"],
     "reading": "The authors report two sulphur dioxide bands, silicate clouds and water, and no methane.",
-    "finds": [["SO₂", "detected", "9σ", [[7.35], [8.69]]], ["Silicate clouds", "detected", "about 7σ", [[10]]], ["H₂O", "detected", "about 12σ", []], ["CH₄", "notseen", "", []]]},
+    "finds": [["SO₂", "detected", "9σ", [[7.35], [8.69]]], ["Silicate clouds", "detected", "about 7σ over simpler clouds", [[10]]], ["H₂O", "detected", "about 12σ", []], ["CH₄", "notseen", "", []]]},
    {"name": "NIRSpec G395H", "paper": "sing2024", "files": ["3.12045_5452_1"],
     "reading": "The authors report sulphur dioxide, methane, water, carbon dioxide and carbon monoxide. The small amount of methane points to strong vertical mixing and a warm interior.",
     "finds": [["CO₂", "detected", "", [[4.3]]], ["SO₂", "detected", "5.5σ", [[4.0]]], ["CH₄", "detected", "4.2σ", [[3.32]]], ["CO", "detected", "4σ", [[4.5, 5.0]]], ["H₂O", "detected", "slope at short wavelengths", []]]}]},
   "GJ 1214 b": {"sets": [
    {"name": "MIRI dayside", "paper": "kempton2023", "files": ["3.10969_5145_1"],
     "reading": "From the planet’s own heat the authors report absorption beyond 3σ, most likely water, under a thick reflective layer of cloud or haze.",
-    "finds": [["H₂O", "tentative", "most likely cause, above 3σ", []]]},
+    "finds": [["H₂O", "tentative", "likeliest cause of features seen above 3σ", []]]},
    {"name": "MIRI transit", "paper": "kempton2023", "files": ["3.10969_5145_2"],
     "reading": "The authors describe this transit spectrum as flat across the instrument’s range.",
     "finds": []},
@@ -136,11 +137,11 @@
   "55 Cnc e": {"note": "The planet’s eclipse depth changes strongly between visits, so one visit may not be typical.",
    "sets": [
    {"name": "NIRCam eclipse", "paper": "hu2024", "files": ["3.10924_5378_2"],
-    "reading": "The authors argue for an atmosphere rich in carbon dioxide or carbon monoxide, fed by a magma ocean, rather than bare rock vapour.",
-    "finds": [["CO₂ or CO", "tentative", "", [[4, 5]]]],
+    "reading": "The authors argue for an atmosphere likely rich in carbon dioxide or carbon monoxide, which a magma ocean could supply, rather than a thin vapour of rock.",
+    "finds": [["CO₂ or CO", "tentative", "above 2σ with both instruments", [[4, 5]]]],
     "dissent": [["patel2024", "Five other eclipses vary from no detection to strong: different visits favour different atmospheres, and some fit a flat line."]]},
    {"name": "MIRI eclipse", "paper": "hu2024", "files": ["3.10924_5378_1"],
-    "reading": "The authors see no clear molecular features in this mid-infrared part.",
+    "reading": "The authors find the planet’s heat at these wavelengths far too weak for a bare lava surface under a thin rock vapour, and infer a thicker atmosphere that carries heat around the planet.",
     "finds": [],
     "dissent": [["patel2024", "Five other eclipses vary from no detection to strong: different visits favour different atmospheres, and some fit a flat line."]]}]},
   "WASP-43 b": {"sets": [
@@ -156,7 +157,7 @@
     "finds": [["CH₄", "detected", "more than 6σ", [[3.3]]]]}]},
   "LHS 1140 b": {"sets": [
    {"name": "NIRISS SOSS", "paper": "cadieux2024", "files": ["3.12019_5422_1"],
-    "reading": "The authors find the main signal comes from bright patches on the star. What remains hints at a nitrogen-rich atmosphere; hydrogen-rich ones are ruled out.",
+    "reading": "The authors find the main signal comes from bright patches on the star. What remains hints at a nitrogen-rich atmosphere. Hydrogen-rich ones are ruled out, leaving either no air or, more likely, a heavier atmosphere.",
     "finds": [["Stellar faculae", "detected", "5.8σ, from the star", []], ["N₂ scattering", "tentative", "2.3σ", []], ["H₂-rich atmosphere", "notseen", "ruled out", []]]},
    {"name": "NIRSpec G235H", "paper": "damiano2024", "files": ["3.12019_5435_1"], "set": "d"},
    {"name": "NIRSpec G395H", "paper": "damiano2024", "files": ["3.12019_5435_2"], "set": "d"}],
@@ -175,13 +176,13 @@
    {"name": "NIRSpec transit", "paper": "moran2023", "files": ["3.12681_5146_1"],
     "reading": "The authors find the spectrum departs from a flat line (2.2 to 3.3σ): either a water-rich atmosphere or water in cool spots on the star. These data cannot tell which.",
     "finds": [["H₂O (planet or starspots)", "tentative", "", [[2.8]]]],
-    "dissent": [["mansfield2024", "Later eclipses disagree with a water-rich atmosphere and point to the star as the source."]]},
+    "dissent": [["mansfield2024", "Later eclipses are inconsistent with a water-rich atmosphere and suggest the star shaped these points."]]},
    {"name": "MIRI eclipse", "paper": "mansfield2024", "files": ["3.12681_5500_2"],
-    "reading": "The authors find no clear features and say the planet is most likely airless.",
+    "reading": "The authors find no clear features. They say the planet is most likely airless, though a thin atmosphere with very little water or carbon dioxide also fits.",
     "finds": []}]},
   "WASP-121 b": {"sets": [
    {"name": "NIRSpec G395H transit", "paper": "gapp2025", "files": ["3.11900_5699_1"],
-    "reading": "The authors report silicon monoxide, water and carbon monoxide, and water broken apart by heat on the dayside.",
+    "reading": "The authors detect silicon monoxide, say water and carbon monoxide are apparent too, and find evidence that heat breaks apart water and hydrogen on the dayside.",
     "finds": [["SiO", "detected", "5.2σ", [[4.0, 4.3]]], ["CO", "detected", "", [[4.3, 5.1]]], ["H₂O", "detected", "", []]]}]},
   "GJ 436 b": {"sets": [
    {"name": "NIRCam F322W2 eclipse", "paper": "mukherjee2025", "files": ["3.10974_5610_1"], "set": "m"},
@@ -199,29 +200,29 @@
    {"name": "MIRI LRS dayside", "paper": "schlawin2024w", "files": ["3.11714_5471_4"], "set": "w"}],
    "shared": {"w": {
     "reading": "The authors report water, carbon dioxide and carbon monoxide absorption and no strong methane, and say aerosols are needed to fit the spectrum.",
-    "finds": [["H₂O", "detected", "", [[2.8], [6.7, 8.0]]], ["CO₂", "detected", "", [[4.3]]], ["CO", "detected", "", [[4.7]]], ["CH₄", "notseen", "", [[3.3], [7.7]]]]}}},
+    "finds": [["H₂O", "detected", "", [[2.8], [6.7, 8.0]]], ["CO₂", "detected", "", [[4.3]]], ["CO", "detected", "", [[4.7]]], ["CH₄", "notseen", "no strong features", [[3.3], [7.7]]]]}}},
   "HAT-P-26 b": {"sets": [
    {"name": "NIRSpec G395H", "paper": "gressier2025", "files": ["3.11010_5775_1"],
     "reading": "The authors report water, carbon dioxide and sulphur dioxide, with marginal signs of hydrogen sulfide and carbon monoxide, and about 10 times solar heavy elements.",
-    "finds": [["CO₂", "detected", "ln B = 85.6", [[2.7, 3.0], [4.2, 4.6]]], ["SO₂", "detected", "ln B = 13.5", [[4.05]]], ["H₂O", "detected", "ln B = 4.1", []], ["H₂S, CO", "tentative", "marginal", []]]}]},
+    "finds": [["CO₂", "detected", "ln B = 85.6", [[2.7, 3.0], [4.2, 4.6]]], ["SO₂", "detected", "ln B = 13.5", [[4.05]]], ["H₂O", "detected", "ln B = 4.1", []], ["H₂S, CO", "tentative", "marginal, ln B below 0.5", []]]}]},
   "HAT-P-11 b": {"sets": [
    {"name": "Hubble WFC3", "paper": "fraine2014", "files": ["3.9_3640_2"],
     "reading": "The authors report water absorption at 1.4 µm, which means the upper atmosphere is mostly clear and rich in hydrogen.",
     "finds": [["H₂O", "detected", "", [[1.4]]]]}]},
   "WASP-12 b": {"sets": [
    {"name": "Hubble WFC3", "paper": "kreidberg2015", "files": ["3.11441_3677_1"],
-    "reading": "The authors report strong evidence for water. Their fits do not settle the planet’s carbon-to-oxygen ratio.",
+    "reading": "The authors report strong evidence for water. One kind of fit still allows a carbon-rich atmosphere; a second, which assumes chemical equilibrium, rules that out at more than 3σ.",
     "finds": [["H₂O", "detected", "7σ", [[1.4]]]]}]},
   "WASP-76 b": {"sets": [
    {"name": "Hubble WFC3 transit", "paper": "edwards2020", "files": ["3.11846_4623_2"],
     "reading": "After correcting for a faint companion star, the authors keep a strong water feature and no longer find titanium or vanadium oxide in transit.",
     "finds": [["H₂O", "detected", "", [[1.4]]]]},
    {"name": "Hubble WFC3 eclipse", "paper": "edwards2020", "files": ["3.11846_4623_1"],
-    "reading": "In the planet’s own light the authors find signs of titanium oxide, air that gets hotter with height, and water.",
-    "finds": [["TiO", "tentative", "to be confirmed", []], ["H₂O", "detected", "", []]]}]},
+    "reading": "In the planet’s own light the authors find signs of titanium oxide, of air that gets hotter with height, and of water. They say the titanium oxide still needs confirming.",
+    "finds": [["TiO", "tentative", "to be confirmed", []], ["H₂O", "tentative", "suggested by their fit", []]]}]},
   "KELT-9 b": {"sets": [
    {"name": "Hubble WFC3 eclipse", "paper": "changeat2021", "files": ["3.12026_5210_1"],
-    "reading": "The authors find a simple blackbody fits poorly and prefer metal oxides and hydrides with H⁻, using Spitzer and TESS data as well.",
+    "reading": "The authors find a simple blackbody fits poorly and prefer metal oxides and hydrides with H⁻, using Spitzer and TESS data as well. With the Hubble points alone, only titanium and vanadium oxides were needed.",
     "finds": [["TiO, VO, FeH, H⁻", "tentative", "best-fitting model", []]],
     "dissent": [["jacobs2022", "Another analysis of a Hubble eclipse finds that H⁻ shapes the spectrum, and notes that high-resolution measurements dispute the titanium oxide one of its fits needs."]]}]}
  }

@@ -149,7 +149,7 @@ const MilkyWay=window.MilkyWay=(()=>{
   }
   return sampled={key,pts:new Float32Array(out)}
  }
- const reachLy=()=>tiers[tier].reach||tiers[tier].radius;
+ const sphereLy=()=>tiers[tier].radius;
  const count=()=>previewStars?'4K preview':sampleTitle(starCount)+' stars';
 
  // ---- drawing --------------------------------------------------------------------------------------------
@@ -232,7 +232,7 @@ const MilkyWay=window.MilkyWay=(()=>{
   c.globalCompositeOperation='source-over';
   arms(v,m);
   // The Gaia sample, to scale.
-  const R=reachLy()/LY,sun=project(v,[0,0,0]),px=sun?R*v.s/sun[2]:0;
+  const R=sphereLy()/LY,sun=project(v,[0,0,0]),px=sun?R*v.s/sun[2]:0;
   const stars=sample();
   points(v,stars.pts,'#d6f7ef',(.85-.3*m)*clamp01((px-3)/18),1.4);
   if(sun){
@@ -255,7 +255,7 @@ const MilkyWay=window.MilkyWay=(()=>{
    c.globalAlpha=1;c.fillStyle='#ffe0a6';c.beginPath();c.arc(sun[0],sun[1],px<7?2.6:3.2,0,7);c.fill();
    if(px<7){c.strokeStyle='#95efda';c.globalAlpha=.85;c.lineWidth=1;c.beginPath();c.arc(sun[0],sun[1],9,0,7);c.stroke()}
    label('Sun',sun[0]+13,sun[1]+4,'#ffe0a6',1,{size:13,bold:true,keep:true});
-   const text='Gaia sample · about '+fmtN(Math.round(reachLy()))+' ly';
+   const text='Gaia sample · about '+fmtN(Math.round(sphereLy()))+' ly';
    if(px<34){
     const x=sun[0]-(narrow()?14:38),y=sun[1]+(narrow()?30:42);
     c.globalAlpha=.7;c.strokeStyle='#95efda';c.lineWidth=1;c.beginPath();c.moveTo(sun[0]-5,sun[1]+7);c.lineTo(x,y-12);c.stroke();
@@ -383,9 +383,9 @@ const MilkyWay=window.MilkyWay=(()=>{
 @media(prefers-reduced-motion:reduce){#milkyWay{transition:none}}`;
  const source=(href,text)=>'<a href="'+href+'" target="_blank" rel="noopener">'+text+'</a>';
  function about(){
-  const ly=fmtN(Math.round(reachLy())),reid=source('https://doi.org/10.3847/1538-4357/ab4a11','Reid et al. 2019'),
+  const ly=fmtN(Math.round(sphereLy())),far=tiers[tier].reach,reid=source('https://doi.org/10.3847/1538-4357/ab4a11','Reid et al. 2019'),
    bhg=source('https://doi.org/10.1146/annurev-astro-081915-023441','Bland-Hawthorn &amp; Gerhard 2016');
-  return '<p><b class="Observed">Observed</b>Teal dots are a subset of your '+count()+' from Gaia DR4, '+(year?'carried to '+Math.round(year).toLocaleString('en-US')+' years from J2017.5 by straight-line motion':'at their measured places')+'. The sphere reaches about '+ly+' ly from the Sun, drawn to scale. It is not a complete census.</p>'+
+  return '<p><b class="Observed">Observed</b>Teal dots are a subset of your '+count()+' from Gaia DR4, '+(year?'carried to '+Math.round(year).toLocaleString('en-US')+' years from J2017.5 by straight-line motion':'at their measured places')+'. The sphere, about '+ly+' ly in radius, is drawn to scale'+(far?'; a few named and planet-host stars are kept out to '+fmtN(far)+' ly':'')+'. It is not a complete census.</p>'+
    '<p><b class="Derived">Derived</b>The Sun is 26,600 ly (8.15 ± 0.15 kpc) from the Galactic centre and 18 ± 19 ly above the mid-plane. It sits about 1,200 ly inside the fitted centre line of the Local Arm. '+reid+'.</p>'+
    '<p><b class="Model">Model</b>Gold arms are spirals fitted to distances of young massive stars: solid across the measured range, dashed out to where gas marks the arm edge-on. Bands show the fitted width. '+reid+', Table 2.</p>'+
    '<p><b class="Model">Model</b>Long bar about 16,000 ly (5.0 ± 0.2 kpc) from centre to end, 28–33° from the Sun–centre line; central bulge at 27 ± 2°. Disk fading with a scale length of 2.6 ± 0.5 kpc; no sharp edge is established. '+bhg+'.</p>'+
