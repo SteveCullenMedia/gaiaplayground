@@ -128,6 +128,18 @@ body{padding-top:0}header{display:none}#setup{justify-self:stretch;min-height:44
 #siteCard{grid-column:1/-1;border:1px solid #84ffe345;border-radius:14px;padding:10px;background:#0f2630;display:grid;gap:8px}#siteCard strong{font-size:15px}#siteCard label{display:grid;gap:6px}#siteCard input{font-size:16px;min-height:44px}#siteCard button{min-height:44px}#siteCard details{border-top:0;padding-top:0}#placeNote{color:var(--muted);font-size:12px;line-height:1.4}
 #results .unobservable{color:var(--sun);grid-column:1/-1}
 #placeForm{display:grid;gap:10px}#siteCard input,#siteCard label{width:100%;box-sizing:border-box}
+@media(min-width:791px){#summary{max-width:68%}}
+#stats small{display:block;font-size:11px;line-height:1.35;color:var(--muted);margin-top:4px}
+/* Phone (review 051 S13): the chosen planet and its answer first, then site and calendar, then the tools. */
+#heroSite{display:none}
+@media(max-width:610px){
+ main{display:flex;flex-direction:column}
+ main>article{display:contents}
+ main>article>*{order:3}
+ main>article>#comparison,main>article>#hero,main>article>#stats{order:1}
+ main>aside{order:2}
+ #heroSite{display:inline-flex;margin-top:12px;padding:8px 12px;text-align:left;justify-content:flex-start;color:var(--sea);background:#0b1b29cc;font-size:13px;line-height:1.35}
+}
 
 /* Who can see Earth transit? (task 050) */
 #etzOpen{grid-column:1/-1;flex-shrink:0;color:var(--sun);background:linear-gradient(115deg,#2c2417,#14263d);border-color:#ffcc8b50}

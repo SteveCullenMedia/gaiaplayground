@@ -1,4 +1,35 @@
 'use strict';
+// Practice begin
+// Practice mode for a planet outside the planner's target list (tasks 051/053). Pure: catalog records in, labelled
+// values and wording out, so a test can run it over every planet. info is the planets.json record and sight the
+// Sightlines record (both NASA Exoplanet Archive); sibling is a planner record of the same host, for its magnitude.
+// Nothing here is a prediction: practice timing is always artificial.
+const Practice=(()=>{
+ const pos=v=>Number.isFinite(v)&&v>0;
+ const ARCHIVE='NASA Exoplanet Archive',PLACEHOLDER='Placeholder, not measured';
+ function model(info,sight={},sibling=null){
+  // The archive's transit flag also covers planets first found another way, such as HD 209458 b.
+  const known=info.method==='Transit'||!!sight.transit;
+  const placeholders=[],placeholder=(name,v)=>{placeholders.push(name);return {v,source:PLACEHOLDER,placeholder:true}};
+  const ratio=pos(info.r)&&pos(info.rs)?100*(info.r*.0091577/info.rs)**2:0;
+  const depth=pos(sight.depth)&&sight.depth<100?{v:sight.depth,source:ARCHIVE}:
+   pos(sight.k)&&sight.k<1?{v:100*sight.k**2,source:'Derived: archive (Rp/R★)²'}:
+   ratio>0&&ratio<15?{v:ratio,source:'Estimate from catalog radii'+(info.estimated?' (planet radius estimated)':'')}:
+   placeholder('dip',1);
+  const hours=pos(sight.hours)?{v:sight.hours,source:ARCHIVE}:placeholder('transit length',2);
+  const mag=sibling&&Number.isFinite(sibling.mag)?{v:sibling.mag,band:sibling.band,source:ARCHIVE+', same host star'}:{...placeholder('magnitude',10),band:'V'};
+  const period=pos(info.period)?{v:info.period,source:ARCHIVE}:{v:null,source:'Unknown'};
+  const found='Discovered by '+(info.method?info.method.toLowerCase():'an unrecorded method')+(pos(info.discovery)?' in '+info.discovery:'')+'.';
+  const unlisted="Not in the planner's target list: no observing prediction.";
+  const transit=known?'This planet is known to transit.':'No transit is known for this planet, so the dip is hypothetical.';
+  const values=placeholders.length?'Placeholder values, not measurements: '+placeholders.join(', ')+'.':'Dip, length and magnitude come from catalog values, labelled below.';
+  return {known,period,depth,hours,mag,placeholders,
+   summary:unlisted+' '+transit+' '+found,
+   note:'Practice with artificial timing. '+unlisted+' '+transit+' '+values}
+ }
+ return {model}
+})();
+// Practice end
 (()=>{
 const $=id=>document.getElementById(id),put=(id,t)=>$(id).textContent=t,show=(id,b)=>$(id).hidden=!b;
 const {cap,day,min}=Lab,fmt=(n,k=1)=>Number.isFinite(n)?n.toFixed(k).replace(/^-0(\.0+)?$/,'0$1'):'—';
@@ -151,7 +182,7 @@ function list(){
  put('total',allView?'Next known events':practiceOnly(visible)?'Practice only':clear+' observable events'+(blocked?' · '+blocked+' not observable':''));
  const out=$('results');out.replaceChildren();
  for(const v of visible){
-  const b=button('',()=>{if(canSwitch()){if(e?.practice&&!v.practice)tab='plan';select(v);if(innerWidth<791)$('workspace').scrollIntoView({block:'start'})}});
+  const b=button('',()=>{if(canSwitch()){choice=v.p.name;if(e?.practice&&!v.practice)tab='plan';select(v);if(innerWidth<791)$('hero').scrollIntoView({block:'start'})}});
   b.setAttribute('aria-current',String(same(e,v)));
   b.append(node('b',v.p.name),node('span',fmt(v.p.depth,2)+'%'),node('small',v.practice?'Practice only · artificial timing':dayname(v.mid)+' · '+clock(v.mid)+' · '+(v.end<now?'Past':v.start<now?'Started':v.ok?'↑ '+fmt(v.alt,0)+'° min':'Not observable')));
   if(!v.practice&&!v.ok){const m=node('small',badge(v)+'. '+Site.why(v,s.cut).join('; ').replace(/^./,c=>c.toUpperCase())+'.');m.className='unobservable';b.append(m)}
@@ -171,15 +202,23 @@ for(const [name,tools] of Object.entries(groups)){
  b.id='group'+name;$('groups').append(b)
 }
 $('siteHint').after($('setup'));
+$('heroSite').onclick=()=>$('siteCard').hidden?$('setup').onclick():$('siteCard').scrollIntoView({block:'start'});
 put('siteHint',s.sample?'Sample site and telescope · set your own site below':'Your site · stored on this device only');$('siteCard').hidden=!!read('site',null);
 function memo(){
  if(!catalog.length||etzShown())return;
  if(e&&$('notes').value!==(logs.find(l=>l.name===e.p.name&&l.n===e.n)?.notes||''))store('draft.'+e.p.name+'.'+e.n,$('notes').value.slice(0,8000));
- try{sessionStorage.setItem('gx.plan',JSON.stringify({date:$('date').value,days:$('days').value,query:$('query').value,order:$('order').value,tab,activeNight,planet:(comparison?.previous||e)?.p.name,cycle:(comparison?.previous||e)?.n,scroll:$('results').scrollTop,observation:comparison?.name,visit:comparison?.cycle,top:scrollY,ref:overlay?.cycle}))}catch{}
+ try{sessionStorage.setItem('gx.plan',JSON.stringify({date:$('date').value,days:$('days').value,query:$('query').value,order:$('order').value,tab,activeNight,planet:(comparison?.previous||e)?.p.name,cycle:(comparison?.previous||e)?.n,choice,scroll:$('results').scrollTop,observation:comparison?.name,visit:comparison?.cycle,top:scrollY,ref:overlay?.cycle}))}catch{}
 }
 window.canReplace=()=>canSwitch()&&(!['csv','fits','watch','sim'].includes(kind)||confirm('Changing targets replaces the current measurements. Save this session first if you need them. Continue?'));
-// In the Earth Transit Zone view the target is the selected planet host, if any: it is what the Explorer chip names.
-window.activeTarget=()=>etzShown()?(etz.selected?.host?{planet:etz.selected.planets[0],host:etz.selected.host,cycle:null}:null):e?.p?{planet:e.p.name,host:e.p.host,cycle:filmCycle()}:null;
+// The planner picks targets of its own ("Best fit", a night's first window). `chosen` marks the ones the user asked
+// for (link, tap, saved session, exact name in the search box); only those may move the Explorer's target chip.
+let choice=null;
+const typed=t=>String(t).toLowerCase().replace(/[- ]/g,'');// the search box's own folding
+const chosen=()=>e.p.name===choice||typed($('query').value)===typed(e.p.name);
+// In the Earth Transit Zone view the target is the selected planet host, if any: the user tapped it, and a star with
+// several planets stays a star.
+const etzTarget=()=>{const h=etz.selected;return h?.host?{planet:h.planets.length===1?h.planets[0]:null,host:h.host,cycle:null,chosen:true}:null};
+window.activeTarget=()=>etzShown()?etzTarget():e?.p?{planet:e.p.name,host:e.p.host,cycle:filmCycle(),chosen:chosen()}:null;
 window.savePlan=memo;addEventListener('pagehide',memo);setInterval(()=>{if(!document.hidden&&parent.Desk?.researching)memo()},1200);
 $('uncompare').onclick=()=>{
  const prior=comparison;comparison=null;show('comparison',false);
@@ -202,7 +241,7 @@ function goto(id){
 function draw(){
  if(tab==='series')stackVisits();if(tab==='simulator')virtualView();if(tab==='plan')altitude();if(tab==='finder')finder();if(tab==='light')light();if(tab==='other'){phase();if(!plate)openPlate(0)}if(tab==='team')compare()
 }
-function pairs(id,rows){$(id).replaceChildren(...rows.map(([label,value])=>{const d=node('div','');d.append(node('span',label),node('strong',value));return d}))}
+function pairs(id,rows){$(id).replaceChildren(...rows.map(([label,value,source])=>{const d=node('div','');d.append(node('span',label),node('strong',value));if(source)d.append(node('small',source));return d}))}
 function select(v,force=false){
  if(comparison&&(comparison.name!==v.p.name||comparison.cycle!==v.n)){comparison=null;show('comparison',false)}
  if(e&&!same(e,v)&&$('notes').value!==(logs.find(l=>l.name===e.p.name&&l.n===e.n)?.notes||''))store('draft.'+e.p.name+'.'+e.n,$('notes').value.slice(0,8000));
@@ -230,10 +269,18 @@ function select(v,force=false){
  $('source').href='https://exoplanetarchive.ipac.caltech.edu/overview/'+encodeURIComponent(p.name);
  put('uncertainty',(p.ref||'')+' · '+fmt(p.epoch,8)+' BJD-TDB + '+e.n+' × '+p.period+' d. '+(p.estimate?'Approximate depth from squared radius ratio.':'Archive transit depth.')+' Approximate frame count '+Math.floor((e.end-e.start)/(s.sec+scenario.overhead)/1000)+' allowing '+scenario.overhead+' s overhead.');
  if(v.practice){
+  const m=v.model;
   put('night','Virtual telescope · practice only');
-  put('summary','Hypothetical transit · no observing prediction');
-  pairs('stats',[['Injected dip',fmt(p.depth,3)+'%'],['Duration', '120 min'],['Assumed mag','10'],['Time reference','Synthetic']]);
+  put('summary',m.summary);
+  pairs('stats',[
+   ['Injected dip',fmt(m.depth.v,3)+'%',m.depth.source],
+   ['Transit length',fmt(m.hours.v*60,0)+' min',m.hours.source],
+   [m.mag.band+' magnitude',fmt(m.mag.v,m.mag.placeholder?0:2),m.mag.source],
+   ['Orbital period',m.period.v==null?'Unknown':fmt(m.period.v,3)+' d',m.period.source]
+  ]);
  }
+ show('heroSite',!v.practice);
+ put('heroSite','For '+$('locationName').textContent+(s.sample?' · set your site':' · change'));
  if(keepCurve){
   pauseSim();sim=null;referenceKey=0;stars=[];eclipse(p);
  }else if(changed){
@@ -477,7 +524,7 @@ function virtualView(){
  Frames.preview(f,$('virtual'));drawMarks($('virtual'),f,camera.at(Math.max(0,index-1)));
  const chosen=camera.selected.map(x=>'#'+x.index);
  put('fieldSource',(camera.actual?'Gaia DR3 · '+camera.config.stars.length+' catalog sources in field pack':'Training field')+' · '+(chosen.length?'C '+chosen[0]+' / K '+chosen[1]:'synthetic comparison and check stars')+(camera.actual&&referenceKey&&camera.selected[0]?.index!==referenceKey?' · Preferred star unavailable at this scale.':'')+' · '+(camera.config.curve?'Limb-darkened model scaled to catalog depth':'Trapezoid model')+' · read noise '+(camera.config.readNoise??camera.profile.read)+' counts'+(camera.nearby?' · Crowded target. '+camera.nearby+' simulated neighbors within 8 pixels may dilute the dip. Try isolated training stars for comparison.':''));
- put('simTitle',(e.practice?'Hypothetical event. '+e.practice+' No transit is implied. ':'')+e.p.name+' · '+s.scope+' · '+s.ap+' mm · '+s.sec+' s exposures · '+camera.step+' s cadence');
+ put('simTitle',(e.practice?e.practice+' ':'')+e.p.name+' · '+s.scope+' · '+s.ap+' mm · '+s.sec+' s exposures · '+camera.step+' s cadence');
  put('counter',index?index+' / '+camera.count+' frames':'Ready · '+camera.count+' frames');
  put('telemetry',time(f.mid,{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · '+fmt((f.mid-e.mid)/min,1)+' min from midpoint. '+rows.length+' measured · '+lost+' rejected.');
  const sets=[{v:Array.from({length:161},(_,i)=>{const x=(e.half+s.pad+Math.min(60,Math.ceil(e.err)))*(i/80-1);return [x,(camera.config.curve||Lab.curve)(x,e.half,e.p.depth)]}),color:cyan}];
@@ -659,7 +706,7 @@ function reopen(l){
  try{
   if(l.rows)Lab.reduce(seriesRows(l),event,l.correct,l.bin)
  }catch{return toast('Invalid saved data.')}
- clearTimeout(searchTimer);picked=event;$('date').value=nights(event.mid);$('query').value=p.name;refresh();
+ clearTimeout(searchTimer);choice=p.name;picked=event;$('date').value=nights(event.mid);$('query').value=p.name;refresh();
  $('notes').value=l.notes;
  if(!l.rows)return goto('log');
  overlay=null;setData(seriesRows(l),l.kind==='watch'?'fits':l.kind,l.origin,l.source);
@@ -684,6 +731,7 @@ function loadEntry(){
  }
 }
 function record(plan){
+ choice=e.p.name;
  const d=normalized(),l={name:e.p.name,n:e.n,mid:e.mid,setup:{...s},notes:$('notes').value.slice(0,8000),summary:plan?'Planned · '+s.scope:origin+(kind==='tess'?'':' · '+s.scope)+' · '+data.length+' samples · dip '+fmt(d.dip,2)+'%'};
  if(!plan)Object.assign(l,{id:Date.now()+'-'+Math.random().toString(36).slice(2),kind,origin,source:sourceInfo,correct:!!$('correct').checked,slope:!!$('slope').checked,bin:+$('bin').value,rows:data.map(r=>[r.x,r.y,r.ref,r.check??null])});
  const copy=[l,...logs.filter(r=>!plan||r.rows||r.name!==l.name||r.n!==l.n)];
@@ -835,7 +883,7 @@ $('archive').onclose=()=>requestSerial++;
 $('tessPlanet').onchange=()=>browse($('tessPlanet').value);
 $('visitDate').onchange=previewVisit;
 $('openArchive').onclick=$('browse').onclick=()=>browse(e&&missionSource(e.p)?.cycles?e.p.name:'HD 189733 b');
-$('useEvent').onclick=()=>useVisit(archiveRow());
+$('useEvent').onclick=()=>{if(selectedPlanet)choice=selectedPlanet.name;useVisit(archiveRow())};
 $('overlay').onclick=()=>{
  if(e.p.name!==selectedPlanet.name)return;
  const r=archiveRow();
@@ -925,7 +973,7 @@ $('paper').onclick=()=>{
  const d=normalized(),fit=diagnostic(d);
  const label=synthetic()?'SIMULATED':kind==='tess'?'TESS':'IMPORTED';
  const page=document.createElement('article');
- page.append(node('h1',e.p.name+' · '+label),node('p',origin+' · cycle '+e.n+' · '+data.length+' samples'),node('p',e.practice?'Practice only':iso(e.mid)+' predicted midpoint · '+fmt(e.j,6)+' BJD-TDB'),node('p','Predicted depth '+fmt(e.p.depth,3)+'% · baseline scatter '+fmt(d.rms,3)+'%'));
+ page.append(node('h1',e.p.name+' · '+label),node('p',origin+' · cycle '+e.n+' · '+data.length+' samples'),node('p',e.practice?'Practice only':iso(e.mid)+' predicted midpoint · '+fmt(e.j,6)+' BJD-TDB'),node('p',(e.practice?'Injected depth ':'Predicted depth ')+fmt(e.p.depth,3)+'% · baseline scatter '+fmt(d.rms,3)+'%'));
  page.append(node('p','Reference check · '+$('refTest').textContent),node('p','Display bins '+$('bin').value+' min · comparison correction '+($('correct').checked&&!$('correct').disabled?'on':'off')+' · baseline drift '+($('slope').checked?'fitted':'off')));
  if(overlay)page.append(node('p','Overlay · '+overlay.label));
  if(kind==='tess'&&sourceInfo)page.append(node('p','TIC '+sourceInfo.tic+' · sector '+sourceInfo.sector));
@@ -1139,12 +1187,12 @@ async function init(){
  };
  const asked=q.has('target')?catalogName(names,q.get('target')):null;
  const p=catalog.find(a=>a.name===asked);
+ choice=asked&&q.get('auto')!=='1'?asked:savedPlan?.choice??null;
  if(!p&&Object.hasOwn(allPlanets,asked)){
   const name=asked,info=allPlanets[name],host=allSystems.find(a=>a.planets.includes(name))?.name;
-  const ratio=info.r&&info.rs?100*(info.r*.0091577/info.rs)**2:0;
-  const use=ratio>0&&ratio<15;
-  const body={name,host,mag:10,band:'V',depth:use?ratio:1,period:info.period||1,hours:2,estimate:true,ra:0,dec:0};
-  picked={p:body,n:0,mid:Date.UTC(2000,0,1,12),half:60,err:0,start:0,end:0,alt:-90,practice:use?'Depth uses catalog radii, which may be estimated.':'Depth assumed at 1%.'};
+  const m=Practice.model(info,(typeof Sightlines==='undefined'?null:Sightlines[name])||{},catalog.find(a=>a.host===host));
+  const body={name,host,mag:m.mag.v,band:m.mag.band,depth:m.depth.v,period:m.period.v||1,hours:m.hours.v,estimate:true,ra:0,dec:0};
+  picked={p:body,n:0,mid:Date.UTC(2000,0,1,12),half:m.hours.v*30,err:0,start:0,end:0,alt:-90,practice:m.note,model:m};
   tab='simulator'
  }
  if(p){
@@ -1174,7 +1222,7 @@ async function init(){
  }
  if(q.has('saved')){const entry=logs.find(l=>l.name===p?.name&&l.n===Number(q.get('cycle')));if(entry)reopen(entry)}
  if(savedPlan&&!q.has('target'))scrollTo(0,savedPlan.top||0);
- if(innerWidth<791&&q.has('target'))$('workspace').scrollIntoView();
+ if(innerWidth<791&&q.has('target'))$('hero').scrollIntoView();
  if(parent!==window&&parent.Desk){
   $('visit').onclick=ev=>{ev.preventDefault();memo();const params=new URL($('visit').href).searchParams;parent.Desk.system(e.p.name,params)};
   $('makeFilm').onclick=ev=>{ev.preventDefault();memo();parent.Desk.movie(e.p.host,e.p.name,'auto',filmCycle())};

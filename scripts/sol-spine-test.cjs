@@ -173,13 +173,16 @@ const audit=async([name,days,selector])=>{
   await chip2('Io · Solar System');
   await q.evaluate(()=>SolSpace.open('Saturn'));await chip2('Saturn · Solar System');
 
-  // 8 · From the Sol notice to the planner, then to an exoplanet: the chip follows and nothing asks first.
+  // 8 · From the Sol notice to the planner: its own pick leaves the chip alone (task 053). Tapping a result is the
+  // user's choice: the chip follows and nothing asks first.
   await q.evaluate(()=>Explorer.go('systems',null,{host:'Saturn'}));await chip2('Saturn · Solar System');
   await q.click('#researchLink');
   await q.waitForFunction(()=>document.querySelector('#bench iframe')?.contentWindow?.activeTarget?.()?.sol);
   const g=q.frames().find(x=>x.url().includes('/research/'));
   await g.click('#solResearch nav button');
   await q.waitForFunction(()=>{const t=document.querySelector('#bench iframe')?.contentWindow?.activeTarget?.();return t&&!t.sol});
+  await q.waitForTimeout(2600);await chip2('Saturn · Solar System');
+  await q.frames().find(x=>x!==q.mainFrame()&&x.url().includes('/research/')&&!x.url().includes('sol=')).click('#results button[aria-current="false"]');
   await q.waitForFunction(()=>!/Solar System/.test(document.getElementById('xTargetText').textContent));
   await q.click('#exploreTab');
   await q.evaluate(()=>Explorer.go('systems',null,{host:'HD 189733 b'}));await chip2('HD 189733 b · K-type host, 64 ly');

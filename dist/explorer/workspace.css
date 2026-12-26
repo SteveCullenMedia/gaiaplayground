@@ -239,4 +239,14 @@ body:not([data-scene=space]) #arrival,#chrome:has(#inspector:not([hidden])) #arr
 #deck #xChip #xTargetClear{flex:none;width:44px;min-width:44px;padding:0;font-size:20px;color:#9fb6c9}
 #deck #xChip button:hover:not(:disabled){background-color:#ffffff15}
 @media(max-width:1200px){#deck:has(#xChip:not([hidden])) #signature h1{display:none}}
-@media(max-width:610px){#deck:has(#xChip:not([hidden])) #signature .brand{display:none}}
+/* Phone (review 051 N3): the chip takes its own header row, so the wordmark stays and short names are never cut. */
+@media(max-width:610px){
+ body:has(#xChip:not([hidden])){--rail:calc(152px + env(safe-area-inset-top))}
+ body:has(#xChip:not([hidden])) #deck{grid-template-rows:50px 50px 48px}
+ #deck:has(#xChip:not([hidden])) #signature{display:contents}
+ #deck:has(#xChip:not([hidden])) #signature h1{display:block}
+ #deck #signature .brand{grid-area:1/1;justify-self:start;align-self:center}
+ #deck #xChip{grid-area:3/1/auto/-1;justify-self:center;align-self:center;max-width:100%}
+}
+@media(max-width:440px){#deck:has(#xNext:not([hidden])):has(#xChip:not([hidden])) #signature h1{display:none}}
+@media(max-width:370px){#deck:has(#xChip:not([hidden])) #signature h1{display:none}}
