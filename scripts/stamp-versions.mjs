@@ -26,6 +26,8 @@ const OFFLINE=[
  ...(existsSync(join(dist,'explorer/variables'))?readdirSync(join(dist,'explorer/variables')).filter(f=>f.endsWith('.json')).sort().map(f=>'/explorer/variables/'+f):[]),
  // Published spectra (task 061): whatever scripts/pack-spectra.py wrote.
  ...readdirSync(join(dist,'explorer/spectra')).filter(f=>f.endsWith('.json')).sort().map(f=>'/explorer/spectra/'+f),
+ // Eclipse catalog (task 063), fetched when the viewer opens.
+ '/explorer/eclipses.json',
  '/explorer/host-params-hosts.json','/explorer/host-params-planets.json','/explorer/limb-darkening.json',
  '/Inter_400Regular.ttf','/Inter_700Bold.ttf','/cullen-studios-logo-white.svg','/cullen-studios-mark-white.svg',
  '/low.jpg','/light-4k.jpg','/count-thumb.jpg','/light.jpg','/count.jpg','/sky.bin','/atlas.json','/hosts7.json','/planets.json','/discovery.json',
