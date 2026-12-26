@@ -28,7 +28,7 @@ const OFFLINE=[
  '/explorer/eclipses.json',
  '/explorer/host-params-hosts.json','/explorer/host-params-planets.json','/explorer/limb-darkening.json',
  '/Inter_400Regular.ttf','/Inter_700Bold.ttf','/cullen-studios-logo-white.svg','/cullen-studios-mark-white.svg',
- '/low.jpg','/light-4k.jpg','/count-thumb.jpg','/light.jpg','/count.jpg','/sky.bin','/atlas.json','/hosts7.json','/planets.json','/discovery.json',
+ '/low.jpg','/light-4k.jpg','/count-thumb.jpg','/light.jpg','/count.jpg','/sky.bin','/atlas.json','/explorer/discoveries.json','/hosts7.json','/planets.json','/discovery.json',
  '/local6/p0000.bin','/hyg.json','/hyg-0.bin','/hyg-1.bin',...Array.from({length:10},(_,i)=>'/fields/'+i+'.bin')
 ];
 

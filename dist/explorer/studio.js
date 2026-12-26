@@ -23,6 +23,8 @@ cinema=(()=>{
  }
  const uid=()=>Math.random().toString(36).slice(2,10);
  const solFilm=f=>!!f?.sol&&typeof SolSpace!=='undefined'&&SolSpace.valid(f.sol);
+ // Discovery timeline film (task 065): timeline.js paints every pixel from (project, t).
+ const discFilm=f=>!!f?.disc&&typeof Timeline!=='undefined'&&Timeline.valid(f.disc);
  const persists=f=>!!f&&(f.id===-1||f.id===-3);
  const storage=()=>{
   try{
@@ -94,7 +96,7 @@ cinema=(()=>{
   getEl('VisitActions').hidden=film.cycle==null;
   const sol=solFilm(film);getEl('SolBox').hidden=!sol;
   if(sol)getEl('SolDate').value=new Date(film.sol.at).toISOString().slice(0,16);
-  write('FilmStatus',sol?'Real positions for the film date, measured sizes and poles, spacecraft maps where they exist. The film flies its own camera.':film.documentary?film.cycle==null?'Modeled transit · '+film.documentary:
+  write('FilmStatus',discFilm(film)?'Discovery records from the NASA Exoplanet Archive, year by year. Colours and glows are illustration.':sol?'Real positions for the film date, measured sizes and poles, spacecraft maps where they exist. The film flies its own camera.':film.documentary?film.cycle==null?'Modeled transit · '+film.documentary:
     'TESS cycle '+film.cycle+' · Archived flux and default transit model.':'Fly to a star, follow its orbits and watch the planet cross.');
   updateVisits(film.cycle);
   getEl('Title').value=film.name;write('Name',film.name)
@@ -158,7 +160,7 @@ cinema=(()=>{
    getEl('Duration').value=film.duration||20;sec=+getEl('Duration').value||20
   }
   if(!keepAudio)sound?.load(film);
-  if(solFilm(film))filmReady().catch(()=>{});
+  if(solFilm(film)||discFilm(film))filmReady().catch(()=>{});
   lastKey=null;highlight();pins();seek(0);resize();drawer(false);
   if(!restoring)pane(film.documentary||film.subject?'Planet':film.route||!persists(film)?'Guided':'Mine');
   if(film.id===-3&&!restoring)storeCut()
@@ -284,6 +286,7 @@ cinema=(()=>{
   if(typeof Photometry!=='undefined'&&typeof Photometry.load==='function')waits.push(Photometry.load('/explorer/limb-darkening.json'));
   //  - Sol films: the naked-eye star catalog and one fixed map resolution per body (sol-space.js).
   if(solFilm(film))waits.push(SolSpace.filmReady(film.sol));
+  if(discFilm(film))waits.push(Timeline.load());
   if(!waits.length){filmSettled=true;return Promise.resolve()}
   return Promise.allSettled(waits).then(()=>{filmSettled=true})
  }
@@ -297,7 +300,7 @@ cinema=(()=>{
   const later=(wait,text)=>{const ticket=++waitingPlay;note(text);wait.then(()=>{if(ticket===waitingPlay&&state.active&&!rendering&&!state.playing)play(preview)})};
   if(needsHosts()&&!hostData.length)return later(hostsReady(),'Loading exoplanet hosts…');
   // Every asset that changes film pixels must be in place before the first frame so the film is the same whenever it starts.
-  const waiting=()=>!filmSettled||solFilm(film)&&!SolSpace.isSettled(film.sol);
+  const waiting=()=>!filmSettled||discFilm(film)&&!Timeline.ready()||solFilm(film)&&!SolSpace.isSettled(film.sol);
   if(waiting()){const wait=filmReady();if(waiting())return later(wait,'Loading measured star data…')}
   commit();if(nowAt>=1)seek(0);
   sound?.play(nowAt,sec,+getEl('Speed').value);
@@ -378,6 +381,11 @@ cinema=(()=>{
   const token=++filmTicket,prior=film;
   // Sol, the Sun or one of our planets: a film from the real ephemeris (task 039), not a catalog transit.
   const own=cycle==null&&typeof SolSpace!=='undefined'?SolSpace.target(name):null;
+  if(typeof Timeline!=='undefined'&&cycle==null&&name===Timeline.NAME){
+   await Timeline.load();
+   if(token!==filmTicket||prior!==film||!state.active||rendering)return;
+   pause();commit();snapshot();choose(Timeline.sequence({portrait,square}));seek(film.playhead);return
+  }
   if(own){
    if(!state.active||rendering)return;
    pause();commit();snapshot();choose(SolSpace.sequence(own,{portrait,square}));seek(film.playhead);return
@@ -437,6 +445,7 @@ cinema=(()=>{
  function provenance(t){
   const doc=film.documentary,observed=doc&&film.cycle!=null,point=film.point;
   const hosts=!!(activeLook.hosts||needsHosts());
+  if(discFilm(film))return Timeline.provenance(film,t);
   if(solFilm(film)){const q=SolSpace.provenance(film,t);return {...q,tag:q.tag.replace('Modeled light','Illustration: light').replace('Illustrated surface','Illustration: surface')}}
   const m={tag:'',observed:[],derived:[],hypothesis:[],illustrated:[],sources:[]};
   // A possible escape is a screening of catalog values, not a detection, and no gas is drawn for it.
@@ -594,6 +603,10 @@ cinema=(()=>{
   const global=typeof Activity!=='undefined'?Activity.overlay:null;
   if(global!==null)Activity.overlay=film.fx?.Field===true;
   try{
+   if(discFilm(film)){
+    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;buffer.hidden=true;
+    Timeline.render(ctx,W,H,film,t,titles);stamp(ctx,W,H,t);ctx.restore();dirty=false;return
+   }
    // A Sol film paints every pixel itself from (project, t); the Gaia field and its keyframes stay out of it.
    if(solFilm(film)){
     ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;buffer.hidden=true;
