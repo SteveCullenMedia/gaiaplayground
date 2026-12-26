@@ -272,7 +272,7 @@ observatory=(()=>{
    on('sysRings',ringsOn)
   }
   if(view===3)refreshSight(changed);
-  else if(model.sol)put('obMeta','Our Solar System · '+Sol.dateLabel(days)+(body?.approx?' · mean-element position':' · real ephemeris'));
+  else if(model.sol)put('obMeta','Our Solar System · '+Sol.dateLabel(days)+(body?.small?' · approximate position':body?.approx?' · mean-element position':' · real ephemeris'));
   else put('obMeta',distanceText(host)+' · '+host.planets.length+' confirmed planet'+(host.planets.length===1?'':'s')+(ringsOn?' · Hypothetical rings':''));
  }
  $('sysRings').onclick=()=>{ringsOn=!ringsOn;select(body);showPanel(false)};
@@ -325,7 +325,10 @@ observatory=(()=>{
   drag:(dx,dy)=>{if(view===3){if(sight.valid){phase=clamp(phase+dx/Math.max(w,1),0,1);running=false;updateClockUI()}return}if(fromEarth){fromEarth=false;if(model.sol)refresh()}rotation+=dx*.007;tilt=clamp(tilt-dy*.007,-1.55,1.55)},
   tap:(x,y)=>{if(view===3)return;
    const a=hits.filter(m=>Math.hypot(x-m.x,y-m.y)<Math.max(18,m.r)).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
-   if(a){select(a.p);showPanel(true);$('obPanel').scrollTop=$('sysCard').offsetTop-110}
+   // A small body under the fingertip wins only where it is clearly nearer than a planet's marker.
+   const q=model.sol&&view<2&&typeof SmallBodies!=='undefined'&&SmallBodies.pick(x,y);
+   if(q&&(!a||Math.hypot(x-a.x,y-a.y)>Math.max(12,a.r)))pickSmall(q);
+   else if(a){select(a.p);showPanel(true);$('obPanel').scrollTop=$('sysCard').offsetTop-110}
   }};
  let approach=null;
  function reset(){if(view===3){zoom=1;phase=.5;running=false;needsDraw=true;updateClockUI();return}approach=null;zoom=1;rotation=-.36;tilt=.88;follow=false;on('sysFollow',false);needsDraw=true}
@@ -339,12 +342,12 @@ observatory=(()=>{
  function physical(p){
   const world=!p.star&&p.a>0&&view<2;
   const study=typeof Evidence!=='undefined'&&Evidence[p.name];
-  $('storyOpen').hidden=!!p.star||!(study||PlanetPhysics.profile(p).mode||PlanetPhysics.profile(p).ratio||OrbitData.tess[p.name]);
+  $('storyOpen').hidden=!!p.star||!!p.small||!(study||PlanetPhysics.profile(p).mode||PlanetPhysics.profile(p).ratio||OrbitData.tess[p.name]);
   $('physicalBox').hidden=!world||!!model.sol;$('worldCue').hidden=!world;
   put('filmObject',view===3?'Film this transit view':'Film this planet');
   $('filmObject').disabled=!p.star&&!p.a;
   if(!world)return;
-  if(model.sol){put('cueName',p.name+'  ·  '+(p.dwarf?'Dwarf planet':p.moon?'Moon':'Planet')+(p.approx?' · mean elements':' · measured'));put('cueText',view===1?'View orbit':'Close approach');return}
+  if(model.sol){put('cueName',p.name+'  ·  '+(p.small?SmallBodies.kindOf(p)+' · approximate position':(p.dwarf?'Dwarf planet':p.moon?'Moon':'Planet')+(p.approx?' · mean elements':' · measured')));put('cueText',view===1?'View orbit':'Close approach');return}
   const m=PlanetPhysics.profile(p),possible=m.mode==='possible',show=effects&&m.mode&&!possible;
   const link=$('physicalSource'),url=study?.source||m.source;link.hidden=!url;
   if(url)link.href=url;
@@ -378,7 +381,7 @@ observatory=(()=>{
   if(name){$('worldExamples').value='';Desk.system(name)}
  };
  // Largest zoom. Sol's small moons (Mimas, 198 km) need more than any catalog planet to fill the view.
- const reach=()=>model?.sol?(follow&&!body.star?Math.min(2e7,511/body.radius):2e7):1e6; // a followed Sol body stops at about five screens wide, still drawn
+ const reach=()=>model?.sol?(follow&&!body.star?Math.min(body.small?1e11:2e7,511/body.radius):2e7):1e6; // a followed Sol body stops at about five screens wide, still drawn
  function select(p){
   if(view===3&&p.star){ringsOn=false;body=p;setView(0);return}
   const changed=p!==body;body=p;approach=null;needsDraw=true;
@@ -390,7 +393,7 @@ observatory=(()=>{
   const card=$('sysCard');card.replaceChildren();starNote=null;
   const title=document.createElement('h2');title.textContent=p.star&&!model.sol?hostName(host):p.name;card.append(title);
   // Task 064: stand on this world and look around.
-  if(!p.star&&(model.sol||p.a>0)&&typeof SkyFrom!=='undefined'){
+  if(!p.star&&!p.small&&(model.sol||p.a>0)&&typeof SkyFrom!=='undefined'){
    const b=document.createElement('button');b.type='button';b.id='sysSky';b.className='earthWide';b.textContent='See the sky from '+p.name;
    b.onclick=()=>SkyFrom.open(p.name,model.sol?{at:Sol.epoch+days*864e5}:{});card.append(b)
   }
@@ -515,7 +518,14 @@ observatory=(()=>{
    if(Sight.ringFor(p))b.classList.add('possible');
    b.title=p.name+(Sight.ringFor(p)?' · possible rings':'');b.setAttribute('aria-label',b.title);b.onclick=()=>select(p);$('sysBodies').append(b)
   }
-  setView(0);showPanel(false);$('obPanel').scrollTop=0
+  setView(0);showPanel(false);$('obPanel').scrollTop=0;
+  if(typeof SmallBodies!=='undefined')SmallBodies.host(!!h.sol,pickSmall,smallChanged)
+ }
+ // Task 066 (small-bodies.js): a body chosen from its search or a tap, and the layer or its data changing.
+ function pickSmall(p){select(p);showPanel(true);$('obPanel').scrollTop=$('sysCard').offsetTop-110}
+ function smallChanged(why){
+  needsDraw=true;if(!model?.sol||!body?.small)return;
+  if(why==='map')refresh();else if(why==='toggle'&&!SmallBodies.on){if(follow)reset();select(model.planets[2])}
  }
  async function system(name='TRAPPIST-1',link){
   const view=api.begin();
@@ -525,13 +535,19 @@ observatory=(()=>{
   try{
    [catalog,local]=await Promise.all([catalog||get('planets.json'),local||(hostData.length?hostData:get('hosts7.json'))]);
    if(!view()||cinema?.active||record)return;
-   const sol=typeof Sol!=='undefined'&&Sol.match(name);
+   const sol=typeof Sol!=='undefined'&&(Sol.match(name)||(typeof SmallBodies!=='undefined'&&SmallBodies.is(name)?{host:Sol.host,planet:name}:null));
    const h=sol?sol.host:local.find(h=>h.name.toLowerCase()===name.toLowerCase()||h.planets.some(p=>p.toLowerCase()===name.toLowerCase()));
    open(orbitScene);setHost(h||local.find(p=>p.name==='TRAPPIST-1'));
    if(!h)note('Outside this catalog. Showing TRAPPIST-1.');
    // A catalog host's name opens its first planet; Sol's Sun is asked for by name.
    const requested=[...(model.sol?[model.star]:[]),...model.planets,...(model.moons||[])].find(p=>p.name.toLowerCase()===name.toLowerCase());
    if(requested)select(requested);
+   // Task 066: an asteroid, comet or small moon named directly or by ?body= (the address href() writes).
+   if(model.sol&&!requested&&typeof SmallBodies!=='undefined'){
+    const here=new URLSearchParams(location.search),linked=Sol.match(here.get('system'))&&here.get('body');
+    const small=!Sol.match(name)?name:linked&&!Sol.match(linked)?linked:null;
+    if(small)SmallBodies.open(small,p=>{SmallBodies.show();select(p)})
+   }
    if(h&&params.get('system')===name&&params.has('star'))select(model.star);
    if(h&&params.get('system')===name&&params.get('close')==='1'&&!params.has('transit')&&body.radius){layout();$('closeOrbit').click()}
    if(h&&params.get('system')===name&&params.get('transit')==='1'){
@@ -741,11 +757,13 @@ observatory=(()=>{
     c.lineWidth=1;c.strokeStyle=front?'#ffd9a8a0':'#ffd9a860';c.stroke()
    }
   };
-  const paths=front=>{starPaths(front);for(const p of model.plotted)model.sol?Sol.path(c,p,xy,sun[2],front,p===body,days):Sight.path(c,p,xy,sun[2],front,p===body)};
+  const chosen=model.sol&&body.small?[body]:[];
+  const paths=front=>{starPaths(front);for(const p of [...model.plotted,...chosen])model.sol?Sol.path(c,p,xy,sun[2],front,p===body,days):Sight.path(c,p,xy,sun[2],front,p===body)};
   // Compare with the Solar System (task 035): Sol's orbits around this host at the same AU scale.
   if(solar&&!model.sol&&view<2)Sol.overlay(c,xy,s);
   paths(false);
-  const allBodies=[...(pair?pair.stars:[model.star]),...model.plotted].map(p=>{
+  if(model.sol&&typeof SmallBodies!=='undefined')SmallBodies.field(c,{xy,center,s,rotation,tilt,w,h,days,labels,selected:body});
+  const allBodies=[...(pair?pair.stars:[model.star]),...model.plotted,...chosen].map(p=>{
    const [x,y,z]=xy(where(p,days)),physical=p.radius*s;
    const r=view===1?physical:Math.max(physical,p.star?(p.companion?9:14):p.r?clamp(4+Math.sqrt(p.r)*2,5,16):4);
    return {x,y,z,r,p}
@@ -804,6 +822,7 @@ observatory=(()=>{
   const bar=10**Math.floor(Math.log10(115/s)),length=bar*s;
   c.fillStyle='#adcedc';c.fillRect(19,h-53,length,1);c.fillRect(19,h-56,1,7);c.fillRect(19+length,h-56,1,7);
   textLine(fmt(bar)+' AU',length+27,h-49,'#c6d6e6','left',12);
+  if(model.sol&&body.small){put('obScale',(view===1?'True sizes where known':'Bodies enlarged')+' · '+SmallBodies.kindOf(body)+' · approximate position'+(body.kind==='comet'?' · illustrative glow':SmallBodies.mapped(body)?' · spacecraft map':' · illustrative surface'));return}
   if(model.sol){put('obScale',(view===1?'True radii (measured)':'Bodies enlarged')+' · '+(body.id==='titan'&&Sol.infrared&&Sol.surface('titan').kind==='map'?'infrared map (938 nm)':solMapped(body.star?'earth':body.id)?body.id==='uranus'||body.id==='neptune'?'Hubble telescope maps':'spacecraft maps':'illustrative surfaces')+' · measured poles'+(hidden?' · '+hidden.name+' is in front, not drawn':''));return}
   const escape=!body.star&&PlanetPhysics.profile(body).mode;
   put('obScale',(view===1?'True radii where known':'Bodies enlarged')+(pair?' · Two stars, measured binary orbit':'')+
@@ -821,10 +840,11 @@ observatory=(()=>{
   showPanel(false);needsDraw=true
  };
  api.kind=()=>scene===orbitScene?'systems':'earth';
- api.snapshot=()=>scene===orbitScene?{kind:'systems',host:host.name,body:body.name,epoch:model.sol?Sol.epoch:undefined,lights:model.sol?Sol.lights:undefined,fromEarth:model.sol&&fromEarth||undefined,rotation,tilt,zoom,days,speed,view,follow,band,labels,effects,phase,wide,assume,ringsOn,limb,dual,linearU,planetPpm,visit:archiveIndex,cycle:view===3?sight?.cycle??requestedCycle:null,rate:+$('sysRate').value||1}:api.earthState();
+ api.snapshot=()=>scene===orbitScene?{kind:'systems',small:model.sol&&body.small||undefined,host:host.name,body:body.name,epoch:model.sol?Sol.epoch:undefined,lights:model.sol?Sol.lights:undefined,fromEarth:model.sol&&fromEarth||undefined,rotation,tilt,zoom,days,speed,view,follow,band,labels,effects,phase,wide,assume,ringsOn,limb,dual,linearU,planetPpm,visit:archiveIndex,cycle:view===3?sight?.cycle??requestedCycle:null,rate:+$('sysRate').value||1}:api.earthState();
  api.restore=a=>{
-  const p=[model.star,...model.planets,...(model.moons||[])].find(p=>p.name===a.body);
-  if(!p)return;
+  const p=[model.star,...model.planets,...(model.moons||[])].find(p=>p.name===a.body)||a.small&&model.sol&&SmallBodies.find(a.body);
+  // A small body not loaded yet: load the list, then restore the whole view.
+  if(!p){if(a.small&&model.sol)SmallBodies.open(a.body,()=>api.restore(a));return}
   if(model.sol){if(Number.isFinite(a.epoch))Sol.epoch=a.epoch;Sol.lights=!!a.lights;fromEarth=!!a.fromEarth}
   running=false;labels=a.labels;band=a.band;effects=a.effects!==false;setView(a.view);select(p);
   ({rotation,tilt,zoom,days,speed,follow}=a);$('sysSpeed').value=speed;

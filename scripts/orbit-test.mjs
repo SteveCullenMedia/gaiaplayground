@@ -331,6 +331,7 @@ await import('./spine-test.cjs')
 await import('./studio-trust-test.cjs')
 await import('./binary-test.cjs')
 await import('./sol-test.cjs')
+await import('./small-bodies-test.cjs')
 await import('./sol-spine-test.cjs')
 await import('./sol-space-test.cjs')
 await (await import('./sky-from-test.cjs')).default

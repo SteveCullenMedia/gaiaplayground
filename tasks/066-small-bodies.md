@@ -1,7 +1,7 @@
 ---
 id: 066
 title: Feature: asteroids, comets and minor moons
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
