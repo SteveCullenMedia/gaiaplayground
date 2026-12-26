@@ -1,7 +1,7 @@
 ---
 id: 055
 title: Phone and iPad layout, Help, 404 page, touch targets, Playground search (review 051)
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: medium

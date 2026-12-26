@@ -230,6 +230,40 @@ await import('./space-flight-test.cjs')
 await import('./space-ephemeris-test.cjs')
 await import('./transit-geometry-test.cjs')
 await import('./planner-test.cjs')
+// Research practice mode (task 053): every planet outside the planner's target list, with the production wording.
+{
+ const src=readFileSync('dist/explorer/research/research.js','utf8')
+ assert.doesNotMatch(src,/Hypothetical transit|Hypothetical event|No transit is implied/)
+ const a=src.indexOf('// Practice begin'),b=src.indexOf('// Practice end');assert.ok(a>0&&b>a,'Practice markers')
+ const Practice=new Function(src.slice(a,b)+';return Practice')()
+ const planets=JSON.parse(readFileSync('dist/planets.json','utf8'))
+ const Sight=new Function(readFileSync('dist/sightlines.js','utf8')+';return Sightlines')()
+ const records=JSON.parse(readFileSync('dist/explorer/research/targets.json','utf8')).records
+ const listed=new Set(records.map(r=>r[0])),sibling=new Map(records.map(r=>[r[1],{mag:r[4],band:r[5]}]))
+ const host=new Map(JSON.parse(readFileSync('dist/hosts7.json','utf8')).flatMap(h=>h.planets.map(p=>[p,h.name])))
+ let discovered=0,flagged=0,unknown=0
+ for(const [name,info] of Object.entries(planets)){
+  if(listed.has(name))continue
+  const t=Sight[name]||{},m=Practice.model(info,t,sibling.get(host.get(name))),text=m.summary+' '+m.note
+  const known=info.method==='Transit'||!!t.transit
+  assert.equal(m.known,known,name)
+  assert.ok(text.includes("Not in the planner's target list: no observing prediction."),name)
+  if(known){assert.doesNotMatch(text,/hypothetical|no transit|implied/i,name);info.method==='Transit'?discovered++:flagged++}
+  else{assert.match(text,/No transit is known/,name);unknown++}
+  // Archive values pass through unchanged; anything invented is named as a placeholder; unknowns stay unknown.
+  if(t.depth>0&&t.depth<100)assert.equal(m.depth.v,t.depth,name+' depth')
+  if(t.hours>0)assert.equal(m.hours.v,t.hours,name+' length')
+  assert.equal(m.period.v,info.period>0?info.period:null,name+' period')
+  if(!sibling.has(host.get(name)))assert.ok(m.mag.placeholder,name+' magnitude is a placeholder')
+  for(const [value,word] of [[m.depth,'dip'],[m.hours,'transit length'],[m.mag,'magnitude']]){
+   assert.equal(!!value.placeholder,m.placeholders.includes(word),name+' '+word)
+   if(value.placeholder){assert.match(value.source,/Placeholder/);assert.ok(m.note.includes(word),name+' note names '+word)}
+   assert.ok(Number.isFinite(value.v)&&value.v>0,name+' '+word+' value')
+  }
+ }
+ assert.ok(discovered>2500,'transit-discovered planets covered: '+discovered)
+ console.log('Practice mode wording and values: '+discovered+' transit-discovered, '+flagged+' other transiting, '+unknown+' not known to transit')
+}
 // Research on Safari (task 045): the native Intl path and an older-Safari stand-in (no shortOffset, hourCycle ignored) agree.
 {
  const src=readFileSync('dist/explorer/research/site.js','utf8')
@@ -284,6 +318,8 @@ await import('./studio-sound-test.cjs')
 await import('./host-population-test.cjs')
 await import('./observed-film-test.cjs')
 await import('./ux-quick-test.cjs')
+// Earth Transit Zone (task 050): geometry, motion, transit numbers and the star snapshot against dist/local6.
+await (await import('./etz-test.cjs')).default
 await import('./spine-test.cjs')
 await import('./studio-trust-test.cjs')
 await import('./binary-test.cjs')

@@ -6,7 +6,7 @@ catch(e){console.log('SKIP explorer-dom: linkedom and @napi-rs/canvas are not in
 const {readFileSync}=require('fs'),{createContext,runInContext}=require('vm'),assert=require('assert/strict');
 const read=f=>readFileSync('dist/'+f,'utf8'),html=read('explorer/index.html');
 const sizes=[[1366,934],[834,1112],[390,800],[844,390],[1440,880]];
-async function main([w,h]){
+async function main([w,h],spine){
  const {document,window}=parseHTML(html),el=id=>document.getElementById(id);
  Object.defineProperty(window.HTMLSelectElement.prototype,'value',{get(){return this._v||this.children[this.selectedIndex||0]?.getAttribute('value')||''},set(v){this._v=String(v)},configurable:true});
  for(const [k,v] of Object.entries({clientWidth:w,clientHeight:h,offsetWidth:w,offsetHeight:h}))Object.defineProperty(window.HTMLElement.prototype,k,{configurable:true,get(){return v}});
@@ -33,6 +33,31 @@ async function main([w,h]){
  const tick=()=>run('observatory.tick(performance.now())');
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  await wait(100);run('draw()');assert.equal(snap().kind,'sky');
+ if(spine){
+  // Task 053 (review 051 M3, M1, N6). The Research frame is a stand-in that only reports a target.
+  const chip=()=>el('xTarget').parentElement.hidden?'':el('xTargetText').textContent
+  const until=async(f,what)=>{for(let i=0;i<300&&!f();i++)await wait(20);assert.ok(f(),what)}
+  const dialog=el('handoff');dialog.showModal=function(){this.open=true};dialog.close=function(){this.open=false}
+  el('goMovie').onclick()
+  const picks=[...el('handoffActions').querySelectorAll('button')]
+  assert.ok(dialog.open);assert.deepEqual(picks.map(b=>b.textContent.split(' · ')[0]),['HD 189733 b','TRAPPIST-1 e','55 Cnc e'])
+  assert.equal(chip(),'','asking sets no target')
+  picks[1].click();await until(()=>snap().project?.documentary==='TRAPPIST-1 e','the picked planet is filmed')
+  run('Desk.after(false)');assert.match(chip(),/^TRAPPIST-1 e · /)
+  await go('sky');el('goMovie').onclick();assert.ok(!dialog.open,'a chosen planet needs no question')
+  await until(()=>snap().kind==='studio'&&snap().project.documentary==='TRAPPIST-1 e','the chosen planet is filmed')
+  await run("Explorer.go('systems',null,{host:'Kepler-16 b'})");tick();run('Desk.after(false)')
+  assert.match(chip(),/^Kepler-16 b · K-type host, 247 ly$/)
+  assert.match(el('obMeta').textContent,/^247\.5 ly/,'chip and Systems card use one distance')
+  assert.match(el('xTarget').title,/247\.5 ly \(Gaia 3D position/)
+  let shown={planet:'HAT-P-32 b',host:'HAT-P-32',chosen:false}
+  const make=document.createElement.bind(document)
+  document.createElement=(tag,...rest)=>{const e=make(tag,...rest);if(tag==='iframe')Object.defineProperty(e,'contentWindow',{value:{activeTarget:()=>shown,savePlan:noop,dispatchEvent:noop}});return e}
+  run('Desk.research()');await wait(20)
+  assert.match(chip(),/^Kepler-16 b · /,'a planner pick leaves the chip alone')
+  shown={...shown,chosen:true};run('Desk.after(false)');assert.match(chip(),/^HAT-P-32 b · /,'the user\'s pick moves it')
+  console.log('Film a planet, chosen-target pinning and chip distance passed');return
+ }
  await go('space');for(let i=0;i<200&&run('previewStars');i++)await wait(20);assert.equal(run('previewStars'),false);run('draw()');assert.equal(snap().kind,'space');
  run("setStyle(2);year=827");
  await go('discover');await wait(30);run('draw()');assert.equal(snap().population,6);
@@ -142,4 +167,4 @@ async function main([w,h]){
  console.log(w,h,'Orbit paths, crossing, playback, occultation, ring and state checks passed')
 }
 // The page's own setInterval timers keep the process alive, so exit explicitly once every size has passed.
-(async()=>{for(const size of sizes)await main(size);process.exit(0)})().catch(e=>{console.error(e.stack.slice(-1000));process.exit(1)})
+(async()=>{for(const size of sizes)await main(size);await main(sizes[0],true);process.exit(0)})().catch(e=>{console.error(e.stack.slice(-1000));process.exit(1)})

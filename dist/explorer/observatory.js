@@ -401,6 +401,15 @@ observatory=(()=>{
    for(const src of Sol.sources(p)){const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener';a.textContent=src.label+' ↗';links.append(a,' ')}
    card.append(links);
    solToggles(p,card);
+   // Who can see Earth transit the Sun? A Research view (task 050); an open Research session is kept.
+   if(p.id==='sun'||p.id==='earth'){
+    const b=document.createElement('button');b.type='button';b.id='sysEtz';b.className='earthWide';b.textContent='Who can see Earth transit the Sun?';
+    b.onclick=()=>{
+     const bench=document.querySelector('iframe[title="Observation workbench"]')?.contentWindow;
+     if(bench?.showEarthTransitZone){Desk.research();bench.showEarthTransitZone()}else Desk.research('/explorer/research/?etz=1')
+    };
+    card.append(b)
+   }
    // Venus: the Magellan radar map shows the ground under the clouds; it is a separate, labelled view.
    if(p.id==='venus'&&typeof SolMaps!=='undefined'&&SolMaps.has?.('venus')){
     const b=document.createElement('button');b.className='earthWide';b.setAttribute('aria-pressed',String(Sol.radar));

@@ -109,7 +109,7 @@ window.Desk=(()=>{
  function viewTarget(){
   let h=null,planet=null;
   if(researching){
-   const a=frame?.contentWindow?.activeTarget?.();
+   const a=researchChoice();
    if(isSol(a?.host))return solTarget(a.planet);
    h=hostOf(a?.host);planet=a?.planet
   }else if(cinema.active){
@@ -126,8 +126,11 @@ window.Desk=(()=>{
   if(!planet||!h.planets.includes(planet))planet=h.planets.length===1?h.planets[0]:null;
   return {host:h.name,planet}
  }
+ // Research shows targets the planner picked by itself. Only one the user chose is read; the rest leave the chip,
+ // Studio and the other workspaces as they were. (The Sol notice comes from a link and carries no flag.)
+ function researchChoice(){const a=frame?.contentWindow?.activeTarget?.();return a&&a.chosen!==false?a:null}
  function follow(){
-  if(X.busy||record||restoring)return;
+  if(X.busy||record||restoring||researching&&!researchChoice())return;
   const t=viewTarget();
   if(!t){cleared='';write('cleared','');return}
   if(cleared===t.host)return;
@@ -136,15 +139,21 @@ window.Desk=(()=>{
   if(!t.planet&&pin?.host===t.host)t.planet=pin.planet;
   if(pin?.host!==t.host||pin?.planet!==t.planet){pin=t;write('target',pin)}
  }
+ // One distance, the one the Systems card prints: from the 3D position the scene is drawn with. Hosts with a Gaia
+ // velocity have a Gaia position; the others were placed at the NASA Exoplanet Archive distance.
+ function distanceOf(h){
+  const ly=Array.isArray(h.p)?Math.hypot(...h.p)*3.26156:h.d;
+  return Number.isFinite(ly)&&ly>0?{ly,source:h.v?'Gaia 3D position, J2017.5':'NASA Exoplanet Archive distance'}:null
+ }
  function targetLabel(t=pin){
   const h=t&&hostOf(t.host);if(!h)return null;
   if(h.sol){
    const name=t.planet||h.name;
    return {name,detail:t.planet?h.name:'',title:(t.planet?t.planet+' · Our Solar System':'Our Solar System')+' · measured positions and physical data (NASA, IAU)'}
   }
-  const type=band(h.temp),ly=Number.isFinite(h.d)?Math.round(h.d).toLocaleString('en-US')+' ly':'';
+  const type=band(h.temp),far=distanceOf(h),ly=far?Math.round(far.ly).toLocaleString('en-US')+' ly':'';
   const detail=[type?type+'-type host':'',ly].filter(Boolean).join(', ');
-  return {name:t.planet||hostName(h),detail,title:(t.planet||hostName(h))+(type?' · '+type+'-type host (catalog Teff '+Math.round(h.temp)+' K; luminosity class not established)':'')+(ly?' · '+ly+' (NASA Exoplanet Archive distance)':'')}
+  return {name:t.planet||hostName(h),detail,title:(t.planet||hostName(h))+(type?' · '+type+'-type host (catalog Teff '+Math.round(h.temp)+' K; luminosity class not established)':'')+(far?' · '+far.ly.toFixed(1)+' ly ('+far.source+')':'')}
  }
  function paintChip(){
   const l=targetLabel();
@@ -199,6 +208,8 @@ window.Desk=(()=>{
   after(log)
  }
  function target(n,extra=''){research('/explorer/research/?target='+encodeURIComponent(n)+extra)}
+ // Marks a planet Explorer picked for a star with several: Research shows it without calling it the user's choice.
+ const picks=(h,planet)=>h&&h.planets.length>1&&!h.planets.includes(planet)?'&auto=1':'';
  function back(){if(record||restoring||X.busy)return;if(index)history.back();else if(researching||cinema.active||observatory.active)X.go('sky')}
  function leave(){
   if(!researching)return;
@@ -257,7 +268,17 @@ window.Desk=(()=>{
  $('begin').onclick=dismiss;
  $('skip').onclick=dismiss;
  $('goStar').onclick=()=>X.go('space',null,{host:'TRAPPIST-1',depart:true});
- $('goMovie').onclick=()=>movie();
+ // "Film a planet" films the planet already chosen, or asks which. It never opens the multi-system tour.
+ const FILM_PICKS=[
+  ['HD 189733','HD 189733 b','giant planet, 2.2-day orbit'],
+  ['TRAPPIST-1','TRAPPIST-1 e','Earth-sized, 6.1-day orbit'],
+  ['55 Cnc','55 Cnc e','super-Earth, 18-hour orbit']
+ ];
+ $('goMovie').onclick=()=>{
+  if(isSol(pin?.host)&&pin.planet&&typeof SolSpace!=='undefined')return SolSpace.openFilm(pin.planet);
+  if(pin?.planet&&!isSol(pin.host))return movie(pin.host,pin.planet);
+  offer('Film which planet?',FILM_PICKS.map(([host,planet,note])=>[planet+' · '+note,()=>movie(host,planet)]))
+ };
  $('goDip').onclick=()=>transit();
  $('exploreTab').onclick=()=>{
   if(researching&&X.top()!=='studio'){capture();leave();after();return}
@@ -288,10 +309,13 @@ window.Desk=(()=>{
   return key?{catalog:'host',key}:null
  }
  function active(){
-  if(researching){
-   const a=frame?.contentWindow?.activeTarget?.();
-   return a?.host?{ref:{catalog:'host',key:a.host},planet:a.planet,cycle:a.cycle}:{}
-  }
+  const own=researching?researchChoice():null;
+  if(own?.host)return {ref:{catalog:'host',key:own.host},planet:own.planet,cycle:own.cycle};
+  // Research with only its own pick: act on the view underneath, or the chip's target when that view names none.
+  const under=viewActive();
+  return researching&&!under.ref&&pin?{ref:{catalog:'host',key:pin.host},planet:pin.planet}:under
+ }
+ function viewActive(){
   if(cinema.active){
    const p=cinema.project(false),ref=projectStar(p);
    return {ref,cycle:p.cycle,planet:p.documentary||(p.route?Tours.featured(p,Math.min(p.route.length-1,Math.floor(p.playhead*p.route.length)))?.name:p.subject)}
@@ -333,7 +357,7 @@ window.Desk=(()=>{
   const saved=X.last.get('studio'),now=active(),{ref,cycle}=now,resume=()=>X.go('studio',saved);
   // A star with one catalog planet carries that planet, the same name the target chip shows.
   let planet=now.planet;
-  if(!planet&&ref?.catalog==='host'){const t=viewTarget();if(t?.host===ref.key)planet=t.planet}
+  if(!planet&&ref?.catalog==='host'){const t=viewTarget()||pin;if(t?.host===ref.key)planet=t.planet}
   if(!ref)return saved?resume():movie();
   const create=()=>ref.catalog==='host'?movie(ref.key,planet,window.SpaceFlight?.planet&&!researching?'flyby':'auto',cycle):flyby(ref);
   if(!saved)return create();
@@ -353,18 +377,19 @@ window.Desk=(()=>{
    const body=sol.planet||sol.host,open=()=>research('/explorer/research/?sol='+encodeURIComponent(body));
    const current=frame?.contentWindow?.activeTarget?.();
    if(current?.sol&&(current.planet||current.host)===body)return research();
-   if(current&&!current.sol)return offer('Open Research',[['Continue '+current.planet,()=>research()],['Solar System: '+body,open]]);
+   if(current&&!current.sol&&current.chosen!==false)return offer('Open Research',[['Continue '+(current.planet||current.host),()=>research()],['Solar System: '+body,open]]);
    return open()
   }
   const {ref,planet,cycle}=active();
   const h=ref?.catalog==='host'?hostData.find(h=>h.name===ref.key):ref?.catalog==='gaia'?hostLookup.get(ref.key):null;
   if(!h)return research();
   // A Sol notice holds no measurements: an exoplanet target replaces it without asking.
-  const shown=frame?.contentWindow?.activeTarget?.(),current=shown?.sol?null:shown;
-  if(current?.host===h.name&&(!planet||current.planet===planet)&&(cycle==null||current.cycle===cycle))return research();
+  const shown=frame?.contentWindow?.activeTarget?.();
+  if(shown&&!shown.sol&&shown.host===h.name&&(!planet||shown.planet===planet)&&(cycle==null||shown.cycle===cycle))return research();
+  const current=shown?.sol||shown?.chosen===false?null:shown;
   if(cycle!=null&&planet){
    const open=()=>target(planet,'&cycle='+cycle+'&tab=light&archive=1');
-   if(current)return offer('Open Research',[['Continue '+current.planet,()=>research()],['Analyze '+planet+' · cycle '+cycle,open]]);
+   if(current)return offer('Open Research',[['Continue '+(current.planet||current.host),()=>research()],['Analyze '+planet+' · cycle '+cycle,open]]);
    return open()
   }
   // Prefer planets with timed observations. Other catalog planets open
@@ -374,16 +399,17 @@ window.Desk=(()=>{
   if(!n||researching)return research();
   if(current&&current.planet!==n){
    offer('Open Research',[
-    ['Continue '+current.planet,()=>research()],
+    ['Continue '+(current.planet||current.host),()=>research()],
     ['Observe '+n,()=>target(n)]
    ])
-  }else target(n)
+  }else target(n,picks(h,planet))
  };
  $('xBack').onclick=back;$('obClose').onclick=back;$('csExit').onclick=back;
  $('filmObject').onclick=()=>{const a=X.snapshot();movie(a.host,a.host===a.body?null:a.body,a.view===3?'auto':'flyby',a.cycle)};
  function planetName(){const a=X.snapshot();return a.host!==a.body?a.body:hostData.find(h=>h.name===a.host)?.planets[0]}
- $('researchObject').onclick=()=>{const p=planetName();if(p){const n=X.snapshot().cycle;target(p,n==null?'':'&cycle='+n+'&tab=light&archive=1')}};
- $('practiceLink').onclick=()=>{const p=planetName();if(p)target(p,'&tab=simulator')};
+ function ownPick(){const a=X.snapshot();return a.host===a.body?picks(hostData.find(h=>h.name===a.host),null):''}
+ $('researchObject').onclick=()=>{const p=planetName();if(p){const n=X.snapshot().cycle;target(p,(n==null?'':'&cycle='+n+'&tab=light&archive=1')+ownPick())}};
+ $('practiceLink').onclick=()=>{const p=planetName();if(p)target(p,'&tab=simulator'+ownPick())};
  $('toVisit').onclick=e=>{e.preventDefault();research($('toVisit').getAttribute('href'))};
  $('openStudio').onclick=$('studioTab').onclick;
  $('deskHelp').onclick=()=>{
