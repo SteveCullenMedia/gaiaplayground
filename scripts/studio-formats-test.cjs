@@ -90,6 +90,7 @@ const save=(name,bytes)=>{if(shotDir){fs.mkdirSync(shotDir,{recursive:true});fs.
   await page.waitForFunction(()=>typeof cinema!=='undefined'&&cinema.active&&starCount>0,null,{timeout:120000});
   await click(page,'csMine');await wait(page,500);
   check(await page.evaluate(()=>W===720&&H===900&&cinema.project(false).feed===true),'4:5 cut survives a reload');
+  check(await page.evaluate(()=>{const v={kind:'studio',tier,project:cinema.project(false),title:'Four five'};return Journeys.decode(Journeys.encode(v)).project.feed===true}),'4:5 survives a Library link');
   await click(page,'csTall');await click(page,'csUndo');await wait(page,500);
   check(await page.evaluate(()=>H===900),'Undo returns from 9:16 to 4:5');
   // 4K: what this browser says, and the fallback message on a device reporting 4 GB.
