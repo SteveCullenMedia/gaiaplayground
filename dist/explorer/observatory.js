@@ -490,7 +490,8 @@ observatory=(()=>{
   const p=h.sol?model.planets[2]:PlanetPhysics.focus(model)||model.planets[0];body=p;
   const target=(p.period||1)/18;speed=speeds.reduce((a,b)=>Math.abs(Math.log(a/target))<Math.abs(Math.log(b/target))?a:b);
   $('sysSpeed').value=speed;
-  running=!!model.cycle&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Our own system opens on today's date and holds it: play is one tap.
+  running=!h.sol&&!!model.cycle&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
   put('obName',h.sol?'Solar System':hostName(h));put('obMeta',h.sol?'Our Solar System':fmt(h.d)+' ly (archive) · '+h.planets.length+' confirmed planet'+(h.planets.length===1?'':'s'));
   $('sysQuery').value='';$('sysMatches').hidden=true;$('sysBodies').replaceChildren();
   for(const p of [model.star,...model.planets,...(model.moons||[])]){
@@ -502,6 +503,8 @@ observatory=(()=>{
  }
  async function system(name='TRAPPIST-1',link){
   const view=api.begin();
+  // Read the link before anything can rewrite the address: a Retry needs it.
+  const params=link||new URLSearchParams(location.search);
   if(!bright)get('sky.bin').then(a=>{bright=new Float32Array(a);needsDraw=true}).catch(()=>{});
   try{
    [catalog,local]=await Promise.all([catalog||get('planets.json'),local||(hostData.length?hostData:get('hosts7.json'))]);
@@ -513,14 +516,20 @@ observatory=(()=>{
    // A catalog host's name opens its first planet; Sol's Sun is asked for by name.
    const requested=[...(model.sol?[model.star]:[]),...model.planets,...(model.moons||[])].find(p=>p.name.toLowerCase()===name.toLowerCase());
    if(requested)select(requested);
-   const params=link||new URLSearchParams(location.search);
    if(h&&params.get('system')===name&&params.has('star'))select(model.star);
    if(h&&params.get('system')===name&&params.get('close')==='1'&&!params.has('transit')&&body.radius){layout();$('closeOrbit').click()}
    if(h&&params.get('system')===name&&params.get('transit')==='1'){
     requestedCycle=params.has('cycle')?Number(params.get('cycle')):null;archiveIndex=params.has('tess')?0:-1;dual=params.has('overlap');setView(3);if(Sight.ringFor(body)&&params.get('rings')==='1'){ringsOn=true;select(body)}
    }
    if(requested&&params.get('system')===name&&params.get('science')==='1'&&!$('storyOpen').hidden)$('storyOpen').click();
-  }catch(e){console.warn(e);note('Unable to open the planet catalog. Please retry.')}
+  }catch(e){
+   console.warn(e);
+   if(!view())return;
+   // A dialog, not a passing line: otherwise the link just lands on the Sky map.
+   if(window.Desk?.offer)Desk.offer('The planet catalog did not load, so '+name+' cannot open yet. Check your connection.',
+    [['Retry',()=>Explorer.go('systems',null,{host:name,link:params})]]);
+   else note('Unable to open the planet catalog. Please retry.')
+  }
  }
  $('sysQuery').oninput=e=>{
   const q=e.target.value.toLowerCase().trim(),list=$('sysMatches');list.replaceChildren();list.hidden=!q;

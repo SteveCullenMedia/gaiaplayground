@@ -122,16 +122,19 @@ window.Asterisms=(()=>{
  // Near-collinear figures such as Orion have very different depths. Choose
  // an oblique camera angle that separates the closest dots at this aspect
  // ratio. Only run this small search on explicit frame requests.
- function fitFigure(points,radius){
-  const scale=.92*Math.min(W,H),dx=Math.max(W*.21,W*.5-89),dy=Math.max(H*.18,H*.5-(H<560?155:W<751?282:258));
-  const offsets=points.map(p=>add(p,base,-1));
+ // `room` points must stay in view but are not scored; `sun` tightens the safe
+ // area so no label or dot sits under the side chips and controls.
+ function fitFigure(points,radius,room=[],sun=false){
+  const scale=.92*Math.min(W,H),dx=sun?Math.max(W*.3,W*.5-(W<600?70:190)):Math.max(W*.21,W*.5-89),
+   dy=Math.max(H*.18,H*.5-(H<560?155:W<751?282:sun?200:258));
+  const offsets=[...points,...room].map(p=>add(p,base,-1));
   let best=-1;
   for(let i=0;i<48;i++)for(let j=-6;j<=6;j++){
    const a=i*Math.PI/24,b=j*.24,x=Math.sin(a),z=Math.cos(a),c=Math.cos(b),s=Math.sin(b);
    const frame=offsets.map(([u,v,w])=>[(w*x-u*z)*scale,(v*c-(u*x+w*z)*s)*scale,(u*x+w*z)*c+v*s]);
    let d=Math.max(.1,radius*1.12);
    for(const [r,t,f] of frame)d=Math.max(d,Math.abs(r)/dx-f,Math.abs(t)/dy-f);
-   const xy=frame.map(([r,t,f])=>[r/(d+f),t/(d+f)]);
+   const xy=frame.slice(0,points.length).map(([r,t,f])=>[r/(d+f),t/(d+f)]);
    let score=0,diameter=0;
    for(const p of xy){
     let nearest=1e8;
@@ -176,10 +179,21 @@ window.Asterisms=(()=>{
   }else{
    // Bound every orientation by a sphere around the longest baseline.
    base=add(a,b,1).map(x=>x/2);
-   const radius=Math.max(...points.map(p=>separation(p,base)));
+   // Orion is mostly depth, so frame it together with the Sun and the loaded
+   // sample around it: the view then reads as "us, and how far away they are".
+   const sun=pattern==='Orion',near=[];
+   let shown=points;
+   if(sun){
+    const r=tiers[tier].radius/3.26156;
+    for(const axis of [0,1,2])for(const s of [-r,r]){const p=[0,0,0];p[axis]=s;near.push(p)}
+    shown=[...points,[0,0,0]];
+    const all=[...shown,...near];
+    base=[0,1,2].map(k=>(Math.min(...all.map(p=>p[k]))+Math.max(...all.map(p=>p[k])))/2)
+   }
+   const radius=Math.max(...shown.map(p=>separation(p,base)));
    dist=Math.max(.1,radius*(W<600?3.45:H<550?4.9:3.2));
    yaw=Math.atan2(b[2]-a[2],a[0]-b[0]);pitch=.14;
-   if(pattern)fitFigure(points,radius)
+   if(pattern)fitFigure(shown,radius,near,sun)
   }
   fromSun=solar&&stars.length>1;
   framing={yaw,pitch,dist,base:base.slice()};

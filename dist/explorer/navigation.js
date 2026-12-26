@@ -288,7 +288,7 @@ const Explorer=(()=>{
    }
    else{
     const v=Number(k!=='sky');if(mode!==v)change(v);
-    if(k==='discover'){panel(3);$('discMode').onchange({target:{value:action?.layer??(population||6)}})}
+    if(k==='discover'){panel(3);$('discMode').onchange({target:{value:action?.layer??(population||1)}})}
     else{panel(0,!compact());if(compact())layers.classList.add('closed');if(population){population=0;dirty=true}}
    }
    if(t!==ticket)return;
@@ -349,6 +349,17 @@ const Explorer=(()=>{
  back.onclick=undo;
  $('obClose').onclick=()=>places.length?undo():O.close();
  $('csExit').onclick=()=>{if(places.length)undo();else cinema.exit()};
+ // Star groups lists unnamed stars by a clipped source number. Spell it out,
+ // with the full identifier explained in the tooltip.
+ const groupList=$('discList');
+ if(window.MutationObserver&&groupList)new MutationObserver(()=>{
+  for(const b of groupList.children){
+   const id=/^Visit Gaia (\d+)$/.exec(b.title||'')?.[1];
+   if(!id)continue;
+   b.textContent=b.textContent.replace(/^Gaia …\d+/,'Gaia DR4 '+id);
+   b.title='Visit this star. No common name is on file; '+id+' is its identifier in the Gaia DR4 catalog.'
+  }
+ }).observe(groupList,{childList:true});
  const advance=advanceFlight;
  advanceFlight=now=>{
   if(anim?.depart)now=anim.t+(now-anim.t)*.38;
