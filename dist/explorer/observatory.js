@@ -101,6 +101,11 @@ observatory=(()=>{
  });
  const fmt=x=>Number(x.toPrecision(4)).toLocaleString('en-US',{maximumSignificantDigits:4});
  // The shared distance rule (inspector.js), with its source; harnesses without it read the archive value.
+ // Whether this body's surface is a spacecraft map, loaded yet or not: a map is only fetched once its disc is drawn.
+ // Venus's map is radar, not what is drawn unless it is switched on; a map that failed or was refused is not claimed.
+ const solMapped=id=>{const s=Sol.surface(id);if(s.kind==='map')return true;
+  if(s.missing||id==='venus'||typeof SolMaps==='undefined'||typeof ExplorerURL!=='undefined'&&ExplorerURL.launch.params.get('maps')==='0')return false;
+  return !!SolMaps.has?.(id)};
  const distanceText=h=>typeof StarDistance==='function'&&StarDistance(h)?.text||fmt(h.d)+' ly · archive distance';
  let solar=false,starNote=null,starSeconds=0,effects=true,catalog,local,host,model,body,running=false,days=0,speed=1,rotation=0,tilt=0,zoom=1,view=0,labels=true,band=false,follow=false,hits=[];
  // Sol (task 035) takes its positions from the astro.js ephemeris; every other system from Orbits.
@@ -781,7 +786,7 @@ observatory=(()=>{
   const bar=10**Math.floor(Math.log10(115/s)),length=bar*s;
   c.fillStyle='#adcedc';c.fillRect(19,h-53,length,1);c.fillRect(19,h-56,1,7);c.fillRect(19+length,h-56,1,7);
   textLine(fmt(bar)+' AU',length+27,h-49,'#c6d6e6','left',12);
-  if(model.sol){put('obScale',(view===1?'True radii (measured)':'Bodies enlarged')+' · '+(Sol.surface(body.star?'earth':body.id).kind==='map'?'spacecraft maps':'illustrative surfaces')+' · measured poles'+(hidden?' · '+hidden.name+' is in front, not drawn':''));return}
+  if(model.sol){put('obScale',(view===1?'True radii (measured)':'Bodies enlarged')+' · '+(solMapped(body.star?'earth':body.id)?'spacecraft maps':'illustrative surfaces')+' · measured poles'+(hidden?' · '+hidden.name+' is in front, not drawn':''));return}
   const escape=!body.star&&PlanetPhysics.profile(body).mode;
   put('obScale',(view===1?'True radii where known':'Bodies enlarged')+(pair?' · Two stars, measured binary orbit':'')+
    (escape==='possible'?' · Possible escape: hypothesis, not detected, no gas drawn · Illustrative surfaces':effects&&escape?' · Illustrative '+(escape.startsWith('dust')?'dust':'gas'):' · Illustrative surfaces'))
