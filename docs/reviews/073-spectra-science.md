@@ -64,3 +64,21 @@ Reviewer: a session that built neither. Date: 2026-12-26.
 | ✓ | WASP-76 b | Hubble WFC3 transit | arXiv:2005.02374 | Agrees. |
 | ✓ | WASP-76 b | Hubble WFC3 eclipse | arXiv:2005.02374 | Fixed: water was "detected"; abstract says "suggests" with TiO, so now tentative. |
 | ✓ | KELT-9 b | Hubble WFC3 eclipse | arXiv:2101.00469; 2211.10297 | Added: with Hubble alone only TiO and VO were needed. Dissent quote checked. |
+
+## Direct images (062), system by system
+Checked against the astrometry in each discovery or measurement paper (arXiv; Sutlieff et al. from ESO's copy) and against the release images downloaded again from ESO and ESA/Webb. Every planet's direction in its picture agrees with the published position angle where the release states an orientation. Picture pixels were not changed. Licences were not re-checked.
+
+| ok | System | Scale bar check | Separations against the source | Result |
+|---|---|---|---|---|
+| ✓ | HR 8799 | Fitting scale, rotation and star position to the four offsets gives 162.3 px/″, the card's value. The ±8% spread comes from the star symbol, about 5 px off. | Offsets match Balmer et al. Table 2 (arXiv:2503.13608). | d uncertainty 8 → 7 mas. |
+| ✓ | 51 Eri | One planet only. | Offsets match Balmer Table 2. | Spread 5% → 8% (same symbol placement issue). |
+| ✓ | bet Pic | 300 px/″; ESO's field of view gives 296. | d: 1126.9 ± 3.9 mas, 3 Dec 2025 (Sutlieff et al.). | b now says "No measured separation shown". |
+| ✓ | HD 95086 | 592 px/″; position angle matches Rameau (151.8°). | 623.9 ± 7.4 mas (arXiv:1305.7428). | ESO's circle is 244 px = 0.41″ ≈ 36 AU radius, not 30: now labelled as ESO's, with the mismatch stated. |
+| ✓ | TYC 8998-760-1 | Two planets agree to 0.6%. ESO's field of view (0.05′, a coarse figure) does not fit and is not used. | b 1708 ± 3, c 3380 ± 6 mas (arXiv:2007.10991). | c uncertainty was 1 mas. |
+| ✓ | PDS 70 | ESO's 0.02′ field would imply 1667 px/″. The paper's disc figure (Fig. B.1) puts the bright arc about 0.30″ out, about 1080 px/″; card 1076. | 192 ± 8 mas, 24 Feb 2018 (arXiv:1806.11567). | Agrees. |
+| ✓ | AF Lep | The right panel's pixel blocks are 14 release px: SPHERE IFS sampling (7.46 mas) gives about 1877 px/″; card 1881. | De Rosa 338.7 ± 6.4 mas (arXiv:2302.06332); Mesa 332 to 335 mas (arXiv:2302.06213). | Team per panel stays unstated. Card now says whose separation it shows. Credit matches ESO's. |
+| ✓ | 2M1207 | Position angle 126° in the picture, 125.4° published. | 772 ± 4 mas (Chauvin et al. 2005). | Agrees. |
+| ✓ | TWA 7 | Direction matches the offsets. | −1.10, +1.01″ → 1493 ± 30 mas (arXiv:2502.15081). | Added that the paper calls a planet the best explanation. |
+| ✓ | eps Ind A | 116.1 px/″ from the publisher's field of view; agrees with the measured separation to 0.8%. | 4.114 ± 0.010″ on 3 Jul 2023, the picture's night (Matthews et al., arXiv:2503.01599, Extended Data Table 2, F1550C). | See below. |
+
+**One departure from the brief.** It asked that eps Ind b say "no measured separation shown". 062 could not fetch the paper's astrometry; it is on arXiv and is for this picture's date, so the card now shows it as Measured, with the DOI. bet Pic b has no tabulated value and shows none.
