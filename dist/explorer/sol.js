@@ -119,6 +119,7 @@ const Sol=window.Sol=(()=>{
  // Heliocentric ecliptic J2000 position in AU straight from astro.js.
  function helio(id,days){
   if(id==='sun')return [0,0,0];
+  if(typeof id==='string'&&id.startsWith('sb:'))return SmallBodies.helio(id,days);   // task 066, small-bodies.js
   const t=astroTime(days);
   if(MOON[id]?.el){const s=helio(MOON[id].parent,days),e=meanElements(id,days);return [s[0]+e[0],s[1]+e[1],s[2]+e[2]]}
   if(MOON[id]){
@@ -227,6 +228,7 @@ const Sol=window.Sol=(()=>{
  // under 0.2 %), so fast playback does not resample every frame.
  const paths=new Map();
  function orbit(p,days){
+  if(p.small)return SmallBodies.orbit(p,days);
   let o=paths.get(p.id);
   if(!o||Math.abs(days-o.at)>Math.min(36525,Math.max(3652,p.period/8))){
    const n=240,pts=[];for(let j=0;j<=n;j++)pts.push(position(p,days+p.period*(j/n-.5)));
@@ -537,6 +539,7 @@ const Sol=window.Sol=(()=>{
  // ---- Per-pixel renderer: orthographic ray cast of an oblate spheroid (+ rings) in the body's IAU frame --------
  const zone=[0,0,0],texOut=[0,0,0,0];
  function draw(c,p,x,y,r,view,days,opts={}){
+  if(p.small)return SmallBodies.draw(c,p,x,y,r,view,days);
   if(!(r>0))return;
   const id=p.id,b=BODY[id]||MOON[id],ring=RINGS[id]?.zones.length?RINGS[id]:null;
   const ringOuter=ring?Math.max(...ring.zones.map(z=>z[1]+(z[6]||0)))/b.eq:1,atmo=b.atmo?1+b.atmo[3]*3:1;
@@ -647,6 +650,7 @@ const Sol=window.Sol=(()=>{
  // ---- Card facts for a body: every value labelled with its kind and source ----------------------------------
  const nice=(x,d=4)=>Number(x.toPrecision(d)).toLocaleString('en-US',{maximumSignificantDigits:d});
  function facts(p,days){
+  if(p.small)return SmallBodies.facts(p,days);
   if(p.star){
    const F=frame('sun',days),s=subEarth(days),q=SUNSPOTS;
    return [['Radius','695,700 km · 1 R☉'],['Effective temperature','5772 K'],['Spectral type','G2 V'],['Sidereal rotation','609.12 h at 16° latitude'],
@@ -696,6 +700,7 @@ rows.push(['Disk centre from Earth',Math.abs(q.lon).toFixed(1)+'° '+(q.lon<0?'W
   })
  }
  function sources(p){
+  if(p.small)return SmallBodies.sources(p);
   const b=p.star?SUN:BODY[p.id]||MOON[p.id];
   if(p.star||b.el){
    const list=[{label:p.star?'NASA Sun Fact Sheet':b.sheet||'NASA Saturnian Satellite Fact Sheet',url:FACT+b.page},{label:'IAU WGCCRE 2015 rotation elements',url:IAU}];
@@ -717,6 +722,7 @@ rows.push(['Disk centre from Earth',Math.abs(q.lon).toFixed(1)+'° '+(q.lon<0?'W
   neptune:'Hubble telescope map of the cloud tops on 31 Aug 2026, not today\u2019s'};
  const gap=id=>{const n=(typeof SolMaps!=='undefined'&&SolMaps.info?.(id,'color')?.note||'').match(/([\d.]+) % of the globe was never imaged/);return n?'; '+n[1]+' % was never imaged and is a flat darker tone':''};
  function caption(p){
+  if(p.small)return SmallBodies.caption(p);
   if(p.star)return 'Measured: radius, temperature, spin pole and Carrington rotation for this date (IAU 2015), so the 7.25° tilt to the ecliptic shows. Illustrative: granulation, loops and every spot; their number and places are not today\u2019s, and the sunspot number above does not set them. The surface turns as one solid body; the real Sun\u2019s equator turns faster than its poles.';
   const b=BODY[p.id]||MOON[p.id],s=surface(p.id),ring=RINGS[p.id]?.note;
   if(b.el)return 'Measured: radii, albedo, period and spin pole. Position: mean-element approximation ('+(b.eph?'circular orbit fitted to JPL Horizons':'JPL elements, phases fitted to JPL Horizons')+'), not an ephemeris. '+

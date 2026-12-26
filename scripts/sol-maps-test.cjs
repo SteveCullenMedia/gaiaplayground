@@ -27,6 +27,8 @@ for(const [body,{layers:L}] of Object.entries(manifest.bodies))for(const [layer,
  for(const f of ['source','mission','licence','url','retrieved','credit'])assert(typeof e[f]==='string'&&e[f].length>3,body+'/'+layer+' lacks '+f);
  assert(/^https:\/\//.test(e.url),body+' url');
  if(ONLY_1K.has(body+'/'+layer))assert(/^CC BY 4\.0 /.test(e.licence)&&/CC BY 4\.0/.test(e.credit)&&/NASA, ESA/.test(e.credit)&&/10\.17909\/T9G593/.test(e.credit),body+' needs the CC BY licence and attribution');
+ // Task 066: the Dawn mosaics' USGS records state no restriction and ask for citation; they do not say "public domain".
+ else if(body==='ceres'||body==='vesta')assert(/cite the authors/.test(e.licence)&&/NASA\/JPL-Caltech\/UCLA\/MPS\/DLR\/IDA/.test(e.credit),body+' needs the Dawn credit');
  else assert(/public domain/i.test(e.licence),body+'/'+layer+' licence must be public domain: '+e.licence);
  assert(/^\d{4}-\d\d-\d\d$/.test(e.retrieved));
  const tiers=Object.keys(e.tiers).map(Number).sort((a,b)=>a-b);
