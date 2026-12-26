@@ -61,7 +61,14 @@ stamp_resolve() {   # conflicts only in stamp-owned files: merge with hashes mas
   [ -f "$WORK/scripts/stamp-versions.mjs" ] || return 1
   for f in $files; do
     g show ":1:$f" | norm > "$d/base"; g show ":2:$f" | norm > "$d/ours"; g show ":3:$f" | norm > "$d/theirs"
-    git merge-file -p "$d/ours" "$d/base" "$d/theirs" > "$WORK/$f" || { rm -rf "$d"; return 1; }
+    if ! git merge-file -p "$d/ours" "$d/base" "$d/theirs" > "$d/out"; then
+      # Both sides only added <script>/<link> tags (each task adds its own): keep both, ours first.
+      awk '/^<<<<<<< /{h=1;next} /^>>>>>>> /{h=0;next} /^=======$/&&h{next} h&&!/^[[:space:]]*<(script|link)[[:space:]][^<]*>(<\/script>)?[[:space:]]*$/{bad=1} END{exit bad}' "$d/out" \
+        && git merge-file -p --union "$d/ours" "$d/base" "$d/theirs" > "$d/out"
+      grep -q '^<<<<<<< ' "$d/out" && { rm -rf "$d"; return 1; }
+      echo "== $f: both sides added script/link tags; kept both"
+    fi
+    cp "$d/out" "$WORK/$f"
     g add "$f"
   done
   rm -rf "$d"
