@@ -24,22 +24,22 @@ https://arxiv.org/abs/2107.07936.
 
 Time zero is the catalog epoch, 2017.5 (the same as Space). The paper's years count from its own "today".
 
-The star list is a snapshot inside the module (2,234 rows: every star in either zone at some time; file about 115 KB gzip), so the iPad does not decode 21 MB of
+The star list is a snapshot inside the module (2,329 rows: every star in either zone at some time; file about 122 KB gzip), so the iPad does not decode 19 MB of
 star pages. Rebuild it after any change to `dist/local6` or `hosts7.json`:
 `node scripts/etz-test.cjs --write && node scripts/stamp-versions.mjs`. The test fails while it is stale.
 
 ## Counts (catalog epoch), and why they differ
 | Within 100 pc | Paper | Here |
 |---|---|---|
-| Searched | 302,197 | 154,761 |
-| In the zone today | 1,402 | 836 |
-| Left in the past 5,000 yr / enter in the next | 313 / 319 | 195 / 212 |
-| In the zone at some time | 2,034 | 1,243 |
-| Restricted zone at some time | 1,355 | 839 |
+| Searched | 302,197 | 189,003 |
+| In the zone today | 1,402 | 859 |
+| Left in the past 5,000 yr / enter in the next | 313 / 319 | 199 / 219 |
+| In the zone at some time | 2,034 | 1,277 |
+| Restricted zone at some time | 1,355 | 858 |
 
-- The app's sample requires a radial velocity; the paper's catalog does not. We hold 51 % as many stars and find 60 % as
-  many in the zone. Teegarden's Star and K2-65 have no velocity here.
-- DR4 against EDR3. Using radial velocity is not the cause: setting it to zero gives 836 and 1,244.
+- The app's sample requires a radial velocity; the paper's catalog does not. We hold 63 % as many stars and find 61 % as
+  many in the zone today. Since task 058 the 100 pc set is every DR4 source passing the cuts (docs/design/LOCAL-SAMPLE.md). Teegarden's Star and K2-65 have no velocity here.
+- DR4 against EDR3. Using radial velocity is not the cause: setting it to zero gives 859 and 1,278.
 - Hosts: Ross 128, GJ 9066, TRAPPIST-1, K2-155 and K2-240 reproduce the paper's years within 100. K2-65 is inside at
   the catalog epoch; Teegarden's Star is outside (the paper: enters in 29 years). TOI-5082 and HD 110537 are extra
   (planets dated after 2021). Wolf 359 (CN Leo) leaves at +425; the paper's Table 1 says +432.
@@ -58,18 +58,18 @@ A toggle: "Fixed plane (as in the paper)" (default) or "Moving ecliptic". `?etz=
 
 | Catalog stars within 100 pc | Fixed | Moving |
 |---|---|---|
-| In the zone at the catalog epoch | 836 | 837 |
-| Left in the past 5,000 yr / enter in the next | 195 / 212 | 681 / 667 |
-| In the zone at some time | 1,243 | 2,185 |
-| Restricted zone at some time | 839 | 1,767 |
-| In the zone in year −5,000 / +5,000 | 850 / 845 | 811 / 832 |
-| In both at −5,000 / +5,000 | 211 / 235 | |
+| In the zone at the catalog epoch | 859 | 865 |
+| Left in the past 5,000 yr / enter in the next | 199 / 219 | 728 / 687 |
+| In the zone at some time | 1,277 | 2,280 |
+| Restricted zone at some time | 858 | 1,848 |
+| In the zone in year −5,000 / +5,000 | 874 / 872 | 848 / 855 |
+| In both at −5,000 / +5,000 | 210 / 239 | |
 
 ## Limits
 - **The paper holds Earth's orbit plane at J2000**, and so does the default. The plane tilts 0.63° (in 5,000 years) to
   0.67° (5,000 years ago), more than the half-width. See "Moving ecliptic" below.
 - No per-star astrometric errors are in the app, so no error bars on the years (the paper used 100 random draws).
-- Stored positions are coarse: Ross 128 is 0.053° from its J2000 position plus proper motion in `dist/local6`, 0.033° in
+- Stored positions are coarse: Ross 128 is 0.034° from its DR4 position in `dist/local6` (0.053° before the task 058 repack), 0.033° in
   `hosts7.json`. The current pages' rounding step (0.001–0.0026 pc) does not explain all of it; cause not established.
   Against HYG (18 bright stars) the median difference is about 0.0006 pc. Stars within atan(0.003 pc / d) of the
   edge are flagged "on the edge".

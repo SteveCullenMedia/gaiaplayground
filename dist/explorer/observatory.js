@@ -416,6 +416,8 @@ observatory=(()=>{
    for(const src of Sol.sources(p)){const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener';a.textContent=src.label+' ↗';links.append(a,' ')}
    card.append(links);
    solToggles(p,card);
+   // Eclipses (task 063, eclipses.js).
+   if(['sun','earth','moon'].includes(p.id)&&typeof Eclipses!=='undefined')card.append(Eclipses.entry());
    // Who can see Earth transit the Sun? A Research view (task 050); an open Research session is kept.
    if(p.id==='sun'||p.id==='earth'){
     const b=document.createElement('button');b.type='button';b.id='sysEtz';b.className='earthWide';b.textContent='Who can see Earth transit the Sun?';
