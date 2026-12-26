@@ -190,13 +190,11 @@ const Timeline=(()=>{
  const keep=()=>{try{sessionStorage.setItem('gx.timeline',JSON.stringify({open:state.open,year:state.year,method:state.method}))}catch{}};
 
  const CSS=`
-#tlOpen{position:fixed;z-index:6;top:calc(var(--chrome) + 66px);right:var(--pad);min-height:44px;padding:0 16px;border-radius:24px;border:1px solid var(--edge);background:#0d1c2eea;color:#d5e6f5;font:600 14px Inter,sans-serif}
-body[data-tl="systems"] #tlOpen{right:auto;left:var(--pad);top:calc(var(--chrome) + 6px)}
-@media(max-width:749px){body[data-tl="sky"] #tlOpen{right:auto;left:calc(var(--pad) + 124px);top:calc(var(--chrome) + 10px)}}
+#tlSkyEntry{width:100%;min-height:44px;margin-top:4px}
 #tlSky,#tlRings{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #tlRings{z-index:6}
 #tl{position:fixed;z-index:8;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));width:min(760px,calc(100vw - 16px));max-height:min(56dvh,calc(100dvh - var(--chrome) - 70px));overflow-y:auto;padding:10px 16px 14px;border-radius:22px;border:1px solid var(--edge);background:linear-gradient(150deg,#122134f2,#080f1df5 70%);box-shadow:0 12px 60px #0008;color:var(--ink);font:13px Inter,sans-serif;text-align:left}
-#tl[hidden],#tlOpen[hidden]{display:none}
+#tl[hidden]{display:none}
 #tl button{min-height:44px;min-width:44px;border-radius:22px;border:1px solid var(--edge);background:#ffffff0d;color:#dce8f5;padding:0 12px;font:13px Inter,sans-serif;touch-action:manipulation}
 #tl button[aria-pressed="true"]{background:#1d4a4d;border-color:#96ffde66;color:#b4ffed}
 #tl button:disabled{opacity:.35}
@@ -267,13 +265,15 @@ body[data-tl="systems"] #tlOpen{right:auto;left:var(--pad);top:calc(var(--chrome
   const atlas=el('button',{type:'button',id:'tlAtlas','aria-pressed':'false','aria-controls':'tlMap'},'All-sky map');
   const note_=el('p',{id:'tlNote'});
   root.append(el('div',{class:'tlHead'},year,count,close),el('div',{class:'tlScrub'},play,range),methods,marks,milestone,system,canvas,pick,el('div',{class:'tlRow'},film,atlas),note_);
-  const open=el('button',{id:'tlOpen',type:'button',hidden:''},'Discoveries');
   const sky=el('canvas',{id:'tlSky','aria-hidden':'true',hidden:''}),rings=el('canvas',{id:'tlRings','aria-hidden':'true',hidden:''});
   // The sky dots sit just above the Sky canvas and below every control.
   $('space').after(sky);
-  document.body.append(el('style',{text:CSS}),rings,open,root);
-  ui={root,year,count,play,range,chips,flags,milestone,canvas,pick,system,note:note_,open,sky,rings};
-  open.onclick=()=>show();
+  document.body.append(el('style',{text:CSS}),rings,root);
+  ui={root,year,count,play,range,chips,flags,milestone,canvas,pick,system,note:note_,sky,rings};
+  // Entries live in the Sky and Systems control panels (index.html).
+  for(const id of ['tlSkyEntry','tlSysEntry'])$(id).onclick=()=>{if(innerWidth<750)$('layers').classList.add('closed');
+   // Narrow screens: the Controls sheet would sit behind the timeline.
+   observatory.panel?.(false);show()};
   atlas.onclick=()=>{state.map=!state.map;canvas.hidden=!state.map;atlas.setAttribute('aria-pressed',String(state.map));if(state.map)canvas.scrollIntoView?.({block:'nearest'})};close.onclick=hide;film.onclick=()=>openFilm();
   play.onclick=()=>{
    if(state.playing)return stopPlay();
@@ -361,8 +361,6 @@ body[data-tl="systems"] #tlOpen{right:auto;left:var(--pad);top:calc(var(--chrome
   const where=view();
   document.body.dataset.tl=where;
   const panel=state.open&&!!where&&!!data;
-  // On a phone the open Controls panel takes this spot.
-  ui.open.hidden=!where||state.open||!!record||where==='sky'&&innerWidth<750&&!$('layers').classList.contains('closed');
   if(ui.root.hidden===panel){ui.root.hidden=!panel;if(panel){paintPanel();address()}else stopPlay()}
   ui.sky.hidden=!(panel&&where==='sky');ui.rings.hidden=!(panel&&where==='systems');
   if(!panel)return;
@@ -389,7 +387,7 @@ body[data-tl="systems"] #tlOpen{right:auto;left:var(--pad);top:calc(var(--chrome
    .catch(()=>{state.open=false;note('Discovery records unavailable. Reconnect and retry.')})
  }
  function hide(){
-  state.open=false;stopPlay();keep();ui.root.hidden=ui.sky.hidden=ui.rings.hidden=true;ui.open.hidden=false;address();ui.open.focus?.({preventScroll:true})
+  state.open=false;stopPlay();keep();ui.root.hidden=ui.sky.hidden=ui.rings.hidden=true;address();$(view()==='systems'?'tlSysEntry':'tlSkyEntry').focus?.({preventScroll:true})
  }
  // Called once the whole shell is loaded: the address keeps the year on every view it applies to.
  function wire(){

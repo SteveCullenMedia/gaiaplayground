@@ -54,7 +54,7 @@ module.exports=[
  // Task 065: the discovery timeline at a fixed year, on the Sky and on a system.
  {name:'timeline-sky',url:'/explorer/?scene=sky&tl=2014',controls:[...deck,'#tl','#tlYear','#tlPlay'],
   after:async page=>{await page.evaluate(()=>{document.getElementById('begin').hidden=true});await page.waitForTimeout(500)}},
- {name:'timeline-systems',url:'/explorer/?system=55%20Cnc&tl=1999',controls:[...deck,'#tl','#tlYear','#tlFilm'],
+ {name:'timeline-systems',url:'/explorer/?system=55%20Cnc&tl=1999',controls:[...deck,'#tl','#tlYear','#tlPlay'],
   after:async page=>{await page.waitForTimeout(500)}},
  {name:'earth-horizon',url:'/explorer/?scene=earth',controls:[...deck,'#earthPlay','#earthSeek']},
  {name:'studio-ui',url:'/explorer/?film=HD%20189733%20b',controls:['#exploreTab','#studioTab','#csPlay','#csSeek','#csWide'],gl:true,
