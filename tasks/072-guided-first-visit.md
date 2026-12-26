@@ -1,7 +1,7 @@
 ---
 id: 072
 title: Feature: guided first visit
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: medium

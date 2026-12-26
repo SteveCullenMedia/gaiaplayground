@@ -21,7 +21,7 @@ const mapsIn=id=>async page=>{
 module.exports=[
  {name:'sky',url:'/explorer/',controls:deck,
   // The first-run welcome card covers the sky on a fresh profile. Dismiss it so the golden shows the sky itself.
-  after:async page=>{await page.evaluate(()=>{document.getElementById('begin').hidden=true})}},
+  after:async page=>{await page.evaluate(()=>{FirstVisit.close();document.getElementById('begin').hidden=true})}},
  {name:'space-orion',url:'/explorer/?constellation=Orion',controls:deck,gl:true},
  {name:'systems-wasp12b-orbit',url:'/explorer/?system=WASP-12%20b',controls:[...deck,'#sysPlay','#sysSeek']},
  {name:'systems-wasp12b-transit',url:'/explorer/?system=WASP-12%20b&transit=1',controls:[...deck,'#sysPlay','#sysSeek']},
@@ -51,6 +51,11 @@ module.exports=[
  {name:'systems-sol-saturn',url:'/explorer/?system=Saturn&close=1&maps=0',controls:[...deck,'#sysPlay','#sysSeek']},
  {name:'systems-sol-compare',url:'/explorer/?system=55%20Cnc',controls:[...deck,'#sysPlay','#sysSeek'],
   after:async page=>{await page.evaluate(()=>document.getElementById('sysSolar').click());await page.waitForTimeout(300)}},
+ // Task 065: the discovery timeline at a fixed year, on the Sky and on a system.
+ {name:'timeline-sky',url:'/explorer/?scene=sky&tl=2014',controls:[...deck,'#tl','#tlYear','#tlPlay'],
+  after:async page=>{await page.evaluate(()=>{document.getElementById('begin').hidden=true});await page.waitForTimeout(500)}},
+ {name:'timeline-systems',url:'/explorer/?system=55%20Cnc&tl=1999',controls:[...deck,'#tl','#tlYear','#tlPlay'],
+  after:async page=>{await page.waitForTimeout(500)}},
  // Task 064: the sky from another world. A fixed date and look; maps=0 keeps Jupiter procedural.
  {name:'sky-from-trappist1e',url:'/explorer/?from=TRAPPIST-1+e&at=9852&stand=day',controls:['#sfHead','#sfFoot'],gl:false,
   after:async page=>{await page.waitForFunction(()=>window.SkyFrom?.isOpen,null,{timeout:30000});await page.click('#skyFrom >> text="TRAPPIST-1"');await page.waitForTimeout(500)}},
@@ -146,5 +151,12 @@ module.exports=[
   after:async page=>{
    await page.waitForFunction(()=>typeof SolSpace!=='undefined'&&cinema.active&&cinema.project(false)?.sol&&SolSpace.isSettled(cinema.project(false).sol),null,{timeout:20000});
    await page.evaluate(()=>{const s=document.getElementById('csSeek');s.value=6000;s.dispatchEvent(new Event('input',{bubbles:true}))});await page.waitForTimeout(300)
-  }}
+  }},
+ // Task 068: variable stars. The four classes marked on the sky, and one card (an RR Lyrae, reduced motion so it
+ // rests at phase 0) with its packed Gaia DR4 light curve.
+ {name:'variables-sky',url:'/explorer/?vars=cep,rrl,eb,lpv',controls:deck,
+  after:async page=>{await page.waitForFunction(()=>Variables.spots.length>0,null,{timeout:20000});await page.evaluate(()=>{document.getElementById('begin').hidden=true})}},
+ {name:'variables-card',url:'/explorer/?var=2966129192287164544',controls:['#targetInspector .var-star','#targetInspector header button'],
+  after:async page=>{await page.waitForSelector('#targetInspector .var-curve',{state:'visible',timeout:20000});await page.waitForFunction(()=>!document.querySelector('.var-fig [role=status]'),null,{timeout:20000});
+   await page.evaluate(()=>{const d=document.getElementById('targetInspector');d.scrollTop=d.querySelector('.var-card').offsetTop-70});await page.waitForTimeout(300)}}
 ];

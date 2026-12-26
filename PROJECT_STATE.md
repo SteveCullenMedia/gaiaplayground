@@ -72,3 +72,6 @@ PUBLISHED to production Dec 23 07:02 (Steve approved): main 798ed52 -> a16dd1c (
 
 
 Dec 26 Steve approved: 058 Gaia fetch, 059 ETZ moving-plane toggle, 060 Sol captions/Titan IR/Charon/Triton, all 12 features (061-072); keep Vega 70 deg turn (answer 'yes'). Narration needs ElevenLabs credits: ask first.
+
+## Dec 26 ~11:45 UTC: Steve approved publishing the features group
+Steve: "Keep going, publish when the group is merged." The group: 058-070, 073, 074, 076 (all of 058-070 merged and the preview verified), then push main. 071, 072 and 075 go in the next publish unless merged first.

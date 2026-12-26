@@ -1,7 +1,7 @@
 ---
 id: 068
 title: Feature: variable stars
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
