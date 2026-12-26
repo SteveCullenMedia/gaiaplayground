@@ -98,18 +98,38 @@ assert.equal(G.drift(9856.5),G.drift(9856.5));assert(G.drift(1)>0&&G.drift(1)<.0
   await gp.goto(base+'?system=Earth&close=1&lights=1');await gp.waitForFunction(()=>observatory.active&&SolGL.has('earth','night'),null,{timeout:45000});
   await gp.evaluate(()=>observatory.restore({...observatory.snapshot(),lights:false}));assert.equal(await gp.evaluate(()=>Sol.lights),false,'a saved view brings its own setting');
   assert.equal(await gp.evaluate(()=>{Sol.lights=true;const a=SolSpace.sequence({kind:'body',body:'earth'}).sol.lights;Sol.lights=false;return a===true&&SolSpace.sequence({kind:'body',body:'earth'}).sol.lights===undefined}),true,'a Studio film keeps the setting it was made with');
+  // Task 074. Orbit lines cut at the edge of the canvas look like the whole lines, dashes included.
+  const cut=await gp.evaluate(()=>{
+   const W=640,H=480,pluto=Sol.model().planets.at(-1),at=Sol.position(pluto,0),worst=[];
+   for(const s of [6,60,400,2000,2e4]){
+    const [a,b]=[true,false].map(clip=>{const cv=document.createElement('canvas');cv.width=2*W;cv.height=2*H;const c=cv.getContext('2d',{willReadFrequently:true});c.setTransform(2,0,0,2,0,0);if(!clip)c.getTransform=undefined;
+     for(const p of Sol.model().planets)for(const front of [false,true])Sol.path(c,p,q=>[W/2+s*(q[0]-at[0]),H/2+s*(q[1]-at[1]),q[2]],0,front,false,0);return c.getImageData(0,0,2*W,2*H).data});
+    let n=0,sum=0,ink=0;for(let i=3;i<a.length;i+=4){const d=Math.abs(a[i]-b[i]);sum+=d;ink+=b[i];if(d>40)n++}worst.push([s,n,sum/ink,ink])
+   }return worst});
+  for(const [s,n,share,ink] of cut)assert(ink>0&&n<12&&share<.02,'orbit lines at '+s+' px/AU: '+n+' pixels differ, '+(100*share).toFixed(2)+' % of the ink');
   // Zooming: each map layer is read once per size, the pixels shaded stop growing, and the budget holds with tiles in.
   requests=[];
   const z=await gp.evaluate(async()=>{
    const st=observatory.snapshot(),frame=()=>new Promise(r=>requestAnimationFrame(r)),px=[];
+   // Task 074: at most two tiles are uploaded per picture, whatever arrives, and no dashed line is longer than the screen.
+   const G=WebGL2RenderingContext.prototype,sub=G.texSubImage3D,draw=G.drawArrays,C=CanvasRenderingContext2D.prototype,lt=C.lineTo,mt=C.moveTo,bp=C.beginPath,sk=C.stroke;let tiles=0,most=0,length=0,longest=0,x0=0,y0=0;
+   G.texSubImage3D=function(...a){tiles++;return sub.apply(this,a)};G.drawArrays=function(...a){most=Math.max(most,tiles);tiles=0;return draw.apply(this,a)};
+   C.beginPath=function(){length=0;return bp.call(this)};C.moveTo=function(x,y){x0=x;y0=y;return mt.call(this,x,y)};C.lineTo=function(x,y){length+=Math.hypot(x-x0,y-y0);x0=x;y0=y;return lt.call(this,x,y)};C.stroke=function(){longest=Math.max(longest,length);return sk.call(this)};
    for(let k=0;k<24;k++){observatory.restore({...st,zoom:st.zoom*1.2**(k-4)});await frame();await frame();px.push(SolGL.status().pixels)}
    for(let i=0;i<150&&SolGL.status().pending;i++)await new Promise(r=>setTimeout(r,50));
-   const b=SolMaps.budget(),s=SolGL.status();return {px,used:b.used,peak:b.peak,limit:b.limit,placed:s.placed,failed:s.failed,state:s.state,gpu:!!Sol.canvas('earth').gpu}
+   const b=SolMaps.budget(),s=SolGL.status();return {px,used:b.used,peak:b.peak,limit:b.limit,placed:s.placed,failed:s.failed,state:s.state,gpu:!!Sol.canvas('earth').gpu,most,longest}
   });
+  assert(z.most>0&&z.most<=2,'tiles uploaded for one picture: '+z.most);assert(z.longest<3*(640+480),'longest line drawn while zooming: '+z.longest);
   assert(z.gpu&&z.state==='ready'&&z.failed===0);assert(z.placed>0,'tiles arrived');
   assert(Math.max(...z.px)<=1024*1024,'pixels per frame stay capped');assert(z.px.at(-1)<=640*480*1.1,'full-screen Earth costs one screen');
   assert(z.peak<=z.limit,'map memory '+(z.peak/1048576).toFixed(0)+' MB within '+(z.limit/1048576));
   const whole=requests.filter(r=>/sol\/earth-/.test(r));assert.equal(new Set(whole).size,whole.length,'no map read twice while zooming: '+whole.join(' '));
+  // Task 074: 4096 files (32 MB each while decoded) come one at a time, also with city lights on.
+  const big=await gp.evaluate(async()=>{
+   Sol.lights=true;Sol.drop('earth');await SolMaps.release('earth');const get=SolMaps.get;let now=0,most=0,n=0;
+   SolMaps.get=async(b,size,o)=>{if(SolMaps.tierFor(b,size,o.layer,o)<=2048)return get(b,size,o);n++;most=Math.max(most,++now);try{return await get(b,size,o)}finally{now--}};
+   Sol.want('earth',2000);await Sol.ready('earth');SolMaps.get=get;Sol.lights=false;return {most,n,all:['color','cloudday','water','night'].every(l=>SolGL.has('earth',l))}});
+  assert.deepEqual(big,{most:1,n:3,all:true},'large maps one at a time');
   // Letting one body go leaves the others.
   assert.deepEqual(await gp.evaluate(async()=>{Sol.want('moon',200);await Sol.ready('moon');Sol.drop('moon');return [SolGL.has('moon'),SolGL.has('earth')]}),[false,true]);
   // Graphics lost: the CPU picture takes over, still from the maps; restored: back to the GPU.

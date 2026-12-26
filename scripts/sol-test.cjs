@@ -116,6 +116,33 @@ for(const n of ['Sol','Solar System','solar'])assert.equal(Sol.match(n).planet,n
  }
 }
 
+// Task 074: near a planet the orbits are billions of pixels long, and Safari pays for every dash, on screen or not
+// (0.5 to 6 s a frame on a Mac). Only the part on the canvas may be handed over, with its dashes where they were.
+{
+ const W=2624,H=1958,pluto=Sol.model().planets.at(-1),at=Sol.position(pluto,0);assert.ok(pluto.dwarf);
+ const run=(s,centre,clip)=>{
+  const runs=[];let x0,y0,now=null;
+  const c={lineDashOffset:0,beginPath(){now={length:0,far:0,starts:[]}},moveTo(x,y){now.starts.push([x,y,this.lineDashOffset]);x0=x;y0=y;now.far=Math.max(now.far,Math.abs(x),Math.abs(y))},
+   lineTo(x,y){now.length+=Math.hypot(x-x0,y-y0);x0=x;y0=y;now.far=Math.max(now.far,Math.abs(x),Math.abs(y))},setLineDash(d){this.dash=d},stroke(){runs.push({...now,dash:this.dash,offset:this.lineDashOffset})}};
+  if(clip){c.canvas={width:W,height:H};c.getTransform=()=>({a:2,b:0,c:0,d:2,e:0,f:0})}
+  for(const front of [false,true])Sol.path(c,pluto,q=>[W/4+s*(q[0]-centre[0]),H/4+s*(q[1]-centre[1]),1],0,front,false,0);
+  return runs
+ };
+ // Followed Earth, at the scale where it fills a quarter of the screen and at ten times that.
+ for(const s of [5.6e6,5.6e7]){
+  const whole=run(s,Sol.position({id:'earth'},0),false),cut=run(s,Sol.position({id:'earth'},0),true);
+  assert.ok(whole.reduce((n,r)=>n+r.length,0)/9>1e7,'the whole line is tens of millions of dashes long');
+  assert.equal(cut.length,0,'Pluto\'s orbit is far off screen: nothing is handed over')
+ }
+ // Followed Pluto: its line crosses the screen; the piece is short, on the canvas, and starts at the right dash.
+ const s=3e5,whole=run(s,at,false),cut=run(s,at,true),length=cut.reduce((n,r)=>n+r.length,0);
+ assert.ok(length>H/4&&length<2*(W+H),'piece on screen '+length);assert.ok(Math.max(...cut.map(r=>r.far))<=W/2+17);
+ assert.ok(whole[0].length>1e7);
+ for(const r of cut){assert.deepEqual([...r.dash],[4,5]);assert.ok(r.offset>=0&&r.offset<9)}
+ // At a scale where all of it is on the canvas, the very same line as before.
+ assert.deepEqual(JSON.stringify(run(8,[0,0,0],true)),JSON.stringify(run(8,[0,0,0],false)))
+}
+
 // 6. The model has the shape Systems expects, with measured radii and the Earth at 1 R_earth (equatorial).
 const m=Sol.model();
 assert.equal(m.planets.length,9);assert.equal(m.planets[2].r,1);assert.ok(m.planets.at(-1).dwarf);
