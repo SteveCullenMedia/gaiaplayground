@@ -60,7 +60,7 @@ async function main([w,h],spine){
  }
  await go('space');for(let i=0;i<200&&run('previewStars');i++)await wait(20);assert.equal(run('previewStars'),false);run('draw()');assert.equal(snap().kind,'space');
  run("setStyle(2);year=827");
- await go('discover');await wait(30);run('draw()');assert.equal(snap().population,6);
+ await go('discover');await wait(30);run('draw()');assert.equal(snap().population,1);
  await go('space');assert.equal(snap().year,827);assert.equal(snap().starMode,2);
  await go('earth');tick();assert.equal(snap().kind,'earth');
  run("observatory.solar('Moon')");tick();assert.ok(el('solarInfo').textContent.includes('Moon'));

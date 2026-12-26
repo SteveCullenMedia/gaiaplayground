@@ -79,7 +79,8 @@ const audit=async([name,days,selector])=>{
   // 1 · Systems: opening the Solar System and picking bodies names them in the chip.
   await p.goto(base+'?system=Solar%20System',{waitUntil:'domcontentloaded'});
   await chipIs('Earth · Solar System','opening the Solar System (Earth is the selected body)');
-  await p.click('#sysPlay');   // hold the date so the card and the view agree
+  const held=await days();await p.waitForTimeout(600);
+  assert.equal(await days(),held,'the Solar System opens paused on today');
   for(const n of ['Sun','Mars','Io','Earth']){await pick(n);await chipIs(n+' · Solar System','selecting '+n)}
   await shot('systems.png');
 
