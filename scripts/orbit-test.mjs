@@ -307,6 +307,7 @@ await import('./planner-test.cjs')
 }
 await import('./planet-art-test.cjs')
 await import('./sol-maps-test.cjs')
+await import('./eclipses-test.cjs')
 await import('./stellar-test.cjs')
 await import('./spin-test.cjs')
 await import('./activity-test.cjs')
