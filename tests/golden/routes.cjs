@@ -65,6 +65,19 @@ module.exports=[
  {name:'space-milkyway',url:'/explorer/?galaxy=1',controls:[...deck,'#milkyWay .mwBack','#milkyWay .mwToggle'],gl:true,
   after:async page=>{await page.waitForFunction(()=>window.MilkyWay?.isOpen&&!previewStars,null,{timeout:30000});await page.clock.runFor(2000)}},
  {name:'earth-horizon',url:'/explorer/?scene=earth',controls:[...deck,'#earthPlay','#earthSeek']},
+ // Task 069: point at the sky, driven by one fixed simulated orientation (iOS-style compass) at the frozen CLOCK.
+ {name:'earth-point-at-sky',url:'/explorer/?scene=earth',controls:['#arToggle','#earthPlay'],
+  after:async page=>{
+   await page.click('#arToggle');
+   for(let i=0;i<20&&!await page.evaluate(()=>ArSky.active);i++)await page.clock.runFor(100);
+   for(let i=0;i<4;i++){
+    await page.evaluate(i=>{
+     const e=new Event('deviceorientation');
+     for(const [k,v] of Object.entries({alpha:20,beta:i?118:0,gamma:i?6:0,webkitCompassHeading:340,webkitCompassAccuracy:10}))Object.defineProperty(e,k,{value:v});
+     dispatchEvent(e)
+    },i);await page.clock.runFor(1000)
+   }
+  }},
  // Eclipses (task 063): the Moon's shadow and path on the Earth with the view from the ground (2 Aug 2027), and the Moon in
  // Earth's umbra (31 Dec 2028). Compared once the spacecraft map is in use.
  ...[['solar','Earth','s20270802','Earth surface'],['lunar','Moon','l20281231','Moon:']].map(([n,body,id,credit])=>
