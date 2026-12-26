@@ -4,7 +4,8 @@
 // file asks read() what the link means and never parses location itself.
 // Precedence, highest first (one link opens exactly one scene):
 //  journey (#journey= hash, decoded by library.js) > studio (film, studio) > director > flyby > tour
-//  > sky from a world (from=, task 064) > system > space (local system) > target (star in Space) > constellation > star > earth
+//  > sky from a world (from=, task 064) > system > Milky Way (galaxy=, task 067) > space (local system)
+//  > target (star in Space) > constellation > star > earth
 //  > locate (journey=NAME) > research > scene > none.
 // Panel flags (discover, hosts, min, only) ride along on every route.
 // Canonical form is what href() writes: ?scene=systems&system=WASP-12&body=WASP-12+b&view=3&cycle=2.
@@ -55,6 +56,11 @@ const ExplorerURL=window.ExplorerURL=(()=>{
     cycle:finite(p.get('cycle')),tess:has('tess'),overlap:has('overlap'),close:p.get('close')==='1',star:has('star'),
     rings:p.get('rings')==='1',science:p.get('science')==='1'})
   }
+  if(has('galaxy')){
+   // The Milky Way model (galaxy.js) lies over Space; a target in the same link is selected beneath it.
+   const [catalog,...rest]=get('target').split(':'),key=rest.join(':');
+   return r('galaxy',{view:get('galaxy'),ref:key&&(catalog==='host'||catalog==='hyg')?{catalog,key:catalog==='hyg'?Number(key):key}:null})
+  }
   if(has('space'))return r('space',{name:get('space'),pass:p.get('pass')==='1',view:['star','earth','transit'].includes(get('view'))?get('view'):null});
   if(has('target')){
    const [catalog,...rest]=get('target').split(':'),key=rest.join(':');
@@ -101,6 +107,7 @@ const ExplorerURL=window.ExplorerURL=(()=>{
    // The selected star if there is one, otherwise the star the camera orbits.
    const local=a.localSystem,inside=local&&(local.focused?local.planet:a.pivot);
    const ref=a.target||(a.pivotHyg!=null?{catalog:'hyg',key:a.pivotHyg}:a.pivot&&!['sun','free'].includes(a.pivot)&&a.index==null?{catalog:'host',key:a.pivot}:null);
+   if(a.galaxy)q.set('galaxy',a.galaxy);
    if(inside)q.set('space',inside);
    else if(ref?.catalog==='host'&&ref.key)q.set('target','host:'+ref.key);
    else if(ref?.catalog==='hyg'&&Number.isInteger(ref.key))q.set('target','hyg:'+ref.key)
@@ -207,6 +214,7 @@ const Explorer=(()=>{
   const activeStar=a.target&&picked&&a.kind==='space'?centerName(picked):null;
   const atStar=activeStar&&StarLink.same(StarLink.ref(center),a.target);
   a.title=a.localSystem?(a.localSystem.focused?a.localSystem.planet:a.pivot)+' · Space':activeStar?activeStar+(atStar?' · Orbit':' · Distance from Sun'):pattern?pattern+(a.measure.fromSun?' · From Sun':' · 3D'):a.kind==='studio'?a.project.name:O.active?$('obName').textContent:a.kind==='discover'?science.name(population):$('where').textContent;
+  if(a.kind==='space'&&window.MilkyWay?.isOpen){a.galaxy=MilkyWay.param();a.title='Milky Way'}
   return copy(a)
  }
  function remember(){
@@ -272,6 +280,8 @@ const Explorer=(()=>{
  async function go(k,a=null,action=null,save=true){
   if(record)return;
   if(D.open)D.close();
+  // Choosing Space again while the Milky Way model is over it returns to the stars.
+  if(window.MilkyWay?.isOpen&&k==='space'&&save&&!a&&!action){MilkyWay.dismiss();return}
   if(save&&!action&&!a&&k===top()&&!window.Desk?.researching){
    return
   }
@@ -281,6 +291,7 @@ const Explorer=(()=>{
     (top()==='space'?Asterisms.save():last.get('space')?.measure):null;
   const carry=(!action&&!window.Desk?.researching&&(!a||(!save&&top()==='earth'&&k==='space')))?StarLink.source():null;
   if(save){window.Desk?.before();remember()}
+  window.MilkyWay?.hide();
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
    const iris=$('iris');iris.hidden=false;
    const glow=iris.animate?.([{opacity:.78},{opacity:0}],{duration:530,easing:'ease-out'});
@@ -362,6 +373,7 @@ const Explorer=(()=>{
     await Tours.ready();
     if(t===ticket)SpaceFlight.enter(center.host,a.localSystem.planet,false,a.localSystem)
    }
+   if(k==='space'&&a?.galaxy&&t===ticket&&(!carry||StarLink.same(carry,a.target))){mark();window.MilkyWay?.show(a.galaxy)}
    if(a?.tier>tier&&isFinite(a.tier))note('View opened with the current sample. Original used '+sampleTitle(tiers[a.tier].n)+' stars.')
   }catch(e){console.warn(e);note('Unable to open this view. Check your connection and try again.')}
   finally{if(t===ticket){silent=false;mark();window.Desk?.after(save)}}
@@ -500,6 +512,9 @@ const Explorer=(()=>{
   const patterns=Asterisms.names.filter(n=>q?match(n):n==='Orion');
   for(const n of patterns)add(n,'3D pattern',()=>Desk.constellation(n));
   if(!q||match('Sun'))add('Sun','Space · Reset',()=>go('space',null,{sun:true}).then(()=>sunOverview()));
+  if(!q||match('Milky Way')||match('galaxy'))add('Milky Way','Space · Where the Gaia sample sits',async()=>{
+   D.close();if(top()!=='space')await go('space');window.MilkyWay?.open()
+  });
   if(q)for(const name of O.bodies)if(match(name))add(name,'Earth · Track',()=>go('earth',null,{solar:name}));
   const seen=new Set();
   function entry(title,sub,actions){

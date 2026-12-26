@@ -1,7 +1,7 @@
 ---
 id: 069
 title: Feature: point your iPad at the sky (AR)
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high

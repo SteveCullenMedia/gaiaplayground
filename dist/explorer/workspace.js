@@ -277,6 +277,7 @@ window.Desk=(()=>{
   offer('Film which planet?',FILM_PICKS.map(([host,planet,note])=>[planet+' · '+note,()=>movie(host,planet)]))
  };
  $('goDip').onclick=()=>transit();
+ if($('goTimeline'))$('goTimeline').onclick=()=>{dismiss();if(typeof Timeline!=='undefined')Timeline.show()};
  $('exploreTab').onclick=()=>{
   if(researching&&X.top()!=='studio'){capture();leave();after();return}
   if(researching||cinema.active)X.go(explore)
@@ -495,7 +496,7 @@ window.Desk=(()=>{
     const k=route.scene;
     if(k==='research')research('',false);else if(X.last.has(k))restore(X.last.get(k));else if(['earth','space','systems','discover','studio'].includes(k))X.go(k,null,null,false)
     break}
-   case 'none':if(!location.hash&&!location.search){if(!read('seen',false))welcome();capture()}
+   case 'none':if(!location.hash&&!location.search){if(!window.FirstVisit?.offer(welcome)&&!read('seen',false))welcome();capture()}
   }
   paint()
  });

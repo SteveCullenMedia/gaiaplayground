@@ -1,7 +1,7 @@
 ---
 id: 075
 title: Follow-ups: dashed overlay orbits (074), sky-from in films (064)
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: medium

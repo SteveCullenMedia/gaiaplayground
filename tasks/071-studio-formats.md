@@ -1,7 +1,7 @@
 ---
 id: 071
 title: Feature: Studio formats, 4K and share card
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: medium

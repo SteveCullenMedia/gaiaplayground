@@ -54,6 +54,43 @@ for(const tilt of [0,.88]){
  })
 }
 
+// 3b. Task 075: zoomed in around an exoplanet host, only the dashes on the canvas are handed over (Safari walks them all).
+{
+ const W=2624,H=1958;
+ const run=(s,centre,clip,tilt=.88)=>{
+  const runs=[];let x0,y0,now=null;
+  const c={lineDashOffset:0,save(){},restore(){},fillText(){},setLineDash(d){this.dash=d},beginPath(){now={pts:[],length:0}},
+   moveTo(x,y){now.pts.push([x,y]);x0=x;y0=y},lineTo(x,y){now.pts.push([x,y]);now.length+=Math.hypot(x-x0,y-y0);x0=x;y0=y},stroke(){runs.push({...now,dash:this.dash,offset:this.lineDashOffset})}};
+  if(clip){c.canvas={width:W,height:H};c.getTransform=()=>({a:2,b:0,c:0,d:2,e:0,f:0})}
+  Sol.overlay(c,([x,y])=>[W/4+s*(x-centre[0]),H/4+s*(y-centre[1])*Math.cos(tilt),0],s);
+  return runs
+ };
+ const dashes=runs=>runs.reduce((n,r)=>n+r.length/7,0),au=id=>Sol.BODY[id].dist*1e6/AU;
+ // Close to the host, at an AU scale where the Sun would fill the screen and at ten times that: nothing is on screen.
+ for(const s of [1e5,1e6]){
+  assert.ok(dashes(run(s,[0,0],false))>1e5,'the whole circles are hundreds of thousands of dashes');
+  assert.equal(run(s,[0,0],true).length,0,'no orbit is on screen, so none is stroked')
+ }
+ // Looking at Earth's circle where it crosses the screen: one short piece, on the canvas, with the dashes in place.
+ const s=1e6,centre=[au('earth'),0],cut=run(s,centre,true),whole=run(s,centre,false),line=whole[2].pts;
+ assert.equal(cut.length,2,'the two segments that meet at angle 0, as one or two pieces');
+ assert.ok(dashes(cut)<(W+H)/7,'dashes on screen '+dashes(cut));
+ for(const r of cut){
+  assert.deepEqual([...r.dash],[3,4]);
+  for(const [x,y] of r.pts)assert.ok(x>=-17&&x<=W/2+17&&y>=-17&&y<=H/2+17,'on the canvas '+[x,y])
+ }
+ // The dash phase of each piece is that of its first point on the whole line (length along the line, modulo 7).
+ const along=([x,y])=>{let at=0;for(let j=1;j<line.length;j++){
+   const [ax,ay]=line[j-1],[bx,by]=line[j],d=Math.hypot(bx-ax,by-ay),t=((x-ax)*(bx-ax)+(y-ay)*(by-ay))/(d*d);
+   if(t>=-1e-9&&t<=1+1e-9&&Math.hypot(ax+(bx-ax)*t-x,ay+(by-ay)*t-y)<1e-3)return at+d*t;
+   at+=d
+  }return null};
+ for(const r of cut){const a=along(r.pts[0]);assert.ok(a!=null,'the piece lies on the whole line');
+  const off=Math.abs(a%7-r.offset);assert.ok(Math.min(off,7-off)<1e-3,'dash phase '+r.offset+' vs '+a%7)}
+ // At a scale where every circle is on the canvas, the very same lines as before.
+ assert.deepEqual(JSON.stringify(run(8,[0,0],true)),JSON.stringify(run(8,[0,0],false)))
+}
+
 // 4. Without the measured profile (task 049) the drawn fallback: Saturn's rings at the NSSDCA radii: C from 74,658 km, Cassini Division 117,507-122,340 km thin, A to 136,780 km,
 // empty between the A ring and the F ring.
 const z=[0,0,0],eq=Sol.BODY.saturn.eq,at=km=>Sol.ringAt('saturn',km/eq,eq,1e-6,z)?z[0]:0;
