@@ -187,8 +187,11 @@ async function browserPart(){
   const film=await p.evaluate(()=>{const v=L.view,out={};SpaceFlight.backdrop({f:v.f,r:v.r,eye:v.eye,alpha:1},center.host,()=>{const c=proj3();out.f=c.f;out.r=c.r;out.u=c.u;out.eye=add(c.eye,c.f,dist)});return out});
   for(const k of ['f','r','u'])assert.ok(dot(film[k],s.gal[k])>1-1e-9,'film backdrop shares the star-field camera: '+k);
   await p.evaluate(()=>{SpaceFlight.camera().state.act('overview');SpaceFlight.camera().state.act('free');yaw+=.7;pitch=.2;SpaceFlight.camera().state.act('rate',1);if(!SpaceFlight.camera().state.playing)SpaceFlight.camera().state.act('play');FlightDirector.menu();document.querySelector('#cameraRoll .primary').click()});
-  await p.waitForTimeout(700);const take=await p.evaluate(()=>{FlightDirector.finish();shoot();const c=JSON.parse(localStorage['gaia.space.roll.1']).at(-1),m=SpaceFlight.camera().state.model;return {c,f:L.view.f,eye:L.view.eye,re:[0,1].map(u=>FlightDirector.replay(m,c,u))}});
-  assert.ok(take.c.frames.length>2);for(const q of take.re){const f=[Math.sin(q.a)*Math.cos(q.b),Math.sin(q.b),Math.cos(q.a)*Math.cos(q.b)];assert.ok(dot(f,take.f)>1-1e-9&&Math.hypot(...q.eye.map((v,i)=>v-take.eye[i]))<1e-9,'a recorded take replays the live view, first frame included')}
+  // Record for 0.7 s, and on a loaded machine for as long as three samples take (one per 0.12 s at most, task 074).
+  await p.evaluate(()=>{const from=performance.now(),capture=FlightDirector.capture;let last=from;L.samples=0;
+   FlightDirector.capture=(...a)=>{capture(...a);const now=performance.now();if(now-last>125){last=now;L.samples++}L.enough=L.samples>2&&now-from>700}});
+  await p.waitForFunction(()=>L.enough);const take=await p.evaluate(()=>{FlightDirector.finish();shoot();const c=JSON.parse(localStorage['gaia.space.roll.1']).at(-1),m=SpaceFlight.camera().state.model;return {c,f:L.view.f,eye:L.view.eye,re:[0,1].map(u=>FlightDirector.replay(m,c,u))}});
+  assert.ok(take.c.frames.length>2,'the take has '+take.c.frames.length+' samples');for(const q of take.re){const f=[Math.sin(q.a)*Math.cos(q.b),Math.sin(q.b),Math.cos(q.a)*Math.cos(q.b)];assert.ok(dot(f,take.f)>1-1e-9&&Math.hypot(...q.eye.map((v,i)=>v-take.eye[i]))<1e-9,'a recorded take replays the live view, first frame included')}
   // A view saved before task 040 keeps its picture of the system; new ones round-trip.
   const old=await p.evaluate(async()=>{SpaceFlight.camera().state.act('overview');SpaceFlight.camera().state.act('play');const a=Explorer.snapshot();a.yaw=.8;a.pitch=.3;a.localSystem.distance*=.8;a.localSystem.offset=[0,0,0];
    const shot=async v=>{SpaceFlight.leave();await Explorer.go('space',Journeys.validate(structuredClone(v)));shoot();return {eye:L.view.eye,yaw}};
