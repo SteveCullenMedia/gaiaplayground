@@ -57,6 +57,19 @@ module.exports=[
  {name:'sky-from-europa',url:'/explorer/?from=Europa&at=1798300000000&maps=0',controls:['#sfHead','#sfFoot'],
   after:async page=>{await page.waitForFunction(()=>window.SkyFrom?.isOpen,null,{timeout:30000});await page.click('#skyFrom >> text="Jupiter"');await page.waitForTimeout(500)}},
  {name:'earth-horizon',url:'/explorer/?scene=earth',controls:[...deck,'#earthPlay','#earthSeek']},
+ // Task 069: point at the sky, driven by one fixed simulated orientation (iOS-style compass) at the frozen CLOCK.
+ {name:'earth-point-at-sky',url:'/explorer/?scene=earth',controls:['#arToggle','#earthPlay'],
+  after:async page=>{
+   await page.click('#arToggle');
+   for(let i=0;i<20&&!await page.evaluate(()=>ArSky.active);i++)await page.clock.runFor(100);
+   for(let i=0;i<4;i++){
+    await page.evaluate(i=>{
+     const e=new Event('deviceorientation');
+     for(const [k,v] of Object.entries({alpha:20,beta:i?118:0,gamma:i?6:0,webkitCompassHeading:340,webkitCompassAccuracy:10}))Object.defineProperty(e,k,{value:v});
+     dispatchEvent(e)
+    },i);await page.clock.runFor(1000)
+   }
+  }},
  {name:'studio-ui',url:'/explorer/?film=HD%20189733%20b',controls:['#exploreTab','#studioTab','#csPlay','#csSeek','#csWide'],gl:true,
   after:async page=>{
    await page.waitForFunction(()=>/Modeled transit/.test(document.getElementById('csFilmStatus')?.textContent||''),null,{timeout:15000});

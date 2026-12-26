@@ -284,7 +284,10 @@
   },()=>note('Location unavailable. Enter coordinates or choose a city.'),{timeout:10000})
  });
  el('When').onchange=e=>{paused();jumpTime(instant(e.target.value))};
- bind('Now',()=>{paused();offset=0;setClockMode(true);jumpTime(Date.now())});
+ bind('Now',()=>{
+  paused();offset=0;setClockMode(true);jumpTime(Date.now());
+  if(typeof ArSky!=='undefined'&&ArSky.active){arDate=date;ArSky.resume()}
+ });
  bind('Night',()=>{paused();jumpTime(instant(local(date).slice(0,10)+'T22:00'))});
  el('Catalog').onchange=e=>launch(e.target.selectedIndex===1);
  el('Mag').oninput=e=>{mag=+e.target.value;write('Limit',mag.toFixed(1)+(data===gaia?' G':' V'));O.invalidate()};
@@ -308,17 +311,18 @@
  // Inverse stereographic projection. Sample the Gaia starlight texture in
  // Galactic coordinates. The gradient responds to solar elevation and angle.
  function skyField(w,h,cam,s,sunAlt){
-  const key=[w,h,az,alt,fov,lat,lon,Math.floor(date/30000),air,!!map,offset===0].join();
+  const held=typeof ArSky!=='undefined'&&ArSky.active;
+  const key=[w,h,held?cam.rot.map(x=>Math.round(x*300)):[az,alt],fov,lat,lon,Math.floor(date/30000),air,!!map,offset===0].join();
   if(key===skyStamp)return;skyStamp=key;
-  const step=going||pinned?5:3,W=Math.ceil(w/step),H=Math.ceil(h/step);
+  const step=going||pinned||held?5:3,W=Math.ceil(w/step),H=Math.ceil(h/step);
   if(W!==sky.width||H!==sky.height||!frameBuffer){sky.width=W;sky.height=H;frameBuffer=bg.createImageData(W,H)}
   const a=frameBuffer.data,m=inv(compose(cam.rot,s.local)),v=mul(cam.rot,s.sun);
   const day=air?smooth((sunAlt+9)/20):0,dusk=air?(1-smooth((Math.abs(sunAlt+2))/13)):0;
-  const A=Math.sin(alt*D),B=Math.cos(alt*D),stars=map&&offset===0&&day<.9;
+  const [U0,U1,U2]=[cam.rot[2],cam.rot[5],cam.rot[8]],stars=map&&offset===0&&day<.9;
   for(let j=0,k=0;j<H;j++)for(let i=0;i<W;i++,k+=4){
    const dx=((i+.5)/W-.5)*w/cam.scale,dy=(.5-(j+.5)/H)*h/cam.scale;
    const f=2/(1+dx*dx+dy*dy),x=dx*f,y=dy*f,z=f-1;
-   const height=B*y+A*z;
+   const height=U0*x+U1*y+U2*z;
    const sun=Math.max(0,x*v[0]+y*v[1]+z*v[2]);
    if(height<0){
     const terrain=Math.exp(height*13);
@@ -340,11 +344,18 @@
   }
   bg.putImageData(frameBuffer,0,0)
  }
+ const unit=(a,b)=>[Math.sin(a*D)*Math.cos(b*D),Math.cos(a*D)*Math.cos(b*D),Math.sin(b*D)];
  function draw(w,h,dt){
+  // Point at the sky (ar-sky.js, task 069): the device supplies the camera, and the clock stays live.
+  const ar=typeof ArSky!=='undefined'?ArSky.view():null;
+  if(ar&&ArSky.live){
+   if(date!==arDate||going||offset)ArSky.hold();else date=arDate=Date.now()
+  }
   updateTime(dt);
   const {s,axes,years}=currentState(),sunAlt=altaz(s.sun)[1];
   let info='',marker;
   const body=bodies().find(p=>p.name===track),luna=bodies()[0];
+  let goal=body&&{name:body.name,az:body.az,alt:body.alt};
   if(body){
    az=body.az;alt=Math.max(0,body.alt);
    info=body.name+' · '+body.alt.toFixed(1)+'° alt · '+body.az.toFixed(1)+'° az'+(body.alt<0?' · Below horizon':'')
@@ -355,15 +366,18 @@
    if(pinned){az=a;alt=clamp(b,0,90)}
    const title=external?'Gaia '+external.point.id:data.id(selected);
    info=title+' · '+b.toFixed(1)+'° alt · '+a.toFixed(1)+'° az'+(b<0?' · Below horizon':'');
-   if(b>=0)marker={a,b,title}
+   if(b>=0)marker={a,b,title};
+   goal={name:title,az:a,alt:b}
   }
   if(pointing&&offset)clearPoint();
   if(pointing){
-   const [a,b]=aim(pointing,date);az=a;alt=Math.max(0,b);
+   const [a,b]=aim(pointing,date);az=a;alt=Math.max(0,b);goal={name:hostName(pointing),az:a,alt:b};
    info=hostName(pointing)+' · '+b.toFixed(1)+'° alt · '+a.toFixed(1)+'° az'+(b<0?' · Below horizon':' · Position marker');
    put('hostHorizon',info+'. Visibility depends on magnitude. '+(pointing.v?'Motion corrected.':'Catalog position.'))
   }
-  const cam=camera(az,alt,w,h,fov),mat=compose(cam.rot,axes),scale=cam.scale;
+  if(ar){az=ar.az;alt=ar.alt}
+  const cam=camera(az,alt,w,h,fov);if(ar)cam.rot=ar.rot;
+  const mat=compose(cam.rot,axes),scale=cam.scale;
   skyField(w,h,cam,s,sunAlt);
   c.save();c.drawImage(sky,0,0,w,h);
   const W=w*.5,H=h*.5;
@@ -371,7 +385,7 @@
    const k=scale/Math.max(.001,1+z);
    return [W+k*x,H-k*y]
   }
-  const hor=(a,b)=>project(mul(cam.rot,[Math.sin(a*D)*Math.cos(b*D),Math.cos(a*D)*Math.cos(b*D),Math.sin(b*D)]));
+  const hor=(a,b)=>project(mul(cam.rot,unit(a,b)));
   function caption(t,x,y,color='#dce8fd',size=12,align='center'){
    c.save();c.font='500 '+size+'px Inter, sans-serif';c.fillStyle=color;c.textAlign=align;
    c.shadowColor='#000';c.shadowBlur=4;c.fillText(t,x,y);c.restore()
@@ -466,19 +480,26 @@
    caption(title,tx,ty,'#d0e1f8',13,'left');used.push([tx,ty]);if(used.length>12)break
   }
   drawSolar(project,cam,s,w,h,sunAlt);
-  if(pointing&&aim(pointing,date)[1]>=0){
-   c.strokeStyle='#ffd184';c.lineWidth=1.5;c.shadowColor='#000';c.shadowBlur=5;
-   c.beginPath();c.arc(W,H,14,0,2*Math.PI);c.stroke();
-   caption(hostName(pointing),W,H-24,'#ffe6b6',15)
+  if(pointing&&goal.alt>=0){
+   const [x,y]=ar?hor(goal.az,goal.alt):[W,H];
+   // Behind the view the projection folds back onto the screen: draw nothing there.
+   if(!ar||mul(cam.rot,unit(goal.az,goal.alt))[2]>-.9){
+    c.strokeStyle='#ffd184';c.lineWidth=1.5;c.shadowColor='#000';c.shadowBlur=5;
+    c.beginPath();c.arc(x,y,14,0,2*Math.PI);c.stroke();
+    caption(hostName(pointing),x,y-24,'#ffe6b6',15)
+   }
   }
   c.restore();
+  if(ar&&goal){ArSky.overlay(c,w,h,cam.rot,{name:goal.name,v:unit(goal.az,goal.alt)})}
   const state=sunAlt>0?'Daylight':sunAlt>-18?'Twilight':'Night';
   put('obName',place);put('obMeta',local(date).replace('T','  ')+' · '+state+(offset?'\n'+yearLabel()+' · Linear star motion':''));
   put('obScale',(info?info+'\n':'')+Math.round(wrap(az))+'° az  ·  '+Math.round(alt)+'° alt  ·  '+visible.toLocaleString('en-US')+' stars  ·  '+(data===gaia?'Gaia G':'HYG V'))
  }
- const scene={title:'View from Earth',panel:'earthPane',foot:'earthTime',draw,play,reset,running:()=>going,
-  dispose:()=>{job++;paused()},zoom:q=>{fov=clamp(fov/q,4,155)},
-  drag:(x,y,w,h)=>{if(pointing)clearPoint();if(track){track='';markSolar()}pinned=false;az=wrap(az-x*fov/Math.min(w,h));alt=clamp(alt+y*fov/Math.min(w,h),0,90)},
+ const pointingDevice=()=>typeof ArSky!=='undefined'&&ArSky.active;
+ const scene={title:'View from Earth',panel:'earthPane',foot:'earthTime',draw,play,running:()=>going,
+  reset:()=>{if(pointingDevice()){fov=AR_FOV;ArSky.recenter()}else reset()},
+  dispose:()=>{if(pointingDevice())ArSky.stop();job++;paused()},zoom:q=>{fov=clamp(fov/q,4,155)},
+  drag:(x,y,w,h)=>{if(pointingDevice())return ArSky.nudge(-x*fov/Math.min(w,h));if(pointing)clearPoint();if(track){track='';markSolar()}pinned=false;az=wrap(az-x*fov/Math.min(w,h));alt=clamp(alt+y*fov/Math.min(w,h),0,90)},
   tap:(x,y)=>{
    const planet=solarHits.find(p=>Math.hypot(x-p.x,y-p.y)<p.r+10);
    if(planet){O.solar(planet.name);return}
@@ -494,11 +515,28 @@
    el('Target').value=data.names[i]?i:-1;target(i)
   }
  };
+ // Point at the sky (ar-sky.js). Entering shows the sky now; leaving puts the chosen time and zoom back.
+ const AR_FOV=70;let arDate=0,before=null;
+ O.earthAr={
+  site:()=>({lat,lon,place,city:list.value,az}),
+  scale:(w,h)=>camera(0,0,w,h,fov).scale,
+  enter(){
+   before={date,offset,clock,rate,fov};offset=0;setClockMode(true);pinned=false;fov=AR_FOV;
+   date=arDate=Date.now();displayed=-1;O.panel(false);O.invalidate()
+  },
+  leave(){
+   if(!before)return;
+   const was=before;before=null;
+   setClockMode(was.clock);({date,offset,rate,fov}=was);el('Speed').value=rate;
+   alt=clamp(alt,0,90);displayed=-1;O.invalidate()
+  }
+ };
  O.earthGaiaRef=()=>data&&data===gaia?gaia.ref(selected):null;
- O.earthState=()=>({kind:'earth',target:external,pointing:pointing?.name,city:list.value,lat,lon,date,offset,span,clock,rate,direction,az,alt,fov,lines,labels,grid,air,ghost,mag,localGaia:data===gaia,selected,pinned,track,moon,planets});
+ O.earthState=()=>({kind:'earth',target:external,pointing:pointing?.name,city:list.value,lat,lon,date,offset,span,clock,rate,direction,az,alt:clamp(alt,0,90),fov,lines,labels,grid,air,ghost,mag,localGaia:data===gaia,selected,pinned,track,moon,planets});
  O.earth=async a=>{
   await launch(a?!!a.localGaia:!!data&&data===gaia);
   if(!a||!O.active||O.kind()!=='earth')return;
+  if(typeof ArSky!=='undefined')ArSky.stop();
   el('Lat').value=a.lat;el('Lon').value=a.lon;locationAt(a.city);
   if(a.pointing){
    const hosts=hostData.length?hostData:await get('hosts7.json');
