@@ -1,7 +1,7 @@
 ---
 id: 070
 title: Feature: accessibility pass
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: medium
