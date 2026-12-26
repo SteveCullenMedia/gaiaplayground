@@ -413,7 +413,7 @@ const SolSpace=(()=>{
  function provenance(film,t){
   const s=film.sol,q=shot(s,t),ids=cast(s),mapped=ids.filter(surface),plain=(s.kind==='tour'?TOUR:[s.body]).filter(id=>!surface(id)).map(id=>row(id).name);
   const saturn=ids.some(id=>id==='saturn'||Sol.MOON[id]?.el),shown=ids.flatMap(credits),rings=ids.includes('saturn')&&Sol.RINGS.saturn.measured;
-  return {tag:!q.id?'Ephemeris positions · Bodies enlarged · Illustration':surface(q.id)?'Spacecraft map · Ephemeris position · Modeled light':'Illustrated surface · '+(row(q.id).el?'Mean-element':'Ephemeris')+' position',
+  return {tag:!q.id?'Ephemeris positions · Bodies enlarged · Illustration':surface(q.id)?'Spacecraft map · Ephemeris position · Illustration: light':'Illustration: surface · '+(row(q.id).el?'Mean-element':'Ephemeris')+' position',
    observed:['Radii, oblateness, rotation and spin poles'+(mapped.length?'; spacecraft surface maps':'')+(rings?'; how much light Saturn\u2019s rings block':'')+'; naked-eye star positions'],
    derived:['Positions, spin and sunlight direction from '+date(s.at)+', time-lapse'+(mapped.includes('earth')?'; Earth\u2019s clouds, from one day of satellite images (22 Sep 2026)':'')+(saturn?'; Saturn\u2019s moons: mean-element approximation':'')],
    illustrated:['Light and shading, atmospheres, the Sun\u2019s surface, enlarged bodies in wide shots'+(plain.length?'; surface of '+plain.join(', '):'')+(mapped.includes('earth')?'; Earth\u2019s air and Sun glint (calculated, not photographed), drift of its clouds'+(s.lights?'; city lights brightened':''):'')],

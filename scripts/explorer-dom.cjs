@@ -49,7 +49,7 @@ async function main([w,h],spine){
   await run("Explorer.go('systems',null,{host:'Kepler-16 b'})");tick();run('Desk.after(false)')
   assert.match(chip(),/^Kepler-16 b · K-type host, 247 ly$/)
   assert.match(el('obMeta').textContent,/^247\.5 ly/,'chip and Systems card use one distance')
-  assert.match(el('xTarget').title,/247\.5 ly \(Gaia 3D position/)
+  assert.match(el('xTarget').title,/247\.5 ly \(Gaia parallax distance, J2017\.5/)
   let shown={planet:'HAT-P-32 b',host:'HAT-P-32',chosen:false}
   const make=document.createElement.bind(document)
   document.createElement=(tag,...rest)=>{const e=make(tag,...rest);if(tag==='iframe')Object.defineProperty(e,'contentWindow',{value:{activeTarget:()=>shown,savePlan:noop,dispatchEvent:noop}});return e}

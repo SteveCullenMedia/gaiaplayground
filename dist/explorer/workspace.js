@@ -139,19 +139,13 @@ window.Desk=(()=>{
   if(!t.planet&&pin?.host===t.host)t.planet=pin.planet;
   if(pin?.host!==t.host||pin?.planet!==t.planet){pin=t;write('target',pin)}
  }
- // One distance, the one the Systems card prints: from the 3D position the scene is drawn with. Hosts with a Gaia
- // velocity have a Gaia position; the others were placed at the NASA Exoplanet Archive distance.
- function distanceOf(h){
-  const ly=Array.isArray(h.p)?Math.hypot(...h.p)*3.26156:h.d;
-  return Number.isFinite(ly)&&ly>0?{ly,source:h.v?'Gaia 3D position, J2017.5':'NASA Exoplanet Archive distance'}:null
- }
  function targetLabel(t=pin){
   const h=t&&hostOf(t.host);if(!h)return null;
   if(h.sol){
    const name=t.planet||h.name;
    return {name,detail:t.planet?h.name:'',title:(t.planet?t.planet+' · Our Solar System':'Our Solar System')+' · measured positions and physical data (NASA, IAU)'}
   }
-  const type=band(h.temp),far=distanceOf(h),ly=far?Math.round(far.ly).toLocaleString('en-US')+' ly':'';
+  const type=band(h.temp),far=StarDistance(h),ly=far?Math.round(far.ly).toLocaleString('en-US')+' ly':'';
   const detail=[type?type+'-type host':'',ly].filter(Boolean).join(', ');
   return {name:t.planet||hostName(h),detail,title:(t.planet||hostName(h))+(type?' · '+type+'-type host (catalog Teff '+Math.round(h.temp)+' K; luminosity class not established)':'')+(far?' · '+far.ly.toFixed(1)+' ly ('+far.source+')':'')}
  }

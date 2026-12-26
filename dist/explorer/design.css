@@ -193,3 +193,14 @@ body[data-scene=discover] #hostQuick{display:none}
 #studio #csLibrary #moreFilms>summary{min-height:44px;display:flex;align-items:center;color:#b9ccdd;font-size:14px;cursor:pointer}
 #studio #csLibrary.has-target #newTrip{background:#ffffff10;color:inherit;font-weight:500}
 #studio #csLibrary.has-target #csStory{background:var(--sea);color:#0c2932;font-weight:700}
+
+/* 44x44 minimum for the controls task 055 left smaller (task 057). The extra ids outrank the rules they replace. */
+body #observatory #obZoom button{width:44px;min-width:44px;height:44px;min-height:44px}
+body #observatory #obFoot #sysPlay,body #observatory #earthTime #earthPlay{width:44px;min-width:44px;min-height:44px}
+body #observatory button,body #observatory select,body #observatory input:not([type=range]):not([type=checkbox]):not([type=radio]){min-height:44px}
+body #observatory #earthDirection{min-width:44px}
+body #observatory #earthSeek{height:44px}
+body #observatory #physicalTitle,body #observatory #systemPane summary,body #observatory #earthPane summary{min-height:44px;display:list-item;box-sizing:border-box;padding-block:12px}
+body #studio #csSide .cs-tabs button,body #studio #csTier,body #studio #csPrev,body #studio #csNext,body #studio .cs-controls #csSpeed,body #studio .cs-controls #csDuration{min-height:44px}
+body #studio #csLoop{min-width:44px}
+body #studio #csTrack #csSeek{top:-10px;height:44px}
