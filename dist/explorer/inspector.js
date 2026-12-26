@@ -5,8 +5,8 @@
 function StarDistance(h){
  const gaia=!!h.v&&Array.isArray(h.p),ly=Array.isArray(h.p)?Math.hypot(...h.p)*3.26156:h.d;
  if(!(Number.isFinite(ly)&&ly>0))return null;
- const short=gaia?'Gaia parallax':'archive';
- return {ly,short,source:gaia?'Gaia parallax distance, J2017.5':'NASA Exoplanet Archive distance',text:ly.toFixed(1)+' ly ('+short+')'}
+ const short=gaia?'Gaia parallax':'archive distance';
+ return {ly,short,source:gaia?'Gaia parallax distance, J2017.5':'NASA Exoplanet Archive distance',text:ly.toFixed(1)+' ly · '+short}
 }
 const TargetInspector=(()=>{
  let pending,token=0;
@@ -56,7 +56,7 @@ const TargetInspector=(()=>{
  // One line per shipped map layer (docs/design/SOL-MAPS.md). A layer without a line shows its manifest note.
  const MONO='Monochrome albedo mosaic. Polar gaps are filled with smooth tone, which is not data.';
  const LAYERS={'earth/color':['measured','Cloud-free spacecraft mosaic of surface reflectance for July 2004.'],
-  'earth/cloudday':['measured','Observed VIIRS imagery of one day, 22 September 2026, not today’s weather. The cloud cover is extracted from it, and its slow drift is illustrative.'],
+  'earth/cloudday':[['measured','derived'],'Observed VIIRS imagery of one day, 22 September 2026. The cloud cover is DERIVED from one real day, not today, by comparing it with clear views; none is shown over polar ice. Its slow drift is illustrative.'],
   'earth/water':['measured','Land and water mask (MODIS MOD44W). It only decides where the modelled Sun glint can appear.'],
   'earth/relief':['derived','Slopes derived from an elevation model (NOAA NCEI), not exaggerated.'],
   'earth/night':['measured','City lights composite observed by the DMSP satellites, a year’s average; NASA’s page for it does not state the year. The faint continent shading is not light. Off by default, brightened when on.'],
@@ -112,7 +112,7 @@ const TargetInspector=(()=>{
   }
   for(const layer of layers){
    const [tag,note]=LAYERS[p.id+'/'+layer]||['measured',SolMaps.info(p.id,layer)?.note||''];
-   solRow(box,LAYER_NAMES[layer]||layer,'',[tag]);
+   solRow(box,LAYER_NAMES[layer]||layer,'',[tag].flat());
    box.append(cls('p','hp-note',note),cls('p','hp-credit','Credit: '+SolMaps.credit(p.id,layer)))
   }
   // Not a map: the air is calculated while drawing.
@@ -211,7 +211,7 @@ const TargetInspector=(()=>{
     if(star.temp)pair('Temperature',value(star.temp,'K',0));
     const far=host&&StarDistance(host);
     const distance=far?far.ly:star.d??(source?.x!=null?Math.hypot(source.x,source.y,source.z)*3.26156:null);
-    if(distance)pair(far?far.short==='archive'?'Archive distance':'Gaia parallax distance, J2017.5':'Distance',value(distance,'ly',1));
+    if(distance)pair(far?far.short==='archive distance'?'Archive distance':'Gaia parallax distance, J2017.5':'Distance',value(distance,'ly',1));
     if(star.rv!=null)pair('Radial velocity',value(star.rv,'km/s',2));
     if(source?.mag!=null||source?.g!=null)pair('G magnitude',value(source.mag??source.g,'mag'));
     if(source?.l!=null)pair('Galactic ℓ / b',value(source.l,'°',5)+' / '+value(source.b,'°',5));

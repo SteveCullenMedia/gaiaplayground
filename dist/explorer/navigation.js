@@ -19,8 +19,6 @@ const ExplorerURL=window.ExplorerURL=(()=>{
   return t.replace(/^([a-z]+)(?= )/,w=>GREEK[w]||w).replace(/ /g,'')
  };
  const label=h=>typeof hostName==='function'?hostName(h):h.name;
- // StarDistance is inspector.js's; harnesses that load this file alone fall back to the archive value.
- const far=h=>typeof StarDistance==='function'&&StarDistance(h)?.text||h.d.toFixed(1)+' ly (archive)';
  // Names already in the host catalog: host name, its display name ("Epsilon Eridani") and its planets.
  function resolve(list,input){
   const raw=String(input??'').trim();
@@ -459,6 +457,8 @@ const Explorer=(()=>{
   source.hidden=!archived;source.textContent=archived?'Distances and planet counts from NASA Exoplanet Archive.':''
  }
  function search(){archived=false;searchRows();syncTip()}
+ // StarDistance is inspector.js's; harnesses that load this file alone fall back to the archive value.
+ const far=h=>typeof StarDistance==='function'&&StarDistance(h)?.text||h.d.toFixed(1)+' ly · archive distance';
  function searchRows(){
   const q=norm($('xTerm').value),match=n=>norm(n).includes(q),l=$('xHits');l.replaceChildren();
   function add(name,sub,fn){if(l.childElementCount<45)row(l,name,sub,fn)}

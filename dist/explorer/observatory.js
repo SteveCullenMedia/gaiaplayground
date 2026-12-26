@@ -101,7 +101,7 @@ observatory=(()=>{
  });
  const fmt=x=>Number(x.toPrecision(4)).toLocaleString('en-US',{maximumSignificantDigits:4});
  // The shared distance rule (inspector.js), with its source; harnesses without it read the archive value.
- const distanceText=h=>typeof StarDistance==='function'&&StarDistance(h)?.text||fmt(h.d)+' ly (archive)';
+ const distanceText=h=>typeof StarDistance==='function'&&StarDistance(h)?.text||fmt(h.d)+' ly · archive distance';
  let solar=false,starNote=null,starSeconds=0,effects=true,catalog,local,host,model,body,running=false,days=0,speed=1,rotation=0,tilt=0,zoom=1,view=0,labels=true,band=false,follow=false,hits=[];
  // Sol (task 035) takes its positions from the astro.js ephemeris; every other system from Orbits.
  const pos=(p,d)=>model?.sol?Sol.position(p,d):Orbits.position(p,d);

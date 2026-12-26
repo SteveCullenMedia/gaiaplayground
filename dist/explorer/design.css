@@ -204,3 +204,4 @@ body #observatory #physicalTitle,body #observatory #systemPane summary,body #obs
 body #studio #csSide .cs-tabs button,body #studio #csTier,body #studio #csPrev,body #studio #csNext,body #studio .cs-controls #csSpeed,body #studio .cs-controls #csDuration{min-height:44px}
 body #studio #csLoop{min-width:44px}
 body #studio #csTrack #csSeek{top:-10px;height:44px}
+body #studio #csTrack button{z-index:3} /* keyframe diamonds keep their whole target over the taller seek bar */

@@ -262,7 +262,11 @@ await import('./planner-test.cjs')
   if(t.depth>0&&t.depth<100)assert.equal(m.depth.v,t.depth,name+' depth')
   if(t.hours>0)assert.equal(m.hours.v,t.hours,name+' length')
   assert.equal(m.period.v,info.period>0?info.period:null,name+' period')
-  if(!sibling.has(host.get(name)))assert.ok(m.mag.placeholder,name+' magnitude is a placeholder')
+  if(!sibling.has(host.get(name))){
+   // The packed archive V magnitude where there is one, the named placeholder where there is none (task 057).
+   assert.equal(!!m.mag.placeholder,!Number.isFinite(info.sy_vmag),name+' magnitude placeholder')
+   if(Number.isFinite(info.sy_vmag)){assert.equal(m.mag.v,info.sy_vmag,name+' magnitude');assert.match(m.mag.source,/pscomppars \(sy_vmag\), accessed/)}
+  }
   for(const [value,word] of [[m.depth,'dip'],[m.hours,'transit length'],[m.mag,'magnitude']]){
    assert.equal(!!value.placeholder,m.placeholders.includes(word),name+' '+word)
    if(value.placeholder){assert.match(value.source,/Placeholder/);assert.ok(m.note.includes(word),name+' note names '+word)}
