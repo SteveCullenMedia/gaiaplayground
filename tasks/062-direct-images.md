@@ -1,7 +1,7 @@
 ---
 id: 062
 title: Feature: direct images of exoplanets
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: medium
