@@ -496,10 +496,11 @@ const Eclipses=(()=>{
  function unmark(){
   try{
    const url=new URL(location.href),before=url.search;for(const p of PARAMS)url.searchParams.delete(p);
-   if(url.search!==before)history.replaceState(history.state,'',url.pathname+url.search+url.hash)
+   // A closed viewer stays closed: forget the eclipse a film left in this history entry too.
+   const {eclipse,...state}=history.state||{};
+   if(url.search!==before||eclipse)history.replaceState(history.state&&state,'',url.pathname+url.search+url.hash)
   }catch{}
  }
- const fromURL=()=>{try{const q=new URLSearchParams(location.search),id=q.get('eclipse');return id?{id,et:q.get('et')==null?0:Number(q.get('et'))||0,site:siteFrom(q.get('esite'))}:null}catch{return null}};
  const shareURL=()=>{
   const q=new URLSearchParams({system:view.rec.kind==='solar'?'Earth':'Moon',eclipse:view.rec.id}),et=Math.round((view.ms-view.model.greatest)/MIN),s=siteText(view.site);
   if(et)q.set('et',et);if(s)q.set('esite',s);
@@ -620,7 +621,7 @@ const Eclipses=(()=>{
   const tools=make('div','ecl-globe-tools');
   if(solar){
    for(const [text,aria,f] of [['+','Zoom in',()=>zoom(1.6)],['−','Zoom out',()=>zoom(1/1.6)]]){const b=button('',text,f);b.setAttribute('aria-label',aria);tools.append(b)}
-   tools.append(button('','Centre on my place',()=>{const s=place(view.model,view.site);view.turn=[s.lat-view.model.own.lat,s.lon-view.model.own.lon];view.zoom=Math.max(view.zoom,4);paint()}),
+   tools.append(button('','Zoom to this place',()=>{const s=place(view.model,view.site);view.turn=[s.lat-view.model.own.lat,s.lon-view.model.own.lon];view.zoom=Math.max(view.zoom,4);paint()}),
     button('','Whole Earth',()=>{view.zoom=1;view.turn=[0,0];paint()}));
    first.append(tools)
   }
