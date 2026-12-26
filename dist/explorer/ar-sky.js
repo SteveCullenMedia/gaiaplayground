@@ -181,11 +181,11 @@ const ArSky=window.ArSky=(()=>{
  }
  $('arToggle').onclick=()=>{if(on)stop();else start()};
  $('arHere').onclick=()=>$('earthHere').onclick?.();
- // The button belongs to the Earth view only, and leaving that view ends pointing.
- const sync=()=>{const here=!$('observatory').hidden&&!$('earthPane').hidden;ui.hidden=!here;if(!here)stop()};
+ // The button belongs to the Earth view only. Leaving that view, or covering it with Research, ends pointing.
+ const sync=()=>{const root=$('observatory'),here=!root.hidden&&!$('earthPane').hidden;ui.hidden=!here;if(!here||root.inert)stop()};
  if(window.MutationObserver){
   const watch=new window.MutationObserver(sync);
-  for(const id of ['observatory','earthPane'])watch.observe($(id),{attributes:true,attributeFilter:['hidden']})
+  for(const id of ['observatory','earthPane'])watch.observe($(id),{attributes:true,attributeFilter:['hidden','inert']})
  }
  sync();
  window.addEventListener('keydown',e=>{if(on&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();stop()}},true);

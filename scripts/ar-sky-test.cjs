@@ -154,6 +154,9 @@ async function browserChecks(){
    await p.tap('#dest-systems');await p.waitForFunction(()=>!ArSky.active&&document.getElementById('arUi').hidden,null,{timeout:30000});
    await p.tap('#dest-earth');await p.waitForFunction(()=>observatory.kind()==='earth'&&!document.getElementById('arUi').hidden,null,{timeout:30000});
    assert.equal(await p.evaluate(()=>ArSky.active),false,'coming back does not restart the sensors');
+   // Research covers the sky without closing it: pointing still ends.
+   await p.tap('#arToggle');await p.waitForFunction('ArSky.active');
+   await p.tap('#researchLink');await p.waitForFunction(()=>!ArSky.active,null,{timeout:30000});
    assert.deepEqual(errors,[]);await p.context().close()
   }
   { // No compass and no absolute frame: says so, starts where the view looked.
