@@ -468,6 +468,8 @@ const Explorer=(()=>{
   source.hidden=!archived;source.textContent=archived?'Distances and planet counts from NASA Exoplanet Archive.':''
  }
  function search(){archived=false;searchRows();syncTip()}
+ // StarDistance is inspector.js's; harnesses that load this file alone fall back to the archive value.
+ const far=h=>typeof StarDistance==='function'&&StarDistance(h)?.text||h.d.toFixed(1)+' ly · archive distance';
  function searchRows(){
   const q=norm($('xTerm').value),match=n=>norm(n).includes(q),l=$('xHits');l.replaceChildren();
   function add(name,sub,fn){if(l.childElementCount<45)row(l,name,sub,fn)}
@@ -512,9 +514,9 @@ const Explorer=(()=>{
   for(const h of choices){
    if(l.childElementCount>=45)break;
    const name=hostName(h);
-   if(!q||match(h.name)||match(name)||h.id===q){archived=true;entry(name,'Star · '+h.d.toFixed(1)+' ly · '+h.planets.length+(h.planets.length===1?' planet':' planets'),[
+   if(!q||match(h.name)||match(name)||h.id===q){archived=true;entry(name,'Star · '+far(h)+' · '+h.planets.length+(h.planets.length===1?' planet':' planets'),[
     ['Zoom in',()=>go('space',null,{host:h.name,inside:true})],['System',()=>go('systems',null,{host:h.name})],['Fly there',()=>go('space',null,{host:h.name,depart:true})],['Locate',()=>go('earth',null,{locate:h.name})],['Film',()=>Desk.movie(h.name)]])}
-   if(q)for(const n of h.planets)if(match(n)){archived=true;entry(n,'Planet · '+h.d.toFixed(1)+' ly',[
+   if(q)for(const n of h.planets)if(match(n)){archived=true;entry(n,'Planet · '+far(h),[
     ['Zoom in',()=>go('space',null,{host:h.name,inside:true,planet:n})],['System',()=>go('systems',null,{host:n})],['Observe',()=>Desk.target(n)],['Film',()=>Desk.movie(h.name,n)]])}
   }
   if(l.childElementCount>=45){put('searchTip','First 45 results · narrow your search.');return}

@@ -7,6 +7,8 @@
 const Practice=(()=>{
  const pos=v=>Number.isFinite(v)&&v>0;
  const ARCHIVE='NASA Exoplanet Archive',PLACEHOLDER='Placeholder, not measured';
+ // Host V magnitude packed by scripts/pack-vmag.py.
+ const VMAG=ARCHIVE+' pscomppars (sy_vmag), accessed 26 Dec 2026';
  function model(info,sight={},sibling=null){
   // The archive's transit flag also covers planets first found another way, such as HD 209458 b.
   const known=info.method==='Transit'||!!sight.transit;
@@ -17,7 +19,8 @@ const Practice=(()=>{
    ratio>0&&ratio<15?{v:ratio,source:'Estimate from catalog radii'+(info.estimated?' (planet radius estimated)':'')}:
    placeholder('dip',1);
   const hours=pos(sight.hours)?{v:sight.hours,source:ARCHIVE}:placeholder('transit length',2);
-  const mag=sibling&&Number.isFinite(sibling.mag)?{v:sibling.mag,band:sibling.band,source:ARCHIVE+', same host star'}:{...placeholder('magnitude',10),band:'V'};
+  const mag=sibling&&Number.isFinite(sibling.mag)?{v:sibling.mag,band:sibling.band,source:ARCHIVE+', same host star'}:
+   Number.isFinite(info.sy_vmag)?{v:info.sy_vmag,band:'V',source:VMAG}:{...placeholder('magnitude',10),band:'V'};
   const period=pos(info.period)?{v:info.period,source:ARCHIVE}:{v:null,source:'Unknown'};
   const found='Discovered by '+(info.method?info.method.toLowerCase():'an unrecorded method')+(pos(info.discovery)?' in '+info.discovery:'')+'.';
   const unlisted="Not in the planner's target list: no observing prediction.";

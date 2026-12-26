@@ -2,7 +2,7 @@
 :root{color-scheme:dark;--fg:#f3f7ff;--muted:#acbfd4;--sea:#92ebdd;--sun:#ffcc8b;--edge:#a6c8ff26;--bg:#060b15;font:16px Inter,system-ui;color:var(--fg);background:var(--bg)}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 76% 18%,#172a4344,transparent 65%);min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-h1,h2,p{margin:0}h1,h2,strong{letter-spacing:-.04em}h2{font-size:21px}h1{font-size:26px}a{color:var(--sea);text-decoration:none}button,.button,input,select,textarea,nav a{border:1px solid var(--edge);padding:10px 14px;border-radius:11px;background:#101c2c;color:var(--fg);font:inherit;font-size:14px;min-width:0;min-height:43px}
+h1,h2,p{margin:0}h1,h2,strong{letter-spacing:-.04em}h2{font-size:21px}h1{font-size:26px}a{color:var(--sea);text-decoration:none}button,.button,input,select,textarea,nav a{border:1px solid var(--edge);padding:10px 14px;border-radius:11px;background:#101c2c;color:var(--fg);font:inherit;font-size:14px;min-width:0;min-height:44px}
 a,button,.button,select,summary{cursor:pointer}button,.button,nav a{display:inline-flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation}button:hover,.button:hover,nav a:hover{border-color:var(--sea);color:var(--sea)}.go,.go:hover{background:var(--sea);color:#082328;font-weight:700}
 button:disabled{opacity:.5;cursor:default}input,select,textarea{background:#080f1c;width:100%;font-size:16px;accent-color:var(--sea)}label{font-size:14px;color:var(--muted);display:grid;gap:7px}
 header,main{width:min(100%,1480px);margin:auto;padding:0 clamp(14px,3vw,48px)}
@@ -132,7 +132,7 @@ body{padding-top:0}header{display:none}#setup{justify-self:stretch;min-height:44
 #stats small{display:block;font-size:11px;line-height:1.35;color:var(--muted);margin-top:4px}
 /* Phone (review 051 S13): the chosen planet and its answer first, then site and calendar, then the tools. */
 #heroSite{display:none}
-@media(max-width:610px){
+@media(max-width:790px){
  main{display:flex;flex-direction:column}
  main>article{display:contents}
  main>article>*{order:3}

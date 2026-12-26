@@ -67,9 +67,9 @@ const noteNodes=async name=>{
  return {all,panel:all.find(n=>n.tag==='details'&&n.className?.includes('ev-notes'))}
 };
 (async()=>{
- const expect={'HD 189733 b':['Observed',/nature05782/],'55 Cnc e':['Observed',/nature17169/],'WASP-12 b':['Observed',/202348502/],'KELT-9 b':['Illustration',/0004-637X\/729\/1\/54/],
+ const expect={'HD 189733 b':['Measured',/nature05782/],'55 Cnc e':['Measured',/nature17169/],'WASP-12 b':['Measured',/202348502/],'KELT-9 b':['Illustration',/0004-637X\/729\/1\/54/],
   // Task 025: escaping gas and dust notes (PlanetPhysics.outflow) join the panel.
-  'GJ 436 b':['Observed',/nature14501/],'K2-22 b':['Illustration',/0004-637X\/812\/2\/112/]};
+  'GJ 436 b':['Measured',/nature14501/],'K2-22 b':['Illustration',/0004-637X\/812\/2\/112/]};
  for(const [name,[tag,doi]] of Object.entries(expect)){
   const {all,panel}=await noteNodes(name);
   if(!panel)console.log(all.map(n=>n.tag+':'+(n.textContent||'').slice(0,60)).join('\n'));assert(panel,name+' has evidence notes');
@@ -78,7 +78,7 @@ const noteNodes=async name=>{
   assert(links.length&&links.every(a=>/^https:\/\//.test(a.href)&&a.target==='_blank'&&a.rel.includes('noopener')),name+': every note cites a link');
   assert(links.some(a=>doi.test(a.href)),name+' cites the expected paper');
   assert(nodes.some(n=>n.tag==='i'&&n.textContent===tag),name+' tagged '+tag);
-  assert(nodes.every(n=>n.tag!=='i'||['Observed','Derived','Illustration'].includes(n.textContent)));
+  assert(nodes.every(n=>n.tag!=='i'||['Measured','Derived','Illustration'].includes(n.textContent)));
   assert(!nodes.some(n=>/undefined|null/.test(n.textContent||'')),name);
   assert(nodes.some(n=>n.tag==='summary'&&n.textContent==='Evidence for the planet picture'));
  }

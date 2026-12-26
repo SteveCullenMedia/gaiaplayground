@@ -1,7 +1,7 @@
 ---
 id: 057
 title: Layer labels, catalog magnitudes, one distance source, remaining touch targets (follow-ups 048, 053, 055)
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: medium

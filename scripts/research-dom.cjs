@@ -107,7 +107,7 @@ async function main([w,h],route){
   const shown=val('night')+' '+val('summary')+' '+val('stats')+' '+val('simTitle')
   assert.match(val('summary'),/Not in the planner's target list: no observing prediction\. This planet is known to transit\./)
   assert.doesNotMatch(shown,/hypothetical|no transit|implied/i)
-  assert.match(val('stats'),/NASA Exoplanet Archive/);assert.match(val('stats'),/V magnitude10Placeholder, not measured/)
+  assert.match(val('stats'),/NASA Exoplanet Archive/);assert.match(val('stats'),/V magnitude\d+\.\d\dNASA Exoplanet Archive pscomppars \(sy_vmag\), accessed/)
   assert.doesNotMatch(val('stats'),/Transit length120 min/,'archive duration, not the old fixed 120 min')
   assert.equal(ctx.activeTarget().chosen,true,'a linked planet is the user\'s choice')
   console.log('Practice wording for',val('planet'),'passed');return

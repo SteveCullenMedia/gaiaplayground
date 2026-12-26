@@ -57,3 +57,4 @@ One line per merged task, newest last. `tools/merge-task.sh` appends it.
 - 2026-12-26 00:36 UTC · task 054 Film fixes (review 051 M4, S1, S2, S4, S5, N1 plus 052: credits, labels, binary suns, dust phase) · sonnet / high · cost $6 est · **merged** · gate pass · handoff `sessions/054.md`
 - 2026-12-26 01:30 UTC · task 048 Earth and Moon up close: real, fast, zoomable (lights off by default, separate clouds, terrain) · opus / high · cost $12 est · **merged** · gate pass · handoff `sessions/048.md`
 - 2026-12-26 02:37 UTC · task 056 First impressions and load errors (review 051 S3, S6, S7, S9, N4) · sonnet / medium · cost $4 est · **merged** · gate pass · handoff `sessions/056.md`
+- 2026-12-26 03:15 UTC · task 057 Layer labels, catalog magnitudes, one distance source, remaining touch targets (follow-ups 048, 053, 055) · sonnet / medium · cost $4 est · **merged** · gate pass · handoff `sessions/057.md`

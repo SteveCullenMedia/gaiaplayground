@@ -70,10 +70,10 @@ const load=list=>Function('document','get','clamp','fetch',list.map(read).join('
  assert.equal(A.overlay,false,'overlay off by default');assert.equal(draw('AU Mic',120,3).length,0,'nothing drawn while off');
  A.overlay=true;
  const one=draw('AU Mic',120,3);
- assert(one.length>500&&one.includes('Magnetic field · model · ZDI dipole 450 G, 19° tilt'),'AU Mic overlay labelled model');
+ assert(one.length>500&&one.includes('Derived: magnetic field · ZDI dipole 450 G, 19° tilt'),'AU Mic overlay labelled derived');
  assert.deepEqual(draw('AU Mic',120,3),one,'repeatable at the same time');
  assert.notDeepEqual(draw('AU Mic',120,40),one,'turns with the star');
- assert(draw('HD 189733',120,3).includes('Magnetic field · model'),'unmeasured: plain model label');
+ assert(draw('HD 189733',120,3).includes('Illustration: magnetic field'),'unmeasured: labelled illustration');
  assert(draw('AU Mic',30,3).length<one.length/2,'low tier at small radius');
  for(const host of ['KELT-9','WD 1856+534'])assert.equal(draw(host,120,3).length,0,host+': no overlay');
  let t0=process.hrtime.bigint();for(let i=0;i<200;i++)draw('AU Mic',300,i*.1);
