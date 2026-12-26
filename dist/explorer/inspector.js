@@ -97,8 +97,8 @@ const TargetInspector=(()=>{
  }
  async function solSurface(box,p){
   if(p.star){solRow(box,'Sun surface','',['illustration']);box.append(cls('p','hp-note',Sol.caption(p)));return}
-  // Saturn's major moons have no map, and sol.js says what each illustration is drawn from.
-  if(p.approx){solRow(box,'Surface','',['illustration']);box.append(cls('p','hp-note',Sol.caption(p)));return}
+  // A moon with no map to draw (Titan), and sol.js says what its illustration is drawn from.
+  if(p.approx&&!(typeof SolMaps!=='undefined'&&(await SolMaps.ready(),SolMaps.has(p.id)))){solRow(box,'Surface','',['illustration']);box.append(cls('p','hp-note',Sol.caption(p)));return}
   const off=typeof ExplorerURL!=='undefined'&&ExplorerURL.launch.params.get('maps')==='0';
   const maps=!off&&typeof SolMaps!=='undefined';
   if(maps){box.replaceChildren(cls('p','hp-note','Loading map credits…'));await SolMaps.ready()}

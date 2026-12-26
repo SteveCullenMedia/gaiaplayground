@@ -270,6 +270,234 @@
      }
     }
    }
+  },
+  "pluto": {
+   "layers": {
+    "color": {
+     "source": "NASA/JPL Photojournal PIA11707, Pluto Color Map (https://photojournal.jpl.nasa.gov/catalog/PIA11707)",
+     "mission": "New Horizons Ralph/MVIC",
+     "licence": "Public domain (NASA media usage guidelines, https://www.nasa.gov/nasa-brand-center/images-and-media/)",
+     "url": "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia11/pia11707/PIA11707.jpg",
+     "credit": "Pluto: NASA/Johns Hopkins APL/Southwest Research Institute, New Horizons MVIC colour map PIA11707",
+     "note": "Colour from three New Horizons MVIC filters, not what an eye would see (treat as enhanced). July 2015 flyby; the far side is much coarser than the Sputnik side. 21.5 % of the globe was never imaged: it is a flat darker tone (slivers are interpolated), not terrain.",
+     "retrieved": "2026-12-26",
+     "noData": 0.2149,
+     "sourceSha256": "24d5e9e96b6e9b59caf9cc132d5366189a8c84994e1e7f85e52e94e754b03a9c",
+     "tiers": {
+      "1024": 53756,
+      "2048": 190666
+     }
+    }
+   }
+  },
+  "charon": {
+   "layers": {
+    "color": {
+     "source": "USGS Astrogeology WMS layer NEWHORIZONS_CHARON_MOSAIC",
+     "mission": "New Horizons LORRI and MVIC",
+     "licence": "Public domain (US Government work; USGS Astrogeology distribution of a NASA mission product)",
+     "url": "https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/pluto/charon_simp_cyl.map&service=WMS&version=1.1.1&request=GetMap&layers=NEWHORIZONS_CHARON_MOSAIC&styles=&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/png",
+     "credit": "Charon: NASA/Johns Hopkins APL/Southwest Research Institute/LPI/USGS, New Horizons mosaic",
+     "note": "Monochrome. July 2015 flyby; resolution varies greatly between the near and far sides. 26.1 % of the globe was never imaged: it is a flat darker tone (slivers are interpolated), not terrain.",
+     "retrieved": "2026-12-26",
+     "noData": 0.2614,
+     "sourceSha256": "03247d7bca4463e414c2655650a0d281db50f2213b33dd2721022fe8fbb52e37",
+     "tiers": {
+      "1024": 57184,
+      "2048": 187164
+     }
+    }
+   }
+  },
+  "mimas": {
+   "layers": {
+    "color": {
+     "source": "NASA/JPL Photojournal PIA18437, Color Maps of Mimas - 2014 (P. Schenk, LPI), 200 m per pixel (https://photojournal.jpl.nasa.gov/catalog/PIA18437)",
+     "mission": "Cassini ISS",
+     "licence": "Public domain (NASA media usage guidelines, https://www.nasa.gov/nasa-brand-center/images-and-media/)",
+     "url": "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia18/pia18437/PIA18437.jpg",
+     "credit": "Mimas: NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute, Cassini ISS enhanced-colour map PIA18437",
+     "note": "ENHANCED colour (infrared, green, ultraviolet): differences are stronger than an eye would see. Mosaic of 2004-2014 images; brightness is not comparable between moons.",
+     "retrieved": "2026-12-26",
+     "noData": 0.0,
+     "sourceSha256": "7d84aca1d3bda11ebe03a46a4930b5544aa65884821352668f36b6d0a99c1a72",
+     "tiers": {
+      "1024": 151966,
+      "2048": 387764
+     }
+    }
+   }
+  },
+  "enceladus": {
+   "layers": {
+    "color": {
+     "source": "NASA/JPL Photojournal PIA18435, Color Maps of Enceladus - 2014 (P. Schenk, LPI), 100 m per pixel (https://photojournal.jpl.nasa.gov/catalog/PIA18435)",
+     "mission": "Cassini ISS",
+     "licence": "Public domain (NASA media usage guidelines, https://www.nasa.gov/nasa-brand-center/images-and-media/)",
+     "url": "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia18/pia18435/PIA18435.jpg",
+     "credit": "Enceladus: NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute, Cassini ISS enhanced-colour map PIA18435",
+     "note": "ENHANCED colour (infrared, green, ultraviolet): differences are stronger than an eye would see. Mosaic of 2004-2014 images; brightness is not comparable between moons.",
+     "retrieved": "2026-12-26",
+     "noData": 0.0,
+     "sourceSha256": "2f90ec192a445a0ecce4a596f665f59aa96c265128b510a57a78a50d0e13d71f",
+     "tiers": {
+      "1024": 193122,
+      "2048": 783320
+     }
+    }
+   }
+  },
+  "tethys": {
+   "layers": {
+    "color": {
+     "source": "NASA/JPL Photojournal PIA18439, Color Maps of Tethys - 2014 (P. Schenk, LPI), 250 m per pixel (https://photojournal.jpl.nasa.gov/catalog/PIA18439)",
+     "mission": "Cassini ISS",
+     "licence": "Public domain (NASA media usage guidelines, https://www.nasa.gov/nasa-brand-center/images-and-media/)",
+     "url": "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia18/pia18439/PIA18439.jpg",
+     "credit": "Tethys: NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute, Cassini ISS enhanced-colour map PIA18439",
+     "note": "ENHANCED colour (infrared, green, ultraviolet): differences are stronger than an eye would see. Mosaic of 2004-2014 images; brightness is not comparable between moons.",
+     "retrieved": "2026-12-26",
+     "noData": 0.0,
+     "sourceSha256": "237a8af1aed73406ca81fe3ccf648da80c3de52dc4ea2fe2c850e8e099a171ba",
+     "tiers": {
+      "1024": 195422,
+      "2048": 696878
+     }
+    }
+   }
+  },
+  "dione": {
+   "layers": {
+    "color": {
+     "source": "NASA/JPL Photojournal PIA18434, Color Maps of Dione - 2014 (P. Schenk, LPI), 250 m per pixel (https://photojournal.jpl.nasa.gov/catalog/PIA18434)",
+     "mission": "Cassini ISS",
+     "licence": "Public domain (NASA media usage guidelines, https://www.nasa.gov/nasa-brand-center/images-and-media/)",
+     "url": "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia18/pia18434/PIA18434.jpg",
+     "credit": "Dione: NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute, Cassini ISS enhanced-colour map PIA18434",
+     "note": "ENHANCED colour (infrared, green, ultraviolet): differences are stronger than an eye would see. Mosaic of 2004-2014 images; brightness is not comparable between moons.",
+     "retrieved": "2026-12-26",
+     "noData": 0.0,
+     "sourceSha256": "93d38447b11bc41696a161c7cda528073a2dcabc6e7b792a26452b1fc44aba6f",
+     "tiers": {
+      "1024": 161052,
+      "2048": 577452
+     }
+    }
+   }
+  },
+  "rhea": {
+   "layers": {
+    "color": {
+     "source": "NASA/JPL Photojournal PIA18438, Color Maps of Rhea - 2014 (P. Schenk, LPI), 400 m per pixel (https://photojournal.jpl.nasa.gov/catalog/PIA18438)",
+     "mission": "Cassini ISS",
+     "licence": "Public domain (NASA media usage guidelines, https://www.nasa.gov/nasa-brand-center/images-and-media/)",
+     "url": "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia18/pia18438/PIA18438.jpg",
+     "credit": "Rhea: NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute, Cassini ISS enhanced-colour map PIA18438",
+     "note": "ENHANCED colour (infrared, green, ultraviolet): differences are stronger than an eye would see. Mosaic of 2004-2014 images; brightness is not comparable between moons.",
+     "retrieved": "2026-12-26",
+     "noData": 0.0,
+     "sourceSha256": "ce11be400d28d654ac0b9644a3f463a40b561f9efe46cbf8e85bbf453a34b465",
+     "tiers": {
+      "1024": 199874,
+      "2048": 756482
+     }
+    }
+   }
+  },
+  "iapetus": {
+   "layers": {
+    "color": {
+     "source": "NASA/JPL Photojournal PIA18436, Color Maps of Iapetus - 2014 (P. Schenk, LPI), 400 m per pixel (https://photojournal.jpl.nasa.gov/catalog/PIA18436)",
+     "mission": "Cassini ISS",
+     "licence": "Public domain (NASA media usage guidelines, https://www.nasa.gov/nasa-brand-center/images-and-media/)",
+     "url": "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia18/pia18436/PIA18436.jpg",
+     "credit": "Iapetus: NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute, Cassini ISS enhanced-colour map PIA18436",
+     "note": "ENHANCED colour (infrared, green, ultraviolet): differences are stronger than an eye would see. Mosaic of 2004-2014 images; brightness is not comparable between moons. The dark leading and bright trailing sides are real.",
+     "retrieved": "2026-12-26",
+     "noData": 0.0,
+     "sourceSha256": "264f005778bf37ab26a97d0f6ca2bc668c2a7ad0650b10888232632f4ff1f9ad",
+     "tiers": {
+      "1024": 101398,
+      "2048": 338446
+     }
+    }
+   }
+  },
+  "titan": {
+   "layers": {
+    "infrared": {
+     "source": "USGS Astrogeology WMS layer CASSINI: NASA/JPL Photojournal PIA19658, Map of Titan, June 2015 (ISS, 938 nm)",
+     "mission": "Cassini ISS",
+     "licence": "Public domain (US Government work; USGS Astrogeology distribution of a NASA mission product)",
+     "url": "https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/saturn/titan_simp_cyl.map&service=WMS&version=1.1.1&request=GetMap&layers=CASSINI&styles=&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/png",
+     "credit": "Titan: NASA/JPL-Caltech/Space Science Institute, Cassini ISS 938 nm map PIA19658",
+     "note": "NEAR-INFRARED (938 nm), seeing through the haze to the ground; NOT what an eye would see (Titan looks like a plain orange haze). Monochrome. Mosaic seams and uneven resolution are in the source.",
+     "retrieved": "2026-12-26",
+     "noData": 0.0,
+     "sourceSha256": "15993905aca31cac2d45e9fefda73ba09dc716d547cfd8bd74f2f676335e476e",
+     "tiers": {
+      "1024": 61338,
+      "2048": 200206
+     }
+    }
+   }
+  },
+  "triton": {
+   "layers": {
+    "color": {
+     "source": "USGS Astrogeology WMS layer TRITON_VOYAGER2 (P. Schenk, LPI; NASA/JPL Photojournal PIA18668)",
+     "mission": "Voyager 2",
+     "licence": "Public domain (US Government work; USGS Astrogeology distribution of a NASA mission product)",
+     "url": "https://planetarymaps.usgs.gov/cgi-bin/mapserv?map=/maps/neptune/triton_simp_cyl.map&service=WMS&version=1.1.1&request=GetMap&layers=TRITON_VOYAGER2&styles=&srs=EPSG:4326&bbox=-180,-90,180,90&width=4096&height=2048&format=image/png",
+     "credit": "Triton: NASA/JPL-Caltech/Lunar and Planetary Institute/USGS, Voyager 2 colour mosaic",
+     "note": "Colour from orange, green and blue filters, enhanced for contrast; close to, not equal to, natural colour. August 1989. 33.2 % of the globe was never imaged: it is a flat darker tone (slivers are interpolated), not terrain.",
+     "retrieved": "2026-12-26",
+     "noData": 0.3321,
+     "sourceSha256": "f54cb760589abde2c2281d6e8e3a11a8e3a4ff4881dba1c4e94dcbd6e4467a2a",
+     "tiers": {
+      "1024": 44604,
+      "2048": 142004
+     }
+    }
+   }
+  },
+  "uranus": {
+   "layers": {
+    "color": {
+     "source": "MAST HLSP OPAL, Uranus rotation 2026a, filters F657N, F547M, F467M global maps (Simon et al. 2015, doi:10.1088/0004-637X/812/1/55)",
+     "mission": "Hubble Space Telescope WFC3/UVIS (OPAL)",
+     "licence": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+     "url": "https://doi.org/10.17909/T9G593",
+     "credit": "Uranus: NASA, ESA, A.A. Simon, M.H. Wong; Hubble OPAL 19 Oct 2026 (doi:10.17909/T9G593), CC BY 4.0; colour composed by Gaia Explorer",
+     "date": "19 Oct 2026",
+     "note": "Cloud tops on 19 Oct 2026, not today. Colour: I/F at 657 (red), 547 (green) and 467 nm (blue), one common scale, no contrast enhancement; limb darkening removed by the source. South of 1 degree S is dark or too oblique to use. The source is only 721 x 361; fine detail does not exist. 48.9 % of the globe was never imaged: it is a flat darker tone (slivers are interpolated), not terrain.",
+     "retrieved": "2026-12-26",
+     "noData": 0.4891,
+     "sourceSha256": "f37fd1d1dde260fa1892da3266a65eb2dceed3a07974e20cf6f2238fd95c7f19",
+     "tiers": {
+      "1024": 3344
+     }
+    }
+   }
+  },
+  "neptune": {
+   "layers": {
+    "color": {
+     "source": "MAST HLSP OPAL, Neptune rotation 2026a, filters F657N, F547M, F467M global maps (Simon et al. 2015, doi:10.1088/0004-637X/812/1/55)",
+     "mission": "Hubble Space Telescope WFC3/UVIS (OPAL)",
+     "licence": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+     "url": "https://doi.org/10.17909/T9G593",
+     "credit": "Neptune: NASA, ESA, A.A. Simon, M.H. Wong; Hubble OPAL 31 Aug 2026 (doi:10.17909/T9G593), CC BY 4.0; colour composed by Gaia Explorer",
+     "date": "31 Aug 2026",
+     "note": "Cloud tops on 31 Aug 2026, not today. Colour: I/F at 657 (red), 547 (green) and 467 nm (blue), one common scale, no contrast enhancement; limb darkening removed by the source. North of 45 degrees N is too oblique to use. The source is only 721 x 361; fine detail does not exist. 14.6 % of the globe was never imaged: it is a flat darker tone (slivers are interpolated), not terrain.",
+     "retrieved": "2026-12-26",
+     "noData": 0.1457,
+     "sourceSha256": "cb9a0be284c9631f8594e87313d4facec5e2840dee70f42393bdbd0bb2065dfa",
+     "tiers": {
+      "1024": 3708
+     }
+    }
+   }
   }
  },
  "tiles": {

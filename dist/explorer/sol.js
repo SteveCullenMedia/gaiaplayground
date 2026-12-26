@@ -697,7 +697,8 @@ rows.push(['Disk centre from Earth',Math.abs(q.lon).toFixed(1)+'° '+(q.lon<0?'W
   if(p.star)return 'Measured: radius, temperature, spin pole and Carrington rotation for this date (IAU 2015), so the 7.25° tilt to the ecliptic shows. Illustrative: granulation, loops and every spot; their number and places are not today\u2019s, and the sunspot number above does not set them. The surface turns as one solid body; the real Sun\u2019s equator turns faster than its poles.';
   const b=BODY[p.id]||MOON[p.id],s=surface(p.id),ring=RINGS[p.id]?.note;
   if(b.el)return 'Measured: radii, albedo, period and spin pole. Position: mean-element approximation (JPL elements, phases fitted to JPL Horizons), not an ephemeris. '+
-   (p.id==='titan'?'Titan\u2019s orange haze hides the ground: the disk is an illustration of that haze with no surface map, and the glow at the limb fades with the measured 45 km aerosol scale height. ':
+   (s.kind==='map'?'Surface: spacecraft map (Cassini), enhanced colour from infrared, green and ultraviolet images: stronger than an eye would see. ':
+    p.id==='titan'?'Titan\u2019s orange haze hides the ground: the disk is an illustration of that haze with no surface map, and the glow at the limb fades with the measured 45 km aerosol scale height. ':
     p.id==='iapetus'?'Surface: procedural illustration; the dark leading side and bright trailing side use the measured albedos, the border between them is drawn. ':
     'Surface: procedural illustration at the measured albedo'+(p.id==='mimas'?', with the crater Herschel at its measured place and size':p.id==='tethys'?', with the crater Odysseus at its measured place and size':'')+'. ')+'Lighting follows the real Sun direction; eclipses by Saturn are not drawn.';
   return 'Measured: position for this date (astro.js ephemeris), radius, oblateness and spin pole (IAU 2015). '+

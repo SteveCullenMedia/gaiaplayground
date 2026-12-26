@@ -43,7 +43,8 @@ const audit=async([name,days,selector])=>{
   if(days==null&&['Distance now','Axial tilt','Tilt to the ecliptic','Disk centre from Earth','Spin pole (IAU 2015)'].includes(k))continue;
   if(!rows.some(r=>r[0]===k&&r[1]===v))missing.push(k+' = '+v)
  }
- const credits=p.star?[]:SolMaps.layers(p.id).map(l=>SolMaps.credit(p.id,l));
+ // Titan ships only an infrared map that nothing draws (task 047): no credit is due for it.
+ const credits=p.star||p.approx&&!SolMaps.has(p.id)?[]:SolMaps.layers(p.id).map(l=>SolMaps.credit(p.id,l));
  return {missing,credits,facts:facts.length,untagged:rows.filter(r=>!r[2].length).map(r=>r[0]),
   badges:[...new Set(rows.flatMap(r=>r[2]))],text:card.textContent}
 };
@@ -95,8 +96,8 @@ const audit=async([name,days,selector])=>{
   assert.match(r.text,/DERIVED from one real day, not today/);
   await shot('card-earth.png');
   await closeCard();
-  const CAPTIONS={Sun:/sunspot number above does not set them/,Titan:/orange haze hides the ground/,Mimas:/mean-element approximation/i,Iapetus:/measured albedos/,Mercury:/Colour enhanced/,Venus:/radar of the ground below the clouds, not visible light/,Moon:/Spacecraft mosaic/,Mars:/Processed Viking colour/,Jupiter:/December 2000/,
-   Saturn:/one day in 2011.*filled with smooth tone/,Uranus:/no spacecraft map/,Neptune:/no spacecraft map/,Pluto:/no spacecraft map/,Io:/Volcanism/,Europa:/Monochrome/,Ganymede:/Monochrome/,Callisto:/Monochrome/};
+  const CAPTIONS={Sun:/sunspot number above does not set them/,Titan:/orange haze hides the ground/,Mimas:/ENHANCED colour/,Iapetus:/dark leading and bright trailing sides are real/,Mercury:/Colour enhanced/,Venus:/radar of the ground below the clouds, not visible light/,Moon:/Spacecraft mosaic/,Mars:/Processed Viking colour/,Jupiter:/December 2000/,
+   Saturn:/one day in 2011.*filled with smooth tone/,Uranus:/19 Oct 2026, not today/,Neptune:/31 Aug 2026, not today/,Pluto:/not what an eye would see/,Io:/Volcanism/,Europa:/Monochrome/,Ganymede:/Monochrome/,Callisto:/Monochrome/};
   const names=await p.evaluate(()=>(m=>[m.star,...m.planets,...m.moons])(Sol.model()).map(b=>b.name));
   for(const name of names){
    await p.evaluate(n=>TargetInspector.open(n),name);
@@ -106,7 +107,15 @@ const audit=async([name,days,selector])=>{
    assert.deepEqual(r.untagged,[],name+': every row is tagged');
    for(const c of r.credits)assert.ok(r.text.includes(c),name+' credit: '+c);
    if(CAPTIONS[name])assert.match(r.text,CAPTIONS[name],name+' caption');
-   if(['Uranus','Neptune','Pluto','Titan','Mimas'].includes(name))assert.equal(r.credits.length,0,name+' has no map credit')
+   if(name==='Titan')assert.equal(r.credits.length,0,name+' has no map credit');
+   if(name==='Mimas')assert.equal(r.credits.length,1,name+' shows its map credit')
+  }
+  // Task 047: once a moon's map is drawn its Systems caption says so; Titan stays an illustration of its haze.
+  const captions=await p.evaluate(async()=>{const out={};for(const id of ['mimas','enceladus','tethys','dione','rhea','iapetus','titan']){Sol.want(id,200);await Sol.ready(id);out[id]=Sol.caption({id})}return out});
+  for(const [id,text] of Object.entries(captions)){
+   assert.match(text,/mean-element approximation/,id);
+   if(id==='titan'){assert.match(text,/no surface map/);continue}
+   assert.match(text,/Surface: spacecraft map \(Cassini\), enhanced colour/,id);assert.doesNotMatch(text,/procedural illustration/,id)
   }
   await p.evaluate(()=>TargetInspector.open('Solar System'));
   const overview=await p.evaluate(()=>document.querySelector('#targetInspector .sol-card').textContent);
