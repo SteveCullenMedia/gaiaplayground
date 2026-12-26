@@ -19,6 +19,7 @@ node scripts/host-params-test.cjs >/tmp/gaia-hp.log 2>&1 || { tail -20 /tmp/gaia
 node scripts/perf-load-test.cjs >/tmp/gaia-perf.log 2>&1 || { tail -20 /tmp/gaia-perf.log; fail "perf-load-test.cjs"; }
 node scripts/studio-params-test.cjs >/tmp/gaia-sp.log 2>&1 || { tail -20 /tmp/gaia-sp.log; fail "studio-params-test.cjs"; }
 node scripts/url-test.cjs >/tmp/gaia-url.log 2>&1 || { tail -20 /tmp/gaia-url.log; fail "url-test.cjs"; }
+node scripts/spectra-test.cjs >/tmp/gaia-spectra.log 2>&1 || { tail -20 /tmp/gaia-spectra.log; fail "spectra-test.cjs (rerun scripts/pack-spectra.py after editing spectra-curation.json)"; }
 if [ "${FAST:-0}" != 1 ]; then
   node scripts/check.mjs >/tmp/gaia-check.log 2>&1 || { tail -30 /tmp/gaia-check.log; fail "check.mjs"; }
 fi

@@ -166,6 +166,7 @@ const SolSpace=(()=>{
    for(const o of objects)if(o.moon&&o.parent===focus)line(moonPath(o.p.id,ms),o.parent.xyz,'#a9c6e84d',.9*max(1,short/900));
    c.restore()
   }
+  if(typeof SmallBodies!=='undefined'&&!exact)SmallBodies.space(c,v);   // task 066: not in films
   objects.sort((a,b)=>b.depth-a.depth);
   const seen=[];
   for(const o of objects){
@@ -449,7 +450,7 @@ const SolSpace=(()=>{
  // Where Sol is on screen: {name, planet} in Systems or Space, else null.
  function here(){
   if(cinema?.active)return null;
-  if(observatory?.active){const a=observatory.snapshot();return a.kind==='systems'&&a.host===Sol.host.name?{name:a.body==='Sun'?null:a.body,view:'systems'}:null}
+  if(observatory?.active){const a=observatory.snapshot();return a.kind==='systems'&&a.host===Sol.host.name?{name:a.body==='Sun'||window.SmallBodies?.is(a.body)?null:a.body,view:'systems'}:null}
   return window.SpaceFlight?.host===Sol.host.name?{name:SpaceFlight.planet?.name||null,view:'space'}:null
  }
  function wire(){
