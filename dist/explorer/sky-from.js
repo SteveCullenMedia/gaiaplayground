@@ -705,7 +705,9 @@ const SkyFrom=window.SkyFrom=(()=>{
   return creditsFor(solScene(Sol.model(),resolveSol(world),at).worlds.filter(w=>w.size/rad/fov*720>3).map(w=>w.body.id))
  }
  // Draw one film frame, W x H, over the whole context. `seconds` is the film's length (the star's surface moves by it).
- function render(c,w,h,film,t,titles,seconds=film.duration||20){
+ // `bare` (a share card's picture): no lines of text along the foot, which the card's crop could cut in half; the card
+ // prints the labels and credits itself.
+ function render(c,w,h,film,t,titles,seconds=film.duration||20,bare=false){
   const q=shotAt(film,t);if(!q)return false;
   const base=prepared.get(q.world),x=w*.054;
   if(!base||base.error||!starsReady()){
@@ -724,7 +726,7 @@ const SkyFrom=window.SkyFrom=(()=>{
    if(shot.alt!=null)S.alt=shot.alt*rad;
    c.save();c.textAlign='left';c.textBaseline='alphabetic';
    paint(c,w,h);
-   const route=!!film.route,text=route?titles&&film.fx?.Text!==false:titles;
+   const route=!!film.route,text=!bare&&(route?titles&&film.fx?.Text!==false:titles);
    c.lineJoin='round';c.strokeStyle='#02040ccc';c.lineWidth=3.5;
    const line=(t,px,py,font,colour)=>{c.font=font;c.fillStyle=colour;c.strokeText(t,px,py,w-px-x);c.fillText(t,px,py,w-px-x)};
    const top=h*.8;
@@ -732,15 +734,19 @@ const SkyFrom=window.SkyFrom=(()=>{
     line(shot.caption||'Sky from '+S.title,x,top,'bold 32px Inter, sans-serif','#f5fbff');
     line(stampText(S.sol,S.ms,S.days)+'  ·  Derived directions and sizes',x,top+29,'17px Inter, sans-serif','#9cf1df')
    }
-   // The illustration label sits on the ground, under the horizon. It and the credits stay with Titles off.
-   const seen=S.ground&&S.horizonY<h-12,foot=h-64;
-   let y=seen?clamp(S.horizonY+22,h*.12,foot):foot;
-   if(text&&y>top-48&&y<top+48)y=top-48;
-   line(seen?'Illustration: ground and horizon, glare and colours':'Illustration: glare and colours',x,y,'600 14px Inter, sans-serif','#d8ccff');
-   line(CREDIT_STARS+' · '+(S.sol?'Solar System: NASA, IAU, Astronomy Engine':'NASA Exoplanet Archive'),x,h-43,'12px Inter, sans-serif','#cedce9');
-   // Credit the maps of the discs that are in this frame.
-   const maps=S.sol?creditsFor(S.hits.filter(d=>d.R>=1.5&&d.x>-d.R&&d.x<w+d.R&&d.y>-d.R&&d.y<h+d.R).map(d=>S.scene.worlds.find(o=>o.name===d.name)?.body.id)):[];
-   if(maps.length)line('Map: '+maps.join('; '),x,h-28,'11px Inter, sans-serif','#b5c7da');
+   if(!bare){
+    // Credit the maps of the discs that are in this frame; narrow formats wrap them.
+    const maps=S.sol?creditsFor(S.hits.filter(d=>d.R>=1.5&&d.x>-d.R&&d.x<w+d.R&&d.y>-d.R&&d.y<h+d.R).map(d=>S.scene.worlds.find(o=>o.name===d.name)?.body.id)):[];
+    c.font='11px Inter, sans-serif';
+    const rows=maps.length?wrap(c,'Map: '+maps.join('; '),w-2*x):[],up=max(0,rows.length-1)*14;
+    // The illustration label sits on the ground, under the horizon. It and the credits stay with Titles off.
+    const seen=S.ground&&S.horizonY<h-12,foot=h-64-up;
+    let y=seen?clamp(S.horizonY+22,h*.12,foot):foot;
+    if(text&&y>top-48&&y<top+48)y=top-48;
+    line(seen?'Illustration: ground and horizon, glare and colours':'Illustration: glare and colours',x,y,'600 14px Inter, sans-serif','#d8ccff');
+    line(CREDIT_STARS+' · '+(S.sol?'Solar System: NASA, IAU, Astronomy Engine':'NASA Exoplanet Archive'),x,h-43-up,'12px Inter, sans-serif','#cedce9');
+    rows.forEach((t,i)=>line(t,x,h-28-up+i*14,'11px Inter, sans-serif','#b5c7da'))
+   }
    // Between systems a travelling route film has no flight to cross-fade with here: dip to black.
    if(route&&(!film.transition||film.transition==='travel')&&film.route.length>1){
     const a=min(1,q.u/.1,(1-q.u)/.1);
@@ -749,6 +755,24 @@ const SkyFrom=window.SkyFrom=(()=>{
    c.restore()
   }finally{S=keep}
   return true
+ }
+ function wrap(c,text,room){
+  const out=[];let row='';
+  for(const word of text.split(' ')){const next=row?row+' '+word:word;if(row&&c.measureText(next).width>room){out.push(row);row=word}else row=next}
+  if(row)out.push(row);return out
+ }
+ // Facts for a share card of a sky frame (share-card.js). The film's own values; a missing one is Unknown.
+ function cardFacts(film,t){
+  const q=shotAt(film,t),base=q&&prepared.get(q.world);
+  if(!base||base.error)return null;
+  const scene=base.sol?solScene(base.model,base.id,q.at):exoScene(base.model,base.planet,q.at,base.extra),p=scene.primary;
+  const row=(kind,name,value)=>({kind,name,value}),unknown=name=>row('unknown',name,'Unknown');
+  return {title:'Sky from '+base.title,subtitle:base.sol?'Solar System':'Planet of '+hostName(base.host),rows:[
+   row('derived','Date of the view',stampText(base.sol,q.at,q.at)),
+   p.size!=null?row('derived',p.name+' in the sky',arc(p.size)+' wide'):unknown(p.name+' in the sky'),
+   row('derived','Distance to '+p.name,num(p.dist)+' au'),
+   row('measured','Stars','Catalog positions and magnitudes, Gaia DR4 sample and HYG 4.1'),
+   row('illustration','Picture','Ground, horizon, glare and colours')]}
  }
  // What the sources card and the frame's tag say about sky shots.
  function provenance(film,t=0){
@@ -910,6 +934,6 @@ const SkyFrom=window.SkyFrom=(()=>{
  if(typeof document!=='undefined'&&document.addEventListener)document.readyState==='loading'?document.addEventListener('DOMContentLoaded',launch):launch();
  return {open,close:()=>dialog?.close(),get isOpen(){return !!dialog?.open},get state(){return S},
   // pure functions, for tests
-  validShot,has,shotAt,canShot,defaultShot,filmReady,isSettled,render,provenance,
+  validShot,has,shotAt,canShot,defaultShot,filmReady,isSettled,render,provenance,cardFacts,
   basis,toWorld,toLocal,moved,angle,luminosity,flux,bolometric,litFraction,horizon,view,altaz,field,solar,exoScene,solScene,place,resolveSol,factRows,STANDS,SUN_MV,SUN_MBOL}
 })();

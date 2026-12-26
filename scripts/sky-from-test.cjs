@@ -138,7 +138,7 @@ async function films(browser,base,errors){
  // Studio's own export with a recording encoder: one hash per encoded frame.
  await p.addInitScript(()=>{window.__h=[];window.VideoEncoder=class{static async isConfigSupported(c){return {supported:true,config:c}}
   constructor(o){this.o=o;this.state='unconfigured';this.encodeQueueSize=0;this.c=document.createElement('canvas')}configure(){this.state='configured'}
-  encode(f){const c=this.c;c.width=320;c.height=180;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(f,0,0,320,180);const d=x.getImageData(0,0,320,180).data;let h=2166136261;for(let i=0;i<d.length;i++)h=Math.imul(h^d[i],16777619);window.__h.push(h>>>0);
+  encode(f){window.__size=f.displayWidth+'x'+f.displayHeight;const c=this.c;c.width=320;c.height=180;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(f,0,0,320,180);const d=x.getImageData(0,0,320,180).data;let h=2166136261;for(let i=0;i<d.length;i++)h=Math.imul(h^d[i],16777619);window.__h.push(h>>>0);
    this.o.output({type:'key',timestamp:f.timestamp,byteLength:8,copyTo(){}},{decoderConfig:{description:new Uint8Array([1,2,3])}})}async flush(){}close(){this.state='closed'}}});
  const ready=()=>p.waitForFunction('document.body.dataset.scene==="studio"&&cinema.active&&SkyFrom.has(cinema.project(false))&&SkyFrom.isSettled(cinema.project(false))&&!previewStars&&requested===tier',null,{timeout:120000});
  const fromSky=async world=>{
@@ -162,15 +162,38 @@ async function films(browser,base,errors){
   const bare=await frames([.5],false);
   assert.match(bare.words,/Illustration: ground and horizon/,'label stays with Titles off');assert.match(bare.words,/Gaia DR4/,'credits stay');assert.doesNotMatch(bare.words,/Derived directions and sizes/)
  };
- const exported=async()=>{
+ const exported=async(pixels='1')=>{
   await p.evaluate(()=>{window.__h=[];const s=document.getElementById('csDuration');s.value=6;s.dispatchEvent(new Event('change'));document.getElementById('csOutput').click()});
   await p.waitForFunction(()=>!document.getElementById('csRender').disabled,null,{timeout:120000});
-  await p.evaluate(()=>{document.getElementById('csRate').value='30';document.getElementById('csPixels').value='1';document.getElementById('csRate').onchange()});
+  await p.evaluate(v=>{document.getElementById('csRate').value='30';document.getElementById('csPixels').value=v;document.getElementById('csRate').onchange()},pixels);
   await p.waitForFunction(()=>!document.getElementById('csRender').disabled,null,{timeout:120000});
   await p.evaluate(()=>document.getElementById('csRender').click());
   await p.waitForFunction(()=>!document.getElementById('csResult').hidden&&/MB/.test(document.getElementById('csSize').textContent)||document.getElementById('csError').textContent,null,{timeout:240000});
   const r=await p.evaluate(()=>({h:window.__h,e:document.getElementById('csError').textContent}));await p.evaluate(()=>document.getElementById('csClose').click());
   assert.equal(r.e,'');assert.equal(r.h.length,180);return r.h
+ };
+ // Task 071's formats on a sky film: the other sizes, the GIF loop and the share card.
+ const click=id=>p.evaluate(id=>document.getElementById(id).click(),id),size=()=>p.evaluate(()=>window.__size);
+ const made=async button=>{
+  await click('csOutput');await p.waitForFunction(()=>!document.getElementById('csRender').disabled,null,{timeout:120000});await click(button);
+  await p.waitForFunction(()=>!document.getElementById('csResult').hidden||document.getElementById('csError').textContent,null,{timeout:240000,polling:300});
+  const r=await p.evaluate(async()=>{
+   const e=document.getElementById('csError').textContent;if(e)return {e};
+   const b=new Uint8Array(await (await fetch(document.getElementById('csDownload').href)).arrayBuffer());
+   let h=2166136261;for(const x of b)h=Math.imul(h^x,16777619);
+   const png=b[1]===80,n=i=>(b[i]<<24|b[i+1]<<16|b[i+2]<<8|b[i+3]);
+   return {e:'',hash:h>>>0,size:png?n(16)+'x'+n(20):(b[6]|b[7]<<8)+'x'+(b[8]|b[9]<<8)}
+  });
+  await click('csClose');assert.equal(r.e,'',button);return r
+ };
+ const formats=async uhd=>{
+  await click('csFeed');await ready();
+  await exported('1.5');assert.equal(await size(),'1080x1350','4:5 at 1080p');
+  for(const [button,want] of [['csGif','432x540'],['csCard','1080x1350']]){
+   const a=await made(button),b=await made(button);assert.equal(a.size,want,button);assert.equal(a.hash,b.hash,button+' repeats byte for byte')
+  }
+  await click('csWide');await ready();
+  if(uhd){await exported('3');assert.equal(await size(),'3840x2160','4K')}
  };
  // A planet of another star: a route film whose shot is the sky.
  const look=await fromSky('TRAPPIST-1+e');
@@ -186,6 +209,10 @@ async function films(browser,base,errors){
  // The shot list: switch away and back, the sky shot is a choice at a route stop.
  const types=await p.evaluate(()=>{const s=document.getElementById('csShot'),set=v=>{s.value=v;s.dispatchEvent(new Event('change'));return cinema.project(false).shots[0]};return [set('sweep'),set('sky')]});
  assert.equal(types[0].type,'sweep');assert.equal(types[1].type,'sky');near(types[1].at,look.at,1e-9,'kept date');
+ // The card describes the sky, not the planet or the system.
+ const card=await p.evaluate(()=>ShareCard.facts(cinema.project(false),{hypothesis:[]},{t:.5,tall:false,years:0,stars:1,eye:1}));
+ assert.equal(card.title,'Sky from TRAPPIST-1 e');assert.ok(card.rows.some(r=>r.kind==='derived'&&/in the sky/.test(r.name)&&/wide/.test(r.value)),JSON.stringify(card.rows));
+ await formats(true);
  // A Solar System moon: the film date is the shot's time.
  const moon=await fromSky('Europa');
  const sol=await p.evaluate(()=>cinema.project(false).sol);
@@ -194,8 +221,10 @@ async function films(browser,base,errors){
  const before=await frames([.5]);
  await p.evaluate(()=>{const d=document.getElementById('csSolDate');d.value='2027-03-01T00:00';d.dispatchEvent(new Event('change'))});
  await ready();assert.notDeepEqual((await frames([.5])).out,before.out,'another date, another sky');
+ assert.equal(await p.evaluate(()=>ShareCard.facts(cinema.project(false),{hypothesis:[]},{t:.5,tall:false,years:0,stars:1,eye:1}).title),'Sky from Europa');
+ await formats(false);
  await p.close();
- console.log('OK · sky films: saved look and date, frames repeat, two identical exports (180 frames), shot list, Solar System sky')
+ console.log('OK · sky films: saved look and date, frames repeat, two identical exports (180 frames), shot list, Solar System sky, 4:5, 4K, GIF and share card')
 }
 // A star catalog that cannot load must settle the film (Play would otherwise wait and retry for ever).
 async function offline(){

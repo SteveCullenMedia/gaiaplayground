@@ -51,6 +51,11 @@ module.exports=[
  {name:'systems-sol-saturn',url:'/explorer/?system=Saturn&close=1&maps=0',controls:[...deck,'#sysPlay','#sysSeek']},
  {name:'systems-sol-compare',url:'/explorer/?system=55%20Cnc',controls:[...deck,'#sysPlay','#sysSeek'],
   after:async page=>{await page.evaluate(()=>document.getElementById('sysSolar').click());await page.waitForTimeout(300)}},
+ // Task 065: the discovery timeline at a fixed year, on the Sky and on a system.
+ {name:'timeline-sky',url:'/explorer/?scene=sky&tl=2014',controls:[...deck,'#tl','#tlYear','#tlPlay'],
+  after:async page=>{await page.evaluate(()=>{document.getElementById('begin').hidden=true});await page.waitForTimeout(500)}},
+ {name:'timeline-systems',url:'/explorer/?system=55%20Cnc&tl=1999',controls:[...deck,'#tl','#tlYear','#tlPlay'],
+  after:async page=>{await page.waitForTimeout(500)}},
  // Task 064: the sky from another world. A fixed date and look; maps=0 keeps Jupiter procedural.
  {name:'sky-from-trappist1e',url:'/explorer/?from=TRAPPIST-1+e&at=9852&stand=day',controls:['#sfHead','#sfFoot'],gl:false,
   after:async page=>{await page.waitForFunction(()=>window.SkyFrom?.isOpen,null,{timeout:30000});await page.click('#skyFrom >> text="TRAPPIST-1"');await page.waitForTimeout(500)}},
