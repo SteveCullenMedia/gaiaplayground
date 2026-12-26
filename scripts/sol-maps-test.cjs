@@ -4,8 +4,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const dir=path.join(__dirname,'../dist/explorer/sol/'),manifest=JSON.parse(fs.readFileSync(dir+'manifest.json','utf8'));
 const MB=1024*1024,TOTAL_2048_MAX=12*MB;
-// 4096 only where the source resolves it; Earth clouds (2048 source) and Jupiter (3601 source) stop at 2048.
-const FOUR_K=new Set(['earth/color','earth/night','moon/color','mars/color']);
+// 4096 only where the source resolves it (Jupiter's is 3601 wide) and relief, whose finer levels are the zoom tiles.
+const FOUR_K=new Set(['earth/color','earth/night','earth/cloudday','earth/water','moon/color','mars/color']);
 function webpSize(file){
  const b=fs.readFileSync(file);
  assert.equal(b.toString('latin1',0,4),'RIFF');assert.equal(b.toString('latin1',8,12),'WEBP');
@@ -31,13 +31,25 @@ for(const [body,{layers:L}] of Object.entries(manifest.bodies))for(const [layer,
   const file=body+'-'+layer+'-'+t+'.webp';listed.add(file);
   const p=dir+file;assert(fs.existsSync(p),file+' missing');
   assert.equal(fs.statSync(p).size,e.tiers[t],file+' size differs from manifest');
-  const [w,h]=webpSize(p);assert.deepEqual([w,h],[t,t/2],file+' must be '+t+'x'+t/2+' (2:1)');
+  const [w,h]=webpSize(p);assert.deepEqual([w,h],[t,e.aspect===1?t:t/2],file+' must be '+t+' wide and 2:1 (relief: two slopes, square)');assert.equal(e.aspect===1,layer==='relief');
   totals[t]=(totals[t]||0)+e.tiers[t]
  }
 }
-for(const f of fs.readdirSync(dir))assert(listed.has(f),f+' is shipped but not in the manifest');
+// Zoom tiles (task 048): every tile of a level is there, 520 px (relief: two slopes, 1040 tall), and outside the pack.
+let tileBytes=0;
+for(const [name,{levels}] of Object.entries(manifest.tiles))for(const [L,{files,bytes}] of Object.entries(levels)){
+ const d=dir+'tiles/'+name.replace('/','-')+'/'+L+'/',n=2**L,list=fs.readdirSync(d);
+ assert.equal(files,6*n*n);assert.equal(list.length,files);
+ for(let f=0;f<6;f++)for(let y=0;y<n;y++)for(let x=0;x<n;x++)assert(list.includes(f+'-'+x+'-'+y+'.webp'),name+' '+L+' tile '+[f,x,y]);
+ assert.deepEqual(webpSize(d+list[0]),[520,name.endsWith('relief')?1040:520]);
+ assert.equal(list.reduce((s,f)=>s+fs.statSync(d+f).size,0),bytes,name+' bytes in the manifest');tileBytes+=bytes
+}
+assert(tileBytes<32*MB,'tiles '+tileBytes);
+assert.equal(manifest.bodies.earth.layers.cloudday.date,'2026-09-22');assert.match(manifest.bodies.earth.layers.cloudday.note,/DERIVED from one real day, not today/);
+for(const f of fs.readdirSync(dir).filter(f=>f!=='tiles'))assert(listed.has(f),f+' is shipped but not in the manifest');
 assert(layers>=12);
 assert(totals[2048]<TOTAL_2048_MAX,'2048 tier total '+totals[2048]+' over budget');
+assert(!fs.readFileSync(path.join(__dirname,'../dist/explorer/sw.js'),'utf8').includes('sol/tiles'),'tiles stay out of the offline pack');
 assert(totals[4096]<12*MB&&totals[1024]<4*MB);
 // Offline pack: the manifest and the 1024 tier only.
 const sw=fs.readFileSync(path.join(__dirname,'../dist/explorer/sw.js'),'utf8');
@@ -87,7 +99,7 @@ for(const b of ['uranus','neptune'])assert(!manifest.bodies[b],b+' must not carr
  const big=await SolMaps.get('earth',500,{dpr});assert(big&&big!==a);
  assert.equal(await SolMaps.get('earth',200,{dpr}),big,'a cached larger tier answers a smaller request');
  const night=await SolMaps.get('earth',400,{layer:'night',dpr});assert(night);
- assert.deepEqual(SolMaps.layers('earth').sort(),['clouds','color','night']);
+ assert.deepEqual(SolMaps.layers('earth').sort(),['cloudday','color','night','relief','water']);
  assert(SolMaps.credit('moon')&&/LRO/.test(SolMaps.credit('moon')));
  // Saturn (task 049): the PDS Cassini map, its date, its missing latitudes and the turned label are all stated.
  assert.match(SolMaps.credit('saturn'),/Cassini ISS.*11 Aug 2011.*Trammell.*PDS/);assert.match(SolMaps.info('saturn').url,/10\.17189\/rkkb-6y30/);
@@ -161,6 +173,23 @@ for(const b of ['uranus','neptune'])assert(!manifest.bodies[b],b+' must not carr
   assert(await M.get('europa',300,{dpr}),'mars and io left the screen');
   assert.equal(asked,1,'bitmaps alone were too little, so the renderer was asked to release its copies');
   assert.equal(M.budget().reclaims,1);assert(M.budget().used<=32*MB)
+ }
+ // Task 048: with onEvict only as many off-screen bodies as needed are let go, longest unseen first, and one at a time.
+ {
+  const M=fresh();M.setBudget(32*MB);const gone=[];M.onEvict(id=>{gone.push(id);return true});M.onPressure(()=>{throw Error('not needed')});
+  for(const b of ['moon','mars','io'])await M.get(b,300,{dpr});
+  M.touch('moon');M.touch('mars');M.touch('io');await tick();M.touch('moon');await tick();M.touch('europa');await tick();
+  assert(await M.get('europa',300,{dpr}));
+  assert.deepEqual(gone,['mars'],'one body was enough');assert(M.budget().used<=32*MB);assert.equal(M.budget().reclaims,1);
+  assert.deepEqual(M.cached().map(c=>c.key).sort(),['europa/color','io/color','moon/color'])
+ }
+ // A GPU copy is charged as one (bytes per pixel given), at its full size, and settle() closes the bitmap under it.
+ {
+  const M=fresh();await M.ready();const o={layer:'cloudday',dpr,copy:4/3};
+  assert.equal(M.tierFor('earth',3000,'cloudday',o),4096,'a one-channel texture may be 4096 where a colour map stops at 2048');
+  assert.equal(M.tierFor('earth',3000,'color',{dpr,copy:16/3}),2048);
+  const c=await M.get('earth',3000,o);await tick();M.settle('earth','cloudday');
+  assert(c.closed);assert.equal(Math.round(M.budget().used/MB*3),32,'4096 x 2048 at 4/3 bytes')
  }
  // A scripted Sol tour with a mock renderer that keeps a copy per layer, as sol.js does. After every stop, both
  // SolMaps' own count and the mock's independent count of live bitmaps plus copies are within the budget.

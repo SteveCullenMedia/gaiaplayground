@@ -89,9 +89,9 @@ const audit=async([name,days,selector])=>{
   let r=await p.evaluate(audit,['Earth',await days(),'#targetInspector .sol-card']);
   assert.deepEqual(r.missing,[],'Earth card equals Sol.facts');assert.ok(r.facts>=10);
   assert.deepEqual(r.untagged,[],'every Earth row is tagged');
-  assert.deepEqual(r.badges.sort(),['Derived','Illustration','Measured']);
-  assert.equal(r.credits.length,3);for(const c of r.credits)assert.ok(r.text.includes(c),'Earth credit: '+c);
-  assert.match(r.text,/Clouds are an art-directed composite/);
+  assert.deepEqual(r.badges.sort(),['Derived','Measured']);
+  assert.equal(r.credits.length,5);for(const c of r.credits)assert.ok(r.text.includes(c),'Earth credit: '+c);
+  assert.match(r.text,/DERIVED from one real day, not today/);
   await shot('card-earth.png');
   await closeCard();
   const CAPTIONS={Sun:/sunspot number above does not set them/,Titan:/orange haze hides the ground/,Mimas:/mean-element approximation/i,Iapetus:/measured albedos/,Mercury:/Colour enhanced/,Venus:/radar of the ground below the clouds, not visible light/,Moon:/Spacecraft mosaic/,Mars:/Processed Viking colour/,Jupiter:/December 2000/,
@@ -122,7 +122,7 @@ const audit=async([name,days,selector])=>{
   const panel=await f.evaluate(()=>({text:document.querySelector('#solResearch').innerText,
    hidden:['#workspace','main>aside'].map(s=>getComputedStyle(document.querySelector(s)).display)}));
   assert.deepEqual(panel.hidden,['none','none'],'no planner, chart or fit is shown for Sol');
-  for(const re of [/Transit planner/,/transit fit/,/Radial velocity/,/Gaia astrometry of the host/,/Not applicable/,/art-directed/])assert.match(panel.text,re);
+  for(const re of [/Transit planner/,/transit fit/,/Radial velocity/,/Gaia astrometry of the host/,/Not applicable/,/one real day/])assert.match(panel.text,re);
   await shot('research.png');
   await p.reload({waitUntil:'domcontentloaded'});
   f=await solView('Earth');await chipIs('Earth · Solar System','Research after reload');await stays('Earth · Solar System','Research after reload');

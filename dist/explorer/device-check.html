@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Gaia Explorer · Device checks</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:clamp(16px,4vw,48px);max-width:1100px;color:#ecf5ff;font:16px/1.5 system-ui;background:radial-gradient(ellipse at 15% 0,#143250,transparent 60%),#060b15;color-scheme:dark}
+h1{font-size:clamp(29px,5vw,44px);letter-spacing:-.04em;line-height:1.1;margin:.45em 0}
+h2{font-size:20px;line-height:1.3;margin:0}
+strong,output{color:#8be6d6;font-weight:650}
+p{color:#bed0e5;margin:10px 0 18px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,365px),1fr));gap:16px;margin:18px 0}
+section{display:flex;flex-direction:column;background:#0f1d30;border:1px solid #284158;border-radius:16px;padding:20px}
+footer{margin-top:auto;display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+a,label{display:flex;align-items:center;min-height:46px;gap:8px;cursor:pointer}
+a{padding:8px 16px;border-radius:10px;background:#9ce8dc;color:#082633;text-decoration:none;font-weight:650}
+input{width:21px;height:21px;accent-color:#9ce8dc}
+:focus-visible{outline:3px solid #ffdc99;outline-offset:4px}
+#measure{margin:18px 0}
+button{min-height:46px;padding:8px 18px;border:0;border-radius:10px;background:#9ce8dc;color:#082633;font:650 16px system-ui;cursor:pointer}
+button:disabled{opacity:.45}
+textarea{width:100%;margin-top:14px;padding:12px;border:1px solid #284158;border-radius:10px;background:#070d17;color:#dceaff;font:13px/1.5 ui-monospace,Menlo,monospace}
+#stage{position:fixed;inset:0;z-index:99;background:#060b15}
+#stage iframe{display:block;width:100%;height:100%;border:0}
+#stage p{position:fixed;left:8px;bottom:8px;z-index:100;margin:0;padding:4px 10px;border-radius:8px;background:#000c;color:#ffdc99;font:13px system-ui;pointer-events:none}
+</style>
+<header>
+<strong>GAIA EXPLORER &nbsp; / &nbsp; DEVELOPMENT</strong>
+<h1>Safari device checks</h1>
+<p>Open each scene in a new tab. Rotate your iPad or resize your Mac window, then return here to mark what worked. Checks are saved in this browser only.</p>
+<output id="count" aria-live="polite"></output> &nbsp; · &nbsp; <span id="screenSize"></span>
+</header>
+<main>
+<section>
+<h2>01 &nbsp; Transit playback</h2>
+<p>Choose 1, then Play to next contact. Try Mid and fold the controls away in portrait. Look for the archived TESS cycle 2622 reading and the model residual.</p>
+<footer><a href="/explorer/?system=HD+189733+b&amp;transit=1&amp;tess=1&amp;cycle=2622" target="_blank" rel="noopener">Open transit ↗</a><label><input type="checkbox" id="transit">Passed</label></footer>
+</section>
+<section>
+<h2>02 &nbsp; Research</h2>
+<p>Check the TESS light curve and Printable report. Open Multi-night to compare visits. Then choose Tonight and change Observing assumptions. Watch for the new score or an empty list.</p>
+<footer><a href="/explorer/research/?target=HD+189733+b&amp;cycle=2622&amp;tab=light&amp;archive=1" target="_blank" rel="noopener">Open Research ↗</a><label><input type="checkbox" id="research">Passed</label></footer>
+</section>
+<section>
+<h2>03 &nbsp; Telescope simulation</h2>
+<p>Connect the simulator and start a capture. Disconnect after several frames. Reconnect and resume from the same count. Try Finish now, then New run. Progress should reset to zero.</p>
+<footer><a href="/explorer/research/?target=HD+189733+b&amp;tab=simulator" target="_blank" rel="noopener">Open telescope ↗</a><label><input type="checkbox" id="camera">Passed</label></footer>
+</section>
+<section>
+<h2>04 &nbsp; Astrometry</h2>
+<p>Load virtual capture, then Auto-match Gaia. Toggle Show matched stars and check the frame edges. Start blinking, switch tabs and return. Blinking should have stopped.</p>
+<footer><a href="/explorer/research/?target=HD+189733+b&amp;tab=other" target="_blank" rel="noopener">Open lab ↗</a><label><input type="checkbox" id="lab">Passed</label></footer>
+</section>
+<section>
+<h2>05 &nbsp; Studio</h2>
+<p>Play through the orbit-to-transit transition. Scrub to a new time, select 1:1 and edit the annotation. Reopen My flight to check the saved frame. On the Mac, try a square export and play it back.</p>
+<footer><a href="/explorer/?film=HD+189733+b" target="_blank" rel="noopener">Open Studio ↗</a><label><input type="checkbox" id="film">Passed</label></footer>
+</section>
+<section>
+<h2>06 &nbsp; Object inspector</h2>
+<p>Open Star details, choose TRAPPIST-1 b and check the planet name. Close with the button or Escape on Mac. Systems should remain open. Reopen the planet and follow a workspace link.</p>
+<footer><a href="/explorer/?system=TRAPPIST-1&amp;star=1" target="_blank" rel="noopener">Open system ↗</a><label><input type="checkbox" id="star">Passed</label></footer>
+</section>
+</main>
+<section id="measure">
+<h2>07 &nbsp; Sol speed and memory</h2>
+<p>Opens Sol Systems, Sol Space, a Saturn close-up, then zooms Earth and the Moon from small to past full screen, and measures each on this device. About 2 minutes. Keep this tab in front and do not touch the screen. Then press Copy and paste the text to Claude.</p>
+<label><input type="checkbox" id="optHigh" data-opt>High detail maps (allows 4096 and a 512 MB map budget)</label>
+<label><input type="checkbox" id="optPush" data-opt>Also push memory until it fails or reaches 1 GB (Safari may reload this page: open it again and the report says how far it got)</label>
+<footer><button type="button" id="run">Measure</button><button type="button" id="copy" disabled>Copy results</button><output id="status" aria-live="polite"></output></footer>
+<textarea id="results" readonly rows="18" aria-label="Measurement results"></textarea>
+</section>
+<div id="stage" hidden><p id="stageNote" role="status"></p></div>
+<p id="cap"></p>
+<script>
+const boxes=Array.from(document.querySelectorAll('input:not([data-opt])'));
+function update(){
+ document.getElementById('count').textContent=boxes.filter(b=>b.checked).length+' of 6 passed';
+ document.getElementById('screenSize').textContent=innerWidth+' × '+innerHeight+' CSS pixels';
+}
+for(const box of boxes){
+ const key='gaia.device.v27.'+box.id;
+ try{box.checked=localStorage.getItem(key)==='1'}catch{}
+ box.onchange=()=>{try{localStorage.setItem(key,box.checked?'1':'0')}catch{}update()}
+}
+document.getElementById('cap').textContent=isSecureContext?
+ 'Offline storage and video formats depend on your Safari settings and device.':
+ 'This Wi-Fi preview uses HTTP. Test offline storage and video encoding on the Mac loopback address. Use the supplied examples here.';
+addEventListener('resize',update);addEventListener('pageshow',update);update();
+</script>
+<script>
+// Task 044. Each number below is read on the device running this page. "Counted by the app" lines are computed from
+// image sizes by SolMaps (dist/explorer/sol-maps.js); they are not a memory reading, which Safari does not offer.
+(()=>{
+const SCENES=[
+ {name:'Sol Systems',url:'/explorer/?system=Solar%20System',view:'systems',bodies:['sun','mercury','venus','earth','mars','jupiter','saturn']},
+ {name:'Sol Space',url:'/explorer/?space=Solar%20System',view:'space',bodies:['mercury','venus','earth','mars','jupiter','saturn']},
+ {name:'Saturn close-up',url:'/explorer/?space=Saturn',view:'space',bodies:['saturn']},
+ {name:'Earth zoom',url:'/explorer/?system=Earth&close=1',view:'systems',bodies:['earth'],zoom:'earth'},
+ {name:'Moon zoom',url:'/explorer/?system=Moon&close=1',view:'systems',bodies:['moon'],zoom:'moon'},
+ {name:'Earth zoom, city lights on',url:'/explorer/?system=Earth&close=1&lights=1',view:'systems',bodies:['earth'],zoom:'earth'},
+ {name:'Earth zoom, without the graphics chip (old way of drawing)',url:'/explorer/?system=Earth&close=1&solgl=0',view:'systems',bodies:['earth'],zoom:'earth'}
+];
+const KEY='gaia.devicecheck.',SAMPLE=10000,LIMIT=45000,PUSH_STEP=64,PUSH_MAX=1024;
+const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const MB=1048576,sec=ms=>(ms/1000).toFixed(2)+' s';
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
+const lines=[],add=s=>{lines.push(s);$('results').value=lines.join('\n');$('copy').disabled=false;store.set(KEY+'report',$('results').value)};
+const measured=s=>add('  '+s+'  [measured on this device]'),counted=s=>add('  '+s+'  [counted by the app on this device, not a memory reading]');
+async function until(test,limit){
+ const start=performance.now();
+ while(performance.now()-start<limit){let ok=false;try{ok=test()}catch{}if(ok)return true;await sleep(50)}
+ return false
+}
+const pct=(a,p)=>a[Math.min(a.length-1,Math.floor(a.length*p))];
+async function push(w,scene){
+ // Extra memory held by this page on top of the scene, in filled 64 MB blocks. The step reached is saved first.
+ const held=[];let n=0,error='';
+ try{
+  while(n<PUSH_MAX){
+   store.set(KEY+'push',scene+': '+(n+PUSH_STEP)+' MB');
+   held.push(new Uint8Array(PUSH_STEP*MB).fill(1));n+=PUSH_STEP;
+   $('stageNote').textContent=scene+': holding '+n+' MB extra';
+   await sleep(150)
+  }
+ }catch(e){error=e.name}
+ held.length=0;store.set(KEY+'push',null);
+ measured('memory push: '+n+' MB extra was held with the scene open'+(error?', then allocation failed ('+error+')':', no failure up to the '+PUSH_MAX+' MB stop'));
+}
+// Task 048: zoom in from a small disc to five screens wide, one step per frame, as a pinch does; then hold still.
+async function zoom(w,run,id){
+ const rows=await run(`(async()=>{
+  const st=observatory.snapshot(),frame=()=>new Promise(r=>requestAnimationFrame(r)),S=120,out=[];
+  for(let k=0;k<S;k++){
+   const z=st.zoom/8*Math.pow(120,k/(S-1));observatory.restore({...st,zoom:z});
+   const a=performance.now();await frame();await frame();out.push([z/st.zoom,performance.now()-a,Sol.canvas('${id}')?.ms||0,typeof SolGL!=='undefined'?SolGL.status().pixels:0])
+  }
+  const t=performance.now();let n=0;while(n<200&&(SolGL.status().pending||performance.now()-t<400)){await new Promise(r=>setTimeout(r,50));n++}
+  return JSON.stringify({rows:out,sharp:performance.now()-t,gl:SolGL.status(),gpu:!!Sol.canvas('${id}')?.gpu})
+ })()`);
+ const {rows:all,sharp,gl,gpu}=JSON.parse(rows),part=(name,a,b)=>{
+  const q=all.filter(r=>r[0]>=a&&r[0]<b),t=q.map(r=>r[1]/2).sort((x,y)=>x-y),m=q.map(r=>r[2]).sort((x,y)=>x-y);
+  if(t.length)measured('zoom, '+name+': '+pct(t,.5).toFixed(1)+' ms a frame (median), '+pct(t,.95).toFixed(1)+' ms (95th percentile), drawing call '+pct(m,.5).toFixed(1)+' ms')
+ };
+ add('  drawn by '+(gpu?'the graphics chip (SolGL), resolution scale '+gl.quality.toFixed(2)+' at the end':'the processor'+(gl.reason?' ('+gl.reason+')':'')));
+ part('small disc',0,1);part('about a quarter screen to full',1,4);part('larger than the screen',4,99);
+ measured('zoom: all detail in place '+sec(sharp)+' after stopping, '+gl.placed+' detail tiles held, '+gl.failed+' failed')
+}
+async function scene(s,options){
+ add('');add(s.name+'  ('+s.url+')');
+ const stage=$('stage'),frame=document.createElement('iframe');
+ frame.title=s.name;stage.append(frame);stage.hidden=false;$('stageNote').textContent=s.name+': loading';
+ store.set(KEY+'running',s.name);
+ const start=performance.now();let loaded=0;
+ frame.onload=()=>{loaded=performance.now()-start};
+ frame.src=s.url;
+ const w=()=>frame.contentWindow,run=code=>w().eval(code);
+ try{
+  if(!await until(()=>w().location.pathname.startsWith('/explorer')&&run("typeof Sol!=='undefined'&&typeof SolMaps!=='undefined'&&typeof Explorer!=='undefined'"),LIMIT)){add('  could not open the scene within '+LIMIT/1000+' s');return}
+  let lost=0;w().document.addEventListener('webglcontextlost',()=>lost++,true);
+  const drawn=await until(()=>run('Explorer.top()')===s.view&&s.bodies.some(b=>run("!!Sol.canvas('"+b+"')")),LIMIT);
+  const first=performance.now()-start;
+  if(loaded)measured('first use: page loaded after '+sec(loaded));
+  drawn?measured('first use: first planet drawn after '+sec(first)):add('  no planet drawn within '+LIMIT/1000+' s');
+  let last='',since=performance.now();
+  const settled=await until(()=>{
+   const now=run('JSON.stringify(SolMaps.cached())');
+   if(now!==last){last=now;since=performance.now()}
+   return now!=='[]'&&!now.includes('"loaded":false')&&performance.now()-since>1500
+  },LIMIT);
+  settled?measured('first use: maps in place after '+sec(since-start)):add('  maps did not settle within '+LIMIT/1000+' s');
+  const net=w().performance.getEntriesByType('resource').filter(e=>/\/explorer\/sol\/.*\.webp/.test(e.name));
+  measured('map files: '+net.length+' requested, '+(net.reduce((n,e)=>n+(e.transferSize||0),0)/1e6).toFixed(2)+' MB over the network (0 means from cache)');
+  run("(()=>{const d=Sol.draw;window.__draws={n:0,ms:0};Sol.draw=(...a)=>{const t=performance.now();try{return d(...a)}finally{__draws.n++;__draws.ms+=performance.now()-t}}})()");
+  $('stageNote').textContent=s.name+': measuring frames, please do not touch';
+  if(s.zoom)await zoom(w(),run,s.zoom);
+  else{
+  const gaps=[];let redrawn=0,hidden=false;
+  await new Promise(done=>{
+   let prev=0,begin=0,count=0;
+   const tick=t=>{
+    const n=w().__draws.n;
+    if(prev){gaps.push(t-prev);if(n!==count)redrawn++}else begin=t;
+    prev=t;count=n;hidden||=document.hidden;
+    t-begin<SAMPLE?w().requestAnimationFrame(tick):done()
+   };
+   w().requestAnimationFrame(tick);
+   setTimeout(done,SAMPLE*2)
+  });
+  const total=gaps.reduce((a,b)=>a+b,0),sorted=[...gaps].sort((a,b)=>a-b),d=w().__draws;
+  if(hidden||sorted.length<2)add('  frame time not measured: the page was not in front');
+  else{
+   measured('frame time over '+sec(total)+': median '+pct(sorted,.5).toFixed(1)+' ms, 95th percentile '+pct(sorted,.95).toFixed(1)+' ms, worst '+sorted.at(-1).toFixed(0)+' ms, '+sorted.length+' frames, '+sorted.filter(g=>g>50).length+' over 50 ms');
+   measured('planet redraws: in '+redrawn+' of '+sorted.length+' frames, '+(d.n?(d.ms/d.n).toFixed(1)+' ms average each':'none (scene was still)'))
+  }
+  }
+  if(options.push&&!s.zoom)await push(w(),s.name);
+  const b=run('SolMaps.budget()'),gl=run("typeof StarGL!=='undefined'?StarGL.status().state+' '+StarGL.status().reason:''"),status=run('SolMaps.status()');
+  counted('map memory: '+(b.used/MB).toFixed(0)+' MB now, '+(b.peak/MB).toFixed(0)+' MB peak, budget '+(b.limit/MB).toFixed(0)+' MB ('+b.detail+' detail)');
+  counted('memory pressure: '+b.evictions+' maps dropped, '+b.reclaims+' full releases, '+b.downgrades+' smaller maps used, '+b.refusals+' maps refused, '+status.failed.length+' failed to load');
+  measured('graphics context lost: '+lost+' times'+(gl.startsWith('failed')?'; surface shader stopped ('+gl.slice(7)+')':''));
+  const heap=w().performance.memory;
+  if(heap)measured('JavaScript heap reported by this browser: '+(heap.usedJSHeapSize/MB).toFixed(0)+' MB (does not include images or graphics)')
+ }catch(e){add('  stopped: '+e.message)}
+ finally{frame.remove();stage.hidden=true;store.set(KEY+'running',null)}
+}
+let busy=false;
+async function measure(){
+ if(busy)return;
+ busy=true;$('run').disabled=true;lines.length=0;
+ const options={push:$('optPush').checked},before=store.get('gaia.maps.detail');
+ store.set('gaia.maps.detail',$('optHigh').checked?'high':'auto');
+ add('Gaia Explorer device check, '+new Date().toISOString());
+ if(navigator.webdriver)add('AUTOMATED BROWSER: these are not results from a real device.');
+ add('  served from '+location.origin);add('  '+navigator.userAgent);
+ add('  window '+innerWidth+' x '+innerHeight+' CSS px, pixel ratio '+devicePixelRatio+', deviceMemory '+(navigator.deviceMemory??'not reported by this browser'));
+ add('  reduced motion: '+(matchMedia('(prefers-reduced-motion: reduce)').matches?'on (scenes may stay still)':'off'));
+ try{
+  for(const s of SCENES){$('status').textContent='Measuring '+s.name+'…';await scene(s,options);await sleep(1500)}
+  add('');add('Finished.')
+ }finally{
+  store.set('gaia.maps.detail',before);
+  busy=false;$('run').disabled=false;$('status').textContent='Done. Press Copy results.'
+ }
+}
+$('run').onclick=measure;
+$('copy').onclick=async()=>{
+ const box=$('results');
+ try{await navigator.clipboard.writeText(box.value);$('status').textContent='Copied.';return}catch{}
+ // The Wi-Fi preview is plain HTTP, where the clipboard API is not available.
+ box.focus();box.select();box.setSelectionRange(0,box.value.length);
+ $('status').textContent=document.execCommand('copy')?'Copied.':'Text selected: choose Copy.'
+};
+// A run that never finished means the page was closed or reloaded part way: often Safari running out of memory.
+const stopped=store.get(KEY+'running'),pushed=store.get(KEY+'push'),old=store.get(KEY+'report');
+if(old){
+ lines.push(old);$('results').value=old;$('copy').disabled=false;
+ if(stopped||pushed){
+  add('');
+  add('The last run did not finish'+(stopped?' (during '+stopped+')':'')+'. The page was closed or reloaded part way.  [measured on this device] Safari reloads pages when memory runs out, but this check cannot tell that from a manual reload.');
+  if(pushed)add('The memory push had reached '+pushed+' extra.  [measured on this device]');
+  store.set(KEY+'running',null);store.set(KEY+'push',null)
+ }
+}
+})();
+</script>
+</html>

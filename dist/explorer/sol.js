@@ -30,7 +30,12 @@ const Sol=window.Sol=(()=>{
  };
  // Moons: radii from the Moon and Jovian satellite fact sheets; poles IAU (Moon: 2009 values kept in pck00011).
  const MOON={
-  moon:{name:'Moon',parent:'earth',page:'moonfact.html',eq:1738.1,polar:1736.0,pole:[269.9949,.0031,66.5392,.0130,38.3213,13.17635815],kind:'moon'},
+  moon:{name:'Moon',parent:'earth',page:'moonfact.html',eq:1738.1,polar:1736.0,pole:[269.9949,.0031,66.5392,.0130,38.3213,13.17635815],kind:'moon',
+   // IAU lunar terms E1-E13 (BODY301_NUT_PREC_*, BODY3_NUT_PREC_ANGLES, pck00011.tpc, read 2026-12-25): without them the
+   // pole is up to 1.6 deg off and the libration seen from Earth is wrong. The -1.4e-12 d^2 term of W is 1e-4 deg: omitted.
+   nut:[[125.045,-1935.5364525,-3.8787,1.5419,3.5610],[250.089,-3871.072905,-.1204,.0239,.1208],[260.008,475263.3328725,.07,-.0278,-.0642],[176.625,487269.629985,-.0172,.0068,.0158],
+    [357.529,35999.0509575,0,0,.0252],[311.589,964468.49931,.0072,-.0029,-.0066],[134.963,477198.869325,0,.0009,-.0047],[276.617,12006.300765,0,0,-.0046],[34.226,63863.5132425,0,0,.0028],
+    [15.134,-5806.6093575,-.0052,.0008,.0052],[119.743,131.84064,0,0,.004],[239.961,6003.1503825,0,0,.0019],[25.053,473327.79642,.0043,-.0009,-.0044]]},
   io:{name:'Io',parent:'jupiter',page:'joviansatfact.html',eq:1821.5,polar:1821.5,pole:[268.05,-.009,64.50,.003,200.39,203.4889538],kind:'io'},
   europa:{name:'Europa',parent:'jupiter',page:'joviansatfact.html',eq:1560.8,polar:1560.8,pole:[268.08,-.009,64.51,.003,36.022,101.3747235],kind:'europa'},
   ganymede:{name:'Ganymede',parent:'jupiter',page:'joviansatfact.html',eq:2631.2,polar:2631.2,pole:[268.20,-.009,64.57,.003,44.064,50.3176081],kind:'ganymede'},
@@ -122,6 +127,12 @@ const Sol=window.Sol=(()=>{
   const N=[Math.cos(dec*D)*Math.cos(ra*D),Math.cos(dec*D)*Math.sin(ra*D),Math.sin(dec*D)],Q=[-Math.sin(ra*D),Math.cos(ra*D),0],R=cross(N,Q);
   return toEcl([0,1,2].map(k=>(x*Q[k]+z*R[k]+h*N[k])/AU))
  }
+ // Systems camera angles that look at a body from another one (the Moon as seen from Earth's centre).
+ function from(id,viewer,days){const a=helio(id,days),b=helio(viewer,days),e=unit(b.map((v,k)=>v-a[k]));return {rotation:Math.atan2(e[0],-e[1]),tilt:Math.acos(Math.max(-1,Math.min(1,e[2])))}}
+ // The point of a body's surface facing `viewer`: planetocentric longitude and latitude, degrees.
+ function facing(id,viewer,days){const a=helio(id,days),b=helio(viewer,days),e=unit(b.map((v,k)=>v-a[k])),F=frame(id,days);return {lon:Math.atan2(dot(e,cross(F.N,F.M)),dot(e,F.M))/D,lat:Math.asin(dot(e,F.N))/D}}
+ // Lit fraction of the disc as seen from `viewer`.
+ function lit(id,viewer,days){const a=helio(id,days),b=helio(viewer,days);return (1+dot(unit(b.map((v,k)=>v-a[k])),unit(a.map(v=>-v))))/2}
  const plane=e=>[e[0],-e[1],e[2]];
  function position(p,days){return p.star?[0,0,0]:plane(helio(p.id,days))}
  // Spin frame from the IAU elements: pole N, prime meridian M, both ecliptic J2000.
@@ -235,7 +246,7 @@ const Sol=window.Sol=(()=>{
   c.restore();return drawn
  }
  // ---- Textures: SolMaps (036) when present, else procedural illustration --------------------------------------
- const tex=new Map(),maps=new Map();
+ const tex=new Map(),maps=new Map(),canvases=new Map();
  function hash(i,j,k,seed){let t=Math.imul(i,1274126177)^Math.imul(j,73428767)^Math.imul(k,912367)^seed;t=Math.imul(t^(t>>>16),0x45d9f3b);t=Math.imul(t^(t>>>15),0x2c1b3c6d);return ((t^(t>>>16))>>>0)/4294967296}
  function noise3(x,y,z,seed){
   const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),u=x-i,v=y-j,w=z-k,a=u*u*(3-2*u),b=v*v*(3-2*v),cc=w*w*(3-2*w);
@@ -319,48 +330,99 @@ const Sol=window.Sol=(()=>{
   }
   const t={w:TW,h:TH,data,clouds:cl,night:null,source:'procedural'};tex.set(key,t);return t
  }
- // Sampled map (RGB in 0..1) from a SolMaps image; `layer` cached per body.
- function readImage(img,maxW){
-  const w=Math.min(maxW,img.width||img.naturalWidth),h=Math.round(w/2),cv=document.createElement('canvas');cv.width=w;cv.height=h;
-  const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);const px=g.getImageData(0,0,w,h).data,out=new Float32Array(w*h*4);
-  for(let i=0;i<px.length;i++)out[i]=px[i]/255;return {w,h,data:out}
+ // A SolMaps image as bytes on the CPU: RGBA, or one channel for a grey layer. `k` scales a byte to 0..1.
+ function readImage(img,maxW,one){
+  const W=img.width||img.naturalWidth,H=img.height||img.naturalHeight,w=Math.min(maxW,W),h=Math.round(w*H/W),cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);const px=g.getImageData(0,0,w,h).data;
+  if(!one)return {w,h,data:px,ch:4,k:1/255};
+  const out=new Uint8Array(w*h);for(let i=0;i<out.length;i++)out[i]=px[4*i];return {w,h,data:out,ch:1,k:1/255}
+ }
+ // Mean colour, for discs too small to draw as a map.
+ function average(img){
+  const cv=document.createElement('canvas');cv.width=8;cv.height=4;const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,8,4);
+  const px=g.getImageData(0,0,8,4).data,m=[0,0,0];for(let i=0;i<px.length;i++)if(i%4<3)m[i%4]+=px[i]/255/32;return m
  }
  let onMap=null,radar=false;
  let asked=false,waiting=false;
+ // City lights are a separate layer, off unless the visitor (or a link with lights=1) asks for them.
+ let lights=params.get('lights')==='1',nightOn=lights;
  // Venus: the map is Magellan radar (surface, not visible light). The default view is the (illustrative) cloud deck
  // an eye would see; the radar surface is a separate, labelled view.
  const mapped=id=>id!=='venus'||radar;
- function want(id,size){
+ const GL=()=>typeof SolGL!=='undefined'?SolGL:null;
+ const gpu=id=>!!GL()?.takes(id,BODY[id]||MOON[id]);
+ if(GL())GL().onChange=why=>{
+  // Graphics lost or back: the copies are gone or belong to the other renderer, so ask for the maps again.
+  if(why!=='tile'){for(const [id,m] of [...maps])if(m.gpu!==gpu(id)||m.gpu)drop(id)}
+  onMap?.(why)
+ };
+ // Ask for a body's map layers, large enough for a disc `size` CSS pixels wide. Each layer keeps the copy it has until a
+ // larger file has arrived, and is asked for again only when a larger file would be used: zooming re-read every layer
+ // at every step before (task 048: 60 reads in one zoom of Earth).
+ function want(id,size,maxTier=4096){
   if(!useMaps||!mapped(id))return;
   // Systems can draw before sol-maps.js has run, and nothing redraws a still scene: ask again once the page has loaded.
   if(typeof SolMaps==='undefined'){if(!waiting&&typeof document!=='undefined'&&document.readyState!=='complete'){waiting=true;window.addEventListener('load',()=>onMap?.('scripts'),{once:true})}return}
   // sol-maps.js loads after this file and fetches its manifest on first use: ask once, redraw when it is known.
   if(!SolMaps.has?.(id)){if(!asked){asked=true;SolMaps.ready?.().then(()=>onMap?.('manifest'),()=>{})}return}
-  const cur=maps.get(id);if(cur&&(cur.pending||cur.size>=size))return;
-  const m={pending:true,size,layers:{}};maps.set(id,m);
-  const layers=SolMaps.layers?.(id)||['color'];
-  Promise.all(layers.map(layer=>SolMaps.get(id,size,{layer,maxTier:2048}).then(img=>{if(img)m.layers[layer]=readImage(img,2048)}).catch(()=>{}))).then(()=>{
-   m.pending=false;if(m.layers.color){m.credit=layers.filter(l=>m.layers[l]).map(l=>SolMaps.credit?.(id,l)).filter(Boolean);tex.delete('m:'+id);onMap?.(id)}
+  const onGL=gpu(id);let m=maps.get(id);
+  if(!m)maps.set(id,m={gpu:onGL,tiers:{},layers:{},waits:0,done:null,credit:[]});
+  const jobs=[];
+  for(const layer of SolMaps.layers?.(id)||['color']){
+   if(layer==='night'&&!nightOn)continue;
+   const one=!!GL()?.mono(layer),big=onGL&&(one&&layer!=='relief')?maxTier:Math.min(maxTier,2048),o={layer,maxTier:big,copy:(one?1:4)*(onGL?4/3:1)};
+   const tier=SolMaps.tierFor?.(id,size,layer,o)??1;
+   if((m.tiers[layer]||0)>=tier)continue;
+   m.tiers[layer]=tier;
+   jobs.push(SolMaps.get(id,size,o).then(img=>{
+    if(!img||maps.get(id)!==m||m.tiers[layer]!==tier)return;
+    if(layer==='color')m.mean=average(img);
+    if(onGL){if(GL().upload(id,layer,img)){m.layers[layer]=true;SolMaps.settle?.(id,layer)}}
+    else m.layers[layer]=readImage(img,2048,one)
+   }).catch(()=>{}))
+  }
+  if(!jobs.length)return;
+  m.waits++;
+  m.done=Promise.all([m.done,...jobs]).then(()=>{
+   m.waits--;if(maps.get(id)!==m)return;
+   if(m.layers.color){m.credit=(SolMaps.layers?.(id)||['color']).filter(l=>m.layers[l]).map(l=>SolMaps.credit?.(id,l)).filter(Boolean);tex.delete('m:'+id)}
+   if(!m.waits)onMap?.(id)
   })
  }
+ // Resolves when every layer asked for so far is in place (or has failed).
+ const ready=async id=>{while(maps.get(id)?.waits)await maps.get(id).done};
+ // Forget one body's maps, or all; what is drawn next asks for them again.
+ function drop(id){
+  for(const k of id?[id]:[...maps.keys()]){maps.delete(k);tex.delete('m:'+k);canvases.delete(k)}
+  GL()?.release(id)
+ }
+ // Jupiter's and Mars's maps are ruled in planetocentric latitude, the others in planetographic: up to 3.8 deg apart on
+ // Jupiter (PIA07782 caption; manifest `latitude`).
+ const centric=id=>SolMaps.info?.(id)?.latitude==='planetocentric';
  function texture(id,hi=true){
   const m=mapped(id)?maps.get(id):null;
   if(m?.layers?.color){
    const key='m:'+id;if(tex.has(key))return tex.get(key);
-   const c=m.layers.color,t={w:c.w,h:c.h,data:c.data,source:'map',credit:m.credit,clouds:null,night:m.layers.night||null,spec:m.layers.specular||null,cl:m.layers.clouds||null};
+   if(m.gpu){const t={w:2,h:2,data:null,mean:m.mean,source:'map',gpu:true,centric:centric(id),credit:m.credit};tex.set(key,t);return t}
+   const c=m.layers.color,t={w:c.w,h:c.h,data:c.data,k:c.k,mean:m.mean,source:'map',centric:centric(id),credit:m.credit,clouds:null,layers:m.layers};
    tex.set(key,t);return t
   }
   return procedural(id,hi)
  }
  // `rings`: credit of a measured ring profile, which is there whatever the globe shows.
- function surface(id){const t=texture(id,false),rings=RINGS[id]?.credit||[];return t.source==='map'?{kind:'map',credit:t.credit||[],rings}:{kind:'illustration',rings}}
+ function surface(id){const t=texture(id,false),rings=RINGS[id]?.credit||[];
+  if(t.source==='map')return {kind:'map',credit:t.credit||[],rings};
+  // A map that exists but did not arrive is not the same as no map.
+  const s=typeof SolMaps!=='undefined'&&mapped(id)?SolMaps.status?.():null,mine=f=>f.body===id&&f.layer==='color';
+  return {kind:'illustration',rings,missing:!s?null:s.failed.some(mine)||s.manifest==='unavailable'?'failed':s.refused.some(mine)?'memory':null}
+ }
  // Bilinear sample at (u,v) in [0,1]; writes into out[0..3].
  function sample(t,u,v,out,ch=4,data=t.data){
-  const W=t.w,H=t.h,x=u*W-.5,y=clamp(v*H-.5,0,H-1.001),i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j;
+  const W=t.w,H=t.h,K=t.k||1,x=u*W-.5,y=clamp(v*H-.5,0,H-1.001),i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j;
   const i0=((i%W)+W)%W,i1=(i0+1)%W,j1=Math.min(H-1,j+1);
   for(let k=0;k<ch;k++){
    const a=data[(j*W+i0)*ch+k],b=data[(j*W+i1)*ch+k],c2=data[(j1*W+i0)*ch+k],d=data[(j1*W+i1)*ch+k];
-   out[k]=(a*(1-fx)+b*fx)*(1-fy)+(c2*(1-fx)+d*fx)*fy
+   out[k]=((a*(1-fx)+b*fx)*(1-fy)+(c2*(1-fx)+d*fx)*fy)*K
   }
   return out
  }
@@ -455,8 +517,7 @@ const Sol=window.Sol=(()=>{
   return 0
  }
  // ---- Per-pixel renderer: orthographic ray cast of an oblate spheroid (+ rings) in the body's IAU frame --------
- const canvases=new Map();
- const zone=[0,0,0],texOut=[0,0,0,0],clOut=[0],ntOut=[0,0,0,0];
+ const zone=[0,0,0],texOut=[0,0,0,0];
  function draw(c,p,x,y,r,view,days,opts={}){
   if(!(r>0))return;
   const id=p.id,b=BODY[id]||MOON[id],ring=RINGS[id]?.zones.length?RINGS[id]:null;
@@ -464,21 +525,30 @@ const Sol=window.Sol=(()=>{
   const ext=Math.max(ringOuter*1.02,atmo*1.04);
   const pos=helio(MOON[id]?MOON[id].parent:id,days),L=opts.front?camera(view).V:unit(pos.map(v=>-v));
   if(r<1.6){
-   const t=texture(id,false),m=t.data;let s=[0,0,0];for(let k=0;k<3;k++)s[k]=m[4*(t.h>>1)*t.w+k]||.6;
+   const t=texture(id,false),m=t.data;let s=t.mean?t.mean.slice():[0,0,0];if(!t.mean)for(let k=0;k<3;k++)s[k]=m[4*(t.h>>1)*t.w+k]||.6;
    const cam=camera(view),phase=(1+dot(L,cam.V))/2;
    c.fillStyle='rgb('+s.map(v=>Math.round(255*clamp(v*(.35+.65*phase)))).join(',')+')';c.beginPath();c.arc(x,y,Math.max(MOON[id]?1.3:.8,r),0,tau);c.fill();return
   }
-  const dpr=Math.min(2,c.getTransform?.().a||1),cap=opts.moving?300:680;
+  const dpr=Math.min(2,c.getTransform?.().a||1),cap=typeof SolGL!=='undefined'&&SolGL.own(id)&&maps.get(id)?.layers.color?(opts.moving?220:560):opts.moving?300:680;
   const S=Math.max(8,Math.min(cap,Math.ceil(2*r*ext*dpr))),Rpx=S/(2*ext);
-  want(id,2*r);
+  if(opts.load!==false)want(id,2*r);   // Space and films choose the sizes themselves (sol-space.js)
   const cam=camera(view),F=frame(id,days),E2=cross(F.N,F.M),toB=v=>[dot(v,F.M),dot(v,E2),dot(v,F.N)];
-  const hi=Rpx>40,tx=texture(id,hi),key=[id,S,cam.R,cam.Dn,F.M,L].flat().map(v=>typeof v==='number'?v.toFixed(5):v).join()+tx.source+tx.w;
+  const hi=Rpx>40,tx=texture(id,hi);
+  if(tx.gpu){
+   const m=c.getTransform?.(),box=opts.box||(c.canvas&&m&&!m.b&&!m.c&&m.a>0?[-m.e/m.a,-m.f/m.d,(c.canvas.width-m.e)/m.a,(c.canvas.height-m.f)/m.d]:null);
+   const t0=performance.now(),size=GL().draw(c,{id,body:b,x,y,r,dpr,box,moving:!!opts.moving,detail:opts.detail,days:days2000(days),lights:opts.lights??lights,centric:tx.centric,R:toB(cam.R),D:toB(cam.Dn),V:toB(cam.V),L:toB(L)});
+   if(size){const cv={gpu:true,...size,key:'',ms:performance.now()-t0};canvases.set(id,cv);return cv}
+   drop(id);return draw(c,p,x,y,r,view,days,opts)
+  }
+  const night=(opts.lights??lights)&&!!tx.layers?.night,own=tx.source==='map'&&GL()?.own(id);
+  const key=[id,S,cam.R,cam.Dn,F.M,L].flat().map(v=>typeof v==='number'?v.toFixed(5):v).join()+tx.source+tx.w+(own?[night,days2000(days).toFixed(3),...Object.keys(tx.layers)].join():'');
   let cv=canvases.get(id);
-  if(!cv||cv.key!==key){
-   if(!cv){cv=document.createElement('canvas');canvases.set(id,cv)}
+  if(!cv||cv.gpu||cv.key!==key){
+   if(!cv||cv.gpu){cv=document.createElement('canvas');canvases.set(id,cv)}
    if(cv.width!==S){cv.width=cv.height=S}
    const t0=performance.now();
-   render(cv,id,b,ring,toB(cam.R),toB(cam.Dn),toB(cam.V),toB(L),S,Rpx,ext,tx);
+   if(own)GL().paint(cv,{id,body:b,R:toB(cam.R),D:toB(cam.Dn),V:toB(cam.V),L:toB(L),S,ext,days:days2000(days),lights:night},tx.layers);
+   else render(cv,id,b,ring,toB(cam.R),toB(cam.Dn),toB(cam.V),toB(L),S,Rpx,ext,tx);
    cv.key=key;cv.ms=performance.now()-t0
   }
   c.drawImage(cv,x-r*ext,y-r*ext,2*r*ext,2*r*ext);
@@ -509,7 +579,7 @@ const Sol=window.Sol=(()=>{
      const hx=ox+sp*V[0],hy=oy+sp*V[1],hz=oz+sp*V[2];
      let nx=hx,ny=hy,nz=hz*ib2;const nl=Math.hypot(nx,ny,nz);nx/=nl;ny/=nl;nz/=nl;
      const mu0=nx*L[0]+ny*L[1]+nz*L[2],mu=Math.max(1e-4,nx*V[0]+ny*V[1]+nz*V[2]);
-     const lon=Math.atan2(hy,hx),lat=Math.asin(clamp(nz,-1,1));
+     const lon=Math.atan2(hy,hx),lat=Math.asin(clamp(t.centric?hz/Math.hypot(hx,hy,hz):nz,-1,1));
      const u=(lon+Math.PI)/tau,v=.5-lat/Math.PI;
      sample(t,u,v,texOut);let sr=texOut[0],sg=texOut[1],sbb=texOut[2],water=texOut[3];
      let shade;
@@ -521,14 +591,10 @@ const Sol=window.Sol=(()=>{
      if(ring&&mu0>0&&Math.abs(Lz)>1e-4){const tt=-hz/Lz;if(tt>0){const rx=hx+tt*L[0],ry=hy+tt*L[1];if(rings){if(ringMean(rings,Math.hypot(rx,ry)*b.eq,.5*b.eq/(Rpx*Math.max(aLz,.05)),ringOut))shade*=1-ringOut[4]}else if(ringAt(id,Math.hypot(rx,ry),b.eq,drho,zone))shade*=Math.exp(-zone[0]/Math.max(aLz,.02))}}
      let cloud=0;
      if(t.clouds)cloud=t.clouds[(Math.floor(v*t.h)%t.h)*t.w+Math.floor(u*t.w)%t.w];
-     else if(t.cl){sample(t.cl,u,v,ntOut,4);cloud=ntOut[0]}
-     if(kind==='earth'&&t.source==='map'&&!t.spec)water=sbb>sr*1.25&&sbb>sg*1.05?1:0;
-     else if(t.spec){sample(t.spec,u,v,ntOut,4);water=ntOut[0]}
-     else if(t.source==='map')water=0;   // the fourth channel of a map is its alpha, not water
+     if(t.source==='map')water=0;   // the fourth channel of a map is its alpha, not water
      sr=mix(sr,.96,cloud);sg=mix(sg,.97,cloud);sbb=mix(sbb,.99,cloud);
      cr=sr*shade;cg=sg*shade;cb=sbb*shade;
      if(water>0&&mu0>0){const ndh=Math.max(0,nx*Hh[0]+ny*Hh[1]+nz*Hh[2]),gl=water*(1-cloud)*(.32*Math.pow(ndh,400)+.06*Math.pow(ndh,40))*smooth(0,.1,mu0);cr+=gl;cg+=gl*.95;cb+=gl*.85}
-     if(t.night&&mu0<.05){sample(t.night,u,v,ntOut,4);const k=(1-smooth(-.12,.04,mu0))*(1-.7*cloud)*1.25;cr+=ntOut[0]*k;cg+=ntOut[1]*k;cb+=ntOut[2]*k}
      if(atmo){const lim=Math.pow(1-mu,3)*smooth(-.15,.3,mu0)*.9;cr+=atmo[0]*lim;cg+=atmo[1]*lim;cb+=atmo[2]*lim}
      ca=1
     }else if(atmo){
@@ -588,11 +654,27 @@ const Sol=window.Sol=(()=>{
    rows.push(['Orbital period',nice(b.period,5)+' days'],['Semimajor axis',nice(b.dist*1e6/AU,4)+' AU'],['Eccentricity',String(b.e)],['Inclination',b.i+'° to the ecliptic'],
     ['Distance now',Math.hypot(...h).toFixed(3)+' AU (ephemeris)'],['Mean temperature',b.tc+' °C'],['Moons',String(b.moons)+(b.rings?' · ring system':'')])
   }
+  if(p.id==='moon'){
+   const q=facing('moon','earth',days);
+rows.push(['Disk centre from Earth',Math.abs(q.lon).toFixed(1)+'° '+(q.lon<0?'W':'E')+', '+Math.abs(q.lat).toFixed(1)+'° '+(q.lat<0?'S':'N')+' (libration) · '+(100*lit('moon','earth',days)).toFixed(0)+'% lit'])
+  }
   const s=surface(p.id);
-  if(s.kind==='map')s.credit.forEach((cr,i)=>rows.push([i?'':'Map credit',cr]));
+  if(s.kind==='map')layerRows(p.id).forEach(([k,v],i)=>rows.push([i?'':'Map credit',k+': '+v]));
   for(const cr of s.rings)rows.push(['Ring credit',cr]);
-  if(s.kind!=='map')rows.push(['Surface',p.id==='venus'?'Cloud deck: procedural illustration':'Procedural illustration']);
+  if(s.kind!=='map'){
+   if(s.missing)rows.push(['Surface',s.missing==='failed'?'Map unavailable (failed to load): procedural illustration':'Map not loaded (memory limit): procedural illustration']);
+   else rows.push(['Surface',p.id==='venus'?'Cloud deck: procedural illustration':'Procedural illustration']);
+  }
   return rows
+ }
+ // One row per map layer in use: what it is, whose, its date and its licence.
+ const LAYER={color:'Surface map',cloudday:'Clouds',water:'Water mask',relief:'Relief',night:'City lights'};
+ function layerRows(id){
+  const m=maps.get(id),got=Object.keys(LAYER).filter(l=>m?.layers?.[l]&&(l!=='night'||lights));
+  return got.map(l=>{
+   const q=SolMaps.info?.(id,l),credit=SolMaps.credit?.(id,l)||'';
+   return [LAYER[l],credit.replace(/^[^:]*: /,'')+(l==='cloudday'?' · derived, one real day (22 Sep 2026), not today':l==='relief'?' · derived slopes, true scale':q?.date?' · '+q.date:'')+' · '+(/^public domain/i.test(q?.licence||'')?'public domain':q?.licence||'')]
+  })
  }
  function sources(p){
   const b=p.star?SUN:BODY[p.id]||MOON[p.id];
@@ -604,7 +686,12 @@ const Sol=window.Sol=(()=>{
    if(CRATER[p.id])list.push({label:'Crater place and size: IAU/USGS Gazetteer',url:'https://planetarynames.wr.usgs.gov/Feature/'+(p.id==='mimas'?2478:4406)});
    return list
   }
-  return [...(p.id==='saturn'?[...(RINGS.saturn.sources||[]),...(surface('saturn').kind==='map'?[{label:'Cloud map: Cassini ISS, Trammell et al. 2023 (PDS)',url:'https://doi.org/10.17189/rkkb-6y30'}]:[])]:[]),{label:'NASA Planetary Fact Sheet',url:FACT+b.page},{label:'IAU WGCCRE 2015 rotation elements',url:IAU},{label:'Positions: Astronomy Engine (astro.js)',url:'https://github.com/cosinekitty/astronomy'}]
+  const list=[...(p.id==='saturn'?[...(RINGS.saturn.sources||[]),...(surface('saturn').kind==='map'?[{label:'Cloud map: Cassini ISS, Trammell et al. 2023 (PDS)',url:'https://doi.org/10.17189/rkkb-6y30'}]:[])]:[]),{label:'NASA Planetary Fact Sheet',url:FACT+b.page},{label:'IAU WGCCRE 2015 rotation elements',url:IAU},{label:'Positions: Astronomy Engine (astro.js)',url:'https://github.com/cosinekitty/astronomy'}];
+  if(surface(p.id).kind==='map'&&GL()?.own(p.id))for(const [l,name] of Object.entries(LAYER)){
+   const url=maps.get(p.id)?.layers?.[l]&&(l!=='night'||lights)?SolMaps.info?.(p.id,l)?.url:null;if(url)list.push({label:name+' source',url})
+  }
+  if(p.id==='earth'&&surface('earth').kind==='map')list.push({label:'Atmosphere: Bruneton & Neyret 2008',url:'https://doi.org/10.1111/j.1467-8659.2008.01245.x'},{label:'Sun glint: Cox & Munk 1954',url:'https://doi.org/10.1364/JOSA.44.000838'});
+  return list
  }
  function caption(p){
   if(p.star)return 'Measured: radius, temperature, spin pole and Carrington rotation for this date (IAU 2015), so the 7.25° tilt to the ecliptic shows. Illustrative: granulation, loops and every spot; their number and places are not today\u2019s, and the sunspot number above does not set them. The surface turns as one solid body; the real Sun\u2019s equator turns faster than its poles.';
@@ -614,15 +701,17 @@ const Sol=window.Sol=(()=>{
     p.id==='iapetus'?'Surface: procedural illustration; the dark leading side and bright trailing side use the measured albedos, the border between them is drawn. ':
     'Surface: procedural illustration at the measured albedo'+(p.id==='mimas'?', with the crater Herschel at its measured place and size':p.id==='tethys'?', with the crater Odysseus at its measured place and size':'')+'. ')+'Lighting follows the real Sun direction; eclipses by Saturn are not drawn.';
   return 'Measured: position for this date (astro.js ephemeris), radius, oblateness and spin pole (IAU 2015). '+
-   (s.kind==='map'?'Surface: spacecraft map'+(p.id==='venus'?' from Magellan radar, the ground below the clouds, not visible light. ':p.id==='mercury'?', colour enhanced. ':p.id==='saturn'?', the clouds of 11 August 2011, not today\u2019s; no data near the poles, along the equator and from 2° to 18° south, where smooth tone fills in. ':p.id==='earth'?'; clouds are an art-directed composite, not today\u2019s weather; city lights from DMSP. ':'. '):
-    p.id==='venus'?'Surface: the cloud deck is a procedural illustration'+(typeof SolMaps!=='undefined'&&SolMaps.has?.('venus')?'; the radar surface is available below. ':'. '):'Surface: procedural illustration, no spacecraft map for this body. ')+
+   (s.kind==='map'?'Surface: spacecraft map'+(p.id==='venus'?' from Magellan radar, the ground below the clouds, not visible light. ':p.id==='mercury'?', colour enhanced. ':p.id==='saturn'?', the clouds of 11 August 2011, not today\u2019s; no data near the poles, along the equator and from 2° to 18° south, where smooth tone fills in. ':p.id==='earth'?' (July 2004), with true-scale relief. Clouds are one real day, 22 September 2026, on their own layer 10 km up; they are not today\u2019s weather and their slow drift is illustrative. Modelled: the air (single scattering, assumed haze) and the Sun\u2019s glint, which appears on water only. The night side is dark; '+(lights?'city lights (DMSP composite) are switched on and brightened. ':'city lights are off. '):p.id==='moon'?' (LRO), lit by the real Sun over slopes measured by laser altimeter, not exaggerated. Shadows cast by one feature on another, and earthshine, are not drawn. ':'. '):
+    p.id==='venus'?'Surface: the cloud deck is a procedural illustration'+(typeof SolMaps!=='undefined'&&SolMaps.has?.('venus')?'; the radar surface is available below. ':'. '):s.missing==='failed'?'Map unavailable (failed to load); the surface shown is a procedural illustration. ':s.missing==='memory'?'Map not loaded (memory limit); the surface shown is a procedural illustration. ':'Surface: procedural illustration, no spacecraft map for this body. ')+
    (ring?ring+'. ':'')+(b.kind==='jupiter'||b.kind==='saturn'?'Clouds turn at the IAU System III rate. ':'')+'Lighting follows the real Sun direction.'
  }
  const dateLabel=days=>time(days).toISOString().slice(0,16).replace('T',' ')+' UTC';
- return {model,host,match,position,helio,frame,camera,obliquity,sunView,subEarth,sunTilt,meanElements,path,overlay,draw,facts,sources,caption,dateLabel,surface,ringAt,
+ return {model,host,match,position,helio,frame,camera,from,facing,lit,want,ready,drop,obliquity,sunView,subEarth,sunTilt,meanElements,path,overlay,draw,facts,sources,caption,dateLabel,surface,ringAt,
   BODY,MOON,SUN,SUNSPOTS,RINGS,COMPARE,AU,FACT,IAU,PCK,
   get radar(){return radar},set radar(v){radar=!!v;canvases.clear()},
+  get lights(){return lights},set lights(v){lights=!!v;if(lights)nightOn=true},
+  needLights(){nightOn=true},
   get epoch(){return epoch},set epoch(v){if(Number.isFinite(v))epoch=v;paths.clear()},
-  set onMap(f){onMap=f},release(){maps.clear();for(const k of [...tex.keys()])if(k.startsWith('m:'))tex.delete(k);canvases.clear();if(typeof SolMaps!=='undefined')SolMaps.release?.()},
+  set onMap(f){onMap=f},release(){drop();if(typeof SolMaps!=='undefined')SolMaps.release?.()},
   canvas:id=>canvases.get(id),procedural}
 })();

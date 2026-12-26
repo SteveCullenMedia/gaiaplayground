@@ -92,36 +92,20 @@ const SolSpace=(()=>{
   }
   c.restore()
  }
- // ---- Map budget. Sol samples maps on the CPU as float arrays (8 MB per 1024 layer, 34 MB per 2048 layer), so Space
- // holds 1024 everywhere and raises only close-ups to 2048, at most four such layers a visit. 4096 is never asked for.
- const BIG_LAYERS=4,held=new Map(),TINY={getTransform:()=>({a:1e-6}),drawImage(){},save(){},restore(){}};
+ // ---- Map sizes. The followed body takes what its size on screen needs; every other body holds 1024. In a film the
+ // tiers are fixed before it plays (tierOf). Sol.want keeps the copy it has until a larger one is ready.
+ const held=new Map(),SUBJECT=4096;             // SUBJECT: no cap here; Sol and SolMaps cap by layer, device and budget
  const mapsOn=typeof location==='undefined'||new URLSearchParams(location.search).get('maps')!=='0';
- let gate=0,gated=false,raising=false,big=0,visit=0;
  const maps=()=>mapsOn&&typeof SolMaps!=='undefined'?SolMaps:null;
- function guard(){
-  const M=maps();if(gated||!M)return;
-  gated=true;const get=M.get;
-  M.get=(id,size,o)=>get.call(M,id,size,gate?{...o,maxTier:min(o?.maxTier||gate,gate)}:o)
- }
- // One size request larger than any later draw, so a growing disc never reloads (and never blinks to procedural).
+ // One size request larger than any later draw at this tier, so a growing disc never reloads. Asked every frame: it is
+ // a no-op when the map is in place, and brings back a body whose copy was released to make room.
  function prime(id,tier=1024){
-  const M=maps();if(!M||(held.get(id)||0)>=tier)return;
+  const M=maps();if(!M)return;
   if(!M.has(id)){if(!M.manifest)M.ready().then(()=>{dirty=true});return}
-  guard();Sol.onMap=()=>{dirty=true};gate=tier;
-  try{Sol.draw(TINY,{id},0,0,tier*2,{rotation:0,tilt:0},0,{moving:true})}finally{gate=0}
-  held.set(id,tier)
+  Sol.onMap=()=>{dirty=true};Sol.want(id,tier*2,tier);
+  if((held.get(id)||0)<tier)held.set(id,tier)
  }
- async function images(id,tier){
-  const M=maps();await M.ready();if(!M.has(id))return false;
-  const got=await Promise.all(M.layers(id).map(layer=>M.get(id,tier*4,{layer,maxTier:tier})));return got.every(Boolean)
- }
- async function raise(id){
-  const M=maps();if(raising||!M||!M.has(id)||held.get(id)!==1024||(id==='venus'&&!Sol.radar))return;
-  const n=M.layers(id).length;if(big+n>BIG_LAYERS)return;
-  raising=true;const during=visit;
-  try{if(await images(id,2048)&&during===visit&&held.get(id)===1024){big+=n;prime(id,2048);dirty=true}}finally{raising=false}
- }
- function release(){if(!held.size)return;held.clear();big=0;visit++;settled='';Sol.release()}
+ function release(){if(!held.size)return;held.clear();settled='';Sol.release()}
  // ---- Drawing. Returns Space's hit list. v: {w,h,eye,f,r,u,scale,ms,seconds,selected,guides,labels,trueSize,moving,...}
  function view(id,eye,at){
   // Sol.draw takes {rotation, tilt}: the direction from the body to the eye, with ecliptic north up.
@@ -129,7 +113,7 @@ const SolSpace=(()=>{
   return {rotation:atan2(e[0],-e[1]),tilt:acos(max(-1,min(1,e[2])))}
  }
  function draw(c,model,v){
-  const {w,h,eye,f,r,u,scale,ms,seconds=0,selected,guides=true,labels=true,trueSize=false,moving=false,exact=false,locked=false,tier=1024,cx=w/2,cy=h/2}=v;
+  const {w,h,eye,f,r,u,scale,ms,seconds=0,selected,guides=true,labels=true,trueSize=false,moving=false,exact=false,locked=false,tier=1024,lights,cx=w/2,cy=h/2}=v;
   const dpr=max(.25,min(2,abs(c.getTransform?.().a)||1)),short=min(w,h);
   const cam=a=>[dot(a,r),-dot(a,u),dot(a,f)],see=a=>cam(add(a,eye,-1));
   backdrop(c,w,h,v,cx,cy);
@@ -191,7 +175,8 @@ const SolSpace=(()=>{
    if(R<.12){seen.push(o);continue}   // too small to draw at real scale: keep its label and its tap target
    // Only the subject takes the close-up tier (tierOf): raising another body here reloaded its map mid-export. A film
    // whose maps are ready (`locked`) asks for none while drawing, so no frame depends on what arrives when.
-   if(!locked)prime(p.id,focus?.p===p?tier:1024);
+   // In Space the followed body grows with the zoom: 1024 far away, its full tier once it is large.
+   if(!locked)prime(p.id,focus?.p===p?(tier===1024&&!exact&&o.actual*dpr>150?SUBJECT:tier):1024);
    const pose=view(p.id,eye,o.xyz),day=daysOf(ms),marker=o.enlarged&&!o.moon&&o.actual<.6;
    if(R<1.6)Sol.draw(c,p,x,y,R,pose,day);
    else{
@@ -199,10 +184,13 @@ const SolSpace=(()=>{
     const n=cam(local([cos(pose.rotation),sin(pose.rotation),0])),turn=atan2(n[1]*o.q[2]-o.q[1]*n[2],n[0]*o.q[2]-o.q[0]*n[2]);
     if(exact){const kept=Sol.canvas(p.id);if(kept)kept.key=''}
     c.save();c.translate(x,y);c.rotate(turn);
-    Sol.draw({getTransform:()=>({a:dpr}),drawImage:(...a)=>c.drawImage(...a)},p,0,0,R,pose,day,{moving,front:marker});
+    // The screen in the turned axes of this body, so a disc larger than the view only draws what shows. A film draws no
+    // zoom tiles: they arrive when they like, and a frame must not depend on that.
+    const cs=cos(turn),sn=sin(turn),X=[],Y=[];
+    for(const [px,py] of [[0,0],[w,0],[0,h],[w,h]]){const dx=px-x,dy=py-y;X.push(dx*cs+dy*sn);Y.push(dy*cs-dx*sn)}
+    Sol.draw({getTransform:()=>({a:dpr}),drawImage:(...a)=>c.drawImage(...a)},p,0,0,R,pose,day,{moving,load:false,front:marker,lights,detail:!exact,box:[min(...X),min(...Y),max(...X),max(...Y)]});
     c.restore()
    }
-   if(tier===1024&&!exact&&o===focus&&o.actual*dpr>170&&!moving)raise(p.id);
    seen.push(o)
   }
   const hits=seen.slice().reverse().filter((o,i,list)=>!o.moon&&!list.slice(0,i).some(a=>hypot(a.x-o.x,a.y-o.y)+o.r<=a.r));
@@ -265,7 +253,13 @@ const SolSpace=(()=>{
   for(const s of [...Sol.sources(p),{label:'Background stars: HYG 4.1 · David Nash · CC BY-SA 4.0',url:'https://github.com/astronexus/HYG-Database'}]){
    const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener';a.textContent=s.label+' ↗';links.append(a,document.createElement('br'))
   }
-  box.append(links);return box
+  box.append(links);
+  if(p.id==='earth'){
+   const b=document.createElement('button');b.type='button';b.id='solLights';b.style.cssText='min-height:44px;padding:6px 14px;margin:8px 0';
+   const say=()=>{b.setAttribute('aria-pressed',String(Sol.lights));b.textContent='City lights: '+(Sol.lights?'on':'off')};
+   b.onclick=()=>{Sol.lights=!Sol.lights;say();dirty=true};say();box.append(b)
+  }
+  return box
  }
  // ---- Transit from afar: a distant observer fixed on the line Sun -> planet at the chosen moment (b = 0 there by
  // construction). Real radii, real ephemeris motion, Claret (2017) limb law for 5772 K.
@@ -309,13 +303,13 @@ const SolSpace=(()=>{
  const valid=s=>!!s&&(s.kind==='tour'||s.kind==='body'&&typeof s.body==='string'&&!!row(s.body))&&Number.isFinite(s.at)&&abs(s.at)<3e13;
  function sequence(want,{portrait=false,square=false,at=Date.now()}={}){
   const tour=want.kind==='tour',name=tour?'Solar System':row(want.body).name,k=Cinema.key;
-  return {id:-3,name:tour?'Tour of the Solar System':name+' · Close-up',subject:name,caption:'',sol:{kind:want.kind,body:want.body,at:floor(at/6e4)*6e4},
+  return {id:-3,name:tour?'Tour of the Solar System':name+' · Close-up',subject:name,caption:'',sol:{kind:want.kind,body:want.body,at:floor(at/6e4)*6e4,...(Sol.lights?{lights:true}:{})},
    keys:[k(0,20,16,.2,50),k(1,60,16,.2,50)],duration:tour?60:20,playhead:tour?.7:.6,portrait,square,titles:true,color:0,light:1,size:1,hosts:false,trails:false}
  }
  const cast=s=>s.kind==='tour'?[...TOUR,'moon','io','europa','ganymede','callisto']:[s.body,...Object.keys(Sol.MOON).filter(m=>Sol.MOON[m].parent===s.body),...(Sol.MOON[s.body]?[Sol.MOON[s.body].parent]:[])];
- const tierOf=(s,id)=>s.kind==='body'&&id===s.body?2048:1024;
+ const tierOf=(s,id)=>s.kind==='body'&&id===s.body?SUBJECT:1024;
  let settled='';
- const token=s=>s.kind+':'+s.body,isSettled=s=>settled===token(s);
+ const token=s=>s.kind+':'+s.body+(s.lights?':lights':''),isSettled=s=>settled===token(s);
  // Everything that changes pixels: the naked-eye sky and one fixed map tier for every body the film can draw. Its wide
  // shots draw every planet, not only the film's own; a map that arrived during an export changed the frames drawn then.
  async function filmReady(s){
@@ -327,11 +321,9 @@ const SolSpace=(()=>{
    await M.ready();
    if([...held].some(([id,t])=>!ids.includes(id)||t!==tierOf(s,id)))release();
    Sol.onMap=()=>{dirty=true};
+   if(s.lights)Sol.needLights();
    for(const id of ids)prime(id,tierOf(s,id));
-   const ok=await Promise.all(ids.map(id=>id==='venus'?false:images(id,tierOf(s,id))));
-   // Sol fills a body's layers one at a time (Earth: day, night, clouds); the credit appears once all are read.
-   const read=id=>{const q=Sol.surface(id);return q.kind==='map'&&q.credit.length>0};
-   for(let j=0;j<2000&&ids.some((id,i)=>ok[i]&&!read(id));j++)await new Promise(r=>setTimeout(r,5))
+   await Promise.all(ids.map(id=>Sol.ready(id)))
   }
   settled=token(s);dirty=true
  }
@@ -366,7 +358,7 @@ const SolSpace=(()=>{
  function facts(q){
   if(!q.id)return {title:'The Solar System',rows:[['derived','Positions on '+date(q.ms)+' from the ephemeris (astro.js)'],['illustration','Bodies enlarged. Distances and orbits to scale']]};
   const b=row(q.id),map=surface(q.id),au=hypot(...where(q.id,q.ms));
-  const note={earth:'; clouds are art-directed',mercury:' (colour enhanced)',venus:': cloud deck, no visible-light map here',uranus:': procedural. Rings at measured radii, brightened ×25',neptune:': procedural. Rings at measured radii, brightened ×25'}[q.id]||'';
+  const note={earth:'; clouds of 22 Sep 2026, not of this date',mercury:' (colour enhanced)',venus:': cloud deck, no visible-light map here',uranus:': procedural. Rings at measured radii, brightened ×25',neptune:': procedural. Rings at measured radii, brightened ×25'}[q.id]||'';
   return {title:b.name,rows:[
    ['measured',(b.eq===b.polar?'Radius ':'Equatorial radius ')+nice(b.eq,6)+' km · turns in '+turn(b)+(b.rot<0?', retrograde':'')+(b.obl!=null?' · axis tilt '+nice(b.obl,3)+'°':'')],
    ['derived',nice(au,4)+' AU from the Sun on '+date(q.ms)+(b.el?' (mean-element approximation)':' (ephemeris)')],
@@ -388,7 +380,7 @@ const SolSpace=(()=>{
    c.save();c.globalAlpha=1;c.shadowBlur=0;
    const wide=!q.id||q.d>row(q.id).eq/Sol.AU*400;
    const hits=draw(c,model(),{w,h,cx,cy,eye:q.eye,f:q.f,r:q.r,u:q.u,scale:min(w,h)*.92,ms:q.ms,seconds:t*(film.duration||20),selected:q.id||'Sun',
-    guides:true,labels:titles,top:70,bottom:h-190*k,moving:false,exact:true,locked:isSettled(s),tier:q.id&&s.kind==='body'?2048:1024});
+    guides:true,labels:titles,top:70,bottom:h-190*k,moving:false,exact:true,locked:isSettled(s),lights:!!s.lights,tier:q.id&&s.kind==='body'?SUBJECT:1024});
    const g=c.createLinearGradient(0,h,0,h*.6);g.addColorStop(0,'rgba(1,4,12,.8)');g.addColorStop(1,'rgba(1,4,12,0)');c.fillStyle=g;c.fillRect(0,h*.6,w,h*.4);
    c.textAlign='left';c.textBaseline='alphabetic';
    const {title,rows}=facts(q),credit=credits(q.id);
@@ -423,8 +415,8 @@ const SolSpace=(()=>{
   const saturn=ids.some(id=>id==='saturn'||Sol.MOON[id]?.el),shown=ids.flatMap(credits),rings=ids.includes('saturn')&&Sol.RINGS.saturn.measured;
   return {tag:!q.id?'Ephemeris positions · Bodies enlarged · Illustration':surface(q.id)?'Spacecraft map · Ephemeris position · Modeled light':'Illustrated surface · '+(row(q.id).el?'Mean-element':'Ephemeris')+' position',
    observed:['Radii, oblateness, rotation and spin poles'+(mapped.length?'; spacecraft surface maps':'')+(rings?'; how much light Saturn\u2019s rings block':'')+'; naked-eye star positions'],
-   derived:['Positions, spin and sunlight direction from '+date(s.at)+', time-lapse'+(saturn?'; Saturn\u2019s moons: mean-element approximation':'')],
-   illustrated:['Light and shading, atmospheres, the Sun\u2019s surface, enlarged bodies in wide shots'+(plain.length?'; surface of '+plain.join(', '):'')+(mapped.includes('earth')?'; Earth\u2019s clouds (art-directed)':'')],
+   derived:['Positions, spin and sunlight direction from '+date(s.at)+', time-lapse'+(mapped.includes('earth')?'; Earth\u2019s clouds, from one day of satellite images (22 Sep 2026)':'')+(saturn?'; Saturn\u2019s moons: mean-element approximation':'')],
+   illustrated:['Light and shading, atmospheres, the Sun\u2019s surface, enlarged bodies in wide shots'+(plain.length?'; surface of '+plain.join(', '):'')+(mapped.includes('earth')?'; Earth\u2019s air and Sun glint (calculated, not photographed), drift of its clouds'+(s.lights?'; city lights brightened':''):'')],
    sources:[],credits:[saturn?SATURN_SOURCES:SOURCES,...(shown.length?[['Spacecraft data',grouped(shown)]]:[])]}
  }
  // ---- Entry points ------------------------------------------------------------------------------------------------
@@ -475,6 +467,21 @@ const SolSpace=(()=>{
    }else if(id==='filmInSpace'&&cinema.active&&cinema.project(false)?.sol){stay(e);const s=cinema.project(false).sol;open(row(s.body)?.name)}
    else if(id==='dest-space'&&Explorer.top()!=='space'){const a=Explorer.last.get('space');if(a?.localSystem&&a.pivot===Sol.host.name){stay(e);Explorer.go('space',a)}}
   },true);
+  // City lights belong to the link while Earth's system is on screen (observatory.js saves them with the view).
+  const mark=()=>{
+   const q=new URLSearchParams(location.search),film=cinema?.active&&cinema.project(false)?.sol,on=film?!!film.lights:!!here()&&Sol.lights;
+   if(on===(q.get('lights')==='1'))return;
+   on?q.set('lights','1'):q.delete('lights');history.replaceState(history.state,'',location.pathname+(q.size?'?'+q:'')+location.hash)
+  };
+  const sync=ExplorerURL?.sync;if(sync)ExplorerURL.sync=(...a)=>{const out=sync(...a);try{mark()}catch{}return out};
+  // Studio: the same switch for a film with Earth in it, next to Titles. The film keeps it (film.sol.lights).
+  const titles=$('csTitles');
+  if(titles&&!$('csLights')){
+   const b=document.createElement('button');b.id='csLights';b.type='button';b.className=titles.className;b.hidden=true;b.textContent='City lights';titles.after(b);
+   const paint=()=>{const s=cinema?.active&&cinema.project(false)?.sol;b.hidden=!(s&&cast(s).includes('earth'));b.setAttribute('aria-pressed',String(!!s?.lights));b.classList.toggle('on',!!s?.lights)};
+   b.onclick=()=>{const s=cinema.project(false)?.sol;if(!s)return;const p=cinema.project();cinema.openProject({...p,sol:{...p.sol,lights:!s.lights}});paint()};
+   new MutationObserver(paint).observe($('studio')||document.body,{attributes:true,attributeFilter:['hidden','class']});setInterval(()=>{if(cinema?.active)paint()},1000);paint()
+  }
   // Back, Forward, reload and the Library restore a view by its host name; finish the restore for Sol.
   const go=Explorer.go;
   Explorer.go=async(k,a,...rest)=>{

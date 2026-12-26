@@ -315,7 +315,7 @@ observatory=(()=>{
 
  const orbitScene={panel:'systemPane',foot:'sysTime',title:'Planetary systems',credit:'NASA Exoplanet Archive · illustrative phases and surfaces · Gaia Explorer',
   running:()=>running&&view!==2,draw:paint,reset,play,zoom:f=>{approach=null;zoom=clamp(zoom*f,Math.min(view<2&&typeof Disk!=='undefined'?Disk.reach(model.star.name,model.extent,.3):.3,solar&&!model.sol?model.extent/6:1),view===3?9:reach())},
-  drag:(dx,dy)=>{if(view===3){if(sight.valid){phase=clamp(phase+dx/Math.max(w,1),0,1);running=false;updateClockUI()}return}rotation+=dx*.007;tilt=clamp(tilt-dy*.007,-1.55,1.55)},
+  drag:(dx,dy)=>{if(view===3){if(sight.valid){phase=clamp(phase+dx/Math.max(w,1),0,1);running=false;updateClockUI()}return}if(fromEarth){fromEarth=false;if(model.sol)refresh()}rotation+=dx*.007;tilt=clamp(tilt-dy*.007,-1.55,1.55)},
   tap:(x,y)=>{if(view===3)return;
    const a=hits.filter(m=>Math.hypot(x-m.x,y-m.y)<Math.max(18,m.r)).sort((a,b)=>Math.hypot(x-a.x,y-a.y)-Math.hypot(x-b.x,y-b.y))[0];
    if(a){select(a.p);showPanel(true);$('obPanel').scrollTop=$('sysCard').offsetTop-110}
@@ -371,7 +371,7 @@ observatory=(()=>{
   if(name){$('worldExamples').value='';Desk.system(name)}
  };
  // Largest zoom. Sol's small moons (Mimas, 198 km) need more than any catalog planet to fill the view.
- const reach=()=>model?.sol?2e7:1e6;
+ const reach=()=>model?.sol?(follow&&!body.star?Math.min(2e7,511/body.radius):2e7):1e6; // a followed Sol body stops at about five screens wide, still drawn
  function select(p){
   if(view===3&&p.star){ringsOn=false;body=p;setView(0);return}
   const changed=p!==body;body=p;approach=null;needsDraw=true;
@@ -400,6 +400,7 @@ observatory=(()=>{
    const links=document.createElement('p');links.className='sol-sources';
    for(const src of Sol.sources(p)){const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener';a.textContent=src.label+' ↗';links.append(a,' ')}
    card.append(links);
+   solToggles(p,card);
    // Who can see Earth transit the Sun? A Research view (task 050); an open Research session is kept.
    if(p.id==='sun'||p.id==='earth'){
     const b=document.createElement('button');b.type='button';b.id='sysEtz';b.className='earthWide';b.textContent='Who can see Earth transit the Sun?';
@@ -455,6 +456,15 @@ observatory=(()=>{
     (two?two.slice(1):'')+(band&&model.band?'Teal shows 0.35–1.1 Earth flux. ':'')+(solar?'Gold dashes: the Solar System\u2019s orbits, Mercury to Jupiter, at the same scale. ':'')+(p.star?'':'Spin axis assumed aligned with the orbit. ')+'Phases and orbital plane are illustrative. Drag to rotate and pinch to zoom.');
   Array.from($('sysBodies').children).forEach((b,i)=>b.classList.toggle('active',[model.star,...model.planets,...(model.moons||[])][i]===p))
  }
+ // A map arrived: rebuild the card without ending a camera move (select() would).
+ function refresh(){const a=approach;select(body);approach=a}
+ // Moon only: hold the camera on the line from Earth's centre, so phase and libration are what Earth sees.
+ let fromEarth=false;
+ function solToggles(p,card){
+  const add=(text,on,f)=>{const b=document.createElement('button');b.className='earthWide';b.type='button';b.setAttribute('aria-pressed',String(on));b.textContent=text;b.onclick=()=>{f();refresh();needsDraw=true};card.append(b);return b};
+  if(p.id==='earth')add('City lights',Sol.lights,()=>{Sol.lights=!Sol.lights}).id='solLights';
+  if(p.id==='moon')add('As seen from Earth',fromEarth,()=>{fromEarth=!fromEarth}).id='solFromEarth'
+ }
  function setView(n){
   stopAt=null;$('transitReadout').hidden=true;
   view=n;plotArea=null;scrub=null;
@@ -474,7 +484,7 @@ observatory=(()=>{
  function setHost(h){
   requestedCycle=null;dual=false;archiveIndex=-1;ringsOn=false;assume=false;wide=false;host=h;days=0;
   // A map or the map manifest arrived: redraw, and refresh the card so its credit line is current.
-  if(h.sol){Sol.epoch=Date.now();Sol.onMap=()=>{needsDraw=true;if(model?.sol&&body)select(body)}}
+  if(h.sol){Sol.epoch=Date.now();Sol.onMap=why=>{needsDraw=true;if(why!=='tile'&&model?.sol&&body)refresh()}}
   model=h.sol?Sol.model():Orbits.system(h,catalog);binarySetup();
   for(const id of ['researchObject','filmObject','practiceLink','sysDetails','sysLocal','sysEye','sysField','worldExamples','sysSolar'])if($(id))$(id).style.display=h.sol?'none':'';
   const p=h.sol?model.planets[2]:PlanetPhysics.focus(model)||model.planets[0];body=p;
@@ -666,6 +676,7 @@ observatory=(()=>{
   if(view===3){earthPaint(dt);return}
   if(view===2){compare();return}
   if(running){days+=speed*dt;starSeconds+=dt}
+  if(fromEarth&&model.sol&&body.id==='moon'&&view<2)({rotation,tilt}=Sol.from('moon','earth',days));
   // Ease the target's offset in screen space before magnifying it. Interpolating
   // the center in AU would throw a small world off screen at high zoom.
   let drift=0;
@@ -785,11 +796,11 @@ observatory=(()=>{
   showPanel(false);needsDraw=true
  };
  api.kind=()=>scene===orbitScene?'systems':'earth';
- api.snapshot=()=>scene===orbitScene?{kind:'systems',host:host.name,body:body.name,epoch:model.sol?Sol.epoch:undefined,rotation,tilt,zoom,days,speed,view,follow,band,labels,effects,phase,wide,assume,ringsOn,limb,dual,linearU,planetPpm,visit:archiveIndex,cycle:view===3?sight?.cycle??requestedCycle:null,rate:+$('sysRate').value||1}:api.earthState();
+ api.snapshot=()=>scene===orbitScene?{kind:'systems',host:host.name,body:body.name,epoch:model.sol?Sol.epoch:undefined,lights:model.sol?Sol.lights:undefined,fromEarth:model.sol&&fromEarth||undefined,rotation,tilt,zoom,days,speed,view,follow,band,labels,effects,phase,wide,assume,ringsOn,limb,dual,linearU,planetPpm,visit:archiveIndex,cycle:view===3?sight?.cycle??requestedCycle:null,rate:+$('sysRate').value||1}:api.earthState();
  api.restore=a=>{
   const p=[model.star,...model.planets,...(model.moons||[])].find(p=>p.name===a.body);
   if(!p)return;
-  if(model.sol&&Number.isFinite(a.epoch))Sol.epoch=a.epoch;
+  if(model.sol){if(Number.isFinite(a.epoch))Sol.epoch=a.epoch;Sol.lights=!!a.lights;fromEarth=!!a.fromEarth}
   running=false;labels=a.labels;band=a.band;effects=a.effects!==false;setView(a.view);select(p);
   ({rotation,tilt,zoom,days,speed,follow}=a);$('sysSpeed').value=speed;
   linearU=a.linearU??null;planetPpm=a.planetPpm??100;limb=a.limb!==false;dual=!!a.dual;archiveIndex=a.visit??-1;requestedCycle=a.cycle??null;

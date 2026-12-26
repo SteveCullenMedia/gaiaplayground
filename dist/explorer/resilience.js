@@ -164,21 +164,15 @@
    return true
   };
   SolMaps.onPressure(releaseMaps);
+  // Room is needed: let go of one body that is off screen, not of everything.
+  SolMaps.onEvict?.(id=>{if(record||stillShot||cinema?.active)return false;Sol.drop(id);return true});
   SolMaps.onRecover(releaseMaps);
-  // In a film only the subject needs more than 1024 (SolSpace.filmReady's own rule; its frame drawing asks for 2048
-  // for every planet in view). Holding the others to 1024 keeps the film inside the budget in any scrubbing order.
-  const get=SolMaps.get;
-  SolMaps.get=(body,size,o)=>{
-   const film=cinema?.active&&cinema.project(false)?.sol;
-   if(film){const most=film.kind==='body'&&body===film.body?2048:1024;o={...o,maxTier:Math.min(o?.maxTier||most,most)}}
-   return get.call(SolMaps,body,size,o)
-  };
   // A film starts its maps from an empty budget, so which size each body gets does not depend on the visit so far.
   if(typeof SolSpace!=='undefined'){
    const load=SolSpace.filmReady;let pending=null,token='';
    SolSpace.filmReady=s=>{
     if(!SolSpace.valid(s)||SolSpace.isSettled(s))return load(s);
-    const next=s.kind+':'+s.body;
+    const next=s.kind+':'+s.body+(s.lights?':lights':'');
     if(pending&&token===next)return pending;
     SolSpace.release();Sol.release();
     token=next;
