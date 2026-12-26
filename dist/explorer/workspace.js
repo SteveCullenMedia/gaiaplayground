@@ -377,7 +377,7 @@ window.Desk=(()=>{
    const body=sol.planet||sol.host,open=()=>research('/explorer/research/?sol='+encodeURIComponent(body));
    const current=frame?.contentWindow?.activeTarget?.();
    if(current?.sol&&(current.planet||current.host)===body)return research();
-   if(current&&!current.sol&&current.chosen!==false)return offer('Open Research',[['Continue '+current.planet,()=>research()],['Solar System: '+body,open]]);
+   if(current&&!current.sol&&current.chosen!==false)return offer('Open Research',[['Continue '+(current.planet||current.host),()=>research()],['Solar System: '+body,open]]);
    return open()
   }
   const {ref,planet,cycle}=active();
@@ -389,7 +389,7 @@ window.Desk=(()=>{
   const current=shown?.sol||shown?.chosen===false?null:shown;
   if(cycle!=null&&planet){
    const open=()=>target(planet,'&cycle='+cycle+'&tab=light&archive=1');
-   if(current)return offer('Open Research',[['Continue '+current.planet,()=>research()],['Analyze '+planet+' · cycle '+cycle,open]]);
+   if(current)return offer('Open Research',[['Continue '+(current.planet||current.host),()=>research()],['Analyze '+planet+' · cycle '+cycle,open]]);
    return open()
   }
   // Prefer planets with timed observations. Other catalog planets open
@@ -399,7 +399,7 @@ window.Desk=(()=>{
   if(!n||researching)return research();
   if(current&&current.planet!==n){
    offer('Open Research',[
-    ['Continue '+current.planet,()=>research()],
+    ['Continue '+(current.planet||current.host),()=>research()],
     ['Observe '+n,()=>target(n)]
    ])
   }else target(n,picks(h,planet))

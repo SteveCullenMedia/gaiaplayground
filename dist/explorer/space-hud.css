@@ -167,3 +167,24 @@ body[data-scene=space] #chrome.inSystem :is(#foot,#sharedStar,#layers,#hostQuick
  #spaceHUD .sh-location [data-sh=exit]{padding:0 6px 0 0;font-size:12px}
  #spaceHUD [data-sh=camera]{font-size:10px}
 }
+
+/* Layout polish (task 055). This sheet loads after workspace.css. */
+#quick #helpClose,#observatory #sysBodies button{min-width:44px;min-height:44px}
+#studio #csPins button{width:44px;min-height:44px;display:flex;justify-content:center;align-items:flex-start;padding-top:10px}
+#obPanel .ob-row:has(#filmObject){flex-wrap:wrap}#obPanel #researchObject,#obPanel #filmObject{flex:1 1 130px;min-width:0}
+/* First-run card: the close button sits in its corner. */
+@media(min-width:751px){
+ #begin{background:#07101fd9;border:1px solid #d4e5ff2e;border-radius:22px;padding:20px 22px;margin-left:-22px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+ #begin:before{content:none}#begin #skip{top:10px;right:10px}
+}
+@media(max-width:750px){
+ /* Keep the zoom pill above the first-run card and its close button. */
+ body:has(#begin:not([hidden])) #chrome #rail{top:31%}
+}
+@media(max-width:500px){
+ #studio .cs-top{flex-wrap:wrap;justify-content:flex-end;row-gap:4px}
+ #studio .cs-top>#spec{flex:0 0 auto;margin:0}#studio .cs-top>#xSaved{flex:1 1 210px;min-width:0;overflow:hidden;white-space:nowrap}
+ #studio .cs-top>button{flex:0 0 auto;white-space:nowrap}
+ #observatory #obStamp{right:auto;width:fit-content;max-width:calc(100% - 130px);background:#050d1be6;border-radius:12px;padding:6px 10px;z-index:2}
+}
+#helpMore summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px;color:var(--sea)}#helpMore summary:before{content:'+'}#helpMore[open] summary:before{content:'−'}#quick #helpMore p{font-size:14px;margin:0 0 10px}#quick{max-height:88vh;overflow:auto}

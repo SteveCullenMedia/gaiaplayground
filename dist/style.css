@@ -219,3 +219,8 @@ nav a.active{background:#345253;color:#ebfffd}
 #visibility #magSwitch{justify-content:space-between}
 #deck #destinations #researchLink:not(:hover){background:transparent;color:#bbc9d9}
 #magBox #magLimit{touch-action:pan-y}
+/* Playground touch targets (task 055). Explorer sets data-desk and keeps its own sizes. */
+body:not([data-desk]) :is(#launchStudio,#search,#capture,#info,#full,#plus,#minus,#home,#play,#loop,#hide,#results button){min-width:44px;min-height:44px}
+body:not([data-desk]) :is(#viewSwitch,#viewSwitch button,#collapse,#dive,#confirmed,#candidate,#targets,#exposure,#find .title button,#inspector .title button){min-height:44px}
+body:not([data-desk]) :is(#sky,#local,#seek,#find button,#inspector button){min-height:44px}
+body:not([data-desk]) :is(#find,#inspector) .title button{min-width:44px}

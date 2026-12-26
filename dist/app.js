@@ -1517,6 +1517,18 @@ function results(){
  if(/^[1-9]\d{4,18}$/.test(q))findIds(q,list);
  for(let {name,index} of list)if(!results7.some(h=>h.gi===index))item(name,(Math.hypot(...xyz(index,0))*3.26156).toFixed(1)+' ly',()=>{if(starMode===1&&!starInfo(index).temp)setStyle(0);details({index});$('focus').click()})}
  }
+ // Named bright stars from HYG, loaded on first use, so Vega is findable outside the sample.
+ if(q.length>1){
+  const pending=visibility.bright?null:visibility.loadBright();
+  if(pending)pending.then(()=>{if(visibility.bright&&$('query').value.toLowerCase().trim()===q)results()});
+  const listed=new Set([...box.children].map(b=>b.firstChild.textContent));
+  for(const h of (visibility.bright||[]).filter(h=>!/^(HIP|HYG) /.test(h.name)&&!listed.has(h.name)&&matches(h.name)).sort((a,b)=>a.mag-b.mag).slice(0,6))
+   item(h.name,'V '+h.mag.toFixed(1)+' · HYG',()=>{
+    if(mode){details({hyg:h});flyTo({hyg:h});return}
+    details({hyg:h});fly([Math.atan2(h.p[1],h.p[0])*180/Math.PI,Math.asin(h.p[2]/Math.hypot(...h.p))*180/Math.PI,16,0])
+   });
+  if(pending&&!box.childElementCount){box.textContent='Loading bright stars…';return}
+ }
  if(!box.childElementCount)box.textContent=hostMode?'No matching host. Try another name or a wider range.':'No match in this sample.'
 }
 $('query').oninput=results;$('search').onclick=$('targets').onclick=()=>{pop('find');$('query').value='';$('query').placeholder=mode?'Host, planet, star or Gaia ID':'Region, host or Gaia candidate';results();if(!$('find').hidden&&W>=750)$('query').focus()};

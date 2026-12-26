@@ -1,7 +1,7 @@
 ---
 id: 050
 title: Who can see Earth transit? (Earth Transit Zone, past and future, with Gaia motions)
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
