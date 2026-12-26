@@ -43,22 +43,39 @@ def merge_seq(base, ours, theirs, is_addable):
         out[at:at] = new
     return out
 
+def merge_hunk(b, o, t):
+    """Resolve one conflict hunk (lists of lines) or return None."""
+    if len(b) == len(o) == len(t):
+        res = []
+        for lb, lo, lt in zip(b, o, t):
+            if lo == lt or lt == lb: res.append(lo); continue
+            if lo == lb: res.append(lt); continue
+            tb, to, tt = tokens(lb), tokens(lo), tokens(lt)
+            if tb is None or to is None or tt is None: return None
+            m = merge_seq(tb, to, tt, lambda x: bool(TAG.fullmatch(x)))
+            if m is None: return None
+            res.append(''.join(m))
+        return res
+    tagline = lambda l: tokens(l) is not None and all(TAG.fullmatch(x) or not x.strip() for x in tokens(l))
+    return merge_seq(b, o, t, tagline)
+
 def main():
-    base, ours, theirs = (open(p, encoding='utf-8').read().split('\n') for p in sys.argv[1:4])
-    if not (len(base) == len(ours) == len(theirs)):
-        # Lines added or removed: only whole-line tag additions are allowed.
-        res = merge_seq(base, ours, theirs, lambda l: tokens(l) is not None and all(TAG.fullmatch(t) or not t.strip() for t in tokens(l)))
-        if res is None: sys.exit(1)
-        sys.stdout.write('\n'.join(res)); return
-    res = []
-    for b, o, t in zip(base, ours, theirs):
-        if o == t or t == b: res.append(o); continue
-        if o == b: res.append(t); continue
-        tb, to, tt = tokens(b), tokens(o), tokens(t)
-        if tb is None or to is None or tt is None: sys.exit(1)
-        m = merge_seq(tb, to, tt, lambda x: bool(TAG.fullmatch(x)))
-        if m is None: sys.exit(1)
-        res.append(''.join(m))
-    sys.stdout.write('\n'.join(res))
+    """Run git merge-file --diff3 and resolve each conflict hunk on its own."""
+    import subprocess
+    base, ours, theirs = sys.argv[1:4]
+    r = subprocess.run(['git', 'merge-file', '-p', '--diff3', ours, base, theirs], capture_output=True, text=True)
+    if r.returncode < 0: sys.exit(1)
+    out, mode, o, b, t = [], None, [], [], []
+    for line in r.stdout.split('\n'):
+        if mode is None and line.startswith('<<<<<<< '): mode, o, b, t = 'o', [], [], []; continue
+        if mode == 'o' and line.startswith('||||||| '): mode = 'b'; continue
+        if mode in ('o', 'b') and line == '=======': mode = 't'; continue
+        if mode == 't' and line.startswith('>>>>>>> '):
+            m = merge_hunk(b, o, t)
+            if m is None: sys.exit(1)
+            out.extend(m); mode = None; continue
+        {'o': o, 'b': b, 't': t}.get(mode, out).append(line)
+    if mode is not None: sys.exit(1)
+    sys.stdout.write('\n'.join(out))
 
 main()
