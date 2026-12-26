@@ -1,34 +1,37 @@
 #!/usr/bin/env python3
-"""Even out the nearest-star samples in dist/local6 (150K, 300K, 500K) without adding or losing a star.
+"""Rebuild the nearest 1M stars in dist/local6 (p0000 p0150 p0300 p0500 p0750) from the complete Gaia DR4 list.
 
-  python3 scripts/pack-local6.py            rebuild p0000 p0150 p0300 p0500 p0750, and in dist/app.js the 4,096-star
-                                            starter and the `temp`, `reach` and page versions of the tiers
-  python3 scripts/pack-local6.py --check    rebuild in memory, fail if dist/local6 or dist/app.js differs
+  python3 scripts/fetch-gaia-nearby.py CACHE         download (once; ESA archive, see that file)
+  python3 scripts/pack-local6.py CACHE               rebuild the five pages, and in dist/app.js the 4,096-star starter,
+                                                     the `temp`, `radius`, `reach`, `mb` and page versions of the tiers
+  python3 scripts/pack-local6.py CACHE --check       rebuild in memory, fail if dist/local6 or dist/app.js differs
+Then run scripts/etz-test.cjs --write and scripts/stamp-versions.mjs. Needs numpy and a clone that holds BASE.
 
-The shipped tiers are shells of distance from the Sun. The original download came back short in about 20 of the 192
-order-2 HEALPix cells inside 164 pc (the 100-218 pc shell of the 1M tier is far more complete), so those directions
-looked empty. Input is the catalog as first published in this repository (BASE, read from git), so a rerun gives
-the same rows; it needs numpy and a clone that holds BASE. Every row is an existing Gaia row with its source ID:
-  1. A cell below FLOOR x the mean takes the nearest catalog stars of that same direction from the rest of the 1M.
-  2. The same number of rows moves out to the next shell from fuller cells: farthest first, never a star brighter
-     than G = BRIGHT, never a planet host or a named star. The 1M set, and everything above it, is unchanged.
-  3. Hosts (hosts7.json `gi`) and named stars (`names` in app.js) keep their exact row number.
-  4. The built-in starter (shown until the 150K page arrives) held one patch of sky. It is now the first 128 rows of
-     each of the 32 groups of p0000, the same rows a reduced preview draws.
-  5. File format, row counts, group count and the bright-first order inside each spatial group stay as they were.
+The shipped tiers are shells of distance from the Sun, but the original download came back short: within 218 pc the
+archive holds 1.13M qualifying sources and the pages held 1M, with whole directions missing near the Sun.
+  1. 150K, 300K and 500K: the nearest rows of the complete list, so each is a sphere.
+  2. 1M: everything inside the 500K sphere, then an even thinning (a fixed hash of the source ID, blind to direction)
+     of the shell out to the unchanged edge, where the untouched p1000 page begins. No hollow shell, no new pages.
+  3. Planet hosts (hosts7.json `gi`) and named stars (`names` in app.js) keep their exact row number, so a few of
+     them lie just outside a sphere (`reach` records the farthest).
+  4. Rows already in the sample keep their packed values. New rows are encoded the same way from DR4 columns. A row
+     with no packed temperature takes DR4 `teff` when the archive has one (the old download missed most nearby ones,
+     which would have left Temperature mode patchy).
+  5. Page sizes, group counts, file format and every page from p1000 on stay as they were. No invented rows.
 """
 import base64, gzip, hashlib, json, re, subprocess, sys
 from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = '2d33e47039cf9e6a68ec82b9fabe455e4d524ecd'
+BASE = '2d33e47039cf9e6a68ec82b9fabe455e4d524ecd'    # the catalog as first published in this repository
 PAGES = [('p0000', 150000), ('p0150', 150000), ('p0300', 200000), ('p0500', 250000), ('p0750', 250000)]
-ENDS = [150000, 300000, 500000]
-FLOOR = [.95, .9, .75]         # of the mean count per cell, for each cumulative sample
-BRIGHT = 900                   # G in 0.01 mag
-CELLS = 192
-DEEP = float(100)              # pc, edge of the original 150K sample
+ENDS = [150000, 300000, 500000, 1000000]
+LY = 3.26156
+# ICRS to Galactic rotation (Gaia DR4 documentation, the Hipparcos A_G matrix).
+GALACTIC = np.array([[-0.0548755604162154, -0.8734370902348850, -0.4838350155487132],
+                     [0.4941094278755837, -0.4448296299600112, 0.7469822444972189],
+                     [-0.8676661490190047, -0.1980763734312015, 0.4559837761750669]])
 
 def base(name):
     return subprocess.run(['git', 'show', f'{BASE}:dist/{name}'], cwd=ROOT, check=True, stdout=subprocess.PIPE).stdout
@@ -60,9 +63,8 @@ def read(raw, n, start):
     size = box[:, 1].astype(int)
     g = np.repeat(np.arange(groups), size)
     xyz = (box[g, 2:5] + (s[:, :3] * box[g, 7:8].astype(float)).astype('f4')).astype('f4')
-    rank = (np.arange(n) - box[g, 0]) / size[g]       # bright-first position inside the group
     return box, dict(xyz=xyz, vel=s[:, 3:6], rv=radial(xyz, s[:, 3:6]) + s[:, 6], phot=s[:, 7:10],
-                     fac=c[20], id=c[21:].T.copy().view('<u8')[:, 0], rank=rank)
+                     fac=c[20], id=c[21:].T.copy().view('<u8')[:, 0])
 
 def write(star, rows, box, start):
     n = len(rows); s = np.zeros((n, 10), '<i2'); out = np.zeros_like(box); a = 0
@@ -72,8 +74,8 @@ def write(star, rows, box, start):
         q = np.float32(np.abs(p.astype(float) - mid).max() / 32760)
         k = js_round((p.astype(float) - mid) / q)
         pos = (mid + (k * float(q)).astype('f4')).astype('f4')
-        s[a:a + size, :3] = k
-        s[a:a + size, 6] = star['rv'][r] - radial(pos, star['vel'][r])
+        rest = star['rv'][r] - radial(pos, star['vel'][r]); assert np.abs(rest).max() < 32768
+        s[a:a + size, :3] = k; s[a:a + size, 6] = rest
         speed = np.sqrt(((star['vel'][r] * .04) ** 2).sum(1)).max()
         away = np.sqrt(((pos.astype(float) - mid) ** 2).sum(1)).max()
         out[g] = [a, size, *mid, away * 1.0001 + .01, speed * 1.0001 + .1, q]
@@ -84,43 +86,80 @@ def write(star, rows, box, start):
     head = np.array([0x36414947, n, len(box), start], '<u4').tobytes()
     return gzip.compress(head + out.astype('<f4').tobytes() + bitplanes(cols), 9, mtime=0)
 
-def choose(star, cell, dist, pinned_page, old_page):
-    """Page number for every star of the 1M set."""
-    N = len(cell); inside = np.zeros(N, bool); pages = np.full(N, 3)
-    for k, end in enumerate(ENDS):
-        want = inside | (old_page <= k)
-        fixed = inside | (pinned_page <= k)                       # nested samples, row numbers kept
-        want[pinned_page <= k] = True
-        free = pinned_page == 9
-        bright = star['phot'][:, 0] < BRIGHT
-        fixed |= bright & (old_page <= k)
-        if k == 0:
-            near = bright & free & (dist < DEEP); want |= near; fixed |= near
-        floor = int(np.ceil(FLOOR[k] * end / CELLS))
-        count = np.bincount(cell[want], minlength=CELLS)
-        for c in np.flatnonzero(count < floor):
-            pool = np.flatnonzero((cell == c) & ~want & free)
-            pool = pool[np.lexsort((star['id'][pool], dist[pool]))][:floor - count[c]]
-            assert len(pool) == floor - count[c], ('catalog too thin in cell', c, k)
-            want[pool] = True
-        extra = int(want.sum()) - end
-        count = np.bincount(cell[want], minlength=CELLS)
-        loose = np.bincount(cell[want & ~fixed], minlength=CELLS)
-        room = np.minimum(np.maximum(count - floor, 0), loose)
-        share = room * extra / room.sum(); cut = np.floor(share).astype(int)
-        cut[np.argsort(cut - share, kind='stable')[:extra - cut.sum()]] += 1
-        for c in np.flatnonzero(cut):
-            out = np.flatnonzero((cell == c) & want & ~fixed)
-            want[out[np.lexsort((star['id'][out], -dist[out]))][:cut[c]]] = False
-        assert want.sum() == end and want[inside].all()
-        pages[want & ~inside] = k; inside = want
-    # The two halves of 500K-1M are a plain shuffle of one shell: keep each row's page, then level the counts.
-    rest = np.flatnonzero(~inside); new = pages.copy()
-    new[rest] = np.where(old_page[rest] == 4, 4, 3)
-    moved = rest[old_page[rest] < 3]; moved = moved[np.argsort(star['id'][moved] * np.uint64(0x9E3779B97F4A7C15), kind='stable')]
-    need = 250000 - int((new[np.setdiff1d(rest, moved)] == 3).sum())
-    assert 0 <= need <= len(moved); new[moved[:need]] = 3; new[moved[need:]] = 4
-    return new
+def catalog(cache):
+    """The downloaded rows, sorted by source ID."""
+    names = 'source_id ra dec l b parallax parallax_over_error pmra pmdec radial_velocity phot_g_mean_mag bp_rp teff ref_epoch'
+    ids, rows = [], []
+    for f in sorted(Path(cache).glob('*.csv')):
+        lines = f.read_text().splitlines()
+        if not lines: continue                  # a range held by its four pieces
+        assert lines[0] == names.replace(' ', ','), f
+        for line in lines[1:]:
+            v = line.split(',')
+            ids.append(int(v[0])); rows.append([float(x) if x else np.nan for x in v[1:]])
+    assert ids, f'no rows in {cache}: run scripts/fetch-gaia-nearby.py first'
+    ids = np.array(ids, np.uint64); rows = np.array(rows); order = np.argsort(ids)
+    ids, rows = ids[order], rows[order]
+    assert (np.diff(ids.astype(np.int64)) > 0).all(), 'duplicate source ID in the download'
+    c = dict(zip(names.split()[1:], rows.T)); c['id'] = ids
+    assert (c['ref_epoch'] == 2017.5).all() and (c['parallax_over_error'] > 10).all(), 'not the DR4 query'
+    assert not np.isnan([c['parallax'], c['radial_velocity'], c['pmra'], c['pmdec'], c['phot_g_mean_mag']]).any()
+    return c
+
+def encode(c, i):
+    """Packed values of catalog rows i, the convention the shipped rows follow."""
+    l, b = np.radians(c['l'][i]), np.radians(c['b'][i]); plx = c['parallax'][i]
+    d = 1000 / plx
+    xyz = np.stack([d * np.cos(b) * np.cos(l), d * np.cos(b) * np.sin(l), d * np.sin(b)], 1).astype('f4')
+    a, e = np.radians(c['ra'][i]), np.radians(c['dec'][i])
+    out = np.stack([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)], 1)
+    east = np.stack([-np.sin(a), np.cos(a), 0 * a], 1)
+    north = np.stack([-np.sin(e) * np.cos(a), -np.sin(e) * np.sin(a), np.cos(e)], 1)
+    k = 4.740470463                             # km/s for 1 AU per year
+    rv = c['radial_velocity'][i]
+    v = (rv[:, None] * out + (k * c['pmra'][i] / plx)[:, None] * east + (k * c['pmdec'][i] / plx)[:, None] * north) @ GALACTIC.T
+    vel = js_round(js_round(v * 100) / 4); rv = js_round(rv * 100)
+    assert np.abs(vel).max() < 32768
+    mmag = lambda x: js_round(js_round(np.nan_to_num(x) * 1000) / 10)
+    colour = c['bp_rp'][i]
+    phot = np.stack([mmag(c['phot_g_mean_mag'][i]), np.where(np.isnan(colour), -500, mmag(colour)),
+                     temperature(c, i)], 1).astype('<i2')       # teff is read back as unsigned
+    fac = np.maximum(1, -(-np.maximum(np.abs(vel * 4).max(1), np.abs(rv)) // 32767))
+    return dict(xyz=xyz, vel=vel.astype('<i2'), rv=rv, phot=phot, fac=fac.astype('u1'), id=c['id'][i])
+
+def temperature(c, i):
+    t = js_round(np.nan_to_num(c['teff'][i])); assert t.max() < 65536
+    return np.where(t > 32767, t - 65536, t)
+
+def mix(ids):
+    return ids * np.uint64(0x9E3779B97F4A7C15)   # fixed shuffle, the same on every run and blind to position
+
+def choose(star, dist, old_page, pinned_page):
+    """Page (0 to 4) of every row of the pool, -1 for rows outside the 1M. Also the radius of each sphere in pc."""
+    N = len(dist); pages = np.full(N, -1); inside = np.zeros(N, bool); radii = []
+    near = np.lexsort((star['id'], dist))
+    for k, end in enumerate(ENDS[:3]):
+        pins = pinned_page == k
+        pages[pins] = k; inside |= pins
+        add = near[(~inside & (pinned_page < 0))[near]][:end - inside.sum()]
+        pages[add] = k; inside[add] = True
+        assert inside.sum() == end
+        radii.append(float(dist[add].max()))
+    pins = pinned_page >= 3
+    pool = np.flatnonzero(~inside & (pinned_page < 0))
+    assert (dist[pool] >= radii[2]).all()
+    pool = pool[np.argsort(mix(star['id'][pool]))][:500000 - pins.sum()]
+    assert len(pool) == 500000 - pins.sum(), 'the catalog is too small for the 1M'
+    # p0500 and p0750 are two halves of one shell: keep a row's half where possible, level the rest.
+    pages[pins] = pinned_page[pins]
+    for k in (3, 4):
+        room = 250000 - int((pages == k).sum())
+        stay = pool[(old_page[pool] == k)]
+        pages[stay[np.argsort(mix(star['id'][stay]))][:room]] = k
+    left = pool[pages[pool] < 0]; left = left[np.argsort(mix(star['id'][left]))]
+    short = 250000 - int((pages == 3).sum()); assert 0 <= short <= len(left)
+    pages[left[:short]] = 3; pages[left[short:]] = 4
+    return pages, radii
 
 def arrange(star, members, pins, box, start):
     """Rows of one page. Free stars go down the original median-split tree; pinned rows keep their number."""
@@ -130,36 +169,63 @@ def arrange(star, members, pins, box, start):
     def split(a, b, free):
         if b - a == 1:
             slots = first[a] + np.flatnonzero(rows[first[a]:first[a] + size[a]] < 0)
-            rows[slots] = free[np.lexsort((star['id'][free], star['rank'][free]))]; return
+            rows[slots] = free[np.lexsort((star['id'][free], star['phot'][free, 0]))]; return   # bright first
         m = (a + b) // 2; delta = box[m:b, 2:5].mean(0) - box[a:m, 2:5].mean(0); axis = int(np.abs(delta).argmax())
         order = free[np.lexsort((star['id'][free], np.sign(delta[axis]) * star['xyz'][free, axis]))]
         k = room[a:m].sum(); split(a, m, order[:k]); split(m, b, order[k:])
     split(0, len(box), np.setdiff1d(members, pins[0]))
     assert (rows >= 0).all(); return rows
 
-def build():
+def later_pages(text):
+    """IDs and nearest distance of the pages that follow the 1M (they are not rewritten)."""
+    tiers = json.loads(re.search(r'^const tiers=(\[.*\]);$', text, re.M).group(1))
+    parts = [(part['path'].split('?')[0], part['n']) for t in tiers for part in t['parts']][5:]
+    ids, edge, start = [], None, 1000000
+    for path, n in parts:
+        box, p = read((ROOT / 'dist' / path).read_bytes(), n, start); start += n
+        ids.append(p['id'])
+        if edge is None: edge = float(np.sqrt((p['xyz'].astype(float) ** 2).sum(1)).min())
+    return np.concatenate(ids), edge
+
+def build(cache):
+    text = (ROOT / 'dist/app.js').read_text()
     boxes, parts, start = [], [], 0
     for name, n in PAGES:
         b, p = read(base(f'local6/{name}.bin'), n, start); boxes.append(b); parts.append(p); start += n
-    star = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
+    old = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
     N = start; old_page = np.repeat(np.arange(5), [n for _, n in PAGES])
-    cell = (star['id'] >> np.uint64(55)).astype(int); dist = np.sqrt((star['xyz'].astype(float) ** 2).sum(1))
+    later, edge = later_pages(text)
+    c = catalog(cache)
+    order = np.argsort(old['id']); at = np.searchsorted(c['id'], old['id'])
+    assert at.max() < len(c['id']) and (c['id'][at] == old['id']).all(), 'a packed row is not in the download'
+    # Temperatures the old download missed, from the same release.
+    empty = old['phot'][:, 2] == 0
+    old['phot'] = old['phot'].copy(); old['phot'][empty, 2] = temperature(c, at[empty])
+    print('temperatures filled in packed rows', int((old['phot'][:, 2] != 0).sum() - (~empty).sum()))
+    fresh = np.flatnonzero((1000 / c['parallax'] < edge) & ~np.isin(c['id'], old['id']) & ~np.isin(c['id'], later))
+    new = encode(c, fresh)
+    star = {k: np.concatenate([old[k], new[k]]) for k in old}
+    pool_old_page = np.concatenate([old_page, np.full(len(fresh), -1)])
+    dist = np.sqrt((star['xyz'].astype(float) ** 2).sum(1))
+    print(f'pool {len(dist)} rows within {edge:.2f} pc ({len(fresh)} not in the old sample)')
     names = json.loads(re.search(r'^names=(\{.*\});', base('app.js').decode(), re.M).group(1))
     hosts = json.loads(base('hosts7.json'))
     for h in hosts:
         if 'gi' in h and h['gi'] < N: assert str(star['id'][h['gi']]) == h['id']
     pin = np.array(sorted({int(k) for k in names} | {h['gi'] for h in hosts if 'gi' in h})); pin = pin[pin < N]
-    pinned_page = np.full(N, 9); pinned_page[pin] = old_page[pin]
-    pages = choose(star, cell, dist, pinned_page, old_page)
+    pinned_page = np.full(len(dist), -1); pinned_page[pin] = old_page[pin]
+    pages, radii = choose(star, dist, pool_old_page, pinned_page)
     out, start, rows = {}, 0, []
     for i, (name, n) in enumerate(PAGES):
         mine = np.flatnonzero(pages == i); assert len(mine) == n
         p = pin[old_page[pin] == i]; r = arrange(star, mine, (p, p), boxes[i], start)
         out[name] = write(star, r, boxes[i], start); rows.append(r); start += n
-    rows = np.concatenate(rows); report(star, cell, dist, rows, out)
-    return out, app(star, dist, rows, boxes[0], out)
+    rows = np.concatenate(rows)
+    assert len(np.unique(star['id'][rows])) == ENDS[-1]
+    report(star, dist, rows, out, radii, pin, pages, N)
+    return out, app(text, star, dist, rows, boxes[0], out, radii, edge)
 
-def app(star, dist, rows, box, out):
+def app(text, star, dist, rows, box, out, radii, edge):
     """dist/app.js with the starter and the tier numbers that follow from the rows."""
     r = np.concatenate([rows[int(a):int(a) + 4096 // len(box)] for a in box[:, 0]]); n = len(r)
     fac = star['fac'][r].astype(int); v = star['vel'][r].astype(int) * 4; s = np.zeros((n, 14), '<i2')
@@ -169,28 +235,50 @@ def app(star, dist, rows, box, out):
     p = star['xyz'][r].astype(float); mid = ((p.min(0) + p.max(0)) / 2).astype('f4')
     bounds = [0, n, *mid, np.sqrt(((p - mid) ** 2).sum(1)).max() + .01, np.sqrt(((v * .01) ** 2).sum(1)).max() + .1, 0]
     raw = np.array([0x41594147, n, 1, 0], '<u4').tobytes() + np.array(bounds, '<f4').tobytes() + s.tobytes() + star['id'][r].astype('<u8').tobytes()
-    text = (ROOT / 'dist/app.js').read_text()
     text, k = re.subn(r"(const raw=atob\(')[^']+", lambda m: m[1] + base64.b64encode(raw).decode(), text); assert k == 1
     for name, data in out.items():     # browsers keep local6/ for a day, so old and new pages must differ in URL
         v = hashlib.sha256(gzip.decompress(data)).hexdigest()[:8]    # not the gzip bytes: zlib builds differ
         text, k = re.subn(rf'local6/{name}\.bin(\?v=\w+)?', f'local6/{name}.bin?v={v}', text); assert k == 1
-    for end in ENDS:
-        temp = int((star['phot'][rows[:end], 2] != 0).sum()); reach = int(np.ceil(dist[rows[:end]].max() * 3.26156))
-        text, k = re.subn(r'("n":%d,"temp":)\d+(,"radius":\d+)(,"reach":\d+)?' % end, rf'\g<1>{temp}\g<2>,"reach":{reach}', text); assert k == 1
-    return text
+    temps = [int((star['phot'][rows[:end], 2] != 0).sum()) for end in ENDS]
+    for i, end in enumerate(ENDS):
+        radius = round(radii[i] * LY) if i < 3 else round(edge * LY)
+        reach = int(np.ceil(dist[rows[:end]].max() * LY))
+        extra = f',"reach":{reach}' if reach > radius + 1 else ''
+        text, k = re.subn(r'("n":%d,"temp":)\d+(,"radius":)\d+(,"reach":\d+)?' % end,
+                          rf'\g<1>{temps[i]}\g<2>{radius}{extra}', text); assert k == 1
+    # Larger tiers include the 1M: move their temperature counts by what changed in it.
+    first = {t['n']: t['temp'] for t in json.loads(re.search(r'^const tiers=(\[.*\]);$', base('app.js').decode(), re.M).group(1))}
+    for n_, temp in first.items():
+        if n_ <= ENDS[-1]: continue
+        text, k = re.subn(r'("n":%d,"temp":)\d+' % n_, rf'\g<1>{temp - first[ENDS[-1]] + temps[-1]}', text); assert k == 1
+    return sizes(text, out)
 
-def report(star, cell, dist, rows, out):
-    print('ids sha256', hashlib.sha256(np.sort(star['id']).astype('<u8').tobytes()).hexdigest())
-    for end in [*ENDS, 1000000]:
-        for label, r in (('before', np.arange(end)), ('after ', rows[:end])):
-            c = np.bincount(cell[r], minlength=CELLS); m = end / CELLS
-            print(f'{end:8d} {label} min {c.min() / m:.2f} max {c.max() / m:.2f} of mean, cells <25% {(c < .25 * m).sum()}, '
-                  f'<60% {(c < .6 * m).sum()}, temp {(star["phot"][r, 2] != 0).sum()}, farthest {dist[r].max() * 3.26156:.0f} ly, '
-                  f'99th pct {np.percentile(dist[r], 99) * 3.26156:.0f} ly, new rows {(~np.isin(r, np.arange(end))).sum()}')
+def sizes(text, out):
+    """Each tier's `mb`: the download for it and every smaller one, from the real file sizes."""
+    line = re.search(r'^const tiers=(\[.*\]);$', text, re.M)
+    tiers = json.loads(line.group(1)); total = 0
+    for t in tiers:
+        for part in t['parts']:
+            path = part['path'].split('?')[0]; name = Path(path).stem
+            total += len(out[name]) if name in out else (ROOT / 'dist' / path).stat().st_size
+        t['mb'] = round(total / 1e6)
+    return text[:line.start(1)] + json.dumps(tiers, separators=(',', ':')) + text[line.end(1):]
+
+def report(star, dist, rows, out, radii, pin, pages, N):
+    cell = (star['id'] >> np.uint64(55)).astype(int)
+    print('ids sha256', hashlib.sha256(np.sort(star['id'][rows]).astype('<u8').tobytes()).hexdigest())
+    print('dropped from the 1M', int((pages[:N] < 0).sum()), 'added', int((pages[N:] >= 0).sum()))
+    for k, end in enumerate(ENDS):
+        c = np.bincount(cell[rows[:end]], minlength=192); m = end / 192; d = dist[rows[:end]]
+        print(f'{end:8d} cells min {c.min() / m:.2f} max {c.max() / m:.2f} of mean; '
+              f'sphere {(radii[k] if k < 3 else d.max()) * LY:.1f} ly, farthest {d.max() * LY:.1f} ly, '
+              f'outside the sphere {(d > (radii[k] if k < 3 else d.max())).sum()}; temp {(star["phot"][rows[:end], 2] != 0).sum()}')
     print('bytes', {k: len(v) for k, v in out.items()})
 
 if __name__ == '__main__':
-    made, code = build(); src = ROOT / 'dist/app.js'
+    args = [a for a in sys.argv[1:] if a != '--check']
+    if len(args) != 1: sys.exit(__doc__)
+    made, code = build(args[0]); src = ROOT / 'dist/app.js'
     for name, data in made.items():
         f = ROOT / 'dist/local6' / (name + '.bin')
         if '--check' in sys.argv:

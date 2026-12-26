@@ -1,7 +1,7 @@
 ---
 id: 073
 title: Independent science review of the JWST spectra readings (061), plus its follow-ups
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
