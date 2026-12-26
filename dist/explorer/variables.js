@@ -41,29 +41,23 @@ const Variables=(()=>{
   return shards.get(star.shard).then(body=>{
    const c=body[star.id];if(!c)throw Error('missing');
    const data={p:c.p.map(v=>v/1e4),m:c.m.map(v=>v/1e3)};
-   // Eclipses are narrow, so an eclipsing binary's median is not smoothed further.
+   // Eclipses are narrow, so an eclipsing binary takes the shorter median.
    if(!waves.has(star.id))waves.set(star.id,wave(data,star.c!=='eb'));
    return data
   })
  }
- // Running median of the published points on a fine phase grid: the shape the drawn star follows (Derived).
- // smooth adds a short moving average, to take the steps out of pulsators' curves.
- function wave({p,m},smooth=false,steps=200,k=Math.max(3,Math.round(p.length/24))){
-  const n=p.length,out=new Float64Array(steps);
-  let j=0;
-  for(let i=0;i<steps;i++){
+ // The line through the points, on a fine phase grid: a running median of neighbouring transits (3 for eclipses, so
+ // a narrow dip survives; 7 for the others), joined by straight lines. The drawn star follows it (Derived).
+ function wave({p,m},smooth=false,steps=400){
+  const n=p.length,h=smooth?Math.min(3,(n-1)>>1):1,out=new Float64Array(steps);
+  const med=m.map((_,i)=>{const near=[];for(let d=-h;d<=h;d++)near.push(m[(i+d+n)%n]);return near.sort((a,b)=>a-b)[h]});
+  for(let i=0,j=0;i<steps;i++){
    const at=i/steps;
-   while(j<n&&p[j]<at)j++;
-   let lo=j-1,hi=j;const near=[];
-   while(near.length<Math.min(k,n)){
-    const a=mod1(at-p[((lo%n)+n)%n]),b=mod1(p[hi%n]-at);
-    if(a<b){near.push(m[((lo%n)+n)%n]);lo--}else{near.push(m[hi%n]);hi++}
-   }
-   near.sort((a,b)=>a-b);
-   out[i]=near.length%2?near[near.length>>1]:(near[near.length/2-1]+near[near.length/2])/2
+   while(j<n&&p[j]<=at)j++;
+   const a=(j-1+n)%n,b=j%n,gap=mod1(p[b]-p[a]),f=gap?mod1(at-p[a])/gap:0;
+   out[i]=med[a]+(med[b]-med[a])*f
   }
-  if(!smooth)return out;
-  return out.map((_,i)=>{let sum=0;for(let d=-4;d<=4;d++)sum+=out[(i+d+steps)%steps];return sum/9})
+  return out
  }
  const magAt=(w,phase)=>{const x=mod1(phase)*w.length,i=Math.floor(x),f=x-i;return w[i%w.length]*(1-f)+w[(i+1)%w.length]*f};
  // Light relative to the brightest point of the median curve.
@@ -126,9 +120,9 @@ const Variables=(()=>{
    // A wide, soft atmosphere with a few very large patches that drift slowly.
    glow(c,x,y,R*2.5,col,light);disc(c,x,y,R*1.12,col,light,1.5);
    c.beginPath();c.arc(x,y,R*1.12,0,7);c.clip();
-   for(let i=0;i<7;i++){
-    const a=i*2.4+time*.05*(i%2?1:-1),d=R*(.2+.11*i%.75);
-    glow(c,x+Math.cos(a)*d,y+Math.sin(a*1.3)*d,R*(.42+.05*(i%3)),i%2?[90,20,8]:[255,205,150],i%2?.85:.5*light)
+   for(let i=0;i<13;i++){
+    const a=i*2.39996+time*.04,d=R*1.05*Math.sqrt((i+.5)/13);
+    glow(c,x+Math.cos(a)*d,y+Math.sin(a)*d,R*(.34+.09*(i%4)),i%3?[120,34,12]:[255,214,160],i%3?.34:.4*light)
    }
   }else if(star.c==='rrl'){
    // A compact hot disc with a tight halo and four thin rays that lengthen with the light.
@@ -162,10 +156,21 @@ const Variables=(()=>{
  }
 
  // ---- drawing the light curve -----------------------------------------------------------------------------
+ // The scale follows the shape of the curve and its usual scatter, so one stray transit cannot flatten it.
+ function range(star,data,med){
+  const off=data.m.map((m,i)=>Math.abs(m-magAt(med,data.p[i]))).sort((a,b)=>a-b),room=Math.max(.02,6*off[off.length>>1]);
+  let lo=Infinity,hi=-Infinity;for(const v of med){if(v<lo)lo=v;if(v>hi)hi=v}
+  // An eclipse can be too narrow for the median to reach its floor: the published depth sets it.
+  if(star.c==='eb'){const mid=data.m.slice().sort((a,b)=>a-b)[data.m.length>>1];hi=Math.max(hi,mid+star.A)}
+  lo-=room;hi+=room;
+  let min=Infinity,max=-Infinity;for(const m of data.m)if(m>=lo&&m<=hi){if(m<min)min=m;if(m>max)max=m}
+  return min<max?[min,max]:[lo,hi]
+ }
+ const outside=(star,data)=>{const [lo,hi]=range(star,data,waves.get(star.id)),pad=Math.max(.01,(hi-lo)*.08);return data.m.filter(m=>m<lo-pad||m>hi+pad).length};
  function paintCurve(c,w,h,star,data,phase){
   c.clearRect(0,0,w,h);
   const L=46,Rt=8,T=10,B=30,med=waves.get(star.id);
-  let lo=Infinity,hi=-Infinity;for(const m of data.m){if(m<lo)lo=m;if(m>hi)hi=m}
+  let [lo,hi]=range(star,data,med);
   const pad=Math.max(.01,(hi-lo)*.08);lo-=pad;hi+=pad;
   const X=p=>L+p/2*(w-L-Rt),Y=m=>T+(m-lo)/(hi-lo)*(h-T-B);
   c.font='11px Inter,system-ui';c.lineWidth=1;c.strokeStyle='#8fb0d52e';c.fillStyle='#a9bdd6';
@@ -180,7 +185,14 @@ const Variables=(()=>{
   for(let i=0;i<=400;i++){const p=i/200,y=Y(magAt(med,p));if(i)c.lineTo(X(p),y);else c.moveTo(X(p),y)}
   c.stroke();
   c.fillStyle='#8ff0d0';
-  for(let i=0;i<data.p.length;i++)for(const off of [0,1]){c.beginPath();c.arc(X(data.p[i]+off),Y(data.m[i]),1.9,0,7);c.fill()}
+  for(let i=0;i<data.p.length;i++)for(const off of [0,1]){
+   const x=X(data.p[i]+off),m=data.m[i];c.beginPath();
+   // A transit beyond the scale stays visible as a triangle on the edge it left by.
+   if(m<lo){c.moveTo(x,T-3);c.lineTo(x-3.5,T+3);c.lineTo(x+3.5,T+3)}
+   else if(m>hi){c.moveTo(x,h-B+3);c.lineTo(x-3.5,h-B-3);c.lineTo(x+3.5,h-B-3)}
+   else c.arc(x,Y(m),1.9,0,7);
+   c.fill()
+  }
   c.strokeStyle='#ffffffb0';c.lineWidth=1;
   for(const off of [0,1]){c.beginPath();c.moveTo(X(phase+off),T);c.lineTo(X(phase+off),h-B);c.stroke()}
  }
@@ -227,7 +239,11 @@ const Variables=(()=>{
   play.onclick=()=>{tune(star);setPlaying(star,!clock.playing)};
   slider.oninput=()=>{tune(star);scrub(star,Math.min(.999,slider.value/1000))};
   tune(star);views.add(view);
-  curve(star).then(d=>{data=d;status.remove();tick()}).catch(()=>{status.textContent='Light curve unavailable. Reconnect or refresh your offline pack.';art.hidden=plot.hidden=true});
+  curve(star).then(d=>{
+   data=d;status.remove();
+   const off=outside(star,d);if(off)curveTag.append(' '+off+(off===1?' transit lies':' transits lie')+' off this scale (triangles).');
+   tick()
+  }).catch(()=>{status.textContent='Light curve unavailable. Reconnect or refresh your offline pack.';art.hidden=plot.hidden=true});
   return box
  }
  function details_(star){
@@ -245,7 +261,7 @@ const Variables=(()=>{
   const zero={cep:'Phase 0 is the published epoch of maximum light.',rrl:'Phase 0 is the published epoch of maximum light.',
    eb:'Phase 0 is the primary eclipse of the published model.',lpv:'Phase 0 is the published reference time.'}[star.c];
   box.append(el('p','hp-note',zero+' Points are the published transits; the variability pipeline’s outlier rejection is not applied to them.'
-   +(star.sc>.5?' They scatter widely around this single period: the star is not strictly periodic, or one period does not describe it.':'')));
+   +(star.c!=='eb'&&star.sc>.6?' They scatter widely around this single period: the star is not strictly periodic, or one period does not describe it.':'')));
   const links=el('p','hp-note var-sources');for(const r of [REF[star.c],PHOTOMETRY,RELEASE,LICENCE])links.append(link(r),' ');
   box.append(links,el('p','hp-credit','Data: ESA/Gaia/DPAC, Gaia DR4, read '+index.read+'.'));
   return box
@@ -366,7 +382,8 @@ const Variables=(()=>{
    c.strokeStyle=CLASSES[s.c].color;c.lineWidth=1.8;mark(c,s.c,x,y,15);
    c.font='13px Inter,system-ui';c.fillStyle='#fff';c.shadowColor='#000';c.shadowBlur=5;
    const text=CLASSES[s.c].name+' · '+(s.P<10?s.P.toFixed(3):s.P.toFixed(1))+' d',wide=c.measureText(text).width;
-   c.textAlign='left';c.fillText(text,x+22+wide>W-70?x-22-wide:x+22,y+4);c.shadowBlur=0
+   // Above the ring: the app writes its own star name beside or below it.
+   c.textAlign='left';c.fillText(text,Math.max(8,Math.min(W-wide-8,x-wide/2)),y-24);c.shadowBlur=0
   }
  }
  function redraw(){places();if(typeof W!=='undefined')paintMarks(performance.now());tick()}

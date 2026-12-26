@@ -120,5 +120,12 @@ module.exports=[
   after:async page=>{
    await page.waitForFunction(()=>typeof SolSpace!=='undefined'&&cinema.active&&cinema.project(false)?.sol&&SolSpace.isSettled(cinema.project(false).sol),null,{timeout:20000});
    await page.evaluate(()=>{const s=document.getElementById('csSeek');s.value=6000;s.dispatchEvent(new Event('input',{bubbles:true}))});await page.waitForTimeout(300)
-  }}
+  }},
+ // Task 068: variable stars. The four classes marked on the sky, and one card (an RR Lyrae, reduced motion so it
+ // rests at phase 0) with its packed Gaia DR4 light curve.
+ {name:'variables-sky',url:'/explorer/?vars=cep,rrl,eb,lpv',controls:deck,
+  after:async page=>{await page.waitForFunction(()=>Variables.spots.length>0,null,{timeout:20000});await page.evaluate(()=>{document.getElementById('begin').hidden=true})}},
+ {name:'variables-card',url:'/explorer/?var=2966129192287164544',controls:['#targetInspector .var-star','#targetInspector header button'],
+  after:async page=>{await page.waitForSelector('#targetInspector .var-curve',{state:'visible',timeout:20000});await page.waitForFunction(()=>!document.querySelector('.var-fig [role=status]'),null,{timeout:20000});
+   await page.evaluate(()=>{const d=document.getElementById('targetInspector');d.scrollTop=d.querySelector('.var-card').offsetTop-70});await page.waitForTimeout(300)}}
 ];

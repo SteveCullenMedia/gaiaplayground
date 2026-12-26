@@ -65,10 +65,11 @@ async function browserChecks(){
   const p=await open({width:1366,height:1024});
   await p.goto(base);await p.waitForFunction('window.ExplorerURL&&typeof Variables!=="undefined"');
   assert.equal(await p.evaluate(()=>Variables.index),null,'nothing loads until asked');
+  if(!await p.locator('#var-rrl').isVisible())await p.click('#collapse');
   await p.click('#var-rrl');await p.waitForFunction('Variables.spots.length>0',null,{timeout:60000});
   assert.match(await p.evaluate(()=>location.search),/vars=rrl/);
   // Tap a mark: the card opens with its curve, plays, and the address names the star.
-  const spot=await p.evaluate(()=>{const at=Variables.spots.find(([x,y])=>x>420&&x<innerWidth-120&&y>160&&y<innerHeight-160&&document.elementFromPoint(x,y)?.id==='cv');return at&&[at[0],at[1],at[2].id]});
+  const spot=await p.evaluate(()=>{const at=Variables.spots.find(([x,y])=>x>420&&x<innerWidth-120&&y>160&&y<innerHeight-160&&document.elementFromPoint(x,y)===cv);return at&&[at[0],at[1],at[2].id]});
   assert.ok(spot,'a mark in the open sky');
   await p.mouse.click(spot[0],spot[1]);
   await p.waitForSelector('#targetInspector .var-curve',{state:'visible',timeout:30000});
@@ -91,7 +92,9 @@ async function browserChecks(){
   const after=await p.evaluate(()=>location.search);assert.ok(after.includes('vars=rrl')&&!after.includes('var='),after);
   // Systems covers the sky: no marks there, and they come back.
   await p.click('#dest-systems');await p.waitForFunction('observatory.active&&Variables.spots.length===0',null,{timeout:60000});
-  await p.click('#dest-sky');await p.waitForFunction('!observatory.active&&Variables.spots.length>0',null,{timeout:60000});
+  // Sky comes back zoomed on the Systems host; Home shows the whole map, marks included.
+  await p.click('#dest-sky');await p.waitForFunction('!observatory.active&&!mode',null,{timeout:60000});
+  await p.click('#home');await p.waitForFunction('Variables.spots.length>0',null,{timeout:60000});
   // Space: a sampled variable's small card carries the figure.
   await p.click('#dest-space');await p.waitForFunction('mode===1&&!previewStars',null,{timeout:120000});
   const inTier=await p.evaluate(()=>{const s=Variables.index.stars.find(s=>s.row<starCount);if(!s)return null;details({index:s.row});return s.id});

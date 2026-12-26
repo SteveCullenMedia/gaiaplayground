@@ -16,7 +16,8 @@ outlier rejection is not applied, so stray points can remain. Positions are the 
 Selection (also written to index.json):
   Cepheids       every one in the sample
   RR Lyrae       every one in the sample, up to MAX_RRL brightest in G
-  Eclipsing      the MAX_EB brightest in G with global_ranking >= 0.5, primary depth >= 0.1 mag
+  Eclipsing      the MAX_EB brightest in G with global_ranking >= 0.5, primary depth >= 0.1 mag and a depth the
+                 transits themselves reach (the second faintest is 0.6 to 1/1.6 of the published depth below the median)
   Long-period    the MAX_LPV brightest in G with primary peak-to-peak (2 x semi-amplitude) >= 0.1 mag
 and in every class at least MIN_POINTS usable epochs.
 """
@@ -215,12 +216,21 @@ def epochs(cache, wanted):
 
 
 def scatter(points):
-    """Phase-dispersion ratio: variance inside 12 phase bins / total variance. 1 means the period explains nothing."""
+    """Typical distance from the median of its own phase bin (12 bins) / typical distance from the overall median.
+    Medians, so a stray transit does not decide it. Near 1 means the period explains little."""
     m = np.array([p[1] for p in points])
     bins = np.minimum((np.array([p[0] for p in points]) * 12).astype(int), 11)
-    within = sum(((m[bins == k] - m[bins == k].mean()) ** 2).sum() for k in range(12) if (bins == k).any())
-    total = ((m - m.mean()) ** 2).sum()
-    return float(within / total) if total > 0 else 1.0
+    within = np.concatenate([np.abs(m[bins == k] - np.median(m[bins == k])) for k in range(12) if (bins == k).any()])
+    total = np.median(np.abs(m - np.median(m)))
+    return float(min(1.0, np.median(within) / total)) if total > 0 else 1.0
+
+
+def supported(depth, points):
+    """An eclipse depth from the geometric model that the transits themselves reach. The second faintest transit is
+    used, so one stray point cannot vouch for it."""
+    m = sorted(p[1] for p in points)
+    reach = m[-2] - m[len(m) // 2]
+    return 0.6 * depth <= reach and depth <= 1.6 * reach
 
 
 def main():
@@ -243,8 +253,8 @@ def main():
         usable.sort(key=lambda d: (d['g'], d['id']))
         cap = {'cep': len(usable), 'rrl': MAX_RRL, 'eb': MAX_EB, 'lpv': MAX_LPV}[cls]
         counts[cls] = {'table': name, 'inSample': len(found), 'qualify': len(usable)}
-        # Ask for a few spares so stars with too few epochs can be replaced.
-        chosen[cls] = (usable[:cap + 20], cap)
+        # Ask for spares so stars with too few epochs (or an unsupported eclipse depth) can be replaced.
+        chosen[cls] = (usable[:cap + (80 if cls == 'eb' else 20)], cap)
         print(cls, counts[cls], flush=True)
 
     curves = epochs(args.cache, [d['id'] for part, _ in chosen.values() for d in part])
@@ -256,7 +266,7 @@ def main():
         keep = []
         for d in part:
             pts = curves.get(d['id'], [])
-            if len(pts) >= MIN_POINTS and len(keep) < cap:
+            if len(pts) >= MIN_POINTS and len(keep) < cap and (cls != 'eb' or supported(d['amp'], pts)):
                 folded = sorted((((t - d['t0']) / d['period']) % 1, m) for t, m in pts)
                 keep.append((d, folded, max(t for t, _ in pts) - min(t for t, _ in pts)))
         counts[cls]['shown'] = len(keep)
@@ -282,7 +292,7 @@ def main():
             (OUT / f'{shard}.json').write_text(json.dumps(body, separators=(',', ':')))
     index = {'release': 'Gaia DR4', 'read': READ, 'licence': LICENCE, 'sampleRows': len(ids), 'counts': counts,
              'selection': {'cep': 'every Cepheid in the sample', 'rrl': f'the {MAX_RRL} brightest RR Lyrae in the sample',
-                           'eb': f'the {MAX_EB} brightest eclipsing binaries in the sample with a ranking of 0.5 or more and an eclipse of 0.1 mag or more',
+                           'eb': f'the {MAX_EB} brightest eclipsing binaries in the sample with a ranking of 0.5 or more and an eclipse of 0.1 mag or more that its own transits reach',
                            'lpv': f'the {MAX_LPV} brightest long-period variables in the sample that vary by 0.1 mag or more'},
              'stars': stars}
     (OUT / 'index.json').write_text(json.dumps(index, separators=(',', ':')))

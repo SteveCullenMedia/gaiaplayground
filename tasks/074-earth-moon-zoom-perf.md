@@ -1,7 +1,7 @@
 ---
 id: 074
 title: Earth and Moon zoom is 0.5-6 s a frame on a real Mac (measured): find and fix
-status: queued
+status: done
 gate: 3
 model: opus
 effort: high
