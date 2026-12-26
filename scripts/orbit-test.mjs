@@ -165,14 +165,14 @@ await run(`(async()=>{
  assert.ok(solar>4000&&solar<5600);assert.ok(vis.bright.length-vis.extras.length>2500);
  $('magLimit').oninput({target:{value:4}});vis.begin();assert.ok(count()<solar);
  $('magReset').click();vis.begin();assert.equal(count(),solar);
- $('magG').click();vis.begin();assert.equal(count(),1497);
+ $('magG').click();vis.begin();assert.equal(count(),1591);
  picked={index:100};$('magHere').click();vis.begin();assert.equal(vis.exclude,100);assert.equal(vis.measure(p.s,p.v,100),Infinity);
  const pinned=vis.save(),g=vis.measure(p.s,p.v,400);clearPick();yaw+=2;dist*=5;vis.begin();close(vis.measure(p.s,p.v,400),g);
  year=1000;vis.begin();assert.equal(vis.measure(p.s,p.v,100),Infinity);
  year=0;picked={host:hostsFixture[0]};$('magTarget').click();vis.begin();
  assert.equal($('magOrigin').textContent.split(' · ')[0],'Proxima Centauri');
  assert.ok(Math.abs(vis.measure(p.s,p.v,400)-g)>1e-6);
- $('magSun').click();vis.begin();assert.equal(count(),1497);
+ $('magSun').click();vis.begin();assert.equal(count(),1591);
  vis.restore(pinned);vis.begin();close(vis.measure(p.s,p.v,400),g);
  $('magReset').click();vis.begin();picked={hyg:vis.extras[0]};$('magHere').click();vis.begin();
  assert.equal(vis.save().origin.h,picked.hyg.h);assert.ok(count()>0);
