@@ -52,6 +52,19 @@ module.exports=[
  {name:'systems-sol-compare',url:'/explorer/?system=55%20Cnc',controls:[...deck,'#sysPlay','#sysSeek'],
   after:async page=>{await page.evaluate(()=>document.getElementById('sysSolar').click());await page.waitForTimeout(300)}},
  {name:'earth-horizon',url:'/explorer/?scene=earth',controls:[...deck,'#earthPlay','#earthSeek']},
+ // Eclipses (task 063): the Moon's shadow and path on the Earth with the view from the ground (2 Aug 2027), and the Moon in
+ // Earth's umbra (31 Dec 2028). Compared once the spacecraft map is in use.
+ ...[['solar','Earth','s20270802','Earth surface'],['lunar','Moon','l20281231','Moon:']].map(([n,body,id,credit])=>
+  ({name:'eclipse-'+n,url:'/explorer/?system='+body+'&eclipse='+id,controls:['#eclipseDialog .ecl-close'],
+  after:async page=>{
+   for(let i=0;i<60;i++){
+    await page.clock.runFor(200);
+    if(await page.evaluate(c=>document.querySelector('#eclipseDialog .ecl-source')?.textContent.includes(c),credit))break;
+    if(i===59)throw Error('eclipse map did not load');
+    await page.waitForTimeout(150)
+   }
+   await page.evaluate(()=>{const d=document.getElementById('eclipseDialog');d.scrollTop=d.querySelector('.ecl-stage').offsetTop-90})
+  }})),
  {name:'studio-ui',url:'/explorer/?film=HD%20189733%20b',controls:['#exploreTab','#studioTab','#csPlay','#csSeek','#csWide'],gl:true,
   after:async page=>{
    await page.waitForFunction(()=>/Modeled transit/.test(document.getElementById('csFilmStatus')?.textContent||''),null,{timeout:15000});
