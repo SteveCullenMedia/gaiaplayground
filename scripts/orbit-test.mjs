@@ -319,6 +319,7 @@ await import('./planet-gl-test.cjs')
 await import('./escape-test.cjs')
 await import('./panel-science-test.cjs')
 await import('./flight-director-test.cjs')
+await import('./direct-images-test.cjs')
 await import('./studio-sound-test.cjs')
 
 await import('./host-population-test.cjs')

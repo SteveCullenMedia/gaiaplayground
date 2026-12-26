@@ -66,7 +66,7 @@ textarea{width:100%;margin-top:14px;padding:12px;border:1px solid #284158;border
 </main>
 <section id="measure">
 <h2>07 &nbsp; Sol speed and memory</h2>
-<p>Opens Sol Systems, Sol Space, a Saturn close-up, then zooms Earth and the Moon from small to past full screen, and measures each on this device. About 2 minutes. Keep this tab in front and do not touch the screen. Then press Copy and paste the text to Claude.</p>
+<p>Opens Sol Systems, Sol Space, a Saturn close-up, then zooms Earth and the Moon from small to past full screen, and measures each on this device. About 3 minutes. Keep this tab in front and do not touch the screen. Then press Copy and paste the text to Claude.</p>
 <label><input type="checkbox" id="optHigh" data-opt>High detail maps (allows 4096 and a 512 MB map budget)</label>
 <label><input type="checkbox" id="optPush" data-opt>Also push memory until it fails or reaches 1 GB (Safari may reload this page: open it again and the report says how far it got)</label>
 <footer><button type="button" id="run">Measure</button><button type="button" id="copy" disabled>Copy results</button><output id="status" aria-live="polite"></output></footer>
@@ -101,7 +101,7 @@ const SCENES=[
  {name:'Earth zoom',url:'/explorer/?system=Earth&close=1',view:'systems',bodies:['earth'],zoom:'earth'},
  {name:'Moon zoom',url:'/explorer/?system=Moon&close=1',view:'systems',bodies:['moon'],zoom:'moon'},
  {name:'Earth zoom, city lights on',url:'/explorer/?system=Earth&close=1&lights=1',view:'systems',bodies:['earth'],zoom:'earth'},
- {name:'Earth zoom, without the graphics chip (old way of drawing)',url:'/explorer/?system=Earth&close=1&solgl=0',view:'systems',bodies:['earth'],zoom:'earth'}
+ {name:'Earth zoom, without the graphics chip (old way of drawing)',url:'/explorer/?system=Earth&close=1&solgl=0',view:'systems',bodies:['earth'],zoom:'earth',steps:40,old:true}
 ];
 const KEY='gaia.devicecheck.',SAMPLE=10000,LIMIT=45000,PUSH_STEP=64,PUSH_MAX=1024;
 const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -129,24 +129,82 @@ async function push(w,scene){
  held.length=0;store.set(KEY+'push',null);
  measured('memory push: '+n+' MB extra was held with the scene open'+(error?', then allocation failed ('+error+')':', no failure up to the '+PUSH_MAX+' MB stop'));
 }
-// Task 048: zoom in from a small disc to five screens wide, one step per frame, as a pinch does; then hold still.
-async function zoom(w,run,id){
+// Task 074: where a frame goes. Runs inside the scene and adds up the time spent in each kind of call. Safari may only
+// note a drawing call here and do the work later, so the time a frame takes beyond all script is reported as well.
+function probe(){
+ const T={},stack=[],C=CanvasRenderingContext2D.prototype,G=window.WebGL2RenderingContext?.prototype;
+ let length=0,px=0,py=0;
+ const cell=n=>T[n]??={n:0,ms:0,x:0};
+ const wrap=(o,k,label,extra)=>{const f=o?.[k];if(typeof f!=='function')return;o[k]=function(...a){
+  const t=performance.now(),e={inner:0};stack.push(e);
+  try{return f.apply(this,a)}finally{
+   stack.pop();const d=performance.now()-t,q=cell(typeof label==='function'?label(this,a):label);q.n++;q.ms+=d-e.inner;if(extra)q.x+=extra(this,a);if(stack.length)stack.at(-1).inner+=d
+  }}};
+ for(const [k,label] of [['texImage2D','maps'],['generateMipmap','maps'],['texSubImage3D','tiles'],['drawArrays','globe'],['readPixels','readback']])wrap(G,k,label);
+ wrap(C,'getImageData','readback');wrap(C,'putImageData','processor');wrap(C,'drawImage','copy');
+ // The length of the lines handed over, in canvas pixels: dashes cost by length, on screen or not.
+ const begin=C.beginPath,move=C.moveTo,line=C.lineTo;
+ C.beginPath=function(){length=0;return begin.call(this)};
+ C.moveTo=function(x,y){px=x;py=y;return move.call(this,x,y)};
+ C.lineTo=function(x,y){length+=Math.hypot(x-px,y-py);px=x;py=y;return line.call(this,x,y)};
+ wrap(C,'stroke',c=>c.getLineDash().length?'dashed':'solid',c=>{const g=c.getLineDash();return g.length?length/g.reduce((a,b)=>a+b,0):0});
+ wrap(Sol,'path','orbits');wrap(Sol,'draw','planets');wrap(observatory,'restore','page');
+ const bitmap=window.createImageBitmap;
+ if(bitmap)window.createImageBitmap=async function(...a){const t=performance.now();try{return await bitmap.apply(window,a)}finally{const q=cell('decode');q.n++;q.ms+=performance.now()-t}};
+ if(typeof SolMaps!=='undefined')wrap(SolMaps,'get','requests');
+ window.__probe={take(){const out=JSON.parse(JSON.stringify(T));for(const k in T)delete T[k];return out}}
+}
+// Task 048: zoom in from a small disc to five screens wide, one step per two frames, as a pinch does; then hold still.
+// Slow frames make the steps larger, so the run ends after about `cap` seconds on any device.
+async function zoom(w,run,s){
+ const id=s.zoom,cap=30000;
+ run('('+probe+')()');
  const rows=await run(`(async()=>{
-  const st=observatory.snapshot(),frame=()=>new Promise(r=>requestAnimationFrame(r)),S=120,out=[];
-  for(let k=0;k<S;k++){
-   const z=st.zoom/8*Math.pow(120,k/(S-1));observatory.restore({...st,zoom:z});
-   const a=performance.now();await frame();await frame();out.push([z/st.zoom,performance.now()-a,Sol.canvas('${id}')?.ms||0,typeof SolGL!=='undefined'?SolGL.status().pixels:0])
+  const st=observatory.snapshot(),frame=()=>new Promise(r=>requestAnimationFrame(r)),S=${s.steps||120},CAP=${cap},out=[],began=performance.now();
+  const gl=()=>typeof SolGL!=='undefined'?SolGL.status():{pending:0,placed:0,failed:0,quality:1,reason:''};
+  __probe.take();
+  for(let k=0;k<S;){
+   const z=st.zoom/8*Math.pow(120,k/(S-1)),a=performance.now();observatory.restore({...st,zoom:z});
+   await frame();const b=performance.now();await frame();const c=performance.now();
+   out.push([z/st.zoom,c-a,Sol.canvas('${id}')?.ms||0,Math.max(b-a,c-b),gl().quality,__probe.take()]);
+   k+=Math.max(1,Math.ceil((c-a)/(CAP/S)));if(c-began>CAP*1.5)break
   }
-  const t=performance.now();let n=0;while(n<200&&(SolGL.status().pending||performance.now()-t<400)){await new Promise(r=>setTimeout(r,50));n++}
-  return JSON.stringify({rows:out,sharp:performance.now()-t,gl:SolGL.status(),gpu:!!Sol.canvas('${id}')?.gpu})
+  const t=performance.now();while(performance.now()-t<10000&&(gl().pending||performance.now()-t<400))await new Promise(r=>setTimeout(r,50));
+  const sharp=performance.now()-t,hold=async()=>{const t=performance.now();let n=0;while(n<12&&performance.now()-t<4000){observatory.restore({...st,zoom:st.zoom*(2+n*.01)});await frame();n++}return (performance.now()-t)/n};
+  // The same view, twice the first size, with and without the orbit lines.
+  const withLines=await hold(),path=Sol.path;Sol.path=()=>{};const without=await hold();Sol.path=path;observatory.restore(st);
+  return JSON.stringify({rows:out,sharp,gl:gl(),gpu:!!Sol.canvas('${id}')?.gpu,withLines,without,last:out.at(-1)[0]})
  })()`);
- const {rows:all,sharp,gl,gpu}=JSON.parse(rows),part=(name,a,b)=>{
+ const {rows:all,sharp,gl,gpu,withLines,without,last}=JSON.parse(rows);
+ const part=(name,a,b)=>{
   const q=all.filter(r=>r[0]>=a&&r[0]<b),t=q.map(r=>r[1]/2).sort((x,y)=>x-y),m=q.map(r=>r[2]).sort((x,y)=>x-y);
-  if(t.length)measured('zoom, '+name+': '+pct(t,.5).toFixed(1)+' ms a frame (median), '+pct(t,.95).toFixed(1)+' ms (95th percentile), drawing call '+pct(m,.5).toFixed(1)+' ms')
+  if(!t.length){add('  zoom, '+name+': not reached');return}
+  measured('zoom, '+name+': '+pct(t,.5).toFixed(1)+' ms a frame (median), '+pct(t,.95).toFixed(1)+' ms (95th percentile), slowest single frame '+Math.max(...q.map(r=>r[3])).toFixed(0)+' ms, drawing call '+pct(m,.5).toFixed(1)+' ms, '+q.length+' steps');
+  const sum=k=>q.reduce((o,r)=>{const v=r[5][k];if(v){o.n+=v.n;o.ms+=v.ms;o.x+=v.x}return o},{n:0,ms:0,x:0}),each=(k,label)=>{const v=sum(k);return v.n?label+' '+(v.ms/q.length).toFixed(2):''};
+  const kinds=[['orbits','orbit positions'],['dashed','dashed lines'],['solid','solid lines'],['planets','planet set-up'],['globe','globe draw'],['copy','copy to the page'],['processor','drawing by the processor'],['maps','map uploads'],['tiles','tile uploads'],['readback','reading pixels back'],['requests','map requests'],['page','page and card update']];
+  const script=kinds.reduce((n,[k])=>n+sum(k).ms,0)/q.length,whole=q.reduce((n,r)=>n+r[1],0)/q.length;
+  measured('   ms per step of two frames ('+whole.toFixed(1)+' in all): '+kinds.map(([k,l])=>each(k,l)).filter(Boolean).join(', ')+'; everything else, mostly the browser drawing and waiting for the screen '+Math.max(0,whole-script).toFixed(1));
+  const d=sum('decode');
+  measured('   '+(sum('dashed').x/q.length/1e6).toFixed(3)+' million dashes a step, '+sum('tiles').n+' tiles and '+sum('maps').n+' map calls in this part, '+d.n+' pictures decoded'+(d.n?' ('+(d.ms/d.n).toFixed(0)+' ms each, waiting included)':'')+', '+sum('readback').n+' read back, '+sum('processor').n+' drawn by the processor, resolution scale '+Math.min(...q.map(r=>r[4])).toFixed(2)+' to '+Math.max(...q.map(r=>r[4])).toFixed(2))
  };
  add('  drawn by '+(gpu?'the graphics chip (SolGL), resolution scale '+gl.quality.toFixed(2)+' at the end':'the processor'+(gl.reason?' ('+gl.reason+')':'')));
+ if(last<14)add('  frames were slow, so the zoom stopped early, at '+last.toFixed(1)+' times the first size');
  part('small disc',0,1);part('about a quarter screen to full',1,4);part('larger than the screen',4,99);
+ measured('same view at twice the first size: '+withLines.toFixed(1)+' ms a frame with orbit lines, '+without.toFixed(1)+' ms without');
  measured('zoom: all detail in place '+sec(sharp)+' after stopping, '+gl.placed+' detail tiles held, '+gl.failed+' failed')
+}
+// Task 074: does this browser walk every dash of a line, on screen or not? Until this task Pluto's dashed orbit was handed
+// over whole: 10 to 340 million dashes near Earth. One line across a small canvas, part of a huge ellipse.
+async function dashes(){
+ add('');add('Dashed line test  (a 200 px canvas, the line almost wholly outside it)');
+ for(const millions of [.01,1,10]){
+  const cv=document.createElement('canvas');cv.width=cv.height=200;const c=cv.getContext('2d'),R=millions*1e6*9/(2*Math.PI);
+  c.beginPath();for(let k=0;k<=240;k++){const a=k*Math.PI/120;c.lineTo(100+R*Math.sin(a),100+R*(1-Math.cos(a)))}
+  c.setLineDash([4,5]);c.strokeStyle='#fff';
+  const t=performance.now();c.stroke();const script=performance.now()-t;c.getImageData(0,0,1,1);const all=performance.now()-t;
+  measured(millions+' million dashes: '+all.toFixed(1)+' ms until drawn ('+script.toFixed(1)+' ms in the call)');
+  await sleep(50);if(all>2000){add('  stopped here');break}
+ }
 }
 async function scene(s,options){
  add('');add(s.name+'  ('+s.url+')');
@@ -175,7 +233,7 @@ async function scene(s,options){
   measured('map files: '+net.length+' requested, '+(net.reduce((n,e)=>n+(e.transferSize||0),0)/1e6).toFixed(2)+' MB over the network (0 means from cache)');
   run("(()=>{const d=Sol.draw;window.__draws={n:0,ms:0};Sol.draw=(...a)=>{const t=performance.now();try{return d(...a)}finally{__draws.n++;__draws.ms+=performance.now()-t}}})()");
   $('stageNote').textContent=s.name+': measuring frames, please do not touch';
-  if(s.zoom)await zoom(w(),run,s.zoom);
+  if(s.zoom)await zoom(w(),run,s);
   else{
   const gaps=[];let redrawn=0,hidden=false;
   await new Promise(done=>{
@@ -206,7 +264,7 @@ async function scene(s,options){
  }catch(e){add('  stopped: '+e.message)}
  finally{frame.remove();stage.hidden=true;store.set(KEY+'running',null)}
 }
-let busy=false;
+let busy=false,skipOld=false;
 async function measure(){
  if(busy)return;
  busy=true;$('run').disabled=true;lines.length=0;
@@ -218,8 +276,12 @@ async function measure(){
  add('  window '+innerWidth+' x '+innerHeight+' CSS px, pixel ratio '+devicePixelRatio+', deviceMemory '+(navigator.deviceMemory??'not reported by this browser'));
  add('  reduced motion: '+(matchMedia('(prefers-reduced-motion: reduce)').matches?'on (scenes may stay still)':'off'));
  try{
-  for(const s of SCENES){$('status').textContent='Measuring '+s.name+'…';await scene(s,options);await sleep(1500)}
-  add('');add('Finished.')
+  await dashes();
+  for(const s of SCENES){
+   // The old way of drawing is only a comparison. If the page was lost during it last time, leave it out.
+   if(s.old&&skipOld){add('');add(s.name+': skipped, because the last run ended during it.');continue}
+   $('status').textContent='Measuring '+s.name+'…';await scene(s,options);await sleep(1500)}
+  add('');add('Finished.');skipOld=false
  }finally{
   store.set('gaia.maps.detail',before);
   busy=false;$('run').disabled=false;$('status').textContent='Done. Press Copy results.'
@@ -234,7 +296,9 @@ $('copy').onclick=async()=>{
  $('status').textContent=document.execCommand('copy')?'Copied.':'Text selected: choose Copy.'
 };
 // A run that never finished means the page was closed or reloaded part way: often Safari running out of memory.
-const stopped=store.get(KEY+'running'),pushed=store.get(KEY+'push'),old=store.get(KEY+'report');
+const stopped=store.get(KEY+'running');
+skipOld=stopped===SCENES.find(s=>s.old).name;
+const pushed=store.get(KEY+'push'),old=store.get(KEY+'report');
 if(old){
  lines.push(old);$('results').value=old;$('copy').disabled=false;
  if(stopped||pushed){
