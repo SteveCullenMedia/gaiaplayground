@@ -117,9 +117,12 @@ async function browserPart(){
  const port=await new Promise(r=>{const s=require('node:net').createServer().listen(0,'127.0.0.1',()=>{const {port}=s.address();s.close(()=>r(port))})}),srv=spawn('python3',['-m','http.server',String(port),'--bind','127.0.0.1','--directory',dist],{stdio:'ignore'}),base='http://127.0.0.1:'+port;
  await new Promise(r=>setTimeout(r,800));let browser;
  try{browser=await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})}catch(e){console.log('SKIP handedness browser part: '+e.message.split('\n')[0]);srv.kill();return}
+ const NOW=+process.env.GAIA_HAND_NOW||Date.UTC(2026,11,26,9);
  const errors=[],open=async(url,seed)=>{
   const c=await browser.newContext({viewport:{width:1100,height:800},reducedMotion:'reduce',serviceWorkers:'block'}),p=await c.newPage();p.setDefaultTimeout(60000);
   p.on('pageerror',e=>errors.push(url+' '+e.message));if(seed)await p.addInitScript(([k,v])=>localStorage.setItem(k,v),seed);
+  // The planets open at today's positions and the camera follows one: every run starts at the same moment (task 076).
+  await p.addInitScript(at=>{const Real=Date,from=Real.now(),now=()=>at+Real.now()-from;window.Date=class extends Real{constructor(...a){a.length?super(...a):super(now())}static now(){return now()}}},NOW);
   await p.goto(base+url);await p.evaluate(helpers);return p
  };
  const loaded=p=>p.waitForFunction(()=>typeof starCount!=='undefined'&&!previewStars&&requested===tier&&starCount>0);
