@@ -15,7 +15,8 @@ const states=[
  ['space','/explorer/?constellation=Orion'],['spaceflight','/explorer/?space=Solar%20System&maps=0'],
  ['systems','/explorer/?system=WASP-12%20b'],['sol','/explorer/?system=Solar%20System&maps=0'],['earth','/explorer/?scene=earth'],
  ['studio','/explorer/?film=HD%20189733%20b'],['research-plan','/explorer/research/?tab=plan'],['research-etz','/explorer/research/?etz=1'],
- ['skyfrom','/explorer/?from=Europa&at=1798300000000&maps=0']
+ ['skyfrom','/explorer/?from=Europa&at=1798300000000&maps=0'],
+ ['eclipse-solar','/explorer/?system=Earth&eclipse=s20270802'],['eclipse-lunar','/explorer/?system=Moon&eclipse=l20281231']
 ];
 let failed=0;
 const check=(ok,what)=>{console.log((ok?'ok   ':'FAIL ')+what);if(!ok)failed++};
@@ -73,6 +74,14 @@ const check=(ok,what)=>{console.log((ok?'ok   ':'FAIL ')+what);if(!ok)failed++};
  await page.waitForTimeout(2000);await page.click('#csAudio');await page.click('#gxCcToggle');await page.waitForTimeout(900);
  check(await page.evaluate(()=>/HD 189733 b/.test(gxCaptions.textContent)&&/Illustration/.test(gxCaptions.textContent)),'film captions show title and source tag');
  check(await page.evaluate(()=>document.getElementById('space').tabIndex===-1),'one Tab stop for the film preview');
+ await page.context().close();
+ page=await open('/explorer/?system=Moon&eclipse=l20281231');
+ const inside=()=>page.evaluate(()=>!!document.activeElement.closest('#eclipseDialog'));
+ check(await inside(),'eclipse panel takes focus');
+ await page.keyboard.press('Tab');
+ check(await inside()&&await page.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle==='solid'),'Tab stays in the eclipse panel with a visible ring');
+ await page.keyboard.press('Escape');await page.waitForTimeout(400);
+ check(await page.evaluate(()=>!document.getElementById('eclipseDialog').open),'Escape closes the eclipse panel');
  await page.context().close();
  await browser.close();
  console.log(failed?'A11Y_FAIL '+failed:'A11Y_OK');process.exit(failed?1:0)
