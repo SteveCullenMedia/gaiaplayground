@@ -33,18 +33,18 @@ const DirectImages=(()=>{
   body.append(make('p','hp-note',s.instrument+' · observed '+s.epoch+'. '+s.colour+(s.orient?' '+s.orient:' The release does not state which way is north.')));
   body.append(make('p','hp-group','Separation from the star on the sky'));
   for(const p of s.planets){
-   const row=make('div','hp-row'),v=make('span','hp-v'),tags=make('span','hp-tags'),mas=p.mas??p.picture;
-   row.append(make('span','hp-k','Planet '+p.name+(p.date?' · '+p.date:p.picture!=null?' · read from this picture':'')),v);
+   const row=make('div','hp-row'),v=make('span','hp-v'),tags=make('span','hp-tags'),mas=p.mas;
+   row.append(make('span','hp-k','Planet '+p.name+(p.date?' · '+p.date:'')),v);
+   // No published measurement for this picture's date: say so, and put no number where one would read as measured.
+   if(mas==null){v.append(make('b',null,'No measured separation shown'));body.append(row);continue}
    v.append(make('b',null,arcsec(mas)+(p.err?' ± '+arcsec(p.err):'')));
-   tags.append(badge(p.mas!=null?'observed':'derived'));
-   if(p.source&&p.mas!=null)tags.append(link('hp-ref','↗',p.source,'Source paper for planet '+p.name));
+   tags.append(badge('observed'));
+   if(p.source)tags.append(link('hp-ref','↗',p.source,'Source paper for planet '+p.name));
    v.append(tags);
    if(pc){const w=make('span','di-au');w.append(make('span',null,'≈ '+au(mas,pc)+' across the sky'),badge('derived'));v.append(w)}
    body.append(row)
   }
   body.append(make('p','hp-note',(s.offsets?'Separations are computed from the paper’s measured east and north offsets. ':'')+'Across the sky means the distance as we see it, not the size of the orbit.'));
-  const unmeasured=s.planets.find(p=>p.mas==null&&p.source);
-  if(unmeasured){const p=make('p','hp-note','A measured separation for this date is not included here. Discovery paper: ');p.append(link('di-link','↗ DOI',unmeasured.source));body.append(p)}
   const credit=make('p','hp-credit');
   credit.append('Credit: ',link('di-link',s.credit,s.page),' · ',link('di-link',s.licence,s.licenceUrl),' · '+s.changes);
   body.append(credit);card.replaceChildren(body)

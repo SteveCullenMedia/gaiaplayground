@@ -7,7 +7,7 @@ const Spectra=window.Spectra=(()=>{
  const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
  const button=(cls,text,action)=>{const b=make('button',cls,text);b.type='button';b.onclick=action;return b};
  const extern=(text,href)=>{const a=make('a','spec-link',text);a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a};
- let indexPending,dialog,view,token=0,held;
+ let indexPending,dialog,view,token=0,held,leaving=false;
  const files=new Map();
  const json=async path=>{const r=await fetch(DIR+path);if(!r.ok)throw Error(path);return r.json()};
  const index=()=>indexPending??=json('index.json').catch(e=>{indexPending=null;throw e});
@@ -41,23 +41,47 @@ const Spectra=window.Spectra=(()=>{
   if(held||typeof ExplorerURL==='undefined'||!ExplorerURL.sync)return;
   const sync=ExplorerURL.sync;held=true;ExplorerURL.sync=(...a)=>view?undefined:sync(...a)
  }
+ // While open the viewer has a history entry of its own on top of the view it covers, so browser Back closes it and
+ // nothing else. The address under it never names the spectrum.
  function mark(){
   try{
-   const url=new URL(location.href),q=url.searchParams,before=url.search;
-   if(view){q.set(PARAM,view.planet);if(view.set)q.set(SET,view.set+1);else q.delete(SET)}
-   else{q.delete(PARAM);q.delete(SET)}
-   if(url.search!==before)history.replaceState(history.state,'',url.pathname+url.search+url.hash)
+   const url=new URL(location.href),q=url.searchParams,before=url.search,state=history.state;
+   const here=()=>url.pathname+url.search+url.hash;
+   q.delete(PARAM);q.delete(SET);
+   if(!view){if(url.search!==before)history.replaceState(state,'',here());return}
+   if(!state?.spectrum)history.replaceState(state,'',here());
+   q.set(PARAM,view.planet);if(view.set)q.set(SET,view.set+1);
+   history[state?.spectrum?'replaceState':'pushState']({...state,spectrum:view.planet},'',here())
   }catch{}
  }
+ const covering=()=>!!(view&&history.state?.spectrum);
+ // This listener is added before the workspace's (this file loads first), so it can keep a step that only opens or
+ // closes the viewer from also restoring the view underneath.
+ addEventListener('popstate',e=>{
+  if(owner())return;
+  if(leaving){leaving=false;e.stopImmediatePropagation();mark();return}
+  const state=e.state,same=state!=null&&state.gx===window.Desk?.index;
+  if(state?.spectrum){
+   if(same)e.stopImmediatePropagation();
+   open(state.spectrum,(parseInt(new URLSearchParams(location.search).get(SET))||1)-1)
+  }else if(dialog?.open){
+   if(same)e.stopImmediatePropagation();
+   view?.observer?.disconnect();view=null;token++;dialog.close();mark()
+  }
+ },true);
  const shareURL=()=>{const q=new URLSearchParams({system:view.planet,[PARAM]:view.planet});if(view.set)q.set(SET,view.set+1);return location.origin+'/explorer/?'+q};
 
  // ---- Dialog -------------------------------------------------------------------------------------------------
  function frame(){
   if(dialog)return dialog;
   dialog=make('dialog');dialog.id='spectrumDialog';dialog.setAttribute('aria-labelledby','specTitle');
-  dialog.addEventListener('close',()=>{if(!view)return;view.observer?.disconnect();view=null;token++;mark()});
+  dialog.addEventListener('close',()=>{
+   // Closed with its button or Escape: step back off the viewer's history entry too.
+   if(!view||dialog.open)return;
+   const pop=covering();view.observer?.disconnect();view=null;token++;
+   if(pop){leaving=true;history.back()}else mark()
+  });
   document.body.append(dialog);
-  addEventListener('popstate',()=>{if(dialog.open)dialog.close()});
   return dialog
  }
  function close(){if(dialog?.open)dialog.close()}
@@ -79,14 +103,15 @@ const Spectra=window.Spectra=(()=>{
   title.id='specTitle';
   const words=make('div');words.append(make('span','spec-over','Atmosphere spectrum'),title);head.append(words,x);
   body.append(make('p','spec-note','Loading published points…'));
-  view={planet,set:0};d.replaceChildren(head,body);if(!d.open)d.showModal();
+  view={planet,set:Math.max(0,set|0)};d.replaceChildren(head,body);if(!d.open)d.showModal();
+  hold();mark();
   d.scrollTop=0;x.focus?.({preventScroll:true});
   let data;
   try{const list=await index(),hit=list.planets[planet];if(job!==token)return;
    if(!hit){body.replaceChildren(make('p','spec-note','Explorer carries no spectrum for this planet. That does not mean none has been published.'),extern('Look in the NASA Exoplanet Archive ↗',list.url));return}
    data=await load(hit.file);if(job!==token)return;
    view={planet,set:Math.min(Math.max(0,set|0),data.sets.length-1),data,list,body,sel:-1,find:-1,binned:true};
-   build();hold();mark()
+   build();mark()
   }catch{if(job===token)body.replaceChildren(make('p','spec-note','Spectrum unavailable. Reconnect or refresh your offline pack.'))}
  }
 
@@ -383,5 +408,5 @@ const Spectra=window.Spectra=(()=>{
   },0);
   if(document.readyState==='complete')go();else addEventListener('load',go,{once:true})
  }
- return {entry,slot,open,close,index,bin,get state(){return view&&{planet:view.planet,set:view.set,zoom:view.zoom,sel:view.sel}}}
+ return {entry,slot,open,close,index,bin,covering,cover:mark,get state(){return view&&{planet:view.planet,set:view.set,zoom:view.zoom,sel:view.sel}}}
 })();

@@ -1,7 +1,7 @@
 ---
 id: 058
 title: Fetch the ~20k missing nearby Gaia stars and repack the local sample
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
