@@ -1,7 +1,7 @@
 ---
 id: 067
 title: Feature: Milky Way context
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: high
