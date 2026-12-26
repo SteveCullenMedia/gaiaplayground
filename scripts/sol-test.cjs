@@ -202,6 +202,29 @@ for(const [day,rows] of Object.entries(HZ)){
  }
 }
 Sol.epoch=Date.parse('2026-12-21T04:00:00Z');
+// 8b. Charon and Triton (task 060): JPL Horizons vectors (PLU060 about Pluto, NEP098 about Neptune, ecliptic J2000, km,
+// 12:00 TT), read 2026-12-26. Both are synchronous; Triton goes round backwards.
+const OUTER={'2000-01-01':{charon:[-6837.7,-14480.6,-11298.6],triton:[-205696.5,124061.5,261000.8]},'2026-12-26':{charon:[-12140,-15085.8,-3025.7],triton:[-44857.4,241986.9,255445.1]},
+ '2051-07-04':{charon:[-12443.8,-4518.9,14449.4],triton:[-139553.1,176191.3,274421.7]}};
+for(const [day,rows] of Object.entries(OUTER)){
+ const want=Math.round((Date.parse(day+'T12:00:00Z')-Date.UTC(2000,0,1,12))/864e5);
+ Sol.epoch=Date.parse(day+'T12:00:00Z');Sol.epoch+=(want-A.MakeTime(new Date(Sol.epoch)).tt)*864e5;
+ for(const [id,v] of Object.entries(rows)){
+  const q=Sol.meanElements(id,0).map(x=>x*AU),l=Math.hypot(...q),d=Math.hypot(...v),ang=Math.acos(Math.min(1,(q[0]*v[0]+q[1]*v[1]+q[2]*v[2])/l/d))/D;
+  assert.ok(ang<Sol.MOON[id].err,id+' '+day+' off by '+ang.toFixed(3)+' deg');assert.ok(Math.abs(l/d-1)<.001,id+' distance '+l/d);
+  const M=Sol.frame(id,0).M,face=Math.acos(Math.max(-1,-(q[0]*M[0]+q[1]*M[1]+q[2]*M[2])/l))/D;
+  assert.ok(face<3,id+' prime meridian '+face.toFixed(2)+' deg from its planet');
+  const s=Sol.helio(Sol.MOON[id].parent,0),h=Sol.helio(id,0);assert.ok(Math.hypot(...h.map((x,k)=>(x-s[k])*AU-q[k]))<1,id+' heliocentric')
+ }
+}
+for(const [id,name,parent,R] of [['charon','Charon','pluto',606],['triton','Triton','neptune',1353.4]]){
+ const b=Sol.MOON[id];assert.equal(b.parent,parent);assert.equal(b.eq,R);assert.equal(Sol.match(name).planet,name);
+ assert.ok(Math.abs(360/Math.abs(b.pole[5])-b.el[3])/b.el[3]<1e-4,id+' synchronous');
+ assert.match(Sol.caption({id}),/circular orbit fitted to JPL Horizons/);
+ assert.ok(Sol.facts({id},0).some(([k,v])=>k==='Mass'&&/10²¹ kg/.test(v)));
+ assert.ok(Sol.sources({id}).some(x=>x.url.includes(id==='charon'?'pluto':'neptuniansat')));
+}
+Sol.epoch=Date.parse('2026-12-21T04:00:00Z');
 // Titan: haze scale height 45 km (Doose et al. 2016); the card says approximation and illustration.
 assert.ok(Math.abs(Sol.MOON.titan.atmo[3]*2575-45)<1e-9);
 assert.ok(/mean-element approximation/.test(Sol.caption({id:'titan'}))&&/no surface map/.test(Sol.caption({id:'titan'}))&&/illustrative/i.test(Sol.caption({star:true})));

@@ -1,7 +1,7 @@
 ---
 id: 060
 title: Solar System captions, Titan infrared, Charon and Triton
-status: queued
+status: done
 gate: 3
 model: sonnet
 effort: medium

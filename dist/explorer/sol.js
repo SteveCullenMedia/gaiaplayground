@@ -41,6 +41,12 @@ const Sol=window.Sol=(()=>{
   ganymede:{name:'Ganymede',parent:'jupiter',page:'joviansatfact.html',eq:2631.2,polar:2631.2,pole:[268.20,-.009,64.57,.003,44.064,50.3176081],kind:'ganymede'},
   callisto:{name:'Callisto',parent:'jupiter',page:'joviansatfact.html',eq:2410.3,polar:2410.3,pole:[268.72,-.009,64.83,.003,259.51,21.5710715],kind:'callisto'}
  };
+ // Charon and Triton (task 060, read 2026-12-26). Radius, mass, albedo and period: NSSDCA Pluto and Neptunian satellite
+ // fact sheets. Poles and W: IAU 2015 as in pck00011.tpc (Triton's nine periodic terms in N7 = 177.85 + 52.316 T).
+ // Orbits are circles in the shape of Saturn's mean elements below: a, inclination, plane pole, node rate, mean longitude
+ // and period fitted by least squares to 302 JPL Horizons vectors per moon (PLU060 about Pluto, NEP098 about Neptune,
+ // 1980-2060, every 97 d). Charon's plane is Pluto's equator. `err`: a bound on the largest residual, degrees.
+ const TRITON_PLANET=[[-32.35,22.55,22.25],[-6.28,2.10,6.73],[-2.08,.55,2.05],[-.74,.16,.74],[-.28,.05,.28],[-.11,.02,.11],[-.07,.01,.05],[-.02,0,.02],[-.01,0,.01]];
  // Ring zones from the ring fact sheets: [inner km, outer km, normal optical depth, albedo, rgb]. Where the sheet
  // gives a range (C 0.05-0.35, B 0.4-2.5, A 0.4-1.0) the radial structure inside it is illustrative.
  const RINGS={
@@ -93,6 +99,14 @@ const Sol=window.Sol=(()=>{
    el:[3561700,.028,7.6,79.331002,1662.900,3130.302,288.7,78.9],fit:[200.236,79.33101080,351.37,74.79],err:.2}
  });
  for(const m of Object.values(MOON))if(m.rad)Object.assign(m,{parent:'saturn',page:'saturniansatfact.html',eq:Math.round(Math.sqrt(m.rad[0]*m.rad[1])*10)/10,polar:m.rad[2]});
+ Object.assign(MOON,{
+  charon:{name:'Charon',parent:'pluto',page:'plutofact.html',sheet:'NASA Pluto Fact Sheet',eq:606,polar:606,mass21:1.586,alb:'0.42',pole:[132.993,0,-6.163,0,122.695,56.3625225],kind:'rock',positivePole:true,
+   el:[19596,0,0,6.387222,0,0,132.993,-6.163],fit:[304.122,6.3872221,null,0],err:.1,eph:'PLU060',plane:'Pluto\u2019s equator'},
+  triton:{name:'Triton',parent:'neptune',page:'neptuniansatfact.html',sheet:'NASA Neptunian Satellite Fact Sheet',eq:1353.4,polar:1353.4,mass21:21.4,alb:'0.72',pole:[299.36,0,41.17,0,296.53,-61.2572637],kind:'rock',
+   nut:TRITON_PLANET.map(([ra,dec,w],k)=>[177.85*(k+1),52.316*(k+1),ra,dec,w]),
+   el:[354759,0,156.937,5.876854,0,-684.14,299.405,43.350],fit:[236.250,5.876578,null,177.749],err:.1,eph:'NEP098',plane:'its precessing orbit plane'}
+ });
+ const SATURNIAN=id=>MOON[id]?.parent==='saturn';
  const ORDER=['mercury','venus','earth','mars','jupiter','saturn','uranus','neptune','pluto'];
  const NAMES=['solar system','sol','sun','the sun','our solar system','solar'];
  const params=new URLSearchParams(typeof location!=='undefined'?location.search:'');
@@ -106,7 +120,7 @@ const Sol=window.Sol=(()=>{
  function helio(id,days){
   if(id==='sun')return [0,0,0];
   const t=astroTime(days);
-  if(MOON[id]?.el){const s=helio('saturn',days),e=meanElements(id,days);return [s[0]+e[0],s[1]+e[1],s[2]+e[2]]}
+  if(MOON[id]?.el){const s=helio(MOON[id].parent,days),e=meanElements(id,days);return [s[0]+e[0],s[1]+e[1],s[2]+e[2]]}
   if(MOON[id]){
    const parent=helio(MOON[id].parent,days);
    const v=id==='moon'?A.GeoMoon(t):A.JupiterMoons(t)[id];
@@ -367,13 +381,16 @@ const Sol=window.Sol=(()=>{
   const cv=document.createElement('canvas');cv.width=8;cv.height=4;const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,8,4);
   const px=g.getImageData(0,0,8,4).data,m=[0,0,0];for(let i=0;i<px.length;i++)if(i%4<3)m[i%4]+=px[i]/255/32;return m
  }
- let onMap=null,radar=false,heavy=Promise.resolve();
+ let onMap=null,radar=false,infrared=false,heavy=Promise.resolve();
  let asked=false,waiting=false;
  // City lights are a separate layer, off unless the visitor (or a link with lights=1) asks for them.
  let lights=params.get('lights')==='1',nightOn=lights;
  // Venus: the map is Magellan radar (surface, not visible light). The default view is the (illustrative) cloud deck
  // an eye would see; the radar surface is a separate, labelled view.
- const mapped=id=>id!=='venus'||radar;
+ // Titan: the same idea. Its haze is what an eye sees (the default); the 938 nm map of the ground is a separate view.
+ const mapped=id=>id==='venus'?radar:id!=='titan'||infrared;
+ // The manifest's name for the layer that paints a body's globe.
+ const stored=(id,layer)=>id==='titan'&&layer==='color'?'infrared':layer;
  const GL=()=>typeof SolGL!=='undefined'?SolGL:null;
  const gpu=id=>!!GL()?.takes(id,BODY[id]||MOON[id]);
  if(GL())GL().onChange=why=>{
@@ -389,14 +406,15 @@ const Sol=window.Sol=(()=>{
   // Systems can draw before sol-maps.js has run, and nothing redraws a still scene: ask again once the page has loaded.
   if(typeof SolMaps==='undefined'){if(!waiting&&typeof document!=='undefined'&&document.readyState!=='complete'){waiting=true;window.addEventListener('load',()=>onMap?.('scripts'),{once:true})}return}
   // sol-maps.js loads after this file and fetches its manifest on first use: ask once, redraw when it is known.
-  if(!SolMaps.has?.(id)){if(!asked){asked=true;SolMaps.ready?.().then(()=>onMap?.('manifest'),()=>{})}return}
+  if(!SolMaps.has?.(id,stored(id,'color'))){if(!asked){asked=true;SolMaps.ready?.().then(()=>onMap?.('manifest'),()=>{})}return}
   const onGL=gpu(id);let m=maps.get(id);
   if(!m)maps.set(id,m={gpu:onGL,tiers:{},layers:{},waits:0,done:null,credit:[]});
   const jobs=[];
-  for(const layer of SolMaps.layers?.(id)||['color']){
+  for(const file of SolMaps.layers?.(id)||['color']){
+   const layer=file==='infrared'?'color':file;
    if(layer==='night'&&!nightOn)continue;
-   const one=!!GL()?.mono(layer),big=onGL&&(one&&layer!=='relief')?maxTier:Math.min(maxTier,2048),o={layer,maxTier:big,copy:(one?1:4)*(onGL?4/3:1)};
-   const tier=SolMaps.tierFor?.(id,size,layer,o)??1;
+   const one=!!GL()?.mono(layer),big=onGL&&(one&&layer!=='relief')?maxTier:Math.min(maxTier,2048),o={layer:file,maxTier:big,copy:(one?1:4)*(onGL?4/3:1)};
+   const tier=SolMaps.tierFor?.(id,size,file,o)??1;
    if((m.tiers[layer]||0)>=tier)continue;
    m.tiers[layer]=tier;
    // A 4096 file is 32 MB while it is a picture and 11 MB once on the graphics chip: one at a time, so three of them
@@ -405,7 +423,7 @@ const Sol=window.Sol=(()=>{
    const job=(tier>2048?heavy.then(get):Promise.resolve(get())).then(img=>{
     if(!img||maps.get(id)!==m||m.tiers[layer]!==tier)return;
     if(layer==='color')m.mean=average(img);
-    if(onGL){if(GL().upload(id,layer,img)){m.layers[layer]=true;SolMaps.settle?.(id,layer)}}
+    if(onGL){if(GL().upload(id,layer,img)){m.layers[layer]=true;SolMaps.settle?.(id,file)}}
     else m.layers[layer]=readImage(img,2048,one)
    }).catch(()=>{});
    if(tier>2048)heavy=job;
@@ -415,7 +433,7 @@ const Sol=window.Sol=(()=>{
   m.waits++;
   m.done=Promise.all([m.done,...jobs]).then(()=>{
    m.waits--;if(maps.get(id)!==m)return;
-   if(m.layers.color){m.credit=(SolMaps.layers?.(id)||['color']).filter(l=>m.layers[l]).map(l=>SolMaps.credit?.(id,l)).filter(Boolean);tex.delete('m:'+id)}
+   if(m.layers.color){m.credit=(SolMaps.layers?.(id)||['color']).filter(l=>m.layers[l==='infrared'?'color':l]).map(l=>SolMaps.credit?.(id,l)).filter(Boolean);tex.delete('m:'+id)}
    if(!m.waits)onMap?.(id)
   })
  }
@@ -443,7 +461,7 @@ const Sol=window.Sol=(()=>{
  function surface(id){const t=texture(id,false),rings=RINGS[id]?.credit||[];
   if(t.source==='map')return {kind:'map',credit:t.credit||[],rings};
   // A map that exists but did not arrive is not the same as no map.
-  const s=typeof SolMaps!=='undefined'&&mapped(id)?SolMaps.status?.():null,mine=f=>f.body===id&&f.layer==='color';
+  const s=typeof SolMaps!=='undefined'&&mapped(id)?SolMaps.status?.():null,mine=f=>f.body===id&&f.layer===stored(id,'color');
   return {kind:'illustration',rings,missing:!s?null:s.failed.some(mine)||s.manifest==='unavailable'?'failed':s.refused.some(mine)?'memory':null}
  }
  // Bilinear sample at (u,v) in [0,1]; writes into out[0..3].
@@ -586,8 +604,8 @@ const Sol=window.Sol=(()=>{
  }
  function render(cv,id,b,ring,R,Dn,V,L,S,Rpx,ext,t){
   const g=cv.getContext('2d'),img=g.createImageData(S,S),o=img.data;
-  const bb=b.polar/b.eq,ib=1/bb,ib2=ib*ib,atmo=b.atmo,kind=b.kind;
-  const gas=['jupiter','saturn','uranus','neptune'].includes(kind),airless=['rock','moon','pluto','io','europa','ganymede','callisto','mimas','enceladus','tethys','dione','rhea','iapetus'].includes(kind);
+  const bb=b.polar/b.eq,ib=1/bb,ib2=ib*ib,kind=b.kind,atmo=kind==='titan'&&t.source==='map'?null:b.atmo;
+  const gas=['jupiter','saturn','uranus','neptune'].includes(kind),airless=['rock','moon','pluto','io','europa','ganymede','callisto','mimas','enceladus','tethys','dione','rhea','iapetus'].includes(kind)||kind==='titan'&&t.source==='map';
   const Hh=unit([L[0]+V[0],L[1]+V[1],L[2]+V[2]]);
   const vz=V[2],Lz=L[2],avz=Math.max(Math.abs(vz),.02),aLz=Math.abs(Lz);
   const drho=1/(Rpx*avz);
@@ -672,12 +690,13 @@ const Sol=window.Sol=(()=>{
   if(b.polar!==b.eq&&!b.rad)rows.push(['Polar radius',nice(b.polar,6)+' km (oblate)']);
   if(b.mass)rows.push(['Mass',nice(b.mass)+' × 10²⁴ kg · '+nice(b.mass/EARTH_KG,3)+' M⊕']);
   if(b.m20)rows.push(['Mass',b.m20.toLocaleString('en-US')+' × 10²⁰ kg']);
+  if(b.mass21)rows.push(['Mass',b.mass21+' × 10²¹ kg']);
   if(b.alb)rows.push(['Visual geometric albedo',b.alb+(p.id==='iapetus'?' (dark / bright side)':'')]);
   if(b.rot){const iau=360/Math.abs(b.pole[5])*24;rows.push(['Sidereal rotation',nice(Math.abs(b.rot),6)+' h'+(b.rot<0?' · retrograde':'')+(Math.abs(iau-Math.abs(b.rot))/Math.abs(b.rot)>2e-3?' (IAU 2015 rate: '+iau.toFixed(3)+' h)':'')])}
   if(b.obl!=null)rows.push(['Axial tilt',b.obl+'° (fact sheet) · '+obliquity(p.id,days).toFixed(1)+'° from IAU pole']);
   rows.push(['Spin pole (IAU 2015)','RA '+F.ra.toFixed(2)+'°, Dec '+F.dec.toFixed(2)+'°']);
   if(MOON[p.id])rows.push(['Orbits',BODY[b.parent].name]);
-  if(b.el)rows.push(['Orbital period',b.el[3]+' days'],['Semimajor axis',b.el[0].toLocaleString('en-US')+' km'],['Eccentricity',String(b.el[1])],['Inclination',b.el[2]+'° to its Laplace plane'],
+  if(b.el)rows.push(['Orbital period',b.el[3]+' days'],['Semimajor axis',b.el[0].toLocaleString('en-US')+' km'],['Eccentricity',String(b.el[1])],['Inclination',b.plane?(b.el[2]?nice(b.el[2],4)+'° to Neptune\u2019s invariable plane':'0° to '+b.plane):b.el[2]+'° to its Laplace plane'],
    ['Position','Mean-element approximation, within '+b.err+'° of JPL Horizons (1980–2060)']);
   else if(!MOON[p.id]){
    const h=helio(p.id,days);
@@ -702,16 +721,16 @@ rows.push(['Disk centre from Earth',Math.abs(q.lon).toFixed(1)+'° '+(q.lon<0?'W
  function layerRows(id){
   const m=maps.get(id),got=Object.keys(LAYER).filter(l=>m?.layers?.[l]&&(l!=='night'||lights));
   return got.map(l=>{
-   const q=SolMaps.info?.(id,l),credit=SolMaps.credit?.(id,l)||'';
-   return [LAYER[l],credit.replace(/^[^:]*: /,'')+(l==='cloudday'?' · derived, one real day (22 Sep 2026), not today':l==='relief'?' · derived slopes, true scale':q?.date?' · '+q.date:'')+' · '+(/^public domain/i.test(q?.licence||'')?'public domain':q?.licence||'')]
+   const file=stored(id,l),q=SolMaps.info?.(id,file),credit=SolMaps.credit?.(id,file)||'';
+   return [file==='infrared'?'Infrared map (938 nm)':LAYER[l],credit.replace(/^[^:]*: /,'')+(l==='cloudday'?' · derived, one real day (22 Sep 2026), not today':l==='relief'?' · derived slopes, true scale':q?.date?' · '+q.date:'')+' · '+(/^public domain/i.test(q?.licence||'')?'public domain':q?.licence||'')]
   })
  }
  function sources(p){
   const b=p.star?SUN:BODY[p.id]||MOON[p.id];
   if(p.star||b.el){
-   const list=[{label:p.star?'NASA Sun Fact Sheet':'NASA Saturnian Satellite Fact Sheet',url:FACT+b.page},{label:'IAU WGCCRE 2015 rotation elements',url:IAU}];
+   const list=[{label:p.star?'NASA Sun Fact Sheet':b.sheet||'NASA Saturnian Satellite Fact Sheet',url:FACT+b.page},{label:'IAU WGCCRE 2015 rotation elements',url:IAU}];
    if(p.star)list.push({label:'Sunspot number: WDC-SILSO, Royal Observatory of Belgium, Brussels',url:SUNSPOTS.url});
-   else list.push({label:'Mean elements: JPL SSD (SAT441)',url:EL},{label:'Phases fitted to JPL Horizons',url:'https://ssd.jpl.nasa.gov/horizons/'});
+   else list.push({label:'Mean elements: JPL SSD ('+(b.eph||'SAT441')+')',url:EL},{label:(b.eph?'Orbit':'Phases')+' fitted to JPL Horizons',url:'https://ssd.jpl.nasa.gov/horizons/'});
    if(p.id==='titan')list.push({label:'Haze scale height: Doose et al. 2016',url:HAZE});
    if(CRATER[p.id])list.push({label:'Crater place and size: IAU/USGS Gazetteer',url:'https://planetarynames.wr.usgs.gov/Feature/'+(p.id==='mimas'?2478:4406)});
    return list
@@ -723,16 +742,24 @@ rows.push(['Disk centre from Earth',Math.abs(q.lon).toFixed(1)+'° '+(q.lon<0?'W
   if(p.id==='earth'&&surface('earth').kind==='map')list.push({label:'Atmosphere: Bruneton & Neyret 2008',url:'https://doi.org/10.1111/j.1467-8659.2008.01245.x'},{label:'Sun glint: Cox & Munk 1954',url:'https://doi.org/10.1364/JOSA.44.000838'});
   return list
  }
+ // Pluto, Uranus and Neptune: what the map is, its date, and how much of the globe it never saw (from the manifest note).
+ const DATED={pluto:'spacecraft map from New Horizons in July 2015, enhanced colour',uranus:'Hubble telescope map of the cloud tops on 19 Oct 2026, not today\u2019s',
+  neptune:'Hubble telescope map of the cloud tops on 31 Aug 2026, not today\u2019s'};
+ const gap=id=>{const n=(typeof SolMaps!=='undefined'&&SolMaps.info?.(id,'color')?.note||'').match(/([\d.]+) % of the globe was never imaged/);return n?'; '+n[1]+' % was never imaged and is a flat darker tone':''};
  function caption(p){
   if(p.star)return 'Measured: radius, temperature, spin pole and Carrington rotation for this date (IAU 2015), so the 7.25° tilt to the ecliptic shows. Illustrative: granulation, loops and every spot; their number and places are not today\u2019s, and the sunspot number above does not set them. The surface turns as one solid body; the real Sun\u2019s equator turns faster than its poles.';
   const b=BODY[p.id]||MOON[p.id],s=surface(p.id),ring=RINGS[p.id]?.note;
-  if(b.el)return 'Measured: radii, albedo, period and spin pole. Position: mean-element approximation (JPL elements, phases fitted to JPL Horizons), not an ephemeris. '+
-   (s.kind==='map'?'Surface: spacecraft map (Cassini), enhanced colour from infrared, green and ultraviolet images: stronger than an eye would see. ':
-    p.id==='titan'?'Titan\u2019s orange haze hides the ground: the disk is an illustration of that haze with no surface map, and the glow at the limb fades with the measured 45 km aerosol scale height. ':
+  if(b.el)return 'Measured: radii, albedo, period and spin pole. Position: mean-element approximation ('+(b.eph?'circular orbit fitted to JPL Horizons':'JPL elements, phases fitted to JPL Horizons')+'), not an ephemeris. '+
+   (s.kind==='map'?(p.id==='titan'?'Surface: INFRARED map (938 nm, Cassini), which sees through the haze to the ground; not what an eye would see. ':
+     p.id==='charon'?'Surface: spacecraft map, monochrome, from New Horizons in July 2015'+gap(p.id)+'. ':
+     p.id==='triton'?'Surface: spacecraft map from Voyager 2 in August 1989, colour enhanced'+gap(p.id)+'. ':
+     'Surface: spacecraft map (Cassini), enhanced colour from infrared, green and ultraviolet images: stronger than an eye would see. '):
+    s.missing?'Map '+(s.missing==='failed'?'unavailable (failed to load)':'not loaded (memory limit)')+'; the surface shown is a procedural illustration. ':
+    p.id==='titan'?'Titan\u2019s orange haze hides the ground: the disk is an illustration of that haze with no surface map, and the glow at the limb fades with the measured 45 km aerosol scale height. An infrared map of the ground is a separate view. ':
     p.id==='iapetus'?'Surface: procedural illustration; the dark leading side and bright trailing side use the measured albedos, the border between them is drawn. ':
-    'Surface: procedural illustration at the measured albedo'+(p.id==='mimas'?', with the crater Herschel at its measured place and size':p.id==='tethys'?', with the crater Odysseus at its measured place and size':'')+'. ')+'Lighting follows the real Sun direction; eclipses by Saturn are not drawn.';
+    'Surface: procedural illustration at the measured albedo'+(p.id==='mimas'?', with the crater Herschel at its measured place and size':p.id==='tethys'?', with the crater Odysseus at its measured place and size':'')+'. ')+'Lighting follows the real Sun direction'+(SATURNIAN(p.id)?'; eclipses by Saturn are not drawn.':'; eclipses are not drawn.');
   return 'Measured: position for this date (astro.js ephemeris), radius, oblateness and spin pole (IAU 2015). '+
-   (s.kind==='map'?'Surface: spacecraft map'+(p.id==='venus'?' from Magellan radar, the ground below the clouds, not visible light. ':p.id==='mercury'?', colour enhanced. ':p.id==='saturn'?', the clouds of 11 August 2011, not today\u2019s; no data near the poles, along the equator and from 2° to 18° south, where smooth tone fills in. ':p.id==='earth'?' (July 2004), with true-scale relief. Clouds are one real day, 22 September 2026, on their own layer 10 km up; they are not today\u2019s weather and their slow drift is illustrative. Modelled: the air (single scattering, assumed haze) and the Sun\u2019s glint, which appears on water only. The night side is dark; '+(lights?'city lights (DMSP composite) are switched on and brightened. ':'city lights are off. '):p.id==='moon'?' (LRO), lit by the real Sun over slopes measured by laser altimeter, not exaggerated. Shadows cast by one feature on another, and earthshine, are not drawn. ':'. '):
+   (s.kind==='map'&&DATED[p.id]?'Surface: '+DATED[p.id]+gap(p.id)+'. ':s.kind==='map'?'Surface: spacecraft map'+(p.id==='venus'?' from Magellan radar, the ground below the clouds, not visible light. ':p.id==='mercury'?', colour enhanced. ':p.id==='saturn'?', the clouds of 11 August 2011, not today\u2019s; no data near the poles, along the equator and from 2° to 18° south, where smooth tone fills in. ':p.id==='earth'?' (July 2004), with true-scale relief. Clouds are one real day, 22 September 2026, on their own layer 10 km up; they are not today\u2019s weather and their slow drift is illustrative. Modelled: the air (single scattering, assumed haze) and the Sun\u2019s glint, which appears on water only. The night side is dark; '+(lights?'city lights (DMSP composite) are switched on and brightened. ':'city lights are off. '):p.id==='moon'?' (LRO), lit by the real Sun over slopes measured by laser altimeter, not exaggerated. Shadows cast by one feature on another, and earthshine, are not drawn. ':'. '):
     p.id==='venus'?'Surface: the cloud deck is a procedural illustration'+(typeof SolMaps!=='undefined'&&SolMaps.has?.('venus')?'; the radar surface is available below. ':'. '):s.missing==='failed'?'Map unavailable (failed to load); the surface shown is a procedural illustration. ':s.missing==='memory'?'Map not loaded (memory limit); the surface shown is a procedural illustration. ':'Surface: procedural illustration, no spacecraft map for this body. ')+
    (ring?ring+'. ':'')+(b.kind==='jupiter'||b.kind==='saturn'?'Clouds turn at the IAU System III rate. ':'')+'Lighting follows the real Sun direction.'
  }
@@ -740,6 +767,7 @@ rows.push(['Disk centre from Earth',Math.abs(q.lon).toFixed(1)+'° '+(q.lon<0?'W
  return {model,host,match,position,helio,frame,camera,from,facing,lit,want,ready,drop,obliquity,sunView,subEarth,sunTilt,meanElements,path,overlay,draw,facts,sources,caption,dateLabel,surface,ringAt,
   BODY,MOON,SUN,SUNSPOTS,RINGS,COMPARE,AU,FACT,IAU,PCK,
   get radar(){return radar},set radar(v){radar=!!v;canvases.clear()},
+  get infrared(){return infrared},set infrared(v){infrared=!!v;canvases.clear()},
   get lights(){return lights},set lights(v){lights=!!v;if(lights)nightOn=true},
   needLights(){nightOn=true},
   get epoch(){return epoch},set epoch(v){if(Number.isFinite(v)&&v!==epoch){epoch=v;paths.clear()}},
